@@ -13,7 +13,7 @@ in namespace `alps::numerics`.
 ## Building and linking
 
 GF needs [Eigen](https://eigen.tuxfamily.org) 3.3 or newer, like
-[ALEA v2](../aleav2/README.md); it was tested with Eigen 5.0.1. ALPS itself requires Eigen, so `ALPS::gf` is
+[ALEA v2](../alea/README.md); it was tested with Eigen 5.0.1. ALPS itself requires Eigen, so `ALPS::gf` is
 always built. An installed SDK provides it as a separate component:
 
 ```cmake

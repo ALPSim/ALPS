@@ -34,7 +34,7 @@ else()
     return()
   endif()
   if(EXPECT_APPLICATIONS)
-    find_package(ALPS CONFIG REQUIRED COMPONENTS applications utilities hdf5 params osiris xml cli aleav2 accumulators mc)
+    find_package(ALPS CONFIG REQUIRED COMPONENTS applications utilities hdf5 params osiris xml cli alea accumulators mc)
     set(application_paths "")
     foreach(application IN LISTS ALPS_APPLICATION_TARGETS)
       string(APPEND application_paths "$<TARGET_FILE:${application}>\n")
@@ -59,7 +59,7 @@ else()
     file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/runtime-$<CONFIG>.txt"
       CONTENT "${runtime_paths}")
   else()
-    find_package(ALPS CONFIG REQUIRED COMPONENTS utilities hdf5 params osiris xml cli aleav2 accumulators mc numerics numeric_io)
+    find_package(ALPS CONFIG REQUIRED COMPONENTS utilities hdf5 params osiris xml cli alea accumulators mc numerics numeric_io)
   endif()
   if(EXPECT_SOLVERS)
     find_package(ALPS CONFIG REQUIRED COMPONENTS solvers)
@@ -81,7 +81,7 @@ else()
                                      alps/params/tests alps/params/adapters alps/params/iniparser
                                      alps/common/include alps/common/src alps/common/tests
                                      alps/runtime
-                                     alps/aleav2/include alps/aleav2/src alps/aleav2/tests
+                                     alps/alea/include alps/alea/src alps/alea/tests
                                      alps/gf/include alps/gf/src alps/gf/tests
                                      alps/accumulators/include alps/accumulators/src
                                      alps/accumulators/tests
@@ -209,7 +209,7 @@ foreach(component IN ITEMS xml cli)
   add_component_contract(${component} ${component}.cpp
     "ALPS::alps|ALPS::params|ALPS::hdf5|HDF5::|MPI::|${numerical_dependencies}")
 endforeach()
-add_component_contract(aleav2 aleav2.cpp "ALPS::alps|${numerical_dependencies}")
+add_component_contract(alea alea.cpp "ALPS::alps|${numerical_dependencies}")
 add_component_contract(accumulators accumulators.cpp
   "ALPS::alps|${numerical_dependencies}${serial_dependencies}")
 add_component_contract(mc mc.cpp "ALPS::alps|${numerical_dependencies}${serial_dependencies}")
@@ -217,7 +217,7 @@ add_contract(sdk main.cpp ALPS::alps)
 add_contract(numeric numerics.cpp ALPS::numerics)
 add_contract(numeric_io numeric_io.cpp ALPS::numeric_io)
 add_contract(parameter_adapters parameter_adapters.cpp ALPS::alps)
-add_header_contract(aleav2)
+add_header_contract(alea)
 add_header_contract(accumulators)
 # The Python compatibility headers of ALPS::mc need pyalps.
 add_header_contract(mc ONLY "^alps/(mc/[a-z0-9_]+|progress_callback)\\.hpp$")
@@ -261,7 +261,7 @@ if(NOT ALPS_SOURCE)
 endif()
 if(NOT ALPS_SOURCE)
   set_tests_properties(sdk_contract sdk_resources numeric_contract numeric_io_contract utilities_contract hdf5_contract
-    params_contract osiris_contract xml_contract cli_contract aleav2_contract accumulators_contract mc_contract parameter_adapters_contract PROPERTIES ENVIRONMENT_MODIFICATION
+    params_contract osiris_contract xml_contract cli_contract alea_contract accumulators_contract mc_contract parameter_adapters_contract PROPERTIES ENVIRONMENT_MODIFICATION
     "PATH=path_list_prepend:${ALPS_RUNTIME_LIBRARY_DIRS}")
   if(TARGET ALPS::gf)
     set_tests_properties(gf_contract PROPERTIES ENVIRONMENT_MODIFICATION
