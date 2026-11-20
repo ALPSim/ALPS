@@ -271,6 +271,7 @@ private:
     std::unique_ptr< batch_data<value_type> > store_;
 
     friend class batch_acc<T>;
+    friend class result_set;    // reduces a whole set in one commit
 };
 
 /** Check if two results are identical */

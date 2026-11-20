@@ -284,6 +284,7 @@ private:
     size_t granularity_;
 
     friend class autocorr_acc<T>;
+    friend class result_set;    // reduces a whole set in one commit
 };
 
 /** Check if two results are identical */
