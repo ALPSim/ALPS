@@ -32,6 +32,17 @@ if(Python_Interpreter_FOUND)
       COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_p2h5.py" "$<TARGET_FILE:p2h5>")
     set_tests_properties(p2h5_cli PROPERTIES TIMEOUT 60 LABELS "cli")
   endif()
+  if(TARGET dmft)
+    add_test(NAME dmft_parm_rewrite
+      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dmft_parm_rewrite.py" "$<TARGET_FILE:dmft>")
+    set_tests_properties(dmft_parm_rewrite PROPERTIES TIMEOUT 240 LABELS "cli")
+    add_test(NAME dmft_itime_loop_refusals
+      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dmft_itime_loop.py" "$<TARGET_FILE:dmft>")
+    set_tests_properties(dmft_itime_loop_refusals PROPERTIES TIMEOUT 120 LABELS "cli")
+    add_test(NAME dmft_ctint_max_order
+      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dmft_ctint_max_order.py" "$<TARGET_FILE:dmft>")
+    set_tests_properties(dmft_ctint_max_order PROPERTIES TIMEOUT 240 LABELS "cli")
+  endif()
   if(TARGET spinmc)
     add_test(NAME scheduler_sweeps_spinmc
       COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_scheduler_sweeps.py"
@@ -59,7 +70,7 @@ if(Python_Interpreter_FOUND)
         "$<TARGET_FILE:simplemc>" "$<TARGET_FILE:parameter2xml>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
     set_tests_properties(simplemc_exact PROPERTIES TIMEOUT 120 LABELS "cli")
   endif()
-  foreach(application loop dirloop_sse)
+  foreach(application loop dirloop_sse worm)
     if(TARGET ${application} AND TARGET parameter2xml)
       add_test(NAME qmc_exact_${application}
         COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_qmc_exact.py" ${application}
@@ -69,6 +80,12 @@ if(Python_Interpreter_FOUND)
       set_tests_properties(qmc_exact_${application} PROPERTIES TIMEOUT 120 LABELS "cli;qmc")
     endif()
   endforeach()
+  if(TARGET dirloop_sse)
+    add_test(NAME dirloop_sse_cutoff_growth
+      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dirloop_sse_cutoff.py"
+        "$<TARGET_FILE:dirloop_sse>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
+    set_tests_properties(dirloop_sse_cutoff_growth PROPERTIES TIMEOUT 120 LABELS "cli")
+  endif()
   if(TARGET qwl AND TARGET qwl_evaluate AND ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE)
     add_test(NAME scheduler_qwl_runs_mpi
       COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_scheduler_qwl_runs.py"

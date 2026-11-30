@@ -100,7 +100,7 @@ See [mpi.md](mpi.md).
   their covariance (ALEA v2 `alps::alea::test_mean`) when they are ALEA v2
   results. Applications that write only means and errors are tested at a few
   well-separated points within the shared level, which holds however the
-  points are correlated (`src/apps/dmft/qmc/dmft_hypothesis.hpp`).
+  points are correlated (`src/apps/dmft/qmc/tests/dmft_hypothesis.hpp`).
 - Fixture changes carry provenance and a behavioural explanation in the PR.
 - Skip with a named reason when an optional capability is missing. Do not add
   permanently disabled tests; a quarantine names the reason, issue and owner.
