@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 """The steady-state test on classical Monte Carlo runs of the 2D Ising model.
 
-Part 1 runs a large lattice at T_c without thermalization, so that the
-magnetization is still relaxing from the ordered initial state: the test
-detects this drift. Part 2 repeats an equilibrated run many times with local
-and with cluster updates and records how often the test passes, which shows
-how autocorrelation between the time-series bins inflates the false-alarm
-rate.
+Part 1 runs a large lattice at T_c without thermalization, 20 times with
+different seeds, so that the magnetization is still relaxing from the ordered
+initial state: the test detects this drift in most, but not all, runs. Part 2
+repeats an equilibrated run many times with local and with cluster updates
+and records how often the test passes, which shows how autocorrelation
+between the time-series bins inflates the false-alarm rate.
 """
 import numpy as np
 import matplotlib.pyplot as plt
@@ -32,13 +32,21 @@ def cutoff(c):
     return norm.ppf((1. + c) / 2.)
 
 
+def result_files(prefix):
+    """The result files in the order of the parameter list (task1, task2, ...)."""
+    return sorted(pyalps.getResultFiles(prefix=prefix),
+                  key=lambda f: int(f.rsplit('.task', 1)[1].split('.')[0]))
+
+
 def binsize(outfile, observable):
     """The number of measurements in one time-series bin, as stored by ALPS."""
     ar = pyalps.hdf5.archive(outfile.replace('.out.xml', '.out.h5'), 'r')
     return int(ar['/simulation/results/%s/timeseries/data/@binsize' % observable])
 
 
-# Part 1: a run that is still drifting
+# Part 1: runs that are still drifting. SEED fixes the random numbers of
+# each run, so that the script reproduces the numbers shown on the website.
+NDRIFT = 20
 parms = [{
     'LATTICE'        : "square lattice",
     'MODEL'          : "Ising",
@@ -48,34 +56,42 @@ parms = [{
     'UPDATE'         : "local",
     'THERMALIZATION' : 0,
     'SWEEPS'         : 2000,
-}]
+    'SEED'           : seed,
+} for seed in range(1, NDRIFT + 1)]
 input_file = pyalps.writeInputFiles('parm1c_drift', parms)
 pyalps.runApplication('spinmc', input_file, Tmin=1, writexml=True)
 
-files = pyalps.getResultFiles(prefix='parm1c_drift')
-ts = np.array(pyalps.loadTimeSeries(files[0], '|Magnetization|'))
-slope, error, z = steady_state_z(ts)
-print('drift run: %d bins, z = %.2f, cutoff z0 = %.2f, passes: %s'
-      % (len(ts), z, cutoff(0.6827), z < cutoff(0.6827)))
+# the scheduler changes SEED after starting a run, so take it from parms
+files = result_files('parm1c_drift')
+seeds = [p['SEED'] for p in parms]
+series = [np.array(pyalps.loadTimeSeries(f, '|Magnetization|')) for f in files]
+z = np.array([steady_state_z(ts)[2] for ts in series])
+z0 = cutoff(0.6827)
+print('drift runs, %d bins each: z =' % len(series[0]), ' '.join('%.1f' % v for v in sorted(z)))
+print('fraction failing at c = 0.6827 (z0 = %.2f): %.2f' % (z0, np.mean(z > z0)))
 
-data = pyalps.loadMeasurements(files, '|Magnetization|')
+# the run with the median z, checked by hand and with pyalps.checkSteadyState
+i = np.argsort(z)[len(z) // 2]
+print('run with SEED = %d: z = %.2f, passes: %s' % (seeds[i], z[i], z[i] < z0))
+data = pyalps.loadMeasurements([files[i]], '|Magnetization|')
 try:
     for d in pyalps.checkSteadyState(data):
         s = d.props['checkSteadyState']
         print('pyalps.checkSteadyState: z = %.2f, z0 = %.2f, passes: %s'
               % (s['statistics']['z'], s['statistics']['z0'], s['value']))
-except AttributeError as error:
+except AttributeError as exc:
     # pyalps 3.0.0 calls scipy.linspace, which current SciPy no longer has
-    print('pyalps.checkSteadyState failed with this pyalps and SciPy:', error)
+    print('pyalps.checkSteadyState failed with this pyalps and SciPy:', exc)
 
 # each time-series entry is the sum of |M| per site over one bin
-bins = binsize(files[0], '|Magnetization|')
+ts = series[i]
+bins = binsize(files[i], '|Magnetization|')
 sweeps = (np.arange(len(ts)) + 0.5) * bins
 plt.figure()
 plt.plot(sweeps, ts / bins, 'o-', markersize=3)
 plt.xlabel('Monte Carlo sweeps (no thermalization)')
 plt.ylabel('|Magnetization| per site')
-plt.title('L = 128, T = T_c, local updates: z = %.1f' % z)
+plt.title('L = 128, T = T_c, local updates, SEED = %d: z = %.1f' % (seeds[i], z[i]))
 plt.show()
 
 # Part 2: many equilibrated runs, with local and with cluster updates
@@ -92,7 +108,8 @@ for update in ['local', 'cluster']:
         'UPDATE'         : update,
         'THERMALIZATION' : 10000,
         'SWEEPS'         : 20000,
-    } for run in range(NRUNS)]
+        'SEED'           : seed,
+    } for seed in range(1001, NRUNS + 1001)]
     prefix = 'parm1c_' + update
     input_file = pyalps.writeInputFiles(prefix, parms)
     pyalps.runApplication('spinmc', input_file, Tmin=1, writexml=True)

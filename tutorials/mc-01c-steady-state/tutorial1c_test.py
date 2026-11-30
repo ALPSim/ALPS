@@ -4,7 +4,9 @@
 Defines the test statistic z and the cutoff z0, prints z0 for several
 confidence levels, plots the acceptance region on the standard normal
 density, and checks how often series without any drift pass: independent
-samples pass at the nominal rate, autocorrelated samples less often.
+samples pass at the nominal rate, autocorrelated samples less often. Last,
+it shows that an outlier in the first point alone cannot push z above about
+sqrt(3), however large it is.
 """
 import numpy as np
 import matplotlib.pyplot as plt
@@ -67,16 +69,39 @@ plt.show()
 
 # Series without drift: independent Gaussian noise, and autocorrelated noise
 # x[i] = a x[i-1] + noise with integrated autocorrelation time
-# tau = (1 + a) / (2 (1 - a)), as in MC-01a
+# tau = a / (1 - a), as in MC-01a: N points hold about N / (1 + 2 tau)
+# independent samples, and tau = 0 for independent points
 rng = np.random.default_rng(2026)
 N, samples = 128, 10000
 z0 = cutoff(0.6827)
 print()
-print('    tau   fraction passing at c = 0.6827 (N = %d points)' % N)
+print('    tau   fraction passing at c = 0.6827   rms z   sqrt(1 + 2 tau)   (N = %d points)' % N)
 for a in [0., 0.5, 0.8, 0.95]:
     noise = rng.normal(size=(samples, N))
     noise[:, 0] /= np.sqrt(1 - a**2)
     series = lfilter([1.], [1., -a], noise, axis=1)
     z = np.array([steady_state_z(s)[2] for s in series])
-    tau = (1 + a) / (2 * (1 - a))
-    print('%7.1f   %.3f' % (tau, np.mean(z < z0)))
+    tau = a / (1 - a)
+    print('%7.0f   %30.3f   %5.2f   %15.2f'
+          % (tau, np.mean(z < z0), np.sqrt(np.mean(z**2)), np.sqrt(1 + 2 * tau)))
+
+# A transient at the start: independent unit noise plus an outlier of size A
+# in the first point only. As A grows, the series is dominated by that point
+# and z approaches sqrt(3 (N - 1) / (N + 1)), about sqrt(3), whatever A is
+print()
+print('outlier in the first point only; limit of z: sqrt(3 (N-1) / (N+1)) = %.3f'
+      % np.sqrt(3. * (N - 1) / (N + 1)))
+print('      A   median z   fraction failing at c = 0.6827   at c = 0.95')
+for A in [5, 10, 20, 40, 100, 1e4]:
+    series = rng.normal(size=(samples, N))
+    series[:, 0] += A
+    z = np.array([steady_state_z(s)[2] for s in series])
+    print('%7g   %8.2f   %30.3f   %11.3f'
+          % (A, np.median(z), np.mean(z > z0), np.mean(z > cutoff(0.95))))
+
+# The same transient spread over the first three points is detected
+series = rng.normal(size=(samples, N))
+series[:, :3] += [40., 20., 10.]
+z = np.array([steady_state_z(s)[2] for s in series])
+print('transient 40, 20, 10 in the first three points: median z = %.2f, '
+      'fraction failing at c = 0.95: %.3f' % (np.median(z), np.mean(z > cutoff(0.95))))
