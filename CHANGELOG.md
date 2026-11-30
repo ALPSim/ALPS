@@ -16,6 +16,7 @@ User-facing changes and migration notes are recorded here, starting with the bui
 
 ### Fixed
 
+- Opening an HDF5 file for writing in one thread while another thread reads it through `alps::hdf5::archive` no longer aborts with "Not all resources closed" when HDF5 is built thread-safe, as in conda-forge and the Ubuntu packages.
 - `spinmc` no longer uses cluster updates for a Potts model with an antiferromagnetic coupling. The Potts cluster update never joins an antiferromagnetic bond, so such runs sampled a wrong distribution, infinite temperature for a purely antiferromagnetic model, and on unfrustrated lattices that was the default (8-site ring, q = 3, J = -1, T = 1: energy density 0.333 instead of 0.155). The default is now the local update for such a model, and `UPDATE="cluster"` is an error.
 - `spinmc` reads `J'` and `D'` for the second bond and site type, as `J1` and `D1`; `J'` means the same in the model library's `spin` model. They were ignored, so the second type silently got `J` or `D`. Giving both `J'` and `J1`, or `D'` and `D1`, is an error.
 - `spinmc` stops with an error for a temperature that is not positive, for `T` and `beta` given together (the run was labelled with `T` but sampled at `beta`), and for a Potts field `h` with two numbers, of which only the second was used: write `h=x` instead of `h="0 x"`.
