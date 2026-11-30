@@ -89,88 +89,128 @@ inline double accumulation_error(double count)
 }
 
 /**
- * Covariance and difference in principal axes, scaled per component.
+ * Tolerances of whiten(), per component in the units of the data: `var` for
+ * the fluctuation (the square root of a diagonal entry of the covariance),
+ * `diff` for the difference. `var_floor` is the rounding of the covariance,
+ * relative to scale^2.
+ */
+template <typename Real>
+struct tolerances
+{
+    column<Real> var;
+    column<Real> diff;
+    double var_floor;
+};
+
+/**
+ * Result of whiten(): the principal axes (columns of `eigenvectors`), the
+ * difference and the variance along each, and the axes tested with their own
+ * variance (`tested`).
+ */
+template <typename T>
+struct principal_axes
+{
+    typename eigen<T>::matrix eigenvectors;
+    column<T> diff;
+    column<make_real_type<T>> var;
+    std::vector<int> tested;
+};
+
+/**
+ * Difference `diff` with covariance `cov` in the principal axes of the
+ * covariance scaled per component by `scale` (a zero scale is taken as 1).
+ * If `diagonal`, only the diagonal of `cov` is used and the axes are the
+ * components. The tolerances `tol` decide which axes are exact.
  *
  * Components can be exact: constant, or related by a symmetry or sum rule
  * (duplicates, sums), which makes the covariance singular. How exact they are
  * is set by the measurement, not by the sampling, so the caller gives the
- * tolerances per component, in the units of the data: `tol_var` for the
- * fluctuation (the square root of a diagonal entry of `cov`) and `tol_diff`
- * for the difference. The covariance is first scaled to R = D^-1 C D^-1 with
- * D = diag(scale), so that tolerances and rounding are relative and do not
- * depend on the units of each component: a cut relative to the largest
- * eigenvalue of C would take a component with a small but real variance next
- * to a large one for exact. T^2 does not change, since
- * d^T C^-1 d = (D^-1 d)^T R^-1 (D^-1 d).
+ * tolerances. The covariance is first scaled to
  *
- * R is then diagonalized. Its eigenvalues below the cut, the squared
- * tolerance rotated to that axis plus the rounding of an eigenvalue
- * (`var_floor` relative to scale^2, plus that of the eigensolver), are the
- * exact directions; their number is the numerical rank deficiency of R for
- * that tolerance (Golub and Van Loan, Matrix Computations, Sec. 5.4). Along
- * each principal axis k, with eigenvalue lambda_k and difference delta_k:
- *  - exact, and delta_k within the tolerance: the reference agrees there,
- *    the axis is dropped (var and diff set to zero, which t2_test() skips);
- *  - exact, and delta_k beyond the tolerance: tested with the cut as its
- *    variance, the largest variance the data cannot tell from zero. A
- *    violated symmetry thus rejects, and noise below the resolution of the
- *    variance does not;
- *  - otherwise: tested with the variance lambda_k, and listed in `keep`.
- * NaN in the data is kept and makes the test NaN.
+ *     R = D^-1 C D^-1,    D = diag(scale),
+ *
+ * so that tolerances and rounding are relative and do not depend on the units
+ * of each component: a cut relative to the largest eigenvalue of C would take
+ * a component with a small but real variance next to a large one for exact.
+ * T^2 does not change, since
+ *
+ *     d^T C^-1 d = (D^-1 d)^T R^-1 (D^-1 d).
+ *
+ * R is then diagonalized,
+ *
+ *     R = sum_k lambda_k u_k u_k^dagger,    delta_k = u_k^dagger D^-1 d.
+ *
+ * The cut on lambda_k is the squared tolerance of the fluctuation rotated
+ * onto u_k, plus the rounding of an eigenvalue (`tol.var_floor`, plus that of
+ * the eigensolver). Axes with lambda_k below the cut are exact; their number
+ * is the numerical rank deficiency of R for these tolerances (Golub and Van
+ * Loan, Matrix Computations, Sec. 5.4). The output along axis k is:
+ *
+ *  - lambda_k above the cut: var = lambda_k, diff = delta_k, and k is listed
+ *    in `tested`. This includes NaN, which makes the test NaN.
+ *  - lambda_k below the cut, delta_k within the tolerance of the difference
+ *    rotated onto u_k: var = diff = 0. The difference vanishes along this
+ *    axis, and t2_test() leaves it out.
+ *  - lambda_k below the cut, delta_k beyond that tolerance: var = cut,
+ *    diff = delta_k. The cut is the largest variance the data cannot tell
+ *    from zero, so a broken symmetry gives a large T^2, and noise below the
+ *    resolution of the variance does not.
  */
-template <typename T, typename Real>
-void whiten(const typename eigen<T>::matrix &cov, bool diagonal,
-            column<T> &diff, column<Real> &var,
-            const column<Real> &tol_var, const column<Real> &tol_diff,
-            column<Real> scale, double var_floor,
-            typename eigen<T>::matrix &vecs, std::vector<int> &keep)
+template <typename T>
+principal_axes<T> whiten(const typename eigen<T>::matrix &cov, bool diagonal,
+                         const column<T> &diff,
+                         const column<make_real_type<T>> &scale,
+                         const tolerances<make_real_type<T>> &tol)
 {
+    typedef make_real_type<T> real;
     const int n = diff.rows();
     const double eps = std::numeric_limits<double>::epsilon();
-    keep.clear();
-    if (n == 0) {
-        var.resize(0);
-        vecs.resize(0, 0);
-        return;
-    }
-    for (int i = 0; i != n; ++i)
-        if (scale[i] == 0)
-            scale[i] = 1;       // component identically zero
-    const column<T> scaled = diff.cwiseQuotient(scale.template cast<T>());
-    const typename eigen<T>::matrix r =
-        scale.cwiseInverse().asDiagonal() * cov * scale.cwiseInverse().asDiagonal();
+    principal_axes<T> out;
+    if (n == 0)
+        return out;
 
+    column<real> d = scale;
+    for (int i = 0; i != n; ++i) {
+        if (d[i] == 0)
+            d[i] = 1;           // component identically zero
+    }
+    const column<T> scaled = diff.cwiseQuotient(d.template cast<T>());
+    const typename eigen<T>::matrix r =
+        d.cwiseInverse().asDiagonal() * cov * d.cwiseInverse().asDiagonal();
+
+    double var_floor = tol.var_floor;
     if (diagonal) {
-        vecs = eigen<T>::matrix::Identity(n, n);
-        var = r.diagonal().real();
+        out.eigenvectors = eigen<T>::matrix::Identity(n, n);
+        out.var = r.diagonal().real();
     } else {
         Eigen::SelfAdjointEigenSolver<typename eigen<T>::matrix> es(r);
-        vecs = es.eigenvectors();
-        var = es.eigenvalues();
+        out.eigenvectors = es.eigenvectors();
+        out.var = es.eigenvalues();
         var_floor = n * (var_floor + 8 * n * eps);
     }
 
-    diff = vecs.adjoint() * scaled;
+    out.diff = out.eigenvectors.adjoint() * scaled;
     for (int k = 0; k != n; ++k) {
         // tolerances along the axis; that of the difference includes the
         // rounding of the rotation
         double bound_var = 0, bound_diff = 0;
         for (int i = 0; i != n; ++i) {
-            const double v = std::abs(vecs(i, k));
-            bound_var += v * tol_var[i] / scale[i];
-            bound_diff += v * (tol_diff[i] / scale[i] + n * eps * std::abs(scaled[i]));
+            const double v = std::abs(out.eigenvectors(i, k));
+            bound_var += v * tol.var[i] / d[i];
+            bound_diff += v * (tol.diff[i] / d[i] + n * eps * std::abs(scaled[i]));
         }
         const double cut = bound_var * bound_var + var_floor;
 
-        if (!(var[k] <= cut)) {
-            keep.push_back(k);  // tested with its variance (also NaN)
-        } else if (std::abs(diff[k]) <= bound_diff) {
-            var[k] = 0;
-            diff[k] = 0;
+        if (!(out.var[k] <= cut)) {
+            out.tested.push_back(k);
+        } else if (std::abs(out.diff[k]) <= bound_diff) {
+            out.var[k] = 0;
+            out.diff[k] = 0;
         } else {
-            var[k] = cut;
+            out.var[k] = cut;
         }
     }
+    return out;
 }
 
 /**
@@ -213,17 +253,17 @@ diff_stats<T> make_diff(const Result &result,
     // Tolerances of the measurement, and the rounding of the accumulation,
     // of the expected value and of the subtraction.
     const double rounding = accumulation_error(result.count());
-    const column<real> tol_var = (atol + rtol * scale.array()).matrix();
-    const column<real> tol_diff = (atol + std::max(rtol, rounding) * scale.array()
-                                   + 8 * eps * exp_abs.array()).matrix();
+    tolerances<real> tol;
+    tol.var = (atol + rtol * scale.array()).matrix();
+    tol.diff = (atol + std::max(rtol, rounding) * scale.array()
+                + 8 * eps * exp_abs.array()).matrix();
+    tol.var_floor = rounding;
 
-    const matrix cov = get_cov(result);
     const bool diagonal = !traits<Result>::HAVE_COV;
-
-    matrix vecs;
-    std::vector<int> keep;
-    whiten<T>(cov, diagonal, diff.mean, diff.var, tol_var, tol_diff, scale,
-              rounding, vecs, keep);
+    const principal_axes<T> axes =
+            whiten<T>(get_cov(result), diagonal, diff.mean, scale, tol);
+    diff.mean = axes.diff;
+    diff.var = axes.var;
     return diff;
 }
 
@@ -270,22 +310,23 @@ diff_stats<T> pool_var(const Result1 &r1, const Result2 &r2,
     const double err2 = accumulation_error(r2.count());
     const column<real> t1 = (atol + rtol * s1.array()).matrix();
     const column<real> t2 = (atol + rtol * s2.array()).matrix();
-    const column<real> tol_var = (t1.cwiseAbs2() / obs1 + t2.cwiseAbs2() / obs2).cwiseSqrt();
-    const column<real> tol_diff = (2 * atol + std::max(rtol, err1) * s1.array()
-                                   + std::max(rtol, err2) * s2.array()).matrix();
-    const double rounding = std::max(err1, err2);
+    tolerances<real> tol;
+    tol.var = (t1.cwiseAbs2() / obs1 + t2.cwiseAbs2() / obs2).cwiseSqrt();
+    tol.diff = (2 * atol + std::max(rtol, err1) * s1.array()
+                + std::max(rtol, err2) * s2.array()).matrix();
+    tol.var_floor = std::max(err1, err2);
 
     const matrix c1 = get_cov(r1) / obs1;
     const matrix c2 = get_cov(r2) / obs2;
     const matrix s = c1 + c2;
-    diff_stats<T> diff;
-    diff.mean = r1.mean() - r2.mean();
     const bool diagonal = !traits<Result1>::HAVE_COV && !traits<Result2>::HAVE_COV;
-
-    matrix v;
-    std::vector<int> keep;
-    whiten<T>(s, diagonal, diff.mean, diff.var, tol_var, tol_diff, scale,
-              rounding, v, keep);
+    const principal_axes<T> axes =
+            whiten<T>(s, diagonal, column<T>(r1.mean() - r2.mean()), scale, tol);
+    const matrix &v = axes.eigenvectors;
+    const std::vector<int> &tested = axes.tested;
+    diff_stats<T> diff;
+    diff.mean = axes.diff;
+    diff.var = axes.var;
 
     // Whitened covariances of the two means along the axes tested with their
     // variance
@@ -297,17 +338,17 @@ diff_stats<T> pool_var(const Result1 &r1, const Result2 &r2,
         const matrix wk = v.adjoint() * sinv.asDiagonal() * ck * sinv.asDiagonal() * v;
         const double nk = k == 0 ? obs1 : obs2;
         double tr = 0, tr2 = 0;
-        for (int i : keep) {
+        for (int i : tested) {
             tr += std::real(wk(i, i)) / diff.var[i];
-            for (int j : keep)
+            for (int j : tested)
                 tr2 += std::norm(wk(i, j)) / (diff.var[i] * diff.var[j]);
         }
         denom += (tr2 + tr * tr) / (nk - 1);
     }
-    const double r = keep.size();
+    const double r = tested.size();
     // Both results exact: no variance to estimate, the difference is
     // compared with the tolerance only.
-    const double nu_ky = keep.empty() ? obs1 + obs2 - 2 : (r + r * r) / denom;
+    const double nu_ky = tested.empty() ? obs1 + obs2 - 2 : (r + r * r) / denom;
 
     diff.nmeas = nu_ky + 1;
     // t2_test expects per-observation variances, stderror^2 * nmeas
