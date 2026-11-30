@@ -1,6 +1,7 @@
 name: PR cards
 
-# Puts every open PR on the project board in "Generated PRs" under its author,
+# Puts every open PR, here and in the website repository, on the project board
+# in "Generated PRs" under its author,
 # keeps its Issue field up to date and, when a reviewer is requested, gives them
 # a copy of its card under their own name, keeps the review lights on both
 # cards current, and removes the reviewers' cards once the PR is merged or
