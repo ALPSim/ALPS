@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <string>
 
-TEST(NgsCastFromString, ReadsWholeNumbers) {
+TEST(CastFromString, ReadsWholeNumbers) {
     EXPECT_EQ(alps::cast<int>(std::string("42")), 42);
     EXPECT_EQ(alps::cast<int>(std::string("  -7 ")), -7);
     EXPECT_EQ(alps::cast<long>(std::string("2147483648")), 2147483648L);
@@ -20,7 +20,7 @@ TEST(NgsCastFromString, ReadsWholeNumbers) {
 }
 
 // Decimal text for an integer keeps its historical integer value.
-TEST(NgsCastFromString, IntegerFromDecimalText) {
+TEST(CastFromString, IntegerFromDecimalText) {
     EXPECT_EQ(alps::cast<int>(std::string("4.0")), 4);
     EXPECT_EQ(alps::cast<int>(std::string("4.5")), 4);
     EXPECT_EQ(alps::cast<int>(std::string("-4.5")), -4);
@@ -28,7 +28,7 @@ TEST(NgsCastFromString, IntegerFromDecimalText) {
     EXPECT_EQ(alps::cast<unsigned>(std::string("1e3")), 1000u);
 }
 
-TEST(NgsCastFromString, RejectsTextThatIsNotANumber) {
+TEST(CastFromString, RejectsTextThatIsNotANumber) {
     for (char const * text : {"", "  ", "6x", "2*L", "U/2", "Hirsch-Fye", "1,5", "1 2", "nan?"}) {
         EXPECT_THROW(alps::cast<int>(std::string(text)), std::invalid_argument) << text;
         EXPECT_THROW(alps::cast<unsigned>(std::string(text)), std::invalid_argument) << text;
@@ -37,7 +37,7 @@ TEST(NgsCastFromString, RejectsTextThatIsNotANumber) {
     }
 }
 
-TEST(NgsCastFromString, RejectsIntegersOutOfRange) {
+TEST(CastFromString, RejectsIntegersOutOfRange) {
     EXPECT_THROW(alps::cast<int>(std::string("2147483648")), std::out_of_range);
     EXPECT_THROW(alps::cast<int>(std::string("1e10")), std::out_of_range);
     EXPECT_THROW(alps::cast<unsigned>(std::string("-1")), std::out_of_range);
@@ -47,14 +47,14 @@ TEST(NgsCastFromString, RejectsIntegersOutOfRange) {
 }
 
 // The lower limit of long long is accepted as decimal text, also where long double is a plain double.
-TEST(NgsCastFromString, AcceptsLongLongMinimumAsDecimalText) {
+TEST(CastFromString, AcceptsLongLongMinimumAsDecimalText) {
     EXPECT_EQ(alps::cast<long long>(std::string("-9223372036854775808.0")),
               (std::numeric_limits<long long>::min)());
     EXPECT_EQ(alps::cast<long long>(std::string("-9.223372036854775808e18")),
               (std::numeric_limits<long long>::min)());
 }
 
-TEST(NgsCastFromString, ReadsBooleanWordsAndNumbers) {
+TEST(CastFromString, ReadsBooleanWordsAndNumbers) {
     for (char const * text : {"true", "True", " TRUE ", "1", "2"})
         EXPECT_TRUE(alps::cast<bool>(std::string(text))) << text;
     for (char const * text : {"false", "False", "0", "0.0"})
@@ -63,7 +63,7 @@ TEST(NgsCastFromString, ReadsBooleanWordsAndNumbers) {
         EXPECT_THROW(alps::cast<bool>(std::string(text)), std::invalid_argument) << text;
 }
 
-TEST(NgsCastFromString, RoundTripsThroughText) {
+TEST(CastFromString, RoundTripsThroughText) {
     EXPECT_EQ(alps::cast<double>(alps::cast<std::string>(0.707106781186547)), 0.707106781186547);
     EXPECT_EQ(alps::cast<int>(alps::cast<std::string>(-123)), -123);
     EXPECT_EQ(alps::cast<bool>(alps::cast<std::string>(true)), true);
