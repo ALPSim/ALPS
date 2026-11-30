@@ -5,7 +5,8 @@ copy of its card.
 Every open PR in ALPSim/ALPS and in the website repository
 (ALPSim/alpsim.github.io), or only ALPS PR number PR if that is set, is added
 to the project board (github.com/orgs/ALPSim/projects/5) if it isn't there yet,
-gets Status "Generated PRs", and gets its author as Owner unless it already has
+gets Status "PRs: owned by" (website PRs: the orange "PRs: owned by
+(website)"), and gets its author as Owner unless it already has
 an owner other than Bucket. Then, for each PR on the board:
 - its Issue field is set to the issue numbers it closes, or NA if none;
 - while it is open, every requested or past reviewer gets a draft card titled
@@ -33,6 +34,7 @@ OWNER = "ALPSim"
 REPOS = {"ALPS": "ALPS", "alpsim.github.io": "website"}
 # Status options, by ID so renaming the columns doesn't break this.
 GENERATED = "1d217230"
+GENERATED_WEBSITE = "604ebf7c"
 READY_FOR_REVIEW = "099ec7f0"
 READY_FOR_REVIEW_WEBSITE = "af0a86fd"
 PR = int(os.environ.get("PR") or 0)
@@ -243,12 +245,14 @@ def main():
                 remove(project, card, f"{key} (PR {pr['state'].lower()})")
             continue
 
-        # An open PR always sits in "Generated PRs", under its author's name.
+        # An open PR always sits in "PRs: owned by" (orange for website PRs),
+        # under its author's name.
         author = (pr["author"] or {}).get("login")
-        if (item["status"] or {}).get("optionId") != GENERATED:
-            print(f"  Status: Generated PRs")
+        owned_status = GENERATED if repo == "ALPS" else GENERATED_WEBSITE
+        if (item["status"] or {}).get("optionId") != owned_status:
+            print(f"  Status: PRs: owned by{'' if repo == 'ALPS' else ' (website)'}")
             if not DRY_RUN:
-                set_field(project, item["id"], project["status"]["id"], {"singleSelectOptionId": GENERATED})
+                set_field(project, item["id"], project["status"]["id"], {"singleSelectOptionId": owned_status})
         if author and (item["owner"] or {}).get("name") in (None, "Bucket"):
             print(f"  Owner: {author}")
             if not DRY_RUN:
