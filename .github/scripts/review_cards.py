@@ -5,11 +5,13 @@ copy of its card.
 Every open PR in ALPSim/ALPS and in the website repository
 (ALPSim/alpsim.github.io), or only ALPS PR number PR if that is set, is added
 to the project board (github.com/orgs/ALPSim/projects/5) if it isn't there yet,
-gets Status "Generated PRs", and gets its author as Owner unless it already has
+gets Status "PRs: owned by" (website PRs: the orange "PRs: owned by
+(website)"), and gets its author as Owner unless it already has
 an owner other than Bucket. Then, for each PR on the board:
 - its Issue field is set to the issue numbers it closes, or NA if none;
 - while it is open, every requested or past reviewer gets a draft card titled
-  "ALPS #<PR> <title>" (or "website #<PR> <title>") in the last column ("PR review assignments"), under
+  "ALPS #<PR> <title>" in "PRs: reviewed by" (website PRs: "website #<PR>
+  <title>" in the orange "PRs: reviewed by (website)"), under
   their own Owner name strip (added to the Owner field if missing), showing the
   PR author's icon, the same Issue value and the PR's state;
 - its Reviews field shows one light per reviewer, in name order, and each
@@ -32,7 +34,9 @@ OWNER = "ALPSim"
 REPOS = {"ALPS": "ALPS", "alpsim.github.io": "website"}
 # Status options, by ID so renaming the columns doesn't break this.
 GENERATED = "1d217230"
+GENERATED_WEBSITE = "604ebf7c"
 READY_FOR_REVIEW = "099ec7f0"
+READY_FOR_REVIEW_WEBSITE = "af0a86fd"
 PR = int(os.environ.get("PR") or 0)
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 
@@ -241,12 +245,14 @@ def main():
                 remove(project, card, f"{key} (PR {pr['state'].lower()})")
             continue
 
-        # An open PR always sits in "Generated PRs", under its author's name.
+        # An open PR always sits in "PRs: owned by" (orange for website PRs),
+        # under its author's name.
         author = (pr["author"] or {}).get("login")
-        if (item["status"] or {}).get("optionId") != GENERATED:
-            print(f"  Status: Generated PRs")
+        owned_status = GENERATED if repo == "ALPS" else GENERATED_WEBSITE
+        if (item["status"] or {}).get("optionId") != owned_status:
+            print(f"  Status: PRs: owned by{'' if repo == 'ALPS' else ' (website)'}")
             if not DRY_RUN:
-                set_field(project, item["id"], project["status"]["id"], {"singleSelectOptionId": GENERATED})
+                set_field(project, item["id"], project["status"]["id"], {"singleSelectOptionId": owned_status})
         if author and (item["owner"] or {}).get("name") in (None, "Bucket"):
             print(f"  Owner: {author}")
             if not DRY_RUN:
@@ -270,12 +276,18 @@ def main():
         title = f"{REPOS[repo]} #{pr['number']} {pr['title']}"
         # The reviewers' cards can't show the PR's own state icon, so they spell it out.
         state = pr_state(pr)
+        # Website reviewer cards get their own, orange, Status.
+        review_status = READY_FOR_REVIEW if repo == "ALPS" else READY_FOR_REVIEW_WEBSITE
         for login in reviewers:
             if marker(repo, pr["number"], login) in cards:
                 card = cards[marker(repo, pr["number"], login)]
                 set_text(project, card, "issue", issue)
                 set_text(project, card, "reviews", lights[login])
                 set_text(project, card, "prstate", state)
+                if (card["status"] or {}).get("optionId") != review_status:
+                    print(f"  Status of {login}'s card")
+                    if not DRY_RUN:
+                        set_field(project, card["id"], project["status"]["id"], {"singleSelectOptionId": review_status})
                 if card["content"]["title"] != title:
                     print(f"  title of {login}'s card: {title}")
                     if not DRY_RUN:
@@ -288,7 +300,7 @@ def main():
                 continue
             option = owner_option(project, login)
             draft = add_card(project, title, f"{marker(repo, pr['number'], login)}\nReview {pr['url']}", author_id)
-            set_field(project, draft, project["status"]["id"], {"singleSelectOptionId": READY_FOR_REVIEW})
+            set_field(project, draft, project["status"]["id"], {"singleSelectOptionId": review_status})
             set_field(project, draft, project["owner"]["id"], {"singleSelectOptionId": option})
             set_field(project, draft, project["issue"]["id"], {"text": issue})
             set_field(project, draft, project["reviews"]["id"], {"text": lights[login]})
