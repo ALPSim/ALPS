@@ -23,7 +23,6 @@
 
 #include <filesystem>
 #include <alps/utilities/fs/absolute.hpp>
-#include <alps/utilities/stream_seed.hpp>
 #include <fstream>
 #include <boost/throw_exception.hpp>
 #include <fstream>
@@ -103,15 +102,14 @@ void WorkerTask::handle_tag(std::istream& infile, const XMLTag& intag)
 }
 
 namespace {
-// The parameters of run `run`: its SEED is the task's SEED for the first run
-// and a scrambled one for the others (alps::stream_seed). The runs used to get
-// SEED + run * cpus, so run 1 of the task with SEED=42 repeated run 0 of a
-// task with SEED=43.
+// The parameters of run `run`: the task's SEED and the random stream
+// SEED_STREAM = run * cpus, from which Worker seeds its engine. The runs used
+// to get SEED + run * cpus, so run 1 of the task with SEED=42 repeated run 0
+// of a task with SEED=43.
 alps::Parameters run_parameters(alps::Parameters const& parms, unsigned int run, unsigned int cpus)
 {
   alps::Parameters p(parms);
-  p["SEED"] = static_cast<int32_t>(alps::stream_seed(
-    static_cast<std::uint64_t>(static_cast<int32_t>(parms["SEED"])), std::uint64_t(run) * cpus));
+  p["SEED_STREAM"] = static_cast<int32_t>(run * cpus);
   return p;
 }
 }

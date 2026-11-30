@@ -25,6 +25,7 @@
 #include <alps/config.h>
 #include <alps/random/pseudo_des.h>
 #include <alps/random/seed.h>
+#include <random>
 #include <boost/random/mersenne_twister.hpp>
 
 #include <boost/integer_traits.hpp>
@@ -88,6 +89,8 @@ public:
   virtual void seed() =0;
   /// seed with the pseudo_des generator
   virtual void seed(pseudo_des& inigen) = 0;
+  /// seed from a seed sequence
+  virtual void seed(std::seed_seq& seq) = 0;
   /// write the state to a std::ostream
   virtual void write(std::ostream&) const =0;
   /// read the state from a std::istream
@@ -132,6 +135,8 @@ public:
   void seed();
   /// seed with the pseudo_des generator
   void seed(pseudo_des& inigen) { seed_with_generator(rng_, inigen); }
+  /// seed from a seed sequence
+  void seed(std::seed_seq& seq) { rng_.seed(seq); }
 
   result_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { return rng_.min BOOST_PREVENT_MACRO_SUBSTITUTION (); }
   result_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { return rng_.max BOOST_PREVENT_MACRO_SUBSTITUTION (); }
