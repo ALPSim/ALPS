@@ -57,18 +57,16 @@ using diff_scalar_type = add_scalar_type<
 constexpr double default_rtol = 64 * std::numeric_limits<double>::epsilon();
 
 /**
- * Components of a difference for the test of Srivastava and Du (2008), used
- * when there are too few observations for Hotelling's T^2 (see
- * srivastava_du_test()): the squared differences in units of their standard
- * errors, the degrees of freedom of each standard error (infinite for a
- * variance that is known, not estimated), and the correlation matrix of the
- * components, empty if they are taken as independent (no covariance).
+ * Components of a difference for the per-component test, used when there
+ * are too few observations for Hotelling's T^2 (see component_test()): the
+ * squared differences in units of their standard errors, and the degrees of
+ * freedom of each standard error (infinite for a variance that is known, not
+ * estimated).
  */
 struct component_stats
 {
     Eigen::VectorXd z2;
     Eigen::VectorXd nu;
-    Eigen::MatrixXd corr;
     bool complex_data;
 };
 
@@ -83,6 +81,8 @@ struct component_stats
  * `nmeas` is not more than the number of tested directions plus one, or for
  * two samples, when the smaller one has fewer than 1.5 observations per
  * tested direction (`min_obs`, infinite for one sample; see pool_var()).
+ * `balanced` is whether two samples with that few observations are balanced
+ * enough for T^2 (see pool_var()); false for one sample.
  */
 template <typename T>
 struct diff_stats
@@ -91,8 +91,16 @@ struct diff_stats
     column<make_real_type<T>> var;
     double nmeas;
     double min_obs;
+    bool balanced;
     component_stats components;
 };
+
+/**
+ * Largest share of one sample in the variance of a difference of two samples
+ * with equal numbers of observations for which pool_var() calls them
+ * balanced.
+ */
+constexpr double balanced_max_share = 0.9;
 
 /**
  * Bound on the relative rounding error of a mean, variance or covariance
@@ -197,26 +205,22 @@ void whiten(const typename eigen<T>::matrix &cov, bool diagonal,
 }
 
 /**
- * Per-component statistics for srivastava_du_test(), from the difference
- * `diff`, the variance of each mean difference `var_mean` with `nu` degrees
- * of freedom, and its covariance `cov` (null if the components are taken as
- * independent). A component is exact if `var_mean` is within `var_cut`; it is
- * then left out if the difference is within `tol_diff`, and otherwise tested
- * with `var_cut` as a known variance, as in whiten().
+ * Per-component statistics for component_test(), from the difference
+ * `diff` and the variance of each mean difference `var_mean` with `nu`
+ * degrees of freedom. A component is exact if `var_mean` is within
+ * `var_cut`; it is then left out if the difference is within `tol_diff`, and
+ * otherwise tested with `var_cut` as a known variance, as in whiten().
  */
 template <typename T, typename Real>
 component_stats exact_or_tested(const column<T> &diff, const column<Real> &var_mean,
                                 const column<Real> &nu, const column<Real> &var_cut,
-                                const column<Real> &tol_diff,
-                                const typename eigen<T>::matrix *cov)
+                                const column<Real> &tol_diff)
 {
     component_stats out;
     out.complex_data = !std::is_same<T, make_real_type<T>>::value;
-    std::vector<int> idx;
     std::vector<double> z2, dof;
     for (int i = 0; i != diff.rows(); ++i) {
         if (!(var_mean[i] <= var_cut[i])) {
-            idx.push_back(i);
             z2.push_back(std::norm(diff[i]) / var_mean[i]);
             dof.push_back(nu[i]);
         } else if (!(std::abs(diff[i]) <= tol_diff[i])) {
@@ -226,19 +230,6 @@ component_stats exact_or_tested(const column<T> &diff, const column<Real> &var_m
     }
     out.z2 = Eigen::Map<Eigen::VectorXd>(z2.data(), z2.size());
     out.nu = Eigen::Map<Eigen::VectorXd>(dof.data(), dof.size());
-    if (cov) {
-        // Correlations of the components tested with their variance; the
-        // exact ones (after them) are uncorrelated.
-        const int p = z2.size();
-        out.corr = Eigen::MatrixXd::Identity(p, p);
-        for (int a = 0; a != (int)idx.size(); ++a)
-            for (int b = 0; b != (int)idx.size(); ++b)
-                if (a != b) {
-                    const int i = idx[a], j = idx[b];
-                    out.corr(a, b) = std::real((*cov)(i, j))
-                            / std::sqrt(std::real((*cov)(i, i)) * std::real((*cov)(j, j)));
-                }
-    }
     return out;
 }
 
@@ -269,6 +260,7 @@ diff_stats<T> make_diff(const Result &result,
     const double nmeas = result.observations();
     diff.nmeas = nmeas;
     diff.min_obs = INFINITY;
+    diff.balanced = false;
     diff.mean = result.mean() - expected;
 
     // Scale per component; a component that is identically zero is scaled
@@ -293,8 +285,7 @@ diff_stats<T> make_diff(const Result &result,
             ((tol_var.cwiseAbs2() + rounding * scale.cwiseAbs2()) / nmeas).eval();
     diff.components = exact_or_tested<T, real>(
                 diff.mean, column<real>(var / nmeas),
-                column<real>::Constant(var.rows(), nmeas - 1), var_cut, tol_diff,
-                diagonal ? nullptr : &cov);
+                column<real>::Constant(var.rows(), nmeas - 1), var_cut, tol_diff);
 
     matrix vecs;
     std::vector<int> keep;
@@ -324,9 +315,18 @@ diff_stats<T> make_diff(const Result &result,
  * directions, S is dominated by a singular C_k and T^2 rejects far more often
  * than alpha (47% at alpha = 0.05 for 40 components, N = 20 and 30,
  * variances 9 and 1), and just above it still too often (14% for N = 43 and
- * 200; 6% for N = 60). test_mean() therefore uses the per-component test if
- * the smaller sample has fewer than 1.5 observations per direction
- * (`min_obs`).
+ * 200; 6% for N = 60). If the smaller sample has fewer than 1.5
+ * observations per direction (`min_obs`), test_mean() therefore keeps T^2
+ * only for samples that are `balanced`: equal numbers of observations, and
+ * neither sample has more than balanced_max_share of the variance of the
+ * difference, averaged over the components. In simulations with 4 to 20
+ * components, 5 to 14 observations and variance ratios 1 to 9, T^2 then
+ * rejected 3.5% to 5.7% of correct results at alpha = 0.05. Other samples
+ * get the per-component test: with unequal numbers of observations, T^2
+ * rejected up to 14% (4 components, 5 and 100 observations, variance ratio
+ * 9) and 99% (20 components, 14 and 200, variance ratio 9); with 1.2 times
+ * as many observations in one sample still 6% to 7%; and with equal numbers
+ * but a variance ratio of 100, 8% to 9%.
  * Each result has the tolerances of make_diff().
  */
 template <typename Result1, typename Result2,
@@ -375,7 +375,19 @@ diff_stats<T> pool_var(const Result1 &r1, const Result2 &r2,
               / (a1[i] * a1[i] / (obs1 - 1) + a2[i] * a2[i] / (obs2 - 1));
     const column<real> var_cut = (tol_var.cwiseAbs2() + rounding * scale.cwiseAbs2()).eval();
     diff.components = exact_or_tested<T, real>(diff.mean, column<real>(a1 + a2), nu,
-                                               var_cut, tol_diff, diagonal ? nullptr : &s);
+                                               var_cut, tol_diff);
+
+    // Share of the first sample in the variance of the difference, averaged
+    // over the components that vary
+    double share = 0;
+    int varying = 0;
+    for (int i = 0; i != a1.rows(); ++i)
+        if (a1[i] + a2[i] > 0) {
+            share += a1[i] / (a1[i] + a2[i]);
+            ++varying;
+        }
+    share = varying ? share / varying : 0.5;
+    diff.balanced = obs1 == obs2 && std::max(share, 1 - share) <= balanced_max_share;
 
     matrix v;
     std::vector<int> keep;

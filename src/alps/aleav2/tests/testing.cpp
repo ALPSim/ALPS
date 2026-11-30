@@ -423,12 +423,13 @@ TEST(t2_test, atol_is_in_units_of_the_data)
 }
 
 // Fewer observations than components: Hotelling's T^2 does not exist, and
-// the test of Srivastava and Du is used. Its false-alarm rate at alpha = 0.05
-// is approximate (0.03 to 0.08 in simulations with at least 15 observations),
-// so the band here is [20, 100] of 1000, 2% to 10%. Before, the result was NaN
-// for one sample. For two samples, the smaller one here has fewer
-// observations than components and the larger variance: Hotelling's T^2 with
-// the Krishnamoorthy-Yu degrees of freedom rejected 47% of these tests.
+// each component is tested separately, with Bonferroni's correction. For one
+// sample of Gaussian data it rejects at most the level, and for two samples
+// close to it (4% to 5.5% at alpha = 0.05 in simulations), so the band here is
+// [20, 100] of 1000, 2% to 10%. Before, the result was NaN for one sample. For
+// two samples, the smaller one here has fewer observations than components
+// and the larger variance: Hotelling's T^2 with the Krishnamoorthy-Yu degrees
+// of freedom rejected 47% of these tests.
 namespace {
 
 int rejected_of_1000(const std::function<alps::alea::t2_result(std::mt19937 &)> &test)
@@ -437,7 +438,7 @@ int rejected_of_1000(const std::function<alps::alea::t2_result(std::mt19937 &)> 
     int rejected = 0;
     for (int rep = 0; rep != 1000; ++rep) {
         alps::alea::t2_result r = test(engine);
-        EXPECT_TRUE(r.normal());
+        EXPECT_TRUE(r.bonferroni());
         EXPECT_FALSE(std::isnan(r.pvalue()));
         rejected += r.pvalue() < 0.05;
     }
@@ -492,8 +493,9 @@ TEST(t2_test, fewer_observations_than_components_independent)
     EXPECT_LE(rejected, 100);
 }
 
-// The fallback detects a shift, keeps NaN for NaN data, and needs at least 15
-// observations (14 degrees of freedom): with fewer it is NaN, as before.
+// The per-component test finds components that are off, needs only two
+// observations (10 and 3 here; the test of Srivastava and Du, used before, needed 15),
+// and keeps NaN for NaN data.
 TEST(t2_test, fewer_observations_than_components_limits)
 {
     std::mt19937 engine(29);
@@ -503,13 +505,117 @@ TEST(t2_test, fewer_observations_than_components_limits)
     shifted.head(10).array() += 1.5;   // 10 components shifted by ~1.5 sd
     cov_result<double> res = sample(engine, shifted, l, 20);
     alps::alea::t2_result r = alps::alea::test_mean(res, zero);
-    EXPECT_TRUE(r.normal());
-    EXPECT_LT(r.pvalue(), 1e-6);
+    EXPECT_TRUE(r.bonferroni());
+    EXPECT_LT(r.pvalue(), 1e-3);
 
-    alps::alea::t2_result few = alps::alea::test_mean(sample(engine, zero, l, 10), zero);
-    EXPECT_TRUE(std::isnan(few.pvalue()));
+    for (size_t count : {10, 3}) {
+        alps::alea::t2_result few = alps::alea::test_mean(sample(engine, zero, l, count), zero);
+        EXPECT_TRUE(few.bonferroni());
+        EXPECT_FALSE(std::isnan(few.pvalue()));
+        EXPECT_EQ(few.reliable_to(), 0);
+    }
 
     Eigen::VectorXd nan_expected = zero;
     nan_expected[3] = NAN;
-    EXPECT_TRUE(std::isnan(alps::alea::test_mean(res, nan_expected).pvalue()));
+    alps::alea::t2_result nan = alps::alea::test_mean(res, nan_expected);
+    EXPECT_TRUE(std::isnan(nan.pvalue()));
+    EXPECT_EQ(nan.reliable_to(), 1);
+}
+
+// The per-component test on fixed input, against scipy.stats: a component
+// with a known variance (chi^2 with one degree of freedom, z = 2) and two
+// t-tests with 9 and 19 degrees of freedom (t = 1 and 2.5). The p-value is
+// three times the smallest, 0.0217 of the third.
+TEST(t2_test, component_test_score)
+{
+    using alps::alea::internal::component_stats;
+    using alps::alea::internal::component_test;
+    component_stats c;
+    c.complex_data = false;
+    c.z2 = Eigen::Vector3d(4, 1, 6.25);
+    c.nu = Eigen::Vector3d(INFINITY, 9, 19);
+
+    alps::alea::t2_result one = component_test(c, INFINITY);
+    EXPECT_TRUE(one.bonferroni());
+    EXPECT_NEAR(one.score(), 0.021740411168397436, 1e-12);
+    EXPECT_NEAR(one.pvalue(), 0.06522123350519231, 1e-12);
+    EXPECT_EQ(one.reliable_to(), 0);             // one sample: exact
+
+    // two samples: 3 times that of one Welch test
+    EXPECT_NEAR(component_test(c, 20).reliable_to(), 3e-4, 1e-15);
+    EXPECT_NEAR(component_test(c, 5).reliable_to(), 3e-3, 1e-15);
+    EXPECT_EQ(component_test(c, 2).reliable_to(), 1);
+
+    c.z2[1] = NAN;
+    EXPECT_TRUE(std::isnan(component_test(c, INFINITY).pvalue()));
+}
+
+// reliable_to() of Hotelling's T^2: 0 for one sample, which is exact; for two
+// samples that of the Welch degrees of freedom of the smaller sample.
+TEST(t2_test, reliable_to_of_t2)
+{
+    std::mt19937 engine(41);
+    const Eigen::VectorXd zero = Eigen::VectorXd::Zero(4);
+    const Eigen::MatrixXd l = mixing(4, 1.0);
+    alps::alea::t2_result one = alps::alea::test_mean(sample(engine, zero, l, 50), zero);
+    EXPECT_FALSE(one.bonferroni());
+    EXPECT_EQ(one.reliable_to(), 0);
+    alps::alea::t2_result two = alps::alea::test_mean(sample(engine, zero, l, 50),
+                                                      sample(engine, zero, l, 80));
+    EXPECT_FALSE(two.bonferroni());
+    EXPECT_EQ(two.reliable_to(), 1e-4);
+}
+
+// Two samples with fewer than 1.5 observations per component in the smaller
+// one. With equal numbers of observations and comparable variances, T^2 is
+// used: about 4% of these are rejected at 0.05.
+TEST(t2_test, few_observations_balanced_two_sample_uses_t2)
+{
+    const Eigen::VectorXd zero = Eigen::VectorXd::Zero(4);
+    const Eigen::MatrixXd l = mixing(4, 1.0);
+    std::mt19937 engine(31);
+    int rejected = 0;
+    for (int rep = 0; rep != 1000; ++rep) {
+        alps::alea::t2_result r = alps::alea::test_mean(sample(engine, zero, l, 5),
+                                                        sample(engine, zero, l, 5));
+        EXPECT_FALSE(r.bonferroni());
+        EXPECT_FALSE(std::isnan(r.pvalue()));
+        EXPECT_EQ(r.reliable_to(), 1e-3);
+        rejected += r.pvalue() < 0.05;
+    }
+    EXPECT_GE(rejected, 20);
+    EXPECT_LE(rejected, 100);
+}
+
+// Otherwise each component is tested: T^2 rejected 13% of these at 0.05 (4
+// components, 5 and 100 observations, variance ratio 9), 99% (20 components,
+// 14 and 200), and still 6% to 7% with 1.2 times as many observations in one
+// sample. With equal numbers, it rejected 8% at a variance ratio of 100; the
+// case here has a ratio of 10^4, so that one sample has more than 0.9 of the
+// variance for any draw of the generator.
+TEST(t2_test, few_observations_unbalanced_two_sample_tests_components)
+{
+    std::mt19937 engine(37);
+    auto test = [&](int p, size_t n1, size_t n2, double sd1, double sd2) {
+        const Eigen::VectorXd zero = Eigen::VectorXd::Zero(p);
+        return alps::alea::test_mean(sample(engine, zero, mixing(p, sd1), n1),
+                                     sample(engine, zero, mixing(p, sd2), n2));
+    };
+    struct { int p; size_t n1, n2; double sd1, sd2, reliable_to; } cases[] = {
+        {4, 5, 100, 3, 1, 4e-3}, {4, 5, 100, 1, 1, 4e-3}, {20, 14, 200, 3, 1, 2e-3},
+        {8, 10, 12, 1, 1, 8e-4}, {4, 5, 5, 100, 1, 4e-3}, {10, 3, 50, 3, 1, 0.1}};
+    for (const auto &k : cases) {
+        alps::alea::t2_result r = test(k.p, k.n1, k.n2, k.sd1, k.sd2);
+        EXPECT_TRUE(r.bonferroni());
+        EXPECT_FALSE(std::isnan(r.pvalue()));
+        EXPECT_NEAR(r.reliable_to(), k.reliable_to, 1e-12);
+    }
+
+    // The false-alarm rate of the first case is close to the level (5.4% at
+    // 0.05 in 200000 simulations).
+    int rejected = 0;
+    for (int rep = 0; rep != 1000; ++rep)
+        rejected += test(4, 5, 100, 3, 1).pvalue() < 0.05;
+    EXPECT_GE(rejected, 20);
+    EXPECT_LE(rejected, 100);
 }

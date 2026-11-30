@@ -53,38 +53,36 @@ t2_result t2_test(const column<T> &diff,
 
 namespace internal {
 
-t2_result srivastava_du_test(const component_stats &c)
+double welch_reliable_to(double min_obs)
+{
+    // from simulations; see testing.hpp
+    if (!std::isfinite(min_obs)) return 0;
+    if (min_obs >= 7) return 1e-4;
+    if (min_obs >= 4) return 1e-3;
+    if (min_obs >= 3) return 1e-2;
+    return 1;
+}
+
+t2_result component_test(const component_stats &c, double min_obs)
 {
     const int p = c.z2.rows();
+    const double reliable_to = std::min(1.0, p * welch_reliable_to(min_obs));
     if (p == 0)
         return t2_result(0, 0, 1);              // nothing to test
     if (c.complex_data)
-        return t2_result::normal(NAN, p);
+        return t2_result::bonferroni(NAN, p, reliable_to);
 
-    double t = 0, mean0 = 0, var_indep = 0, inv_nu = 0;
+    double pmin = 1;
     for (int i = 0; i != p; ++i) {
-        const double nu = c.nu[i];
-        if (!(nu >= srivastava_du_min_dof))
-            return t2_result::normal(NAN, p);
-        t += c.z2[i];
-        if (std::isinf(nu)) {                   // known variance: chi^2_1
-            mean0 += 1;
-            var_indep += 2;
-        } else {                                // t^2 with nu dof: F(1, nu)
-            mean0 += nu / (nu - 2);
-            var_indep += 2 * nu * nu * (nu - 1) / ((nu - 2) * (nu - 2) * (nu - 4));
-            inv_nu += 1 / nu;
-        }
+        // two-sided t-test (F(1, nu)); chi^2 with one dof for a known variance
+        const double pi = std::isinf(c.nu[i])
+                ? std::erfc(std::sqrt(c.z2[i] / 2))
+                : fisher_f_distribution(1, c.nu[i]).ccdf(c.z2[i]);
+        if (std::isnan(pi))
+            return t2_result::bonferroni(NAN, p, reliable_to);
+        pmin = std::min(pmin, pi);
     }
-    double var0 = var_indep;
-    if (c.corr.size() != 0) {
-        const double tr2 = c.corr.squaredNorm();
-        // p^2 / nu with nu the harmonic mean of the nu_i
-        var0 = 2 * (tr2 - p * inv_nu) * (1 + tr2 / std::pow(p, 1.5));
-    }
-    if (!(var0 > 0))
-        return t2_result::normal(NAN, p);
-    return t2_result::normal((t - mean0) / std::sqrt(var0), p);
+    return t2_result::bonferroni(pmin, p, reliable_to);
 }
 
 } // namespace internal
