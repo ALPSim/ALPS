@@ -112,7 +112,8 @@ template<class T>
 SimpleFactor<T>::SimpleFactor(std::istream& in) : term_()
 {
   char c;
-  in >> c;
+  if (!(in >> c))
+    boost::throw_exception(std::runtime_error("value expected at end of expression"));
 
   // read value
   if (std::isdigit(c) || c=='.' || c=='+' || c=='-') {

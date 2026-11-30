@@ -76,8 +76,7 @@ std::string read_until(std::istream& in, char end)
 ALPS_XML_DECL void check_character(std::istream& in, char test, const std::string& error)
 {
   char c;
-  in >> c;
-  if (c!=test)
+  if (!(in >> c) || c!=test)
     boost::throw_exception(std::runtime_error(error));
 }
 
