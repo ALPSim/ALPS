@@ -149,6 +149,15 @@ inline bool read_progress(const std::string& record, Position& at, std::string& 
   return true;
 }
 
+// Sweep of the last committed iteration in a progress record, 0 if unreadable.
+inline int completed_sweep(const std::string& record)
+{
+  Position at;
+  std::string note;
+  Series series;
+  return read_progress(record, at, note, series) ? at.sweep : 0;
+}
+
 // The fingerprint of the run that wrote the checkpoint; false if there is no
 // readable meta file of this version.
 inline bool read_meta(const fs::path& entry, std::string& fingerprint)
@@ -197,6 +206,7 @@ public:
   {
     enabled_ = settings["CHECKPOINT"].as<bool>();
     resume_ = settings["RESUME"].as<bool>();
+    num_sweeps_ = settings["SWEEPS"].as<int>();
   }
 
   bool enabled() const { return enabled_; }
@@ -258,6 +268,14 @@ public:
           record_ = dmtk::tmp_files.open_entry(entry_.c_str());
           if (record_.empty())
             problem = "it holds no completed iteration";
+          else if (int done = completed_sweep(record_); done > num_sweeps_)
+            // SWEEPS is left out of the fingerprint so that a kept checkpoint
+            // can be continued with more sweeps; with fewer, the run would skip
+            // to the final sweep with a result that is not that of a SWEEPS
+            // run (#495)
+            problem = "it is in sweep " + std::to_string(done) + ", beyond SWEEPS = "
+                      + std::to_string(num_sweeps_) + "; set SWEEPS to at least "
+                      + std::to_string(done) + " to resume it";
           else if (!count_attempt())
             problem = "the last " + std::to_string(max_resume_attempts)
                       + " runs that resumed from it failed before completing an iteration";
@@ -534,6 +552,7 @@ private:
 
   bool enabled_ = true;
   bool resume_ = false;
+  int num_sweeps_ = 0;
   bool progressed_ = false;
   int iterations_ = 0;
   bool active_ = false;
