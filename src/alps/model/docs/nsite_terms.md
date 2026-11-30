@@ -2,7 +2,8 @@
 
 Terms acting on more than two sites. Supported by exact diagonalization
 (`fulldiag`, `sparsediag`) and by `dmrg`. Other applications refuse a model
-that has n-site terms on a lattice that has n-site groups.
+that has n-site terms, and every application refuses one on a lattice that
+defines no n-site groups.
 
 ## Lattice
 
