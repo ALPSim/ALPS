@@ -36,6 +36,13 @@ if(ALPS_BUILD_TESTING)
   set_tests_properties(fulldiag_evaluate_help fulldiag_evaluate_license
     fulldiag_evaluate_no_arguments PROPERTIES LABELS "fulldiag;cli" TIMEOUT 60
     ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
+  add_executable(fulldiag_evaluate_refuses_out_h5 tests/fulldiag_evaluate_refuses_out_h5.cpp)
+  target_compile_definitions(fulldiag_evaluate_refuses_out_h5 PRIVATE
+    PARAMETER2XML_EXECUTABLE="$<TARGET_FILE:parameter2xml>"
+    FULLDIAG_EXECUTABLE="$<TARGET_FILE:fulldiag>"
+    FULLDIAG_EVALUATE_EXECUTABLE="$<TARGET_FILE:fulldiag_evaluate>")
+  add_dependencies(fulldiag_evaluate_refuses_out_h5 parameter2xml fulldiag fulldiag_evaluate)
+  alps_add_gtest(fulldiag_evaluate_refuses_out_h5 COMPONENT diag)
   if(TARGET parameter2xml)
     add_test(NAME fulldiag_fcidump_tasks
       COMMAND ${CMAKE_COMMAND}
