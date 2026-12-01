@@ -592,6 +592,7 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
       for (int i=0;i<corr.size();++i)
         corr[i]/=distance_mult[i];
     }
+    corr *= sign;
     this->measurements[is_charge_model_ ? "Density Correlations" : "Spin Correlations"] << corr;
   }
 

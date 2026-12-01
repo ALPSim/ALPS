@@ -14,6 +14,9 @@
 
 #include "WRun.h"
 
+#include <cmath>
+#include <cstdlib>
+
 void WRun::create_observables()
 {
   create_common_observables();
@@ -162,8 +165,7 @@ void WRun::make_meas()
   if(chain_kappa) {
     chain_n/=double(num_sites()/num_chains);
     
-    std::valarray<double> chain_n2(0., dimension());
-    chain_n2 = chain_n2*chain_n2;
+    std::valarray<double> chain_n2 = chain_n*chain_n;
 
     chain_n  *= Sign;
     chain_n2 *= Sign;
@@ -220,8 +222,11 @@ void WRun::measure_winding_numbers()
      //         the vector entries are 0,1,2, respectively            
      std::valarray<double> winding_numberz(3);
      for(int i=0; i<3;++i){  winding_numberz[i]=0. ;}
-     if( fabs( winding_number[0] ) <=1 ) {
-          winding_numberz[(int)winding_number[0]+1]+=Sign ; 
+     // the winding number is an integer computed from doubles: round it,
+     // since (int) truncated 0.999... to 0
+     const long w = std::lround(winding_number[0]);
+     if( std::labs(w) <= 1 ) {
+          winding_numberz[w+1]+=Sign ; 
           measurements["Winding number histogram"]  << winding_numberz ; //*Sign; 
      }
   }

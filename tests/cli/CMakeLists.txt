@@ -82,10 +82,10 @@ if(Python_Interpreter_FOUND)
   endforeach()
   foreach(application dirloop_sse worm)
     if(TARGET ${application} AND TARGET parameter2xml)
-      add_test(NAME qmc_density_estimators_${application}
-        COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_qmc_density_estimators.py" ${application}
+      add_test(NAME qmc_estimators_${application}
+        COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_qmc_estimators.py" ${application}
           "$<TARGET_FILE:${application}>" "$<TARGET_FILE:parameter2xml>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
-      set_tests_properties(qmc_density_estimators_${application} PROPERTIES TIMEOUT 120 LABELS "cli;qmc")
+      set_tests_properties(qmc_estimators_${application} PROPERTIES TIMEOUT 120 LABELS "cli;qmc")
     endif()
   endforeach()
   if(TARGET dirloop_sse)
