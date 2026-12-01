@@ -5,8 +5,9 @@
 qwl reads only one matrix element of each bond and builds a Heisenberg
 coupling from it, has no site terms, and samples |weights|. It used to give
 the plain Heisenberg result for an XXZ coupling, ignore a field, and be about
-20 error bars off on a frustrated ring, all with exit status 0 (#387). These
-inputs now stop with an error that names the reason.
+20 error bars off on a frustrated ring, all with exit status 0 (#387). With
+J = 0 it never finished, and on a single site it crashed. These inputs now
+stop with an error that names the reason.
 
 Models qwl does simulate, a ferromagnet and a ladder with couplings of both
 signs, must still run.
@@ -28,6 +29,8 @@ REFUSED = {
     "XXZ coupling": (RING + "Jz=1\nJxy=0.3\nCUTOFF=60\n", "only the Heisenberg model J S_i.S_j"),
     "field": (RING + "h=1\nCUTOFF=60\n", "without site terms"),
     "frustrated ring": (RING.replace("L=4", "L=3") + "CUTOFF=60\n", "frustrated model"),
+    "J=0": (RING.replace("J=1", "J=0") + "CUTOFF=60\n", "nonzero coupling"),
+    "single site": (RING.replace("L=4", "L=1") + "CUTOFF=60\n", "nonzero coupling"),
 }
 ACCEPTED = {
     "ferromagnetic triangle": RING.replace("L=4", "L=3").replace("J=1", "J=-1") + "CUTOFF=60\n",
@@ -37,7 +40,15 @@ CUTOFF_WARNING = {16: True, 60: False}
 
 
 def run(command, work):
-    return subprocess.run(command, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        return subprocess.run(command, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              timeout=30)
+    except subprocess.TimeoutExpired as expired:
+        # qwl with J=0 used to run forever
+        output = expired.stdout or b""
+        if isinstance(output, bytes):
+            output = output.decode(errors="replace")
+        return subprocess.CompletedProcess(command, 124, f"timed out after 30 s\n{output}")
 
 
 def main():

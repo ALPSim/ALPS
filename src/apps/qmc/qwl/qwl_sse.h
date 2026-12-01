@@ -106,6 +106,7 @@ class QWL_SSE_Simulation : public scheduler::LatticeModelMCRun<> {
   void refuse_unless_heisenberg(const boost::multi_array<double,4>&, int, int);
   void refuse_site_terms();
   void refuse_frustration();
+  void refuse_no_coupling();
   void diagonal_update();
   void diagonal_update_multicanonical();
   void vertexbuild();
@@ -634,6 +635,7 @@ void QWL_SSE_Simulation::init_tables() {
                           [source_spin_up_state][target_spin_up_state]);
   }
   refuse_site_terms();
+  refuse_no_coupling();
   refuse_frustration();
 }
 
@@ -674,6 +676,19 @@ void QWL_SSE_Simulation::refuse_site_terms() {
             "qwl simulates only the Heisenberg model without site terms: a magnetic field "
             "h, Gamma or D is not supported. Use loop or dirloop_sse."));
   }
+}
+
+
+// Without a coupled bond no operator can be inserted: the histogram never
+// becomes flat, or with no bonds at all (a lattice of one site) the
+// diagonal update picks a bond that does not exist.
+void QWL_SSE_Simulation::refuse_no_coupling() {
+  for (bond_iterator it=bonds().first; it!=bonds().second; ++it)
+    if (matrix_factor[inhomogeneous_bond_type(*it)] != 0.)
+      return;
+  boost::throw_exception(std::runtime_error(
+    "qwl needs at least one bond with a nonzero coupling J: this lattice has none "
+    "(J = 0, or a lattice without bonds such as a single site)."));
 }
 
 
