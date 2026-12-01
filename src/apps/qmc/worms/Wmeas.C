@@ -14,6 +14,10 @@
 
 #include "WRun.h"
 
+#include <cmath>
+#include <cstdlib>
+#include <stdexcept>
+
 void WRun::create_observables()
 {
   create_common_observables();
@@ -51,13 +55,22 @@ void WRun::create_observables()
   if (chain_kappa) {
     measurements << alps::make_observable(alps::RealVectorObservable("Chain density"), is_signed_);
     measurements << alps::make_observable(alps::RealVectorObservable("Chain density^2"), is_signed_);
+    // the chains are the rows of sites with equal y coordinate; "where" is
+    // empty while the scheduler only loads the run information
     if (!where.empty()) {
+      bool has_rows = true;
       for (boost::tie(it,end)=sites();it!=end;++it) 
-        if (coordinate(*it).size()>=2) {
+        if (coordinate(*it).size()>=2 && coordinate(*it)[1]>=0) {
           chain_number[*it]=int(coordinate(*it)[1]);
           if (coordinate(*it)[1]>=num_chains)
             num_chains=int(coordinate(*it)[1]+1);
         }
+        else
+          has_rows = false;
+      if (!has_rows || num_chains==0)
+        boost::throw_exception(std::runtime_error(
+          "CHAIN_KAPPA needs a lattice whose sites have coordinates (x, y) with y >= 0: "
+          "the chains are the rows of equal y. Remove CHAIN_KAPPA or use such a lattice."));
     }
   }
 }
@@ -162,8 +175,7 @@ void WRun::make_meas()
   if(chain_kappa) {
     chain_n/=double(num_sites()/num_chains);
     
-    std::valarray<double> chain_n2(0., dimension());
-    chain_n2 = chain_n2*chain_n2;
+    std::valarray<double> chain_n2 = chain_n*chain_n;
 
     chain_n  *= Sign;
     chain_n2 *= Sign;
@@ -220,8 +232,11 @@ void WRun::measure_winding_numbers()
      //         the vector entries are 0,1,2, respectively            
      std::valarray<double> winding_numberz(3);
      for(int i=0; i<3;++i){  winding_numberz[i]=0. ;}
-     if( fabs( winding_number[0] ) <=1 ) {
-          winding_numberz[(int)winding_number[0]+1]+=Sign ; 
+     // the winding number is an integer computed from doubles: round it,
+     // since (int) truncated 0.999... to 0
+     const long w = std::lround(winding_number[0]);
+     if( std::labs(w) <= 1 ) {
+          winding_numberz[w+1]+=Sign ; 
           measurements["Winding number histogram"]  << winding_numberz ; //*Sign; 
      }
   }
