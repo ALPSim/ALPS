@@ -13,6 +13,9 @@
 /* $Id: fulldiag.h 2686 2008-01-08 09:32:34Z honecker $ */
 
 #include <alps/plot.h>
+#include <boost/throw_exception.hpp>
+#include <stdexcept>
+#include <string>
 #include <alps/scheduler/measurement_operators.h>
 
 template <class T>
@@ -31,6 +34,15 @@ public:
   
   void write(std::string const& basename) const;
 private:
+  // every eigenstate of a sector must have a value, or the averages would be wrong
+  static void check_state(std::string const& name, std::size_t n, int j)
+  {
+    if (j < 0 || std::size_t(j) >= n)
+      boost::throw_exception(std::runtime_error("measurement " + name + " has "
+        + std::to_string(n) + " values in a sector, but eigenstate " + std::to_string(j)
+        + " was requested"));
+  }
+
   void write_one(std::string const& basename, std::string const& name,
                   alps::plot::Set<T> const& sets) const;
              
@@ -76,11 +88,14 @@ void MeasurementsPlot<T>::add (T w, alps::EigenvectorMeasurements<ValueType> con
   typedef std::pair<std::string,std::vector<std::vector<ValueType> >  > vector_element_type;
   using alps::numeric::real;
   
-  BOOST_FOREACH(element_type const& s, meas.average_values)
+  BOOST_FOREACH(element_type const& s, meas.average_values) {
+    check_state(s.first, s.second.size(), j);
     average_sum[s.first] += w * real(s.second[j]);
+  }
 
   BOOST_FOREACH(vector_element_type const& s, meas.local_values) 
   {
+    check_state(s.first, s.second.size(), j);
     if (local_sum[s.first].size() < s.second[j].size())
       local_sum[s.first].resize(s.second[j].size());
     for (int i=0; i < s.second[j].size(); ++i)
@@ -89,6 +104,7 @@ void MeasurementsPlot<T>::add (T w, alps::EigenvectorMeasurements<ValueType> con
 
   BOOST_FOREACH(vector_element_type const& s, meas.correlation_values)
   {
+    check_state(s.first, s.second.size(), j);
     if (correlation_sum[s.first].size() < s.second[j].size())
      correlation_sum[s.first].resize(s.second[j].size());
     for (int i=0; i < s.second[j].size(); ++i)
@@ -97,6 +113,7 @@ void MeasurementsPlot<T>::add (T w, alps::EigenvectorMeasurements<ValueType> con
 
   BOOST_FOREACH(vector_element_type const& s, meas.structurefactor_values)
   {
+    check_state(s.first, s.second.size(), j);
     if (structurefactor_sum[s.first].size() < s.second[j].size())
       structurefactor_sum[s.first].resize(s.second[j].size());
     for (int i=0; i < s.second[j].size(); ++i)
