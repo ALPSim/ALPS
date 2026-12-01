@@ -80,6 +80,14 @@ if(Python_Interpreter_FOUND)
       set_tests_properties(qmc_exact_${application} PROPERTIES TIMEOUT 120 LABELS "cli;qmc")
     endif()
   endforeach()
+  foreach(application dirloop_sse worm)
+    if(TARGET ${application} AND TARGET parameter2xml)
+      add_test(NAME qmc_density_estimators_${application}
+        COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_qmc_density_estimators.py" ${application}
+          "$<TARGET_FILE:${application}>" "$<TARGET_FILE:parameter2xml>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
+      set_tests_properties(qmc_density_estimators_${application} PROPERTIES TIMEOUT 120 LABELS "cli;qmc")
+    endif()
+  endforeach()
   if(TARGET dirloop_sse)
     add_test(NAME dirloop_sse_cutoff_growth
       COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dirloop_sse_cutoff.py"

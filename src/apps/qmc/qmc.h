@@ -471,18 +471,22 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
   } 
   
   if (is_charge_model_) {
+    std::valarray<double> sites_of_type;
     if(measure_site_type_density_) {
       site_type_density_.resize(num_site_types_);
       for (int i=0;i<num_site_types_;++i)
         site_type_density_[i]=0.;
+      sites_of_type.resize(num_site_types_, 0.);
     }
     double n=0.;
     double sn=0.;
     for (unsigned int i=0;i<this->num_sites();++i) {
       double nloc = local[i] = matrix_element_n[this->site_type(i)][state[i]];
       n+=nloc;
-      if(measure_site_type_density_)
+      if(measure_site_type_density_) {
         site_type_density_[this->site_type(i)] += nloc;
+        sites_of_type[this->site_type(i)] += 1.;
+      }
       if (this->is_bipartite())
         sn += this->parity(i)*nloc;
       
@@ -492,12 +496,15 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
       return false;
 
     if (this->is_bipartite()) {
-      this->measurements["Checkerboard Charge Order"] << sn/NbSites/NbSites*sign;
+      this->measurements["Checkerboard Charge Order"] << sn/NbSites*sign;
       this->measurements["Checkerboard Charge Order^2"] << sn*sn/NbSites/NbSites*sign;
       this->measurements["Checkerboard Charge Order^4"] << sn*sn*sn*sn/NbSites/NbSites/NbSites/NbSites*sign;
     }
     if(measure_site_type_density_) {
-      site_type_density_ *= sign/this->num_sites();
+      // the density of each site type, averaged over the sites of that type
+      for (std::size_t t=0;t<num_site_types_;++t)
+        if (sites_of_type[t] > 0.)
+          site_type_density_[t] *= sign/sites_of_type[t];
       this->measurements["Site Type Density"] << site_type_density_;
     }
     if (measure_local_density_) {

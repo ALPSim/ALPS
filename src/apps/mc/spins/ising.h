@@ -39,8 +39,9 @@ class IsingMoment {
   friend alps::IDump& operator >> (alps::IDump& dump, IsingMoment& m) 
   { return dump >> m.state_;}
   magnetization_type magnetization() const { return state_ ? 1. : -1.;}
+  // h_ is the field divided by its length, +1 or -1, as in ONMoment
   double mag_h(TinyVector<double,1> h_) const
-  { return (h_[0] == 0. ? 0. : (state_ ? 1. : -1. )); }
+  { return h_[0] * (state_ ? 1. : -1.); }
 
   static const int dim = 1;
   private:
