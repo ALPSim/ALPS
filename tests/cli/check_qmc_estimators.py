@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Estimators of dirloop_sse and worm agree with other estimators of the same run.
 
-Each check compares averages from one run, so no exact solution is needed:
+Checks 1-3 compare averages from one run; check 4 uses exact diagonalization:
 
 1. Hard-core bosons on a periodic chain of 8 sites whose site types alternate,
    with mu0 = 1 on type 0 and mu1 = -1 on type 1. The chain is bipartite with
@@ -22,7 +22,15 @@ Each check compares averages from one run, so no exact solution is needed:
      weight at -1 and +1. The winding number was truncated with (int), so a
      computed 0.999... counted as 0 and the histogram was (0, 1, 0).
    - CHAIN_KAPPA on an open 3x2 lattice: "Chain density^2" is at least the
-     square of "Chain density". It squared a vector of zeros and was 0.
+     square of "Chain density". It squared a vector of zeros and was 0. The
+     finished run can be loaded again (worm parm.out.xml).
+   - CHAIN_KAPPA on a chain, which has no rows of equal y, stops with an
+     error. It read past the end of an empty vector.
+4. MEASURE[CBS Order] for spins 1/2 on a square plaquette with one diagonal,
+   all couplings antiferromagnetic, which has a sign problem. With
+   c = |sum_i (-1)^(x_i+y_i) Sz_i|^2 / N, "CBS Order", "^2" and "^4" must agree
+   with <c>, <c^2> and <c^4> from exact diagonalization. The powers were taken
+   of c times the sign, which lost the sign.
 
 Usage: check_qmc_estimators.py <application> <path to application> <path to parameter2xml> <directory with lattices.xml>
 """
@@ -40,6 +48,18 @@ LATTICES = """<LATTICES>
   <EDGE type="0"><SOURCE vertex="1" offset="0"/><TARGET vertex="2" offset="0"/></EDGE>
   <EDGE type="0"><SOURCE vertex="2" offset="0"/><TARGET vertex="1" offset="1"/></EDGE>
 </UNITCELL>
+<LATTICE name="square lattice" dimension="2"><BASIS><VECTOR>1 0</VECTOR><VECTOR>0 1</VECTOR></BASIS></LATTICE>
+<UNITCELL name="diagonal" dimension="2">
+  <VERTEX/>
+  <EDGE><SOURCE vertex="1" offset="0 0"/><TARGET vertex="1" offset="1 0"/></EDGE>
+  <EDGE><SOURCE vertex="1" offset="0 0"/><TARGET vertex="1" offset="0 1"/></EDGE>
+  <EDGE><SOURCE vertex="1" offset="0 0"/><TARGET vertex="1" offset="1 1"/></EDGE>
+</UNITCELL>
+<LATTICEGRAPH name="plaquette with diagonal">
+  <FINITELATTICE><LATTICE ref="square lattice"/><EXTENT dimension="1" size="2"/><EXTENT dimension="2" size="2"/>
+  <BOUNDARY type="open"/></FINITELATTICE>
+  <UNITCELL ref="diagonal"/>
+</LATTICEGRAPH>
 <LATTICEGRAPH name="alternating chain lattice">
   <FINITELATTICE><LATTICE ref="chain lattice"/><EXTENT dimension="1" size="L"/>
   <BOUNDARY type="periodic"/></FINITELATTICE>
@@ -67,6 +87,41 @@ CHAINS = {
     "T": 0.5, "SEED": 4744, "CHAIN_KAPPA": 1,
 }
 
+NO_ROWS = {"LATTICE": '"chain lattice"', "L": 4, "MODEL": '"hardcore boson"', "t": 1, "T": 0.5, "CHAIN_KAPPA": 1}
+PLAQUETTE = {
+    "LATTICE": '"plaquette with diagonal"', "LATTICE_LIBRARY": '"alternating.xml"', "MODEL": '"spin"', "J": 1,
+    "T": 0.5, "SWEEPS": 200000, "SEED": 4745, "MEASURE[CBS Order]": 1,
+}
+PLAQUETTE_BONDS = [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2)]
+PLAQUETTE_PARITY = [1, -1, 1, -1]
+
+
+def exact_cbs_moments(beta):
+    """<c>, <c^2>, <c^4> for the plaquette, from the 16x16 Heisenberg matrix (pure Python)."""
+    n = 4
+    states = range(1 << n)
+    h = [[0.0] * 16 for _ in states]
+    for s in states:
+        for i, j in PLAQUETTE_BONDS:
+            si, sj = (s >> i) & 1, (s >> j) & 1
+            h[s][s] += 0.25 if si == sj else -0.25
+            if si != sj:
+                h[s ^ (1 << i) ^ (1 << j)][s] += 0.5
+    # exp(-beta h) by scaling and squaring of a Taylor series
+    steps = 10
+    a = [[-beta * x / (1 << steps) for x in row] for row in h]
+    mul = lambda x, y: [[sum(x[i][k] * y[k][j] for k in states) for j in states] for i in states]
+    w = [[float(i == j) for j in states] for i in states]
+    term = [row[:] for row in w]
+    for order in range(1, 20):
+        term = [[x / order for x in row] for row in mul(term, a)]
+        w = [[w[i][j] + term[i][j] for j in states] for i in states]
+    for _ in range(steps):
+        w = mul(w, w)
+    z = sum(w[s][s] for s in states)
+    c = [sum(p * (0.5 if (s >> i) & 1 else -0.5) for i, p in enumerate(PLAQUETTE_PARITY)) ** 2 / n for s in states]
+    return [sum(w[s][s] * c[s] ** k for s in states) / z for k in (1, 2, 4)]
+
 
 def averages(path):
     """Return {name: ([means], [errors])} of the task's scalar and vector averages."""
@@ -81,7 +136,7 @@ def averages(path):
     return result
 
 
-def run(binary, parameter2xml, parameters):
+def run(binary, parameter2xml, parameters, expect_error=None, reload=False):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         # not lattices.xml, which would hide the default library from the other runs
@@ -90,8 +145,15 @@ def run(binary, parameter2xml, parameters):
         (work / "parm").write_text(text)
         for command in ([parameter2xml, "parm"], [binary, "--Tmin", "1", "--Tmax", "1", "--write-xml", "parm.in.xml"]):
             done = subprocess.run(command, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if expect_error and command[0] == binary:
+                return done.returncode != 0 and expect_error in done.stdout, done.stdout
             if done.returncode != 0:
                 sys.exit(f"{' '.join(map(str, command))} failed with status {done.returncode}:\n{done.stdout}")
+        if reload:
+            done = subprocess.run([binary, "--Tmin", "1", "--Tmax", "1", "parm.out.xml"], cwd=work,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if done.returncode != 0:
+                sys.exit(f"{binary} could not load the finished run parm.out.xml:\n{done.stdout}")
         return averages(work / "parm.task1.out.xml")
 
 
@@ -130,6 +192,15 @@ def main():
     agree(f"{application}: Spin Correlations", result.get("Spin Correlations", (None,))[0],
           result["Custom SzSz"][0], failures)
 
+    result = run(binary, parameter2xml, PLAQUETTE)
+    exact = exact_cbs_moments(1 / PLAQUETTE["T"])
+    print(f"{application}: Sign = {result['Sign'][0][0]}, exact CBS Order moments {exact}")
+    for k, name in enumerate(("CBS Order", "CBS Order^2", "CBS Order^4")):
+        (mean,), (error,) = result[name]
+        print(f"{application}: {name} = {mean} +- {error}")
+        if abs(mean - exact[k]) > 4 * error + 1e-3 * exact[k]:
+            failures.append(f"{application}: {name} = {mean} +- {error}, exact {exact[k]}")
+
     if application == "worm":
         result = run(binary, parameter2xml, WINDING)
         histogram = result["Winding number histogram"][0]
@@ -137,13 +208,17 @@ def main():
         if min(histogram[0], histogram[2]) < 0.05:
             failures.append(f"worm: winding numbers -1 and +1 missing from the histogram {histogram}")
 
-        result = run(binary, parameter2xml, CHAINS)
+        result = run(binary, parameter2xml, CHAINS, reload=True)
         (density, density_error), (square, square_error) = result["Chain density"], result["Chain density^2"]
         print(f"worm: Chain density = {density}, Chain density^2 = {square}")
         for n, n_error, n2, n2_error in zip(density, density_error, square, square_error):
             # <n^2> >= <n>^2, within the error bars
             if n2 + 3 * n2_error < n * n - 6 * abs(n) * n_error:
                 failures.append(f"worm: Chain density^2 = {n2} +- {n2_error} below Chain density^2 {n * n}")
+
+        refused, output = run(binary, parameter2xml, NO_ROWS, expect_error="CHAIN_KAPPA needs a lattice")
+        if not refused:
+            failures.append(f"worm: CHAIN_KAPPA on a chain should stop with an error:\n{output}")
 
     if failures:
         sys.exit("\n".join(failures))

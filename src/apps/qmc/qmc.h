@@ -649,10 +649,11 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
             double phase = boost::math::constants::pi<double>() * (alps::scheduler::LatticeModelMCRun<G>::coordinate(*sit)[0] + alps::scheduler::LatticeModelMCRun<G>::coordinate(*sit)[1]);
             val += local[*sit] * (std::complex<double> ( std::cos(phase), std::sin(phase) ));            
         }
-        double CBS_order = (std::abs(val) * std::abs(val) * sign) / this->num_sites();
-        this->measurements["CBS Order"] << CBS_order;
-        this->measurements["CBS Order^2"] << CBS_order * CBS_order;
-        this->measurements["CBS Order^4"] << CBS_order * CBS_order * CBS_order * CBS_order;
+        // weight each power with the sign once, after taking it
+        const double CBS_order = std::norm(val) / this->num_sites();
+        this->measurements["CBS Order"] << CBS_order * sign;
+        this->measurements["CBS Order^2"] << CBS_order * CBS_order * sign;
+        this->measurements["CBS Order^4"] << CBS_order * CBS_order * CBS_order * CBS_order * sign;
   }
   
   return true;

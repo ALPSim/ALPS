@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <stdexcept>
 
 void WRun::create_observables()
 {
@@ -54,13 +55,22 @@ void WRun::create_observables()
   if (chain_kappa) {
     measurements << alps::make_observable(alps::RealVectorObservable("Chain density"), is_signed_);
     measurements << alps::make_observable(alps::RealVectorObservable("Chain density^2"), is_signed_);
+    // the chains are the rows of sites with equal y coordinate; "where" is
+    // empty while the scheduler only loads the run information
     if (!where.empty()) {
+      bool has_rows = true;
       for (boost::tie(it,end)=sites();it!=end;++it) 
-        if (coordinate(*it).size()>=2) {
+        if (coordinate(*it).size()>=2 && coordinate(*it)[1]>=0) {
           chain_number[*it]=int(coordinate(*it)[1]);
           if (coordinate(*it)[1]>=num_chains)
             num_chains=int(coordinate(*it)[1]+1);
         }
+        else
+          has_rows = false;
+      if (!has_rows || num_chains==0)
+        boost::throw_exception(std::runtime_error(
+          "CHAIN_KAPPA needs a lattice whose sites have coordinates (x, y) with y >= 0: "
+          "the chains are the rows of equal y. Remove CHAIN_KAPPA or use such a lattice."));
     }
   }
 }
