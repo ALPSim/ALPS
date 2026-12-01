@@ -53,6 +53,13 @@ target_include_directories(dmrg_parameters PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(dmrg_parameters PRIVATE ALPS::alps)
 alps_add_gtest(dmrg_parameters COMPONENT dmrg)
 
+add_executable(dmrg_measure_local_site_i dmrg_measure_local_site_i.cpp)
+target_compile_definitions(dmrg_measure_local_site_i PRIVATE
+  DMRG_EXECUTABLE="$<TARGET_FILE:dmrg>"
+  PARAMETER2XML_EXECUTABLE="$<TARGET_FILE:parameter2xml>")
+add_dependencies(dmrg_measure_local_site_i dmrg parameter2xml)
+alps_add_gtest(dmrg_measure_local_site_i COMPONENT dmrg)
+
 if(TARGET dmrg)
   add_test(NAME dmrg.invalid_parameter
     COMMAND "${CMAKE_COMMAND}" "-DAPP=$<TARGET_FILE:dmrg>"

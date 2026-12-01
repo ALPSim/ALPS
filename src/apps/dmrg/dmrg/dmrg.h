@@ -1015,6 +1015,17 @@ DMRGTask<value_type>::build_site_operator(alps::SiteOperator const& siteop, int 
     op1.set_site(site);
     dmtk::Term<value_type> real_t = op1;
     it->template get<0>().partial_evaluate(coords);
+    // A term on another site, such as Sz(j) in Sz(i)*Sz(j), is not split off
+    // as an operator on site i and stays in the coefficient
+    if (!it->template get<0>().can_evaluate()) {
+      std::ostringstream coef;
+      it->template get<0>().output(coef);
+      throw std::runtime_error("dmrg: the site term '" + siteop.term()
+        + "' has the coefficient '" + coef.str() + "', which cannot be evaluated."
+        " MEASURE_LOCAL and MEASURE_AVERAGE take an expression on site i only;"
+        " a bond measurement takes the name of a bond operator of the model,"
+        " such as exchange");
+    }
     real_t.coef() = it->template get<0>().value();
     this_hami += real_t;
   }
