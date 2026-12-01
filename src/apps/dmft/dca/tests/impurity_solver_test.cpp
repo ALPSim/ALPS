@@ -184,3 +184,17 @@ TEST_F(ImpuritySolverTest, PassesTheCommandLineOverrides) {
   solver.solve(g.G_omega, g.G_tau, out.G_omega, out.G_tau);
   EXPECT_EQ(lines("args.txt"), (std::vector<std::string>{"params.ini", "--BETA=5", "--U=2 x", "--t=1", "--MU=0.3"}));
 }
+
+// Arguments after a bare "--" are parameter files to alps::params: the loop's
+// --MU goes before the "--", and a file named like an override after it is
+// passed on unchanged (#479).
+TEST_F(ImpuritySolverTest, PutsMuBeforeTheParameterFilesAfterADoubleDash) {
+  green_functions g = noninteracting(16);
+  write_output("ready.h5", g);
+  ImpuritySolver solver(recording_solver, "params.ini", parameters(16),
+                        {"--U=2", "--MU=7", "--", "extra.ini", "--MU=1.ini"});
+  green_functions out = g;
+  solver.solve(g.G_omega, g.G_tau, out.G_omega, out.G_tau);
+  EXPECT_EQ(lines("args.txt"),
+            (std::vector<std::string>{"params.ini", "--U=2", "--MU=0.3", "--", "extra.ini", "--MU=1.ini"}));
+}
