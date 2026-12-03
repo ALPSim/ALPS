@@ -8,32 +8,50 @@
  * SPDX-License-Identifier: MIT
  *
  *****************************************************************************/
-#include<iostream>
-#include <boost/bind.hpp>
-#include "boost/date_time/posix_time/posix_time.hpp"
+#include <iostream>
 
+#include "alps/config.hpp"
 #include "alps/hdf5.hpp"
 #include "alps/accumulators.hpp"
-#include "alps/mc/mpiadapter.hpp"
+#include "alps/mc/api.hpp"
 #include "alps/utilities/signal.hpp"
+#ifdef ALPS_HAVE_MPI
+#include "alps/mc/mpiadapter.hpp"
+#endif
 
 #include "ctauxsim.h"
 #include "cluster.h"
 
 using namespace boost::numeric::operators;
 
-int main(int argc, char *argv[]) {
+#ifdef ALPS_HAVE_MPI
+typedef alps::mcmpiadapter<CTAUX> sim_type;
+#else
+typedef CTAUX sim_type;
+#endif
 
+int main(int argc, char *argv[]) {
+#ifdef ALPS_HAVE_MPI
+  alps::mpi::environment env(argc, argv);
+  alps::mpi::communicator comm;
+  const int rank=comm.rank();
+#else
+  const int rank=0;
+#endif
   alps::parameters_type<CTAUX>::type parms(argc, (const char**)argv);
   CTAUX::define_parameters(parms);
   if (parms.help_requested(std::cout)) {
-    exit(0);
+    return 0;
   }
-  alps::mpi::environment env(argc, argv);
-  alps::mpi::communicator comm;
-  if(comm.rank()==0)
+  if(rank==0)
     std::cout<<"the parameters are: "<<parms<<std::endl;
-  alps::mcmpiadapter<CTAUX> sim(parms, comm);
+#ifdef ALPS_HAVE_MPI
+  sim_type sim(parms, comm);
+  if(rank==0)
+    std::cout<<"running on "<<comm.size()<<" MPI ranks"<<std::endl;
+#else
+  sim_type sim(parms, rank);
+#endif
   // Each rank runs until it has done its ctaux.SWEEPS measurement sweeps, has run
   // for MAX_TIME seconds, or receives a signal. The checks are local to the rank,
   // so a rank that finishes does not wait for the others until the results are
@@ -45,13 +63,13 @@ int main(int argc, char *argv[]) {
       sim.update();
       sim.measure();
     }
-    if(comm.rank()==0)
+    if(rank==0)
       std::cout<<"rank 0 stopped after "<<sim.sweeps_done()<<" sweeps"
                <<(sim.CTAUX::fraction_completed()>=1.?"":(signals.empty()?" (MAX_TIME reached)":" (signal received)"))<<std::endl;
   }
   alps::results_type<CTAUX>::type results = alps::collect_results(sim);
 
-  if(comm.rank()==0)
+  if(rank==0)
   {
     alps::hdf5::archive ar("sim.h5","w");
     ar << alps::make_pvp("/parameters", parms);
@@ -59,8 +77,8 @@ int main(int argc, char *argv[]) {
 
     sim.evaluate_results(results, parms, parms["solver.OUTFILE_H5GF"].as<std::string>());
   }
-#ifdef USE_MPI
-  MPI_Barrier(MPI_COMM_WORLD);
+#ifdef ALPS_HAVE_MPI
+  comm.barrier();
 #endif
 }
 
@@ -114,7 +132,7 @@ void CTAUX::evaluate_results(const alps::results_type<CTAUX>::type &results, con
     }
     densities[1] /= density_down.size();
     std::cout << "Solver:densities=" << densities[0] << " " << densities[1] << std::endl;
-    CT->attach_interacting_tail(green_result_matsubara_meas, u, densities);
+    attach_hartree_tail(green_result_matsubara_meas, green0_matsubara_kspace, u, density_up, density_down);
 
     alps::gf::fourier_frequency_to_time(green_result_matsubara_meas, green_result_itime_meas);
 
@@ -140,7 +158,7 @@ void CTAUX::evaluate_results(const alps::results_type<CTAUX>::type &results, con
         densities[1] += density_down[i];
       }
       densities[1] /= density_down.size();
-      CT->attach_interacting_tail(green_result_matsubara, u, 0.0, densities);
+      attach_hartree_tail(green_result_matsubara, green0_matsubara_kspace_doublecell, u, density_up, density_down, *CT);
 
       alps::gf::fourier_frequency_to_time(green_result_matsubara, green_result_tau);
       alps::hdf5::archive ar_out(outfile_name, "w");

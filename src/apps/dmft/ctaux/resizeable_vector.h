@@ -1,8 +1,15 @@
-/*********************************************************
-*  Emanuel Gull, 2006 - 2007
-*  BLAS Compatibility headers
-*  blas rsvector class.
-*********************************************************/
+/*****************************************************************************
+ *
+ * ALPS DMFT Project: BLAS compatibility headers
+ *
+ * Copyright (C) 2006-2026 by Emanuel Gull
+ *
+ * blas rsvector class.
+ *
+ * ALPS Project: https://alps.comp-phys.org/
+ * SPDX-License-Identifier: MIT
+ *
+ *****************************************************************************/
 #ifndef BLAS_RSVECTOR
 #define BLAS_RSVECTOR
 

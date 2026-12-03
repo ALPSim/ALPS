@@ -1,14 +1,18 @@
-//BLAS headers for accessing BLAS from C++.
-//Emanuel Gull, 2006 - 2007.
-//gull@itp.phys.ethz.ch
-
-
+/*****************************************************************************
+ *
+ * ALPS DMFT Project: BLAS compatibility headers
+ *
+ * Copyright (C) 2006-2026 by Emanuel Gull
+ *
+ * BLAS and LAPACK function declarations.
+ *
+ * ALPS Project: https://alps.comp-phys.org/
+ * SPDX-License-Identifier: MIT
+ *
+ *****************************************************************************/
+#ifndef CTAUX_BLASHEADER_H
+#define CTAUX_BLASHEADER_H
 #include<complex>
-#ifdef NO_MY_BLAS_DEFS
-#include<boost/numeric/bindings/blas.hpp>
-#include<boost/numeric/bindings/lapack.hpp>
-#include<boost/numeric/bindings/lapack/driver/gesv.hpp>
-#else
 //function declaration for BLAS functions
 namespace blas{
 //matrix vector multiplication
@@ -89,4 +93,4 @@ extern "C" void vdExp(const int, const double *, double *);
 extern "C" void vfExp(const int, const float *, float *);
 extern "C" void vzmul_(const int*, const std::complex<double>*, const std::complex<double> *, std::complex<double> *);
 }
-#endif
+#endif // CTAUX_BLASHEADER_H

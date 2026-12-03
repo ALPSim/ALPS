@@ -14,7 +14,7 @@
 /// @brief implementation of the ctaux solver
 
 #include <cmath>
-#include <cluster.h>
+#include "cluster.h"
 #include "ctauxsim.h"
 
 using namespace std;

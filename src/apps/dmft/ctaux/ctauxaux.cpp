@@ -42,11 +42,7 @@ void matrix_inversion(float_t_matrix &A, float_t_matrix &A_inv){
     int size=A.size();
     int ipiv[size];
     int info;
-#ifdef FLOAT
-    sgesv_(&size, &size, &(A(0,0)),&(A.memory_size()), ipiv, &(A_inv(0,0)), &(A_inv.memory_size()), &info);
-#else
     lapack::dgesv_(&size, &size, &(A(0,0)),&(A.memory_size()), ipiv, &(A_inv(0,0)), &(A_inv.memory_size()), &info);
-#endif
     if(info!=0) std::cerr<<"dgesv went wrong!!"<<std::endl;
   }
 }
@@ -186,17 +182,17 @@ void CTAUX::initialize_green0_paramagnet(const alps::params &p, int rank){
     cluster_itime_realspace_gf green0_itime_sc_rs(alps::gf::itime_r1_r2_sigma_gf(alps::gf::itime_mesh(beta, n_tau_plus_one), CT->real_space_mesh(), CT->real_space_mesh(),alps::gf::index_mesh(2)));
 
     alps::gf::fourier_frequency_to_time(green0_matsubara_kspace, green0_itime_kspace);
-    green0_itime_sc_rs = CT->transform_into_real_space(green0_itime_kspace);
+    green0_itime_sc_rs = dynamic_cast<const NormalStateClusterTransformer&>(*CT).transform_into_real_space(green0_itime_kspace);
     green0 = green0_itime_sc_rs*-1;
 
-    const alps::mpi::communicator world;
-    green0.broadcast(world, 0);
-    green0_matsubara_kspace.broadcast(world, 0);
-  }else{
+  }
+#ifdef ALPS_HAVE_MPI
+  {
     const alps::mpi::communicator world;
     green0.broadcast(world, 0);
     green0_matsubara_kspace.broadcast(world, 0);
   }
+#endif
 
   //now need to load exp(i k site):
   alps::gf::momentum_index_mesh k_mesh = green0_matsubara_kspace.mesh2();
@@ -216,17 +212,17 @@ void CTAUX::initialize_green0_double_cell(const alps::params &p, int rank){
     cluster_itime_realspace_gf green0_itime_sc_rs(alps::gf::itime_r1_r2_sigma_gf(alps::gf::itime_mesh(beta, n_tau_plus_one), CT->real_space_mesh(), CT->real_space_mesh(),alps::gf::index_mesh(2)));
 
     alps::gf::fourier_frequency_to_time(green0_matsubara_kspace_doublecell, green0_itime_kspace);
-    green0_itime_sc_rs = CT->transform_into_real_space(green0_itime_kspace);
+    green0_itime_sc_rs = double_cell_into_real_space(*CT, green0_itime_kspace);
     green0 = green0_itime_sc_rs*-1;
 
-    const alps::mpi::communicator world;
-    green0.broadcast(world, 0);
-    green0_matsubara_kspace_doublecell.broadcast(world, 0);
-  }else{
+  }
+#ifdef ALPS_HAVE_MPI
+  {
     const alps::mpi::communicator world;
     green0.broadcast(world, 0);
     green0_matsubara_kspace_doublecell.broadcast(world, 0);
   }
+#endif
 
   //now need to load exp(i k site):
   alps::gf::momentum_index_mesh k_mesh = green0_matsubara_kspace.mesh2();

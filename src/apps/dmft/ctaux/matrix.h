@@ -1,8 +1,15 @@
-/*********************************************************
- *  Emanuel Gull, 2006 - 2007
- *  BLAS Compatibility headers
- *  Square Matrix Class
- *********************************************************/
+/*****************************************************************************
+ *
+ * ALPS DMFT Project: BLAS compatibility headers
+ *
+ * Copyright (C) 2006-2026 by Emanuel Gull
+ *
+ * Square Matrix Class.
+ *
+ * ALPS Project: https://alps.comp-phys.org/
+ * SPDX-License-Identifier: MIT
+ *
+ *****************************************************************************/
 #ifndef BLAS_MATRIX
 #define BLAS_MATRIX
 
@@ -16,11 +23,6 @@
 #include <iostream>
 #include <sys/types.h> //on osx for uint
 
-#ifdef UBLAS
-#include <boost/numeric/bindings/ublas.hpp>
-typedef boost::numeric::ublas::matrix<double,boost::numeric::ublas::column_major> dense_matrix;
-typedef boost::numeric::ublas::matrix<std::complex<double>,boost::numeric::ublas::column_major> complex_dense_matrix;
-#endif
 
 namespace blas{
   //simple BLAS matrix that uses BLAS calls for rank one and matrix vector.
@@ -550,85 +552,6 @@ namespace blas{
     return os;
     }
     } //namespace
-#ifdef UBLAS
-    inline complex_dense_matrix mult(const complex_dense_matrix &A, const blas::matrix &B){ //slow matrix multiplication real & complex.
-      if((int)A.size1() !=(int)B.size() || (int)A.size2()!=(int)B.size()){ std::cerr<<"wrong matrix sizes in mult."<<std::endl; exit(1);}
-      int size=A.size1();
-      //complex_dense_matrix C(B.size1(), B.size());
-      complex_dense_matrix D(B.size1(), B.size());
-      complex_dense_matrix B_complex(B.size1(), B.size());
-      B_complex.clear(); D.clear();
-      for(int i=0;i<B.size();++i){ //copy matrix
-        for(int j=0;j<B.size();++j){
-          B_complex(i,j)=B(i,j);
-        }
-      }
-      //blas call
-      std::complex<double> one_complex=1.;
-      std::complex<double> zero_complex=0.;
-      char notrans='N';
-      blas::zgemm_(&notrans, &notrans, &size, &size, &size, &one_complex, (void*)&(A(0,0)), &size, (void*)&(B_complex(0,0)), &size,(void*) &zero_complex,(void*) &(D(0,0)), &size);
-      /*C.clear();
-       for(int i=0;i<B.size();++i){
-       for(int j=0;j<B.size();++j){
-       for(int k=0;k<B.size();++k){
-       C(i,j)+=A(i,k)*B(k,j);
-       }
-       }
-       }
-       std::cout<<D-C<<std::endl;*/
-      return D;
-    }
-    inline complex_dense_matrix mult(const blas::matrix &A, const complex_dense_matrix &B){ //slow matrix multiplication real & complex.
-      if((int)B.size1() !=A.size() || (int)B.size2()!=A.size()){ std::cerr<<"wrong matrix sizes in mult."<<std::endl; exit(1);}
-      int size=B.size1();
-      //complex_dense_matrix C(A.size(), A.size());
-      complex_dense_matrix D(B.size1(), B.size1());
-      complex_dense_matrix A_complex(A.size(), A.size());
-      D.clear(); A_complex.clear();
-      for(int i=0;i<A.size();++i){ //copy matrix
-        for(int j=0;j<A.size();++j){
-          A_complex(i,j)=A(i,j);
-        }
-      }
-      //blas call
-      std::complex<double> one_complex=1.;
-      std::complex<double> zero_complex=0.;
-      char notrans='N';
-      blas::zgemm_(&notrans, &notrans, &size, &size, &size, &one_complex, (void*)&(A_complex(0,0)), &size, (void*)&(B(0,0)), &size,(void*) &zero_complex,(void*) &(D(0,0)), &size);
-      /*C.clear();
-       for(int i=0;i<A.size();++i){
-       for(int j=0;j<A.size();++j){
-       for(int k=0;k<A.size();++k){
-       C(i,j)+=A(i,k)*B(k,j);
-       }
-       }
-       }*/
-      return D;
-    }
-    inline complex_dense_matrix mult(const complex_dense_matrix &A, const complex_dense_matrix &B){ //slow matrix multiplication real & complex.
-      if(B.size1() !=A.size1() || B.size2()!=A.size1() || A.size1() !=A.size2()){ std::cerr<<"wrong matrix sizes in mult."<<std::endl; exit(1);}
-      int size=B.size1();
-      complex_dense_matrix C(A.size1(), A.size1());
-      complex_dense_matrix D(A.size1(), A.size1());
-      C.clear(); D.clear();
-      //blas call
-      std::complex<double> one_complex=1.;
-      std::complex<double> zero_complex=0.;
-      char notrans='N';
-      blas::zgemm_(&notrans, &notrans, &size, &size, &size, &one_complex, (void*)&(A(0,0)), &size, (void*)&(B(0,0)), &size,(void*) &zero_complex,(void*) &(D(0,0)), &size);
-      return D;
-      /*  C.clear();
-       for(int i=0;i<A.size1();++i){
-       for(int j=0;j<A.size1();++j){
-       for(int k=0;k<A.size1();++k){
-       C(i,j)+=A(i,k)*B(k,j);
-       }
-       }
-       }
-       return C;*/
-    }
-#endif //UBLAS
     /*class block_diagonal_matrix: public std::vector<matrix>{
      public:
      double trace(){

@@ -42,15 +42,9 @@ typedef alps::accumulators::MeanAccumulator<std::vector<double> > mean_vec_obs_t
 typedef alps::accumulators::MeanAccumulator<double> mean_obs_t;
 
 
-#ifdef FLOAT
-typedef blas::general_matrix<float> float_t_genmatrix;
-typedef blas::svector float_t_vector;
-typedef blas::rssvector float_t_rsvector;
-#else
 typedef blas::general_matrix<double> float_t_genmatrix;
 typedef blas::vector float_t_vector;
 typedef blas::rsvector float_t_rsvector;
-#endif
 
 using std::chrono::system_clock;
 
@@ -313,7 +307,6 @@ protected:
   
   //MPI specific stuff
   int mpi_rank;
-  int mpi_size;
   
   //timing stuff
   system_clock::time_point end_time;
@@ -348,6 +341,15 @@ protected:
   int n_total;
  
 };
+/// G(K, tau) of the double unit cell in real space (ctauxcluster.cpp)
+cluster_itime_realspace_gf double_cell_into_real_space(const ClusterTransformer &CT, const double_cell_itime_kspace_gf &G);
+/// attach to G the tail orders 1 to 3 that follow from the tail of G0 and the Hartree
+/// terms of the interaction, for the measured densities on each site (ctauxcluster.cpp)
+void attach_hartree_tail(cluster_matsubara_kspace_gf &G, const cluster_matsubara_kspace_gf &G0, double U,
+                         const std::vector<double> &n_up, const std::vector<double> &n_dn);
+void attach_hartree_tail(double_cell_matsubara_kspace_gf &G, const double_cell_matsubara_kspace_gf &G0, double U,
+                         const std::vector<double> &n_up, const std::vector<double> &n_dn, const ClusterTransformer &CT);
+
 inline double CTAUX::compute_green_up_old_old(int i, int j){
   //compute Green's function according to Gij = (Nij e^Vj - delta_ij)/(e^Vj -1)
   double expterm   =(old_spins[j]==1?exp_mgamma:exp_gamma);

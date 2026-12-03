@@ -26,19 +26,14 @@
 #include <algorithm>
 #include <cmath>
 
-#include <blasheader.h>
-#include <matrix.h>
-#include <general_matrix.h>
+#include "blasheader.h"
+#include "matrix.h"
+#include "general_matrix.h"
 #include <chrono>
 
 
-#ifdef FLOAT
-typedef blas::smatrix float_t_matrix;
-typedef float float_type;
-#else
 typedef blas::matrix float_t_matrix;
 typedef double float_type;
-#endif
 
 /// compute Green's function matrix for a given spin configuration, from Greens function for spins set to zero
 void update_from_zero(const float_t_matrix& Green0, float_t_matrix&N, const std::vector<int> & spins, const double gammasigma);

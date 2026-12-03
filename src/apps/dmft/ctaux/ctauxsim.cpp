@@ -240,15 +240,6 @@ exp_iksite(n_sites*n_sites, 0.)
   if(phani_kmax%2!=0) throw(std::invalid_argument("phani max size mod 2 has to be zero"));
   dumpname=parms["ctaux.CHECKPOINT"].as<std::string>();
   
-#ifndef USE_MPI 
-  std::cerr<<"starting simulations w/o MPI."<<std::endl;
-  mpi_size=1;
-#else
-  MPI_Barrier(MPI_COMM_WORLD);
-  MPI_Comm_size(MPI_COMM_WORLD, &mpi_size);
-  if(mpi_rank==0)
-    std::cerr<<"starting simulations on all ranks of total: "<<mpi_size<<std::endl;
-#endif
   start_time=system_clock::now();
   end_time=start_time+ std::chrono::seconds((long)parms["MAX_TIME"]);
   if(mpi_rank==0) std::cout<<"start time="<<print_hr_time(start_time)<<" estimated end time="<<print_hr_time(end_time)<<" required run time="<<parms["MAX_TIME"].as<long>()<<std::endl;
