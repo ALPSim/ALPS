@@ -20,6 +20,9 @@
 
 #include <boost/multi_array.hpp>
 
+#include <array>
+#include <string>
+
 namespace alps {
     namespace hdf5 {
 
@@ -64,8 +67,16 @@ namespace alps {
             template<typename T, std::size_t N, typename A> struct set_extent<boost::multi_array<T, N, A> > {
                 static void apply(boost::multi_array<T, N, A> & value, std::vector<std::size_t> const & size) {
                     using alps::hdf5::set_extent;
-                    if (boost::multi_array<T, N, A>::dimensionality > size.size())
-                        throw archive_error("invalid data size");
+                    // Contiguous elements are read into one buffer, so the stored
+                    // data must have exactly the array's dimensions plus the
+                    // element extent ({2} for complex); otherwise the read
+                    // overruns the buffer. Other elements take the extra
+                    // trailing dimensions themselves.
+                    std::size_t const expected = boost::multi_array<T, N, A>::dimensionality
+                        + (is_continuous<T>::value ? alps::hdf5::get_extent(T()).size() : 0);
+                    if (is_continuous<T>::value ? size.size() != expected : size.size() < expected)
+                        throw archive_error("invalid data size: stored data has " + std::to_string(size.size())
+                            + " dimensions, expected " + std::to_string(expected) + ALPS_STACKTRACE);
                     if (!std::equal(value.shape(), value.shape() + boost::multi_array<T, N, A>::dimensionality, size.begin())) {
                         typename boost::multi_array<T, N, A>::extent_gen extents;
                         gen_extent(value, extents, size);
@@ -182,8 +193,15 @@ namespace alps {
                 if (ar.is_complex(path) != has_complex_elements<T>::value)
                     throw archive_error("no complex value in archive" + ALPS_STACKTRACE);
                 std::vector<std::size_t> size(ar.extent(path));
-                if (boost::multi_array<T, N, A>::dimensionality <= size.size())
-                    set_extent(value, std::vector<std::size_t>(size.begin() + chunk.size(), size.end()));
+                std::vector<std::size_t> stored(size.begin() + chunk.size(), size.end());
+                if (is_continuous<T>::value && stored.size() == 1 && stored.front() == 0) {
+                    // An array whose extents are all zero is saved as a single
+                    // zero extent.
+                    std::array<std::size_t, N> zero{};
+                    value.resize(zero);
+                    return;
+                }
+                set_extent(value, stored);
                 if (is_continuous<T>::value) {
                     std::copy(size.begin() + chunk.size(), size.end(), std::back_inserter(chunk));
                     std::fill_n(std::back_inserter(offset), size.size() - offset.size(), 0);
