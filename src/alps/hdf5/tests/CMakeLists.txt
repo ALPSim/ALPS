@@ -34,6 +34,7 @@ foreach(
   hdf5_lifecycle
   hdf5_map
   hdf5_valgrind
+  hdf5_load_rank
   hdf5_multi_array
   hdf5_memory
   hdf5_misc

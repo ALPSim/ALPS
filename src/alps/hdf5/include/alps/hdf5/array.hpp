@@ -58,6 +58,8 @@ namespace alps {
             template<typename T, std::size_t N> struct set_extent<boost::array<T, N> > {
                 static void apply(boost::array<T, N> & value, std::vector<std::size_t> const & extent) {
                     using alps::hdf5::set_extent;
+                    if (is_continuous<T>::value)
+                        check_contiguous_rank<T>(extent, 1);
                     if (extent.size() > 1)
                         for(typename boost::array<T, N>::iterator it = value.begin(); it != value.end(); ++it)
                             set_extent(*it, std::vector<std::size_t>(extent.begin() + 1, extent.end()));

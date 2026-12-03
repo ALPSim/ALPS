@@ -57,6 +57,8 @@ namespace alps {
             template<typename T> struct set_extent<std::valarray<T> > {
                 static void apply(std::valarray<T> & value, std::vector<std::size_t> const & extent) {
                     using alps::hdf5::set_extent;
+                    if (is_continuous<T>::value)
+                        check_contiguous_rank<T>(extent, 1);
                     value.resize(extent[0]);
                     if (extent.size() > 1)
                         for(std::size_t i = 0; i < value.size(); ++i)

@@ -307,6 +307,20 @@ namespace alps {
             detail::set_extent<T>::apply(value, size);
         }
 
+        namespace detail {
+            // A container of contiguous elements T is read into one buffer, so
+            // the stored data must have the container's own `rank` dimensions
+            // plus the element extent ({2} for complex), or be the single zero
+            // extent an empty container is saved as. Otherwise the read
+            // overruns the buffer or fills it with the wrong shape.
+            template<typename T> void check_contiguous_rank(std::vector<std::size_t> const & stored, std::size_t rank) {
+                std::size_t const expected = rank + alps::hdf5::get_extent(T()).size();
+                if (stored.size() != expected && !(stored.size() == 1 && stored.front() == 0))
+                    throw archive_error("invalid data size: stored data has " + std::to_string(stored.size())
+                        + " dimensions, expected " + std::to_string(expected) + ALPS_STACKTRACE);
+            }
+        }
+
         template<typename T> bool is_vectorizable(T const & value) {
             return detail::is_vectorizable<T>::apply(value);
         }

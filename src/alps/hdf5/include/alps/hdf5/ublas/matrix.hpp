@@ -58,6 +58,16 @@ namespace alps {
             template<typename T, typename F, typename A> struct set_extent<boost::numeric::ublas::matrix<T, F, A> > {
                 static void apply(boost::numeric::ublas::matrix<T, F, A> & value, std::vector<std::size_t> const & size) {
                     using alps::hdf5::set_extent;
+                    if (is_continuous<T>::value) {
+                        check_contiguous_rank<T>(size, 2);
+                        if (size.size() == 1) {
+                            // An empty matrix is saved as a single zero extent.
+                            value.resize(0, 0, false);
+                            return;
+                        }
+                    } else if (size.size() < 2)
+                        throw archive_error("invalid data size: stored data has " + std::to_string(size.size())
+                            + " dimensions, expected at least 2" + ALPS_STACKTRACE);
                     value.resize(size[0], size[1], false);
                     if (!is_continuous<T>::value && size.size() != 2)
                         for (std::size_t i = 0; i < value.size1(); ++i)
@@ -129,6 +139,8 @@ namespace alps {
                 std::vector<std::size_t> size(ar.extent(path));
                 set_extent(value, std::vector<std::size_t>(size.begin() + chunk.size(), size.end()));
                 if (is_continuous<T>::value) {
+                    if (value.size1() == 0 || value.size2() == 0)
+                        return;
                     std::copy(size.begin(), size.end(), std::back_inserter(chunk));
                     std::fill_n(std::back_inserter(offset), size.size(), 0);
                     ar.read(path, get_pointer(value), chunk, offset);
