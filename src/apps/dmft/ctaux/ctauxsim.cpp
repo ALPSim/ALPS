@@ -110,9 +110,6 @@ exp_iksite(n_sites*n_sites, 0.)
 {
   mpi_rank=crank;
   //std::cout<<"this is node: "<<crank<<" starting with random number: "<<random()<<std::endl;
-  if(mpi_rank==0){
-    std::cout<<"ALPS CT-AUX cluster impurity solver with submatrix updates"<<std::endl;
-  }
   
   //initialize green0
   dimensionality=CT->dimension();

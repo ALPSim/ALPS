@@ -11,6 +11,8 @@
 #include <iostream>
 
 #include "alps/config.hpp"
+#include "alps/cli.hpp"
+#include "alps/utilities/citations.hpp"
 #include "alps/hdf5.hpp"
 #include "alps/accumulators.hpp"
 #include "alps/mc/api.hpp"
@@ -31,6 +33,15 @@ typedef CTAUX sim_type;
 #endif
 
 int main(int argc, char *argv[]) {
+  // --help, --license and --citations need no parameter file.
+  if (alps::handle_cli_information(argc, argv, "ctaux", [] {
+        alps::params parms;
+        parms.description("ctaux: CT-AUX cluster impurity solver with submatrix updates, run by dca.\n"
+                          "usage: ctaux <parameter file> [--NAME=value ...]");
+        CTAUX::define_parameters(parms);
+        parms.print_help(std::cout);
+      }))
+    return 0;
 #ifdef ALPS_HAVE_MPI
   alps::mpi::environment env(argc, argv);
   alps::mpi::communicator comm;
@@ -40,11 +51,20 @@ int main(int argc, char *argv[]) {
 #endif
   alps::parameters_type<CTAUX>::type parms(argc, (const char**)argv);
   CTAUX::define_parameters(parms);
-  if (parms.help_requested(std::cout)) {
-    return 0;
+  if(parms["sc.NAMBU"].as<bool>()){
+    if(rank==0)
+      std::cerr<<"ctaux solves the normal state and the AFM and CO double unit cell; it has no Nambu (sc.NAMBU) solver."<<std::endl;
+    return 1;
   }
-  if(rank==0)
+  if(rank==0){
+    std::cout << "#################################################"<<std::endl;
+    std::cout << "### ALPS CT-AUX cluster impurity solver       ###"<<std::endl;
+    std::cout << "### Copyright Emanuel Gull, 2009 - 2026       ###"<<std::endl;
+    std::cout << "### Licensed under the MIT license            ###"<<std::endl;
+    std::cout << "#################################################"<<std::endl;
+    alps::print_citations(std::cout, "ctaux");
     std::cout<<"the parameters are: "<<parms<<std::endl;
+  }
 #ifdef ALPS_HAVE_MPI
   sim_type sim(parms, comm);
   if(rank==0)
