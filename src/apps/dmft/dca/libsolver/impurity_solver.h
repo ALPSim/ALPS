@@ -119,11 +119,21 @@ private:
     // digits that read back as the same double (#460).
     std::stringstream  command;
     // dca's command-line overrides reach the solver too; the loop's MU comes
-    // last and replaces a --MU among them (#463).
+    // after them and replaces a --MU among them (#463). Everything after a bare
+    // "--" is a parameter file to alps::params, so MU goes before it, and a
+    // file named "--MU=..." there is kept (#479).
     command << launch_command_ << " " << shell_quote(param_file_name_);
-    for (const std::string &argument : arguments_)
-      if (argument.compare(0, 5, "--MU=") != 0) command << " " << shell_quote(argument);
-    command << " --MU=" << exact(mu_);
+    bool files_only = false;
+    for (const std::string &argument : arguments_) {
+      if (!files_only && argument == "--") {
+        command << " --MU=" << exact(mu_);
+        files_only = true;
+      } else if (!files_only && argument.compare(0, 5, "--MU=") == 0) {
+        continue;
+      }
+      command << " " << shell_quote(argument);
+    }
+    if (!files_only) command << " --MU=" << exact(mu_);
     std::cerr << "Calling external solver as: " <<  command.str()<<std::endl;
     int result = std::system(command.str().c_str());
     if (result)
