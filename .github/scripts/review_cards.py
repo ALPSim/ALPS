@@ -5,13 +5,15 @@ copy of its card.
 Every open PR in ALPSim/ALPS and in the website repository
 (ALPSim/alpsim.github.io), or only ALPS PR number PR if that is set, is added
 to the project board (github.com/orgs/ALPSim/projects/5) if it isn't there yet,
-gets Status "Generated PRs", and gets its author as Owner unless it already has
+gets Status "PRs: owned by", and gets its author as Owner unless it already has
 an owner other than Bucket. Then, for each PR on the board:
 - its Issue field is set to the issue numbers it closes, or NA if none;
 - while it is open, every requested or past reviewer gets a draft card titled
-  "ALPS #<PR> <title>" (or "website #<PR> <title>") in the last column ("PR review assignments"), under
+  "ALPS #<PR> <title>" (or "website #<PR> <title>") in "PRs: reviewed by", under
   their own Owner name strip (added to the Owner field if missing), showing the
-  PR author's icon, the same Issue value and the PR's state;
+  PR author's icon, the same Issue value and the PR's state; website reviewer
+  cards also get the orange "Website" tag (Source field), since draft cards
+  can't carry the website's Website label;
 - its Reviews field shows one light per reviewer, in name order, and each
   reviewer's card shows their own: 🟢 approved, 🔴 changes requested,
   🟡 waiting or only commented;
@@ -44,6 +46,7 @@ fragment card on ProjectV2Item {
     issue: fieldValueByName(name: "Issue") { ... on ProjectV2ItemFieldTextValue { text } }
     reviews: fieldValueByName(name: "Reviews") { ... on ProjectV2ItemFieldTextValue { text } }
     prstate: fieldValueByName(name: "PR state") { ... on ProjectV2ItemFieldTextValue { text } }
+    source: fieldValueByName(name: "Source") { ... on ProjectV2ItemFieldSingleSelectValue { optionId } }
     content {
       __typename
       ... on DraftIssue { id title body }
@@ -69,6 +72,7 @@ query($org: String!, $number: Int!, $after: String) {
       issue: field(name: "Issue") { ... on ProjectV2Field { id } }
       reviews: field(name: "Reviews") { ... on ProjectV2Field { id } }
       prstate: field(name: "PR state") { ... on ProjectV2Field { id } }
+      source: field(name: "Source") { ... on ProjectV2SingleSelectField { id options { id name } } }
       items(first: 100, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes { ...card }
@@ -241,10 +245,10 @@ def main():
                 remove(project, card, f"{key} (PR {pr['state'].lower()})")
             continue
 
-        # An open PR always sits in "Generated PRs", under its author's name.
+        # An open PR always sits in "PRs: owned by", under its author's name.
         author = (pr["author"] or {}).get("login")
         if (item["status"] or {}).get("optionId") != GENERATED:
-            print(f"  Status: Generated PRs")
+            print(f"  Status: PRs: owned by")
             if not DRY_RUN:
                 set_field(project, item["id"], project["status"]["id"], {"singleSelectOptionId": GENERATED})
         if author and (item["owner"] or {}).get("name") in (None, "Bucket"):
@@ -270,12 +274,23 @@ def main():
         title = f"{REPOS[repo]} #{pr['number']} {pr['title']}"
         # The reviewers' cards can't show the PR's own state icon, so they spell it out.
         state = pr_state(pr)
+        # Website reviewer cards get the orange Website tag.
+        tag = None if repo == "ALPS" else next(
+            o["id"] for o in project["source"]["options"] if o["name"] == "Website")
         for login in reviewers:
             if marker(repo, pr["number"], login) in cards:
                 card = cards[marker(repo, pr["number"], login)]
                 set_text(project, card, "issue", issue)
                 set_text(project, card, "reviews", lights[login])
                 set_text(project, card, "prstate", state)
+                if (card["status"] or {}).get("optionId") != READY_FOR_REVIEW:
+                    print(f"  Status of {login}'s card")
+                    if not DRY_RUN:
+                        set_field(project, card["id"], project["status"]["id"], {"singleSelectOptionId": READY_FOR_REVIEW})
+                if tag and (card["source"] or {}).get("optionId") != tag:
+                    print(f"  Website tag on {login}'s card")
+                    if not DRY_RUN:
+                        set_field(project, card["id"], project["source"]["id"], {"singleSelectOptionId": tag})
                 if card["content"]["title"] != title:
                     print(f"  title of {login}'s card: {title}")
                     if not DRY_RUN:
@@ -289,6 +304,8 @@ def main():
             option = owner_option(project, login)
             draft = add_card(project, title, f"{marker(repo, pr['number'], login)}\nReview {pr['url']}", author_id)
             set_field(project, draft, project["status"]["id"], {"singleSelectOptionId": READY_FOR_REVIEW})
+            if tag:
+                set_field(project, draft, project["source"]["id"], {"singleSelectOptionId": tag})
             set_field(project, draft, project["owner"]["id"], {"singleSelectOptionId": option})
             set_field(project, draft, project["issue"]["id"], {"text": issue})
             set_field(project, draft, project["reviews"]["id"], {"text": lights[login]})
