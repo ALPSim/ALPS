@@ -11,6 +11,7 @@ Changes from that ALPS baseline:
 - Relocate the headers to this directory and supply a copy of the Boost Software License.
 - Give the Fortran integer and logical types explicit 32-bit and 64-bit widths in `detail/config/fortran.hpp`. ALPS requires the 32-bit LP64 interface with lowercase underscore symbols.
 - Remove 297 headers outside ALPS's transitive include graph, including unused adapters and LAPACK wrappers. ALPS includes specific LAPACK routines or the existing Fortran declarations instead of the LAPACK umbrella headers. Retain includes in every conditional branch, including alternative backend declarations; the BLAS umbrella remains unchanged.
+- Silence Clang's `-Wreturn-type-c-linkage` around the four complex-returning `dot` declarations in `blas/detail/blas.h`; the declarations themselves are unchanged.
 
 Copyright and license notices remain in the individual headers; the accompanying `LICENSE_1_0.txt` contains the Boost Software License and is installed with the SDK headers.
 
