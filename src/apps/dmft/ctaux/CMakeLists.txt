@@ -33,3 +33,19 @@ target_link_libraries(alps_ctaux PUBLIC alps_dca ALPS::alps ${NFFT3_LIBRARIES})
 add_executable(ctaux ctauxmain.cpp)
 target_link_libraries(ctaux PRIVATE alps_ctaux)
 alps_install_applications(ctaux)
+
+if(ALPS_BUILD_TESTING)
+  # dca runs ctaux on the isolated 2x2 Hubbard cluster, in the normal state and
+  # in the antiferromagnetic double unit cell; the test compares with exact
+  # diagonalization in units of the error bars. Debug builds run fewer sweeps.
+  add_executable(ctaux_exact_cluster_test tests/exact_cluster_test.cpp)
+  target_link_libraries(ctaux_exact_cluster_test PRIVATE alps_dca)
+  target_include_directories(ctaux_exact_cluster_test PRIVATE "${PROJECT_SOURCE_DIR}/src/apps/dmft/qmc/tests")
+  target_compile_definitions(ctaux_exact_cluster_test PRIVATE
+    DCA_EXECUTABLE="$<TARGET_FILE:dca>"
+    CTAUX_EXECUTABLE="$<TARGET_FILE:ctaux>"
+    DCA_CLUSTER_LIBRARY="${PROJECT_SOURCE_DIR}/src/apps/dmft/dca/libcluster/cluster.xml"
+    CTAUX_TEST_SWEEPS=$<IF:$<CONFIG:Debug>,30000,100000>)
+  add_dependencies(ctaux_exact_cluster_test dca ctaux)
+  alps_add_gtest(ctaux_exact_cluster_test COMPONENT dmft LABELS regression TIMEOUT 300)
+endif()
