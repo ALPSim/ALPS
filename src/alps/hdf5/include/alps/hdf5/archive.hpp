@@ -30,6 +30,7 @@
 
 #include <mutex>
 
+#include <algorithm>
 #include <map>
 #include <vector>
 #include <string>
@@ -305,6 +306,23 @@ namespace alps {
 
         template<typename T> void set_extent(T & value, std::vector<std::size_t> const & size) {
             detail::set_extent<T>::apply(value, size);
+        }
+
+        namespace detail {
+            // A container of contiguous elements T is read into one buffer, so
+            // the stored data must have the container's own `rank` dimensions
+            // plus the element extent ({2} for complex). Otherwise the read
+            // overruns the buffer or fills it with the wrong shape. An empty
+            // container has no element to take the extent from: its extent is
+            // just its own dimensions, or the single zero extent an all-zero
+            // shape is saved as.
+            template<typename T> void check_contiguous_rank(std::vector<std::size_t> const & stored, std::size_t rank) {
+                std::size_t const expected = rank + alps::hdf5::get_extent(T()).size();
+                bool const empty = std::find(stored.begin(), stored.end(), std::size_t(0)) != stored.end();
+                if (stored.size() != expected && !(empty && (stored.size() == rank || stored.size() == 1)))
+                    throw archive_error("invalid data size: stored data has " + std::to_string(stored.size())
+                        + " dimensions, expected " + std::to_string(expected) + ALPS_STACKTRACE);
+            }
         }
 
         template<typename T> bool is_vectorizable(T const & value) {

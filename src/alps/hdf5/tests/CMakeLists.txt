@@ -34,6 +34,7 @@ foreach(
   hdf5_lifecycle
   hdf5_map
   hdf5_valgrind
+  hdf5_load_rank
   hdf5_multi_array
   hdf5_memory
   hdf5_misc
@@ -56,6 +57,7 @@ foreach(
 endforeach()
 
 target_link_libraries(hdf5_real_complex_matrix PRIVATE ALPS::numeric_io)
+target_link_libraries(hdf5_load_rank PRIVATE ALPS::numeric_io)
 
 if(ALPS_ENABLE_OPENMP)
   add_executable(hdf5_omp hdf5_omp.cpp)

@@ -57,6 +57,8 @@ namespace alps {
             template<typename T> struct set_extent<std::valarray<T> > {
                 static void apply(std::valarray<T> & value, std::vector<std::size_t> const & extent) {
                     using alps::hdf5::set_extent;
+                    if (is_continuous<T>::value)
+                        check_contiguous_rank<T>(extent, 1);
                     value.resize(extent[0]);
                     if (extent.size() > 1)
                         for(std::size_t i = 0; i < value.size(); ++i)
@@ -162,6 +164,8 @@ namespace alps {
                 std::vector<std::size_t> size(ar.extent(path));
                 if (is_continuous<T>::value) {
                     set_extent(value, std::vector<std::size_t>(size.begin() + chunk.size(), size.end()));
+                    if (value.size() == 0)
+                        return;
                     std::copy(size.begin() + chunk.size(), size.end(), std::back_inserter(chunk));
                     std::fill_n(std::back_inserter(offset), size.size() - offset.size(), 0);
                     ar.read(path, get_pointer(value), chunk, offset);

@@ -20,6 +20,9 @@
 
 #include <boost/multi_array.hpp>
 
+#include <array>
+#include <string>
+
 namespace alps {
     namespace hdf5 {
 
@@ -64,8 +67,20 @@ namespace alps {
             template<typename T, std::size_t N, typename A> struct set_extent<boost::multi_array<T, N, A> > {
                 static void apply(boost::multi_array<T, N, A> & value, std::vector<std::size_t> const & size) {
                     using alps::hdf5::set_extent;
-                    if (boost::multi_array<T, N, A>::dimensionality > size.size())
-                        throw archive_error("invalid data size");
+                    // Non-contiguous elements take the extra trailing dimensions
+                    // themselves.
+                    if (is_continuous<T>::value) {
+                        check_contiguous_rank<T>(size, N);
+                        if (size.size() == 1 && size.front() == 0) {
+                            // An array whose extents are all zero is saved as a
+                            // single zero extent.
+                            std::array<std::size_t, N> zero{};
+                            value.resize(zero);
+                            return;
+                        }
+                    } else if (size.size() < N)
+                        throw archive_error("invalid data size: stored data has " + std::to_string(size.size())
+                            + " dimensions, expected at least " + std::to_string(N) + ALPS_STACKTRACE);
                     if (!std::equal(value.shape(), value.shape() + boost::multi_array<T, N, A>::dimensionality, size.begin())) {
                         typename boost::multi_array<T, N, A>::extent_gen extents;
                         gen_extent(value, extents, size);
@@ -182,9 +197,11 @@ namespace alps {
                 if (ar.is_complex(path) != has_complex_elements<T>::value)
                     throw archive_error("no complex value in archive" + ALPS_STACKTRACE);
                 std::vector<std::size_t> size(ar.extent(path));
-                if (boost::multi_array<T, N, A>::dimensionality <= size.size())
-                    set_extent(value, std::vector<std::size_t>(size.begin() + chunk.size(), size.end()));
+                std::vector<std::size_t> stored(size.begin() + chunk.size(), size.end());
+                set_extent(value, stored);
                 if (is_continuous<T>::value) {
+                    if (value.num_elements() == 0)
+                        return;
                     std::copy(size.begin() + chunk.size(), size.end(), std::back_inserter(chunk));
                     std::fill_n(std::back_inserter(offset), size.size() - offset.size(), 0);
                     ar.read(path, get_pointer(value), chunk, offset);

@@ -77,6 +77,16 @@ namespace detail {
         static void apply(alps::numeric::matrix<T,MemoryBlock>& m, std::vector<std::size_t> const& size) {
             using alps::hdf5::set_extent;
             typedef typename alps::numeric::matrix<T,MemoryBlock>::const_col_element_iterator col_iterator;
+            if (is_continuous<T>::value) {
+                alps::hdf5::detail::check_contiguous_rank<T>(size, 2);
+                if (size.size() == 1) {
+                    // An empty matrix is saved as a single zero extent.
+                    m.resize(0, 0);
+                    return;
+                }
+            } else if (size.size() < 2)
+                throw archive_error("invalid data size: stored data has " + std::to_string(size.size())
+                    + " dimensions, expected at least 2" + ALPS_STACKTRACE);
             m.reserve(size[1],size[0]);
             m.resize(size[1],size[0]);
             assert(m.capacity().first  == size[1]);
@@ -243,7 +253,8 @@ namespace detail {
                 set_extent(m2,std::vector<std::size_t>(size.begin() + chunk.size(), size.end()));
                 copy(size.begin()+chunk.size(), size.end(), std::back_inserter(chunk));
                 fill_n(std::back_inserter(offset), size.size() - offset.size(), 0);
-                ar.read(path,get_pointer(m2(0,0)),chunk,offset);
+                if (num_rows(m2) && num_cols(m2))
+                    ar.read(path,get_pointer(m2(0,0)),chunk,offset);
             } else { // i.e. is_vectorizable
                 std::vector<std::size_t> mysize;
                 mysize.push_back(*(size.begin() + chunk.size()));
