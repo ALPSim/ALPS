@@ -591,8 +591,10 @@ void hamiltonian_matrix<M,G>::apply_operator(const GlobalOperator& op, const V& 
   // loop over n-site groups (n-site terms). The local table depends only on the
   // n-site group type and the site types, so build it once per combination: the
   // expression evaluator is slow.
-  if (graph_.nsite_groups().empty() || !op.has_nsite_terms())
+  if (!op.has_nsite_terms())
     return;
+  if (graph_.nsite_groups().empty())
+    refuse_nsite_terms_without_groups();
   typedef std::pair<unsigned int,std::vector<unsigned int> > key_type;
   std::map<key_type,nsite_matrix<value_type> > cache;
   for (std::size_t q=0;q<graph_.nsite_groups().size();++q) {
