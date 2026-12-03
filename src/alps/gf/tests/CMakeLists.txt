@@ -35,6 +35,11 @@ foreach(name gf_new_test gf_new_tail_test index_test mesh_test one_index_gf_test
   alps_add_gtest(${target} COMPONENT gf)
 endforeach()
 
+# ALPS's own tests.
+add_executable(gf_tensor_hdf5_test tensor_hdf5_test.cpp)
+target_link_libraries(gf_tensor_hdf5_test PRIVATE alps_gf_test_support)
+alps_add_gtest(gf_tensor_hdf5_test COMPONENT gf)
+
 if(ALPS_ENABLE_MPI)
   # The MPI tests define main() and count broadcasts by intercepting MPI_Init and
   # MPI_Bcast in mpi_guard.cpp, so its object file goes into each test.
