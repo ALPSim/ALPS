@@ -33,3 +33,17 @@ TYPED_TEST(TensorHdf5Test, LoadChecksRank) {
   alps::numerics::tensor<TypeParam, 1> lower(1);
   EXPECT_THROW(ar["/t"] >> lower, alps::hdf5::archive_error);
 }
+
+TYPED_TEST(TensorHdf5Test, LoadRejectsMissingDimensions) {
+  alps::testing::unique_file file("tensor.h5.", alps::testing::unique_file::REMOVE_NOW);
+  alps::numerics::tensor<TypeParam, 1> stored(3);
+  {
+    alps::hdf5::archive ar(file.name(), "w");
+    ar["/t"] << stored;
+  }
+  alps::hdf5::archive ar(file.name(), "r");
+  // For complex data the stored extent {3, 2} has as many entries as a rank-2
+  // tensor, but only one of them is a tensor dimension.
+  alps::numerics::tensor<TypeParam, 2> higher(1, 1);
+  EXPECT_ANY_THROW(ar["/t"] >> higher);
+}
