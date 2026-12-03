@@ -164,6 +164,8 @@ namespace alps {
                 std::vector<std::size_t> size(ar.extent(path));
                 if (is_continuous<T>::value) {
                     set_extent(value, std::vector<std::size_t>(size.begin() + chunk.size(), size.end()));
+                    if (value.size() == 0)
+                        return;
                     std::copy(size.begin() + chunk.size(), size.end(), std::back_inserter(chunk));
                     std::fill_n(std::back_inserter(offset), size.size() - offset.size(), 0);
                     ar.read(path, get_pointer(value), chunk, offset);
