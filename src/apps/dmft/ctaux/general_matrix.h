@@ -210,7 +210,6 @@ namespace blas{
       if(size1_*size2_>0){
         if(size1_*size2_>total_memory_size_){
           T* old_values=values_;
-          int old_memory_size=total_memory_size_;
           values_=new T[(size1)*(size2)];
           total_memory_size_=(size1)*(size2);
           clear();
@@ -324,9 +323,7 @@ namespace blas{
       std::swap(values_, M2.values_); //just exchange pointers
     }
     inline double max()const{
-      int max_index;
       int total_size=size1_*size2_;
-      int inc=1;
       if(total_size==0) return 0;
       if(total_size==1) return std::abs(values_[0]);
       else

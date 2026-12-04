@@ -74,9 +74,9 @@ Besides the `dca` parameters, the main parameters are:
 | `MAX_TIME` | Seconds after which each rank stops, whether or not it finished its sweeps |
 | `ctaux.K` | Auxiliary-field decoupling constant (default 1) |
 | `ctaux.KMAX` | Submatrix size; each submatrix step makes `KMAX`/2 insertion or removal attempts (default 64) |
-| `ctaux.N_MEAS` | Submatrix steps per sweep (default 50) |
-| `ctaux.NFLIP` | Spin-flip updates per insertion or removal (default 5) |
-| `ctaux.RECOMPUTE_INTERVAL` | Updates between recomputations of the matrix from scratch (default 5000) |
+| `ctaux.N_MEAS` | Sweeps (submatrix steps) between measurements (default 50) |
+| `ctaux.NFLIP` | Spin-flip submatrix steps per sweep, each with up to `KMAX` flip attempts (default 5) |
+| `ctaux.RECOMPUTE_INTERVAL` | Initial number of sweeps between recomputations of N from scratch; adapted to the roundoff between 10 and 5000 (default 5000) |
 | `SEED` | Random number seed |
 
 `ctaux` writes its measurements to `sim.h5` and returns G(K, iωn) and G(K, τ)

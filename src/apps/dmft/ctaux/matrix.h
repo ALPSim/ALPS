@@ -67,7 +67,7 @@ namespace blas{
       }
       if(values_!=0)
         memcpy(values_, M.values_, memory_size_*memory_size_*sizeof(double));
-        return *this;
+      return *this;
     }
     matrix(const matrix&M){
       size_=M.size_;
@@ -246,7 +246,6 @@ namespace blas{
     inline void matrix_right_multiply(const blas::general_matrix<double> &M2,  blas::general_matrix<double>&Mres, const double beta=0.) const{
       //call the BLAS routine for matrix matrix multiplication:
       double one_double=1.;
-      double zero_double=0.;
       char notrans='N';
       int M2_size2=M2.size2();
       blas::dgemm_(&notrans, &notrans, &M2_size2, &size_, &size_,
@@ -502,14 +501,14 @@ namespace blas{
     vector vres(v1.size());
     if(M.size()>0)
       M.right_multiply(v1, vres);
-      return vres;
+    return vres;
   }
   inline vector operator*(const vector &v1, const matrix &M){
     assert(v1.size()==M.size());
     vector vres(v1.size());
     if(M.size()>0)
       M.left_multiply(v1, vres);
-      return vres;
+    return vres;
   }
   inline matrix operator*(const matrix &M, const double lambda){
     matrix M2=M;
