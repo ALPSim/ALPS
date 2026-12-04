@@ -54,23 +54,26 @@ if(ALPS_BUILD_TESTING)
 
   # The two-particle measurement against the exact G4 of the isolated 2x2
   # cluster at weak coupling, and against CT-HYB-SEGMENT for a one-site cluster
-  # with a bath (tests/fourpoint_test.cpp).
-  add_executable(ctaux_fourpoint_test tests/fourpoint_test.cpp)
-  target_link_libraries(ctaux_fourpoint_test PRIVATE alps_dca)
-  target_include_directories(ctaux_fourpoint_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
-                             "${PROJECT_SOURCE_DIR}/src/apps/dmft/qmc/tests")
-  target_compile_definitions(ctaux_fourpoint_test PRIVATE
-    DCA_EXECUTABLE="$<TARGET_FILE:dca>"
-    CTAUX_EXECUTABLE="$<TARGET_FILE:ctaux>"
-    DCA_CLUSTER_LIBRARY="${PROJECT_SOURCE_DIR}/src/apps/dmft/dca/libcluster/cluster.xml"
-    CTAUX_TEST_SWEEPS=$<IF:$<CONFIG:Debug>,30000,100000>)
-  add_dependencies(ctaux_fourpoint_test dca ctaux)
-  if(TARGET ct-hyb-segment)
+  # with a bath (tests/fourpoint_test.cpp). Too slow to run on every
+  # pull request, so it is an extensive test.
+  if(ALPS_BUILD_EXTENSIVE_TESTS)
+    add_executable(ctaux_fourpoint_test tests/fourpoint_test.cpp)
+    target_link_libraries(ctaux_fourpoint_test PRIVATE alps_dca)
+    target_include_directories(ctaux_fourpoint_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+                               "${PROJECT_SOURCE_DIR}/src/apps/dmft/qmc/tests")
     target_compile_definitions(ctaux_fourpoint_test PRIVATE
-      CTHYB_SEGMENT_EXECUTABLE="$<TARGET_FILE:ct-hyb-segment>"
-      CTHYB_TEST_RUNS=16
-      CTHYB_TEST_SWEEPS=$<IF:$<CONFIG:Debug>,100000,400000>)
-    add_dependencies(ctaux_fourpoint_test ct-hyb-segment)
+      DCA_EXECUTABLE="$<TARGET_FILE:dca>"
+      CTAUX_EXECUTABLE="$<TARGET_FILE:ctaux>"
+      DCA_CLUSTER_LIBRARY="${PROJECT_SOURCE_DIR}/src/apps/dmft/dca/libcluster/cluster.xml"
+      CTAUX_TEST_SWEEPS=$<IF:$<CONFIG:Debug>,30000,100000>)
+    add_dependencies(ctaux_fourpoint_test dca ctaux)
+    if(TARGET ct-hyb-segment)
+      target_compile_definitions(ctaux_fourpoint_test PRIVATE
+        CTHYB_SEGMENT_EXECUTABLE="$<TARGET_FILE:ct-hyb-segment>"
+        CTHYB_TEST_RUNS=16
+        CTHYB_TEST_SWEEPS=$<IF:$<CONFIG:Debug>,100000,400000>)
+      add_dependencies(ctaux_fourpoint_test ct-hyb-segment)
+    endif()
+    alps_add_gtest(ctaux_fourpoint_test COMPONENT dmft LABELS extensive regression TIMEOUT 1200)
   endif()
-  alps_add_gtest(ctaux_fourpoint_test COMPONENT dmft LABELS regression TIMEOUT 600)
 endif()

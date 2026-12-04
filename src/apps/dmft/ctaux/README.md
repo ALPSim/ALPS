@@ -156,7 +156,9 @@ The statistical comparisons are in units of the error bars: the densities and
 double occupancy of each site, G(K, iωn) at the two lowest frequencies, and the
 tail c2 and c3 of the returned G.
 
-`ctaux_fourpoint_test` checks the two-particle measurement:
+`ctaux_fourpoint_test` checks the two-particle measurement. It is an extensive
+test, built only with `ALPS_BUILD_EXTENSIVE_TESTS=ON`; CI runs it weekly in the
+Compatibility workflow.
 
 - The isolated 2×2 Hubbard cluster at weak coupling (U = 1, MU = 0, BETA = 5),
   G4 of all four channels at every measured triplet and frequency against the
