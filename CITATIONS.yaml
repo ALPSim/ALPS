@@ -94,3 +94,4 @@ components:
     name: ALPS CT-AUX cluster impurity solver
     algorithm: [gull2008ctaux, gull2011]
     implementation: [gull2011submatrix]
+    note: For two-particle measurements (ctaux.FOURPOINT_MEAS_TYPE), please also cite X. Chen, J. P. F. LeBlanc, and E. Gull, Phys. Rev. Lett. 115, 116402 (2015).

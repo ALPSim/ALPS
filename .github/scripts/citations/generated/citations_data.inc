@@ -9,6 +9,8 @@ static const citation_entry citation_entries[] = {
    "* [2] E. Gull et al., EPL (Europhysics Letters) 82, 57003 (2008).              *\n"
    "* [3] E. Gull et al., Reviews of Modern Physics 83, 349 (2011).                *\n"
    "* [4] E. Gull et al., Physical Review B 83, 075122 (2011).                     *\n"
+   "* For two-particle measurements (ctaux.FOURPOINT_MEAS_TYPE), please also cite  *\n"
+   "* X. Chen, J. P. F. LeBlanc, and E. Gull, Phys. Rev. Lett. 115, 116402 (2015). *\n"
    "* This is a request for scientific credit, separate from the MIT license       *\n"
    "* terms.                                                                       *\n"
    "* Full references: --citations                                                 *\n"
@@ -32,6 +34,8 @@ static const citation_entry citation_entries[] = {
    "  [4] E. Gull et al., \"Submatrix updates for the continuous-time auxiliary-field\n"
    "      algorithm.\" Physical Review B 83, 075122 (2011).\n"
    "      https://doi.org/10.1103/PhysRevB.83.075122\n"
+   "For two-particle measurements (ctaux.FOURPOINT_MEAS_TYPE), please also cite X. Chen, J.\n"
+   "P. F. LeBlanc, and E. Gull, Phys. Rev. Lett. 115, 116402 (2015).\n"
    "This is a request for scientific credit, separate from the MIT license terms.\n"
    "\n",
   },

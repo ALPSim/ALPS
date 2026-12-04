@@ -43,6 +43,8 @@ Cite the relevant impurity-solver references as well when using a solver through
 
 Cite the relevant impurity-solver references as well when using a solver through the DCA loop.
 
+For two-particle measurements (ctaux.FOURPOINT_MEAS_TYPE), please also cite X. Chen, J. P. F. LeBlanc, and E. Gull, Phys. Rev. Lett. 115, 116402 (2015).
+
 ## References
 
 ### alps30

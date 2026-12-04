@@ -98,6 +98,10 @@ is provenance, not a dependency of the build.
   Emanuel Gull confirmed this on 2026-12-03. Rombouts, Heyde and Jachowicz, PRL 82,
   4155 (1999), is not cited: it is a discrete-length lattice formalism that works very
   differently from the continuous-time solver.
+- The two-particle measurement of CT-AUX (`ctaux.FOURPOINT_MEAS_TYPE`) asks in the
+  component note for Chen, LeBlanc and Gull, PRL 115, 116402 (2015), which used this
+  measurement. A note rather than a reference key, because the citation depends on a
+  parameter. Emanuel Gull chose this paper on 2026-12-04.
 
 Recommendations are application-level; parameter-dependent algorithm selection is
 not inferred.

@@ -132,7 +132,9 @@ channel is βN G(K, ω) G(K′, ω′) at Q = 0, ν = 0.
 `ctaux` asks users to cite the CT-AUX algorithm, Gull, Werner, Parcollet and
 Troyer, EPL 82, 57003 (2008), and the review Gull et al., Rev. Mod. Phys. 83,
 349 (2011), and for this implementation the submatrix updates, Gull et al.,
-Phys. Rev. B 83, 075122 (2011). Users of the DCA loop should also cite `dca`.
+Phys. Rev. B 83, 075122 (2011). Users of the DCA loop should also cite `dca`. Users of the two-particle
+measurement should also cite Chen, LeBlanc and Gull, Phys. Rev. Lett. 115,
+116402 (2015).
 
 ## Tests
 
