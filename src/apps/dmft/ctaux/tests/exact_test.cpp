@@ -55,69 +55,12 @@
 #include "alps/params.hpp"
 #include "cluster.h"
 #include "cluster_transform.h"
+#include "dca_test_run.hpp"
 #include "dmft_hypothesis.hpp"
 
 namespace {
-namespace fs = std::filesystem;
-typedef std::complex<double> cplx;
-
-const double t = 1., beta = 5.;
-const int n_matsubara = 64, n_freq = 2;  // frequencies compared with the exact G
-
-// A dca run: the cluster, U, MU and the framework's parameters.
-struct dca_case {
-  std::string name, lattice;
-  int sites;
-  double U, mu;
-  std::string extra;  // framework and G0 parameters
-  long sweeps;
-};
-
-alps::params cluster_parameters(const dca_case& c) {
-  alps::params p;
-  p["dca.L"] = 8;
-  p["dca.LATTICE"] = c.lattice;
-  p["dca.SITES"] = c.sites;
-  p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
-  p["MU"] = c.mu;
-  p["t"] = t;
-  p["U"] = c.U;
-  p["tprime"] = 0.;
-  p["V"] = 0.;
-  p["BETA"] = beta;
-  p["FLAVORS"] = 2;
-  p["NMATSUBARA"] = n_matsubara;
-  p["N"] = 128;
-  p["dca.AFM_SELFCONSISTENCY"] = false;
-  p["dca.G0_OMEGA_INPUT"] = "none";
-  p["dca.G0_OMEGA_OUTPUT"] = "none";
-  p["dca.INITIAL_G0"] = "ISOLATED";
-  return p;
-}
-
-fs::path case_directory(const dca_case& c) {
-  const fs::path dir = fs::absolute(c.name);
-  fs::remove_all(dir);
-  fs::create_directories(dir);
-  return dir;
-}
-
-void run_dca(const fs::path& dir, const dca_case& c) {
-  std::ofstream parms(dir / "params.ini");
-  parms << "BETA = " << beta << "\nMU = " << c.mu << "\nU = " << c.U << "\nt = " << t << "\ntprime = 0"
-        << "\nN = 128\nNMATSUBARA = " << n_matsubara << "\nFLAVORS = 2\n"
-        << "dca.LATTICE = " << c.lattice << "\ndca.LATTICE_LIBRARY = " << DCA_CLUSTER_LIBRARY << "\n"
-        << "dca.SITES = " << c.sites << "\ndca.L = 8\n" << c.extra
-        << "dca.G0_OMEGA_OUTPUT = G0_out.h5\nsc.MAX_IT = 1\nsolver.SOLVER = " << CTAUX_EXECUTABLE
-        << "\nsolver.INFILE_H5GF = solver_in.h5\nsolver.OUTFILE_H5GF = solver_out.h5\n"
-        << "ctaux.SWEEPS = " << c.sweeps << "\nctaux.THERMALIZATION = 2000\nMAX_TIME = 600\nSEED = 7\n";
-  parms.close();
-  const fs::path cwd = fs::current_path();
-  fs::current_path(dir);
-  const int status = std::system("\"" DCA_EXECUTABLE "\" params.ini > dca.log 2>&1");
-  fs::current_path(cwd);
-  ASSERT_EQ(status, 0) << "dca failed, see " << (dir / "dca.log");
-}
+using namespace ctaux_test;
+const int n_freq = 2;  // frequencies compared with the exact G
 
 // Exact diagonalization of n_orbitals orbitals with the hopping matrix T
 // (on-site energies on the diagonal), of which the first n_sites have the
@@ -181,16 +124,6 @@ struct exact_impurity {
     }
   }
 };
-
-struct measured {
-  std::vector<double> mean, error;
-};
-measured result(alps::hdf5::archive& ar, const std::string& name) {
-  measured m;
-  ar["/simulation/results/" + name + "/mean/value"] >> m.mean;
-  ar["/simulation/results/" + name + "/mean/error"] >> m.error;
-  return m;
-}
 
 // The G that dca received from ctaux, with its tail, and the G0 it sent.
 template <class GF> GF load_G(const fs::path& dir, const std::string& name) {
@@ -295,40 +228,14 @@ TEST(CtauxExactCluster, AntiferromagneticDoubleCell) {
           });
 }
 
-// An impurity level eps_d coupled with V_l to the bath levels eps_l:
-// G0(iw) = 1/(iw - eps_d - sum_l V_l^2/(iw - eps_l)), with the tail
-// 1/(iw) + eps_d/(iw)^2 + (eps_d^2 + sum_l V_l^2)/(iw)^3.
+// An impurity level eps_d coupled with V_l to the bath levels eps_l (write_bath_G0).
 TEST(CtauxExactImpurity, OneSiteClusterWithBath) {
   const double U = 4., eps_d = -0.3;
   const std::vector<double> eps_l = {-1.2, 0.1, 0.9}, V_l = {0.6, 0.8, 0.5};
   const dca_case c{"ctaux_exact_impurity", "Betts2D-1A", 1, U, 0., "dca.G0_OMEGA_INPUT = G0_in.h5\n",
                    CTAUX_TEST_SWEEPS};
   const fs::path dir = case_directory(c);
-  {
-    alps::params p = cluster_parameters(c);
-    const NormalStateClusterTransformer CT(p);
-    cluster_matsubara_kspace_gf G0(alps::gf::omega_k_sigma_gf(alps::gf::matsubara_positive_mesh(beta, n_matsubara),
-                                                              CT.momentum_mesh(), alps::gf::index_mesh(2)));
-    double m2 = eps_d * eps_d;
-    for (double v : V_l) m2 += v * v;
-    for (alps::gf::matsubara_index n(0); n < n_matsubara; ++n) {
-      const cplx iw(0., G0.mesh1().points()[n()]);
-      cplx delta = 0.;
-      for (std::size_t l = 0; l < eps_l.size(); ++l) delta += V_l[l] * V_l[l] / (iw - eps_l[l]);
-      for (alps::gf::index s(0); s < 2; ++s) G0(n, alps::gf::momentum_index(0), s) = 1. / (iw - eps_d - delta);
-    }
-    alps::gf::k_sigma_gf c1(G0.mesh2(), G0.mesh3()), c2(G0.mesh2(), G0.mesh3()), c3(G0.mesh2(), G0.mesh3());
-    for (alps::gf::index s(0); s < 2; ++s) {
-      c1(alps::gf::momentum_index(0), s) = 1.;
-      c2(alps::gf::momentum_index(0), s) = eps_d;
-      c3(alps::gf::momentum_index(0), s) = m2;
-    }
-    G0.set_tail(1, c1);
-    G0.set_tail(2, c2);
-    G0.set_tail(3, c3);
-    alps::hdf5::archive ar((dir / "G0_in.h5").string(), "w");
-    G0.save(ar, "/G0");
-  }
+  write_bath_G0(dir / "G0_in.h5", c, eps_d, eps_l, V_l);
   ASSERT_NO_FATAL_FAILURE(run_dca(dir, c));
 
   Eigen::MatrixXd T = Eigen::MatrixXd::Zero(4, 4);
