@@ -46,6 +46,9 @@ void CTAUX::define_parameters(alps::params &p){
   p.define<unsigned long>("ctaux.SWEEPS",std::numeric_limits<unsigned long>::max(), "number of Monte Carlo sweeps");
   p.define<int>("ctaux.THERMALIZATION","number of Monte Carlo thermalization steps");
   p.define<int>("ctaux.START_SLICES",0, "number of randomly distributed points to start from");
+  p.define<std::string>("ctaux.FOURPOINT_MEAS_TYPE","NONE","two-particle measurement: NONE, or MEAS_SPIN_CHANNEL_VERTEX for G4 in the particle-hole and particle-particle channels");
+  p.define<int>("ctaux.NOMEGA4",0,"G4 at the fermionic frequencies -NOMEGA4, ..., NOMEGA4-1");
+  p.define<int>("ctaux.NOMEGA4_BOSE",0,"G4 at the bosonic frequencies -NOMEGA4_BOSE, ..., NOMEGA4_BOSE");
 
   // the files exchanged with dca
   p.define<std::string>("solver.INFILE_H5GF", "H5GF Green's function input file containing G0(omega,k) at /G0 and G0(ij, tau) at /G0_tau_rs");
@@ -130,6 +133,27 @@ thermalization_sweeps(parms["ctaux.THERMALIZATION"])
   update_from_zero();
   order=N_up.size();
 
+  const std::string fourpoint_type=parms["ctaux.FOURPOINT_MEAS_TYPE"];
+  if(fourpoint_type!="NONE" && fourpoint_type!="MEAS_SPIN_CHANNEL_VERTEX")
+    throw std::invalid_argument("ctaux.FOURPOINT_MEAS_TYPE must be NONE or MEAS_SPIN_CHANNEL_VERTEX");
+  measure_fourpoint=(fourpoint_type=="MEAS_SPIN_CHANNEL_VERTEX");
+  n_omega4=parms["ctaux.NOMEGA4"];
+  n_omega4_bose=parms["ctaux.NOMEGA4_BOSE"];
+  w4_range=n_omega4+n_omega4_bose;
+  if(measure_fourpoint){
+    if(double_cell) throw std::invalid_argument("ctaux: the two-particle measurement is implemented for the normal state only");
+    if(n_omega4<1 || n_omega4_bose<0) throw std::invalid_argument("ctaux: the two-particle measurement needs NOMEGA4 >= 1 and NOMEGA4_BOSE >= 0");
+    if(w4_range>n_matsubara) throw std::invalid_argument("ctaux: the two-particle measurement needs NMATSUBARA >= NOMEGA4 + NOMEGA4_BOSE");
+    const auto &k_points=green0_matsubara_kspace.mesh2().points();
+    dimensionality=k_points.shape()[1];
+    if(dimensionality>2) throw std::invalid_argument("ctaux: the two-particle measurement is implemented for one- and two-dimensional clusters");
+    momenta.assign(n_sites, std::vector<double>(dimensionality));
+    for(int k=0;k<n_sites;++k)
+      for(int d=0;d<dimensionality;++d)
+        momenta[k][d]=k_points(k,d);
+    set_k_vectors_to_sample();
+  }
+
   measurements<<obs_t("Sign");
   measurements<<vec_obs_t("density_up");
   measurements<<vec_obs_t("density_down");
@@ -156,6 +180,7 @@ thermalization_sweeps(parms["ctaux.THERMALIZATION"])
           for(const char *block : ctaux_names::blocks)
             measurements<<vec_obs_t(ctaux_names::G_omega_block(spin, part, block, k));
   }
+  if(measure_fourpoint) define_fourpoint_observables();
 
   start_time=system_clock::now();
   end_time=start_time+ std::chrono::seconds((long)parms["MAX_TIME"]);
@@ -202,6 +227,7 @@ void CTAUX::measure(){
   if(!is_thermalized()) return;
   if(measure_time) meas_start=system_clock::now();
   green_function_frequency();
+  if(measure_fourpoint) recompute_green_matsubara_kspace_4point();
   std::vector<double> orders(max_orders,0);
   if(spins.size()<(unsigned int)max_orders) orders[spins.size()]++;
   measurements["orders"]<<orders;

@@ -21,6 +21,7 @@ find_package(NFFT3 REQUIRED)
 add_library(alps_ctaux STATIC
     ctauxaux.cpp
     ctauxcluster.cpp
+    ctauxfourpoint.cpp
     ctauxfreqmeas.cpp
     ctauxmeasurements.cpp
     ctauxrecompute.cpp

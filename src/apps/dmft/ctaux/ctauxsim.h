@@ -150,6 +150,14 @@ private:
                                           std::vector<std::vector<std::complex<double> > > &bgm_diff_w_Q_K, std::vector<std::vector<std::complex<double> > > &bgm_diff_w_Q_Q) const;
   void measure_green_matsubara_kspace_afm(const std::vector<std::vector<std::complex<double> > > &bgm_diff_w_K_K, const std::vector<std::vector<std::complex<double> > > &bgm_diff_w_K_Q,
                                           const std::vector<std::vector<std::complex<double> > > &bgm_diff_w_Q_K, const std::vector<std::vector<std::complex<double> > > &bgm_diff_w_Q_Q, int spin);
+  // two-particle measurement (ctauxfourpoint.cpp)
+  /// g(K1 w1, K2 w2) at [K1][K2][(w1+w4_range)*2*w4_range+(w2+w4_range)]
+  typedef std::vector<std::vector<std::vector<std::complex<double> > > > twofreq_gf_type;
+  void set_k_vectors_to_sample();
+  void define_fourpoint_observables();
+  void recompute_green_matsubara_kspace_4point();
+  void compute_spin_channel_vertex(const twofreq_gf_type &g_twofreq_up, const twofreq_gf_type &g_twofreq_dn);
+
   void compute_double_cell_G_omega_from_ALPS(double_cell_matsubara_kspace_gf &green_result_matsubara, const alps::results_type<CTAUX>::type &results) const;
 
   // physics parameters
@@ -249,6 +257,23 @@ private:
   int mpi_rank;
   system_clock::time_point end_time;
   system_clock::time_point start_time;
+
+  // two-particle measurement
+  bool measure_fourpoint;              // ctaux.FOURPOINT_MEAS_TYPE = MEAS_SPIN_CHANNEL_VERTEX
+  int n_omega4;                        // fermionic frequencies -n_omega4, ..., n_omega4-1 of G4
+  int n_omega4_bose;                   // bosonic frequencies -n_omega4_bose, ..., n_omega4_bose of G4
+  int w4_range;                        // fermionic frequencies -w4_range, ..., w4_range-1 of g(K1 w1, K2 w2)
+  int dimensionality;
+  std::vector<std::vector<double> > momenta;      // cluster momenta
+  std::vector<std::vector<int> > momenta_sum;     // index of K+K'
+  std::vector<std::vector<int> > momenta_diff;    // index of K-K'
+  std::vector<std::pair<int,int> > k_vectors_to_sample;
+  std::vector<int> vertex_symmetry_map;           // (K, K', Q) at K*n^2+K'*n+Q to the representative of its class
+  std::vector<int> vertex_multiplicity_map;       // size of the class of a representative, 0 for the others
+  // scratch space of the two-particle measurement, kept between measurements
+  twofreq_gf_type g_twofreq_up, g_twofreq_dn;
+  std::vector<std::vector<std::complex<double> > > coeff_up, coeff_dn;
+  std::vector<std::vector<std::vector<std::vector<std::complex<double> > > > > G4_ph_ud, G4_ph_uu, G4_pp_ud, G4_pp_uu;
 
   unsigned long sweeps;
   unsigned long total_sweeps;
