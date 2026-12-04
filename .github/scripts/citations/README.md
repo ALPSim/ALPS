@@ -92,6 +92,12 @@ is provenance, not a dependency of the build.
   2013 paper with this version of the code. Boehnke et al., PRB 84, 075145 (2011),
   remains in the manual; CT-INT cites the 2005 PRB rather than the 2004 JETP letter.
   The improved-estimator paper's existing manual-only treatment is unchanged.
+- CT-AUX credits Gull, Werner, Parcollet and Troyer, EPL 82, 57003 (2008), and the
+  2011 review as algorithm references, and Gull et al., PRB 83, 075122 (2011), which
+  describes the submatrix updates of the shipped solver, as implementation reference.
+  Emanuel Gull confirmed this on 2026-12-03. Rombouts, Heyde and Jachowicz, PRL 82,
+  4155 (1999), is not cited: it is a discrete-length lattice formalism that works very
+  differently from the continuous-time solver.
 
 Recommendations are application-level; parameter-dependent algorithm selection is
 not inferred.

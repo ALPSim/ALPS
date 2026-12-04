@@ -90,3 +90,7 @@ components:
     algorithm: [maier2005]
     implementation: [gull2009dca, gull2013dca]
     note: Cite the relevant impurity-solver references as well when using a solver through the DCA loop.
+  ctaux:
+    name: ALPS CT-AUX cluster impurity solver
+    algorithm: [gull2008ctaux, gull2011]
+    implementation: [gull2011submatrix]

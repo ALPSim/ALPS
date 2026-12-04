@@ -37,6 +37,7 @@ The framework paper applies to every component. A paper serving several roles is
 | `hirschfye` | [hirschfye1986](#hirschfye1986) | [gull2011cpc](#gull2011cpc) | — |
 | `maxent` | [bryan1990](#bryan1990), [jarrell1996](#jarrell1996) | [levy2017maxent](#levy2017maxent) | — |
 | `dca` | [maier2005](#maier2005) | [gull2009dca](#gull2009dca), [gull2013dca](#gull2013dca) | — |
+| `ctaux` | [gull2008ctaux](#gull2008ctaux), [gull2011](#gull2011) | [gull2011submatrix](#gull2011submatrix) | — |
 
 Cite the relevant impurity-solver references as well when using a solver through the DMFT driver.
 
@@ -191,6 +192,14 @@ E. Gull et al., "Momentum-sector-selective metal-insulator transition in the eig
 ### gull2013dca
 
 E. Gull, O. Parcollet, A. J. Millis, "Superconductivity and the pseudogap in the two-dimensional Hubbard model." Physical Review Letters 110, 216405 (2013). https://doi.org/10.1103/PhysRevLett.110.216405
+
+### gull2008ctaux
+
+E. Gull et al., "Continuous-time auxiliary-field Monte Carlo for quantum impurity models." EPL (Europhysics Letters) 82, 57003 (2008). https://doi.org/10.1209/0295-5075/82/57003
+
+### gull2011submatrix
+
+E. Gull et al., "Submatrix updates for the continuous-time auxiliary-field algorithm." Physical Review B 83, 075122 (2011). https://doi.org/10.1103/PhysRevB.83.075122
 
 ## Policy provenance
 
