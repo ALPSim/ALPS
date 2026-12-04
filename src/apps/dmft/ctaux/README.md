@@ -96,10 +96,20 @@ Phys. Rev. B 83, 075122 (2011). Users of the DCA loop should also cite `dca`.
 
 ## Tests
 
-`ctaux_exact_cluster_test` (in the `dmft` test component) runs `dca` for one
-iteration from the isolated 2×2 cluster's G0, whose impurity problem is the
-2×2 Hubbard cluster itself (U = 4, MU = 0, BETA = 5), and compares with exact
-diagonalization in units of the error bars: the densities and double
-occupancy of each site, G(K, iωn) at the two lowest frequencies, and the tail
-c2 and c3 of the returned G, in the normal state and the antiferromagnetic
-double unit cell.
+`ctaux_exact_test` (in the `dmft` test component) runs `dca` for one iteration
+with `ctaux` and compares with exact results:
+
+- The isolated 2×2 Hubbard cluster (U = 4, MU = 0, BETA = 5, from the
+  `ISOLATED` G0), in the normal state and the antiferromagnetic double unit
+  cell, against exact diagonalization.
+- A one-site cluster whose G0, written to `dca.G0_OMEGA_INPUT`, is that of an
+  impurity level coupled to three bath levels away from half filling, against
+  exact diagonalization of the four orbitals.
+- At U = 0, G = G0 and its tail to rounding, for all frequencies, momenta,
+  flavors and spins: the 2×2 cluster in the normal state, in the double unit
+  cell with a staggered field (AFM) and with a staggered potential (CO), and
+  the one-site cluster, all from the `FREE` G0.
+
+The statistical comparisons are in units of the error bars: the densities and
+double occupancy of each site, G(K, iωn) at the two lowest frequencies, and the
+tail c2 and c3 of the returned G.
