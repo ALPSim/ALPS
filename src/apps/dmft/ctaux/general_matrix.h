@@ -322,21 +322,15 @@ namespace blas{
       std::swap(total_memory_size_, M2.total_memory_size_);
       std::swap(values_, M2.values_); //just exchange pointers
     }
+    /// the largest absolute value of the entries, 0 for an empty matrix
     inline double max()const{
-      int total_size=size1_*size2_;
-      if(total_size==0) return 0;
-      if(total_size==1) return std::abs(values_[0]);
-      else
-      {
-        double max=0;
-        for(int i=0;i<size1_;++i){
-          for(int j=0;j<size2_;++j){
-            if(max<std::fabs(operator()(i,j)))
-              max=operator()(i,j);
-          }
+      double max=0;
+      for(int i=0;i<size1_;++i){
+        for(int j=0;j<size2_;++j){
+          max=std::max(max, static_cast<double>(std::abs(operator()(i,j))));
         }
-        return max;
       }
+      return max;
     }
     //compute M=D*M, where D is a diagonal matrix represented by
     //the
