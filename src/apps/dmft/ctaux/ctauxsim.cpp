@@ -21,6 +21,27 @@
 #include "ctauxsim.h"
 #include "ctauxnames.h"
 
+namespace {
+/// the two-particle channels the parameters ask for; none without the measurement
+void fourpoint_channels(const alps::params &parms, bool &ph, bool &pp){
+  const std::string type=parms["ctaux.FOURPOINT_MEAS_TYPE"];
+  if(type!="NONE" && type!="MEAS_SPIN_CHANNEL_VERTEX")
+    throw std::invalid_argument("ctaux.FOURPOINT_MEAS_TYPE must be NONE or MEAS_SPIN_CHANNEL_VERTEX");
+  const std::string channels=parms["ctaux.FOURPOINT_CHANNELS"];
+  if(channels!="PH" && channels!="PP" && channels!="BOTH")
+    throw std::invalid_argument("ctaux.FOURPOINT_CHANNELS must be PH, PP or BOTH");
+  const bool measure=(type=="MEAS_SPIN_CHANNEL_VERTEX");
+  ph=measure && channels!="PP";
+  pp=measure && channels!="PH";
+}
+}
+
+std::string CTAUX::citation_component(const alps::params &parms){
+  bool ph, pp;
+  fourpoint_channels(parms, ph, pp);
+  return ph ? (pp ? "ctaux_ph_pp" : "ctaux_ph") : (pp ? "ctaux_pp" : "ctaux");
+}
+
 void CTAUX::define_parameters(alps::params &p){
   // physics
   p.define<double>("BETA","inverse temperature");
@@ -47,6 +68,7 @@ void CTAUX::define_parameters(alps::params &p){
   p.define<int>("ctaux.THERMALIZATION","number of Monte Carlo thermalization steps");
   p.define<int>("ctaux.START_SLICES",0, "number of randomly distributed points to start from");
   p.define<std::string>("ctaux.FOURPOINT_MEAS_TYPE","NONE","two-particle measurement: NONE, or MEAS_SPIN_CHANNEL_VERTEX for G4 in the particle-hole and particle-particle channels");
+  p.define<std::string>("ctaux.FOURPOINT_CHANNELS","BOTH","channels of the two-particle measurement: PH (particle-hole), PP (particle-particle) or BOTH");
   p.define<int>("ctaux.NOMEGA4",0,"G4 at the fermionic frequencies -NOMEGA4, ..., NOMEGA4-1");
   p.define<int>("ctaux.NOMEGA4_BOSE",0,"G4 at the bosonic frequencies -NOMEGA4_BOSE, ..., NOMEGA4_BOSE");
 
@@ -133,10 +155,8 @@ thermalization_sweeps(parms["ctaux.THERMALIZATION"])
   update_from_zero();
   order=N_up.size();
 
-  const std::string fourpoint_type=parms["ctaux.FOURPOINT_MEAS_TYPE"];
-  if(fourpoint_type!="NONE" && fourpoint_type!="MEAS_SPIN_CHANNEL_VERTEX")
-    throw std::invalid_argument("ctaux.FOURPOINT_MEAS_TYPE must be NONE or MEAS_SPIN_CHANNEL_VERTEX");
-  measure_fourpoint=(fourpoint_type=="MEAS_SPIN_CHANNEL_VERTEX");
+  fourpoint_channels(parms, measure_ph, measure_pp);
+  measure_fourpoint=measure_ph || measure_pp;
   n_omega4=parms["ctaux.NOMEGA4"];
   n_omega4_bose=parms["ctaux.NOMEGA4_BOSE"];
   w4_range=n_omega4+n_omega4_bose;

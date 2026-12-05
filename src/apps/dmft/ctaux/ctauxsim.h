@@ -41,6 +41,9 @@ class CTAUX : public alps::mcbase {
 public:
   CTAUX(const alps::mcbase::parameters_type &p, int rank);
   static void define_parameters(alps::params &p);
+  /// the citation component of CITATIONS.yaml for these parameters: ctaux, or
+  /// ctaux_ph, ctaux_pp, ctaux_ph_pp with the two-particle channels measured
+  static std::string citation_component(const alps::params &p);
 
   /// ctaux.N_MEAS sweeps, each a submatrix step of insertions and removals and nflip spin-flip steps
   void update();
@@ -260,6 +263,7 @@ private:
 
   // two-particle measurement
   bool measure_fourpoint;              // ctaux.FOURPOINT_MEAS_TYPE = MEAS_SPIN_CHANNEL_VERTEX
+  bool measure_ph, measure_pp;         // the channels of ctaux.FOURPOINT_CHANNELS
   int n_omega4;                        // fermionic frequencies -n_omega4, ..., n_omega4-1 of G4
   int n_omega4_bose;                   // bosonic frequencies -n_omega4_bose, ..., n_omega4_bose of G4
   int w4_range;                        // fermionic frequencies -w4_range, ..., w4_range-1 of g(K1 w1, K2 w2)

@@ -107,9 +107,10 @@ void CTAUX::define_fourpoint_observables(){
     for(int K=0;K<n_sites;++K)
       for(int Kprime=0;Kprime<n_sites;++Kprime)
         if(vertex_multiplicity_map[K*n_sites*n_sites+Kprime*n_sites+Q]!=0)
-          for(const char *channel : ctaux_names::G4_channels)
-            for(const char *part : {"re", "im"})
-              measurements<<vec_obs_t(ctaux_names::G4(channel, part, Q, K, Kprime));
+          for(int c=0;c<4;++c)
+            if(c<2 ? measure_ph : measure_pp)
+              for(const char *part : {"re", "im"})
+                measurements<<vec_obs_t(ctaux_names::G4(ctaux_names::G4_channels[c], part, Q, K, Kprime));
 }
 
 /// the two-frequency Green's functions g(K1 w1, K2 w2) of both spins for the
@@ -278,10 +279,14 @@ void CTAUX::compute_spin_channel_vertex(const twofreq_gf_type & g_twofreq_up, co
         int symmetrized_Kprime_index=(vertex_symmetry_map[K*n_sites*n_sites+Kprime*n_sites+Q]/n_sites)%n_sites;
         int symmetrized_K_index=vertex_symmetry_map[K*n_sites*n_sites+Kprime*n_sites+Q]/(n_sites*n_sites);
         int symmetrized_Q_index=vertex_symmetry_map[K*n_sites*n_sites+Kprime*n_sites+Q]%n_sites;
-        G4_ph_ud[symmetrized_Q_index][symmetrized_K_index][symmetrized_Kprime_index].assign(tot_freq_size, 0.);
-        G4_ph_uu[symmetrized_Q_index][symmetrized_K_index][symmetrized_Kprime_index].assign(tot_freq_size, 0.);
-        G4_pp_ud[symmetrized_Q_index][symmetrized_K_index][symmetrized_Kprime_index].assign(tot_freq_size, 0.);
-        G4_pp_uu[symmetrized_Q_index][symmetrized_K_index][symmetrized_Kprime_index].assign(tot_freq_size, 0.);
+        if(measure_ph){
+          G4_ph_ud[symmetrized_Q_index][symmetrized_K_index][symmetrized_Kprime_index].assign(tot_freq_size, 0.);
+          G4_ph_uu[symmetrized_Q_index][symmetrized_K_index][symmetrized_Kprime_index].assign(tot_freq_size, 0.);
+        }
+        if(measure_pp){
+          G4_pp_ud[symmetrized_Q_index][symmetrized_K_index][symmetrized_Kprime_index].assign(tot_freq_size, 0.);
+          G4_pp_uu[symmetrized_Q_index][symmetrized_K_index][symmetrized_Kprime_index].assign(tot_freq_size, 0.);
+        }
       }
     }
   }
@@ -304,45 +309,49 @@ void CTAUX::compute_spin_channel_vertex(const twofreq_gf_type & g_twofreq_up, co
               // Following Ale's convention: chi( (nu Q); (omega K), (omega' K') ) = < G((omega K), (omega K)+(nu Q)) G((omega' K')+(nu Q),(omega' K')) >
               // This is the three-frequency function, of dimension beta^3, not beta^4.
               // Note the bug in the spins of Eq. 7a; it should read ((nu sigma), (nu'+omega) sigma'; (nu' sigma'), (nu+omega) sigma).
-              ph_ud[index]
-              +=( g_twofreq_up[K                     ][momenta_sum[K][Q]][freqindex2(omega        ,(omega     +nu), w4_range)] // Wick up dn
-                 *g_twofreq_dn[momenta_sum[Kprime][Q]][Kprime           ][freqindex2(omegaprime+nu,(omegaprime   ), w4_range)]
-                 +g_twofreq_dn[K                     ][momenta_sum[K][Q]][freqindex2(omega        ,(omega     +nu), w4_range)] // Wick dn up
-                 *g_twofreq_up[momenta_sum[Kprime][Q]][Kprime           ][freqindex2(omegaprime+nu,(omegaprime   ), w4_range)]
-                 )/norm*sign;
+              if(measure_ph){
+                ph_ud[index]
+                +=( g_twofreq_up[K                     ][momenta_sum[K][Q]][freqindex2(omega        ,(omega     +nu), w4_range)] // Wick up dn
+                   *g_twofreq_dn[momenta_sum[Kprime][Q]][Kprime           ][freqindex2(omegaprime+nu,(omegaprime   ), w4_range)]
+                   +g_twofreq_dn[K                     ][momenta_sum[K][Q]][freqindex2(omega        ,(omega     +nu), w4_range)] // Wick dn up
+                   *g_twofreq_up[momenta_sum[Kprime][Q]][Kprime           ][freqindex2(omegaprime+nu,(omegaprime   ), w4_range)]
+                   )/norm*sign;
 
-              ph_uu[index]
-              +=( g_twofreq_up[K                     ][momenta_sum[K][Q]][freqindex2(omega        ,omega     +nu, w4_range)] // Wick up up
-                 *g_twofreq_up[momenta_sum[Kprime][Q]][Kprime           ][freqindex2(omegaprime+nu,omegaprime   , w4_range)]
-                 -g_twofreq_up[K                     ][Kprime           ][freqindex2(omega        ,omegaprime   , w4_range)]
-                 *g_twofreq_up[momenta_sum[Kprime][Q]][momenta_sum[K][Q]][freqindex2(omegaprime+nu,omega     +nu, w4_range)]
+                ph_uu[index]
+                +=( g_twofreq_up[K                     ][momenta_sum[K][Q]][freqindex2(omega        ,omega     +nu, w4_range)] // Wick up up
+                   *g_twofreq_up[momenta_sum[Kprime][Q]][Kprime           ][freqindex2(omegaprime+nu,omegaprime   , w4_range)]
+                   -g_twofreq_up[K                     ][Kprime           ][freqindex2(omega        ,omegaprime   , w4_range)]
+                   *g_twofreq_up[momenta_sum[Kprime][Q]][momenta_sum[K][Q]][freqindex2(omegaprime+nu,omega     +nu, w4_range)]
 
-                 +g_twofreq_dn[K                     ][momenta_sum[K][Q]][freqindex2(omega        ,omega     +nu, w4_range)] // Wick dn dn
-                 *g_twofreq_dn[momenta_sum[Kprime][Q]][Kprime           ][freqindex2(omegaprime+nu,omegaprime   , w4_range)]
-                 -g_twofreq_dn[K                     ][Kprime           ][freqindex2(omega        ,omegaprime   , w4_range)]
-                 *g_twofreq_dn[momenta_sum[Kprime][Q]][momenta_sum[K][Q]][freqindex2(omegaprime+nu,omega     +nu, w4_range)]
-                 )/norm*sign;
+                   +g_twofreq_dn[K                     ][momenta_sum[K][Q]][freqindex2(omega        ,omega     +nu, w4_range)] // Wick dn dn
+                   *g_twofreq_dn[momenta_sum[Kprime][Q]][Kprime           ][freqindex2(omegaprime+nu,omegaprime   , w4_range)]
+                   -g_twofreq_dn[K                     ][Kprime           ][freqindex2(omega        ,omegaprime   , w4_range)]
+                   *g_twofreq_dn[momenta_sum[Kprime][Q]][momenta_sum[K][Q]][freqindex2(omegaprime+nu,omega     +nu, w4_range)]
+                   )/norm*sign;
+              }
 
-              // G4 pp (omega, nu-omega, nu-omegaprime, omegaprime) = 1/beta [ G2(omega, nu-omegaprime)G2(nu-omega,omegaprime)
-              //                                                              -G2(omega, omegaprime)G2(nu-omega,nu-omegaprime) ]
-              pp_ud[index]
-              +=( g_twofreq_up[K                 ][momenta_diff[Q][Kprime]][freqindex2(omega     ,nu-omegaprime-1, w4_range)] // Wick up dn
-                 *g_twofreq_dn[momenta_diff[Q][K]][Kprime                 ][freqindex2(nu-omega-1,omegaprime,      w4_range)]
-                 +g_twofreq_dn[K                 ][momenta_diff[Q][Kprime]][freqindex2(omega     ,nu-omegaprime-1, w4_range)] // spin symmetrized
-                 *g_twofreq_up[momenta_diff[Q][K]][Kprime                 ][freqindex2(nu-omega-1,omegaprime,      w4_range)]
-                 )/norm*sign;
+              if(measure_pp){
+                // G4 pp (omega, nu-omega, nu-omegaprime, omegaprime) = 1/beta [ G2(omega, nu-omegaprime)G2(nu-omega,omegaprime)
+                //                                                              -G2(omega, omegaprime)G2(nu-omega,nu-omegaprime) ]
+                pp_ud[index]
+                +=( g_twofreq_up[K                 ][momenta_diff[Q][Kprime]][freqindex2(omega     ,nu-omegaprime-1, w4_range)] // Wick up dn
+                   *g_twofreq_dn[momenta_diff[Q][K]][Kprime                 ][freqindex2(nu-omega-1,omegaprime,      w4_range)]
+                   +g_twofreq_dn[K                 ][momenta_diff[Q][Kprime]][freqindex2(omega     ,nu-omegaprime-1, w4_range)] // spin symmetrized
+                   *g_twofreq_up[momenta_diff[Q][K]][Kprime                 ][freqindex2(nu-omega-1,omegaprime,      w4_range)]
+                   )/norm*sign;
 
-              pp_uu[index]
-              +=( g_twofreq_up[K                 ][momenta_diff[Q][Kprime]][freqindex2(omega     ,nu-omegaprime-1, w4_range)] // Wick up up
-                 *g_twofreq_up[momenta_diff[Q][K]][Kprime                 ][freqindex2(nu-omega-1,omegaprime     , w4_range)]
-                 -g_twofreq_up[K                 ][Kprime                 ][freqindex2(omega     ,omegaprime     , w4_range)]
-                 *g_twofreq_up[momenta_diff[Q][K]][momenta_diff[Q][Kprime]][freqindex2(nu-omega-1,nu-omegaprime-1, w4_range)]
+                pp_uu[index]
+                +=( g_twofreq_up[K                 ][momenta_diff[Q][Kprime]][freqindex2(omega     ,nu-omegaprime-1, w4_range)] // Wick up up
+                   *g_twofreq_up[momenta_diff[Q][K]][Kprime                 ][freqindex2(nu-omega-1,omegaprime     , w4_range)]
+                   -g_twofreq_up[K                 ][Kprime                 ][freqindex2(omega     ,omegaprime     , w4_range)]
+                   *g_twofreq_up[momenta_diff[Q][K]][momenta_diff[Q][Kprime]][freqindex2(nu-omega-1,nu-omegaprime-1, w4_range)]
 
-                 +g_twofreq_dn[K                 ][momenta_diff[Q][Kprime]][freqindex2(omega     ,nu-omegaprime-1, w4_range)] // Wick dn dn
-                 *g_twofreq_dn[momenta_diff[Q][K]][Kprime                 ][freqindex2(nu-omega-1,omegaprime     , w4_range)]
-                 -g_twofreq_dn[K                 ][Kprime                 ][freqindex2(omega     ,omegaprime     , w4_range)]
-                 *g_twofreq_dn[momenta_diff[Q][K]][momenta_diff[Q][Kprime]][freqindex2(nu-omega-1,nu-omegaprime-1, w4_range)]
-                 )/norm*sign;
+                   +g_twofreq_dn[K                 ][momenta_diff[Q][Kprime]][freqindex2(omega     ,nu-omegaprime-1, w4_range)] // Wick dn dn
+                   *g_twofreq_dn[momenta_diff[Q][K]][Kprime                 ][freqindex2(nu-omega-1,omegaprime     , w4_range)]
+                   -g_twofreq_dn[K                 ][Kprime                 ][freqindex2(omega     ,omegaprime     , w4_range)]
+                   *g_twofreq_dn[momenta_diff[Q][K]][momenta_diff[Q][Kprime]][freqindex2(nu-omega-1,nu-omegaprime-1, w4_range)]
+                   )/norm*sign;
+              }
             }
           }
         }
@@ -358,6 +367,7 @@ void CTAUX::compute_spin_channel_vertex(const twofreq_gf_type & g_twofreq_up, co
           const std::vector<std::complex<double> > *channels[4]={&G4_ph_ud[Q][K][Kprime], &G4_ph_uu[Q][K][Kprime],
                                                                   &G4_pp_ud[Q][K][Kprime], &G4_pp_uu[Q][K][Kprime]};
           for(int c=0;c<4;++c){
+            if(!(c<2 ? measure_ph : measure_pp)) continue;
             for(int i=0;i<tot_freq_size;++i){
               buffer_re[i]=(*channels[c])[i].real();
               buffer_im[i]=(*channels[c])[i].imag();
