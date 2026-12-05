@@ -40,6 +40,10 @@ it builds against the ALPSCore libraries in ALPS and the cluster library of
 - Each MPI rank stops after exactly `ctaux.SWEEPS` sweeps (or `MAX_TIME`).
   The run loop of `alps::mcmpiadapter` checked completion only on a
   wall-clock schedule and ran many more sweeps than requested.
+- Adjoint NFFTs with too few Fourier modes for the NFFT window (for example
+  six, with `NMATSUBARA` = 3 or the two-particle window `NOMEGA4` = 2,
+  `NOMEGA4_BOSE` = 1) use the direct transform (`ctauxnfft.h`). NFFT 3.4 and
+  later switch to it themselves; NFFT 3.3 ran the fast transform out of bounds.
 - MPI is optional and follows `ALPS_ENABLE_MPI` (`ALPS_HAVE_MPI`) instead of
   `USE_MPI`.
 - The high-frequency tail of G, from which `dca` computes the tail of the

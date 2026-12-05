@@ -27,7 +27,7 @@
 
 #include "ctauxsim.h"
 #include "ctauxnames.h"
-#include "nfft3.h"
+#include "ctauxnfft.h"
 
 namespace {
 /// the index of the frequencies nu (bosonic), w1, w2 (fermionic) in the G4 vectors
@@ -123,8 +123,7 @@ void CTAUX::recompute_green_matsubara_kspace_4point(){
   for(int i=0; i<size;++i){
     nfft1d.x[i]=times[i]/beta-0.5;
   }
-  if(nfft1d.flags & PRE_ONE_PSI)
-    nfft_precompute_one_psi(&nfft1d);
+  ctaux_nfft::precompute(nfft1d);
 
   if(coeff_up.size()!=(std::size_t)(2*w4_range)){
     coeff_up.assign(2*w4_range,std::vector<std::complex<double> >());
@@ -160,7 +159,7 @@ void CTAUX::recompute_green_matsubara_kspace_4point(){
         nfft1d.f[p][0]=coeffp.real();
         nfft1d.f[p][1]=coeffp.imag();
       }
-      nfft_adjoint(&nfft1d);
+      ctaux_nfft::adjoint(nfft1d);
       for(int i=0;i<2*w4_range;i++){
         coeff_up[i][q]=std::complex<double>(nfft1d.f_hat[i][0],nfft1d.f_hat[i][1]);
         coeff_up[i][q]*=timesq_exp*sitesq_exp;
@@ -174,7 +173,7 @@ void CTAUX::recompute_green_matsubara_kspace_4point(){
         nfft1d.f[p][0]=coeffp.real();
         nfft1d.f[p][1]=coeffp.imag();
       }
-      nfft_adjoint(&nfft1d);
+      ctaux_nfft::adjoint(nfft1d);
       for(int i=0;i<2*w4_range;i++){
         coeff_dn[i][q]=std::complex<double>(nfft1d.f_hat[i][0],nfft1d.f_hat[i][1]);
         coeff_dn[i][q]*=timesq_exp*sitesq_exp;
@@ -189,7 +188,7 @@ void CTAUX::recompute_green_matsubara_kspace_4point(){
         nfft1d.f[q][0]=coeff_up[n()][q].real();
         nfft1d.f[q][1]=coeff_up[n()][q].imag();
       }
-      nfft_adjoint(&nfft1d);
+      ctaux_nfft::adjoint(nfft1d);
       for(int m=0;m<2*w4_range;++m){
         g_twofreq_up[k1()][k2()][n()*2*w4_range+m] = std::complex<double>(nfft1d.f_hat[2*w4_range-1-m][0],nfft1d.f_hat[2*w4_range-1-m][1]);
       }
@@ -200,7 +199,7 @@ void CTAUX::recompute_green_matsubara_kspace_4point(){
         nfft1d.f[q][0]=coeff_dn[n()][q].real();
         nfft1d.f[q][1]=coeff_dn[n()][q].imag();
       }
-      nfft_adjoint(&nfft1d);
+      ctaux_nfft::adjoint(nfft1d);
       for(int m=0;m<2*w4_range;++m){
         g_twofreq_dn[k1()][k2()][n()*2*w4_range+m] = std::complex<double>(nfft1d.f_hat[2*w4_range-1-m][0],nfft1d.f_hat[2*w4_range-1-m][1]);
       }

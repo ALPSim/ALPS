@@ -21,7 +21,7 @@
 
 #include "ctauxsim.h"
 #include "ctauxnames.h"
-#include "nfft3.h"
+#include "ctauxnfft.h"
 
 namespace {
 typedef std::vector<std::vector<std::complex<double> > > k_omega_table;
@@ -35,8 +35,7 @@ void init_nfft_plan(nfft_plan &nfft, const std::vector<double> &times, double be
       nfft.x[i*size+j]=(times[i]-times[j])/(2.*beta);
     }
   }
-  if(nfft.flags & PRE_ONE_PSI)
-    nfft_precompute_one_psi(&nfft);
+  ctaux_nfft::precompute(nfft);
 }
 
 /// the phase of the shift by n_matsubara frequencies and of the half-integer frequencies
@@ -52,7 +51,7 @@ void run_nfft_kernel(nfft_plan &nfft, const std::vector<std::complex<double> > &
       nfft.f[p*size+q][1]=coeff[p*size+q].imag();
     }
   }
-  nfft_adjoint(&nfft);
+  ctaux_nfft::adjoint(nfft);
   for(int i=0;i<n_matsubara;i++){
     result[i]=std::complex<double>(nfft.f_hat[2*i][0],nfft.f_hat[2*i][1]);
   }
@@ -78,7 +77,7 @@ void CTAUX::recompute_green_matsubara_kspace(const blas::general_matrix<double> 
         nfft.f[p*size+q][1]=coeff.imag();
       }
     }
-    nfft_adjoint(&nfft);
+    ctaux_nfft::adjoint(nfft);
     for(int i=0;i<n_matsubara;i++){
       bgm_diff_w_k_up[k][i]=std::complex<double>(nfft.f_hat[2*i][0],nfft.f_hat[2*i][1]);
     }
