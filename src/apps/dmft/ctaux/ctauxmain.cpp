@@ -66,7 +66,7 @@ int main(int argc, char *argv[]) {
     std::cout << "### Copyright Emanuel Gull, 2009 - 2026       ###"<<std::endl;
     std::cout << "### Licensed under the MIT license            ###"<<std::endl;
     std::cout << "#################################################"<<std::endl;
-    alps::print_citations(std::cout, "ctaux");
+    alps::print_citations(std::cout, CTAUX::citation_component(parms));
     std::cout<<"the parameters are: "<<parms<<std::endl;
   }
 #ifdef ALPS_HAVE_MPI

@@ -24,7 +24,13 @@ code built against ALPSCore and the cluster library of CQMP/DMFT; within ALPS
 it builds against the ALPSCore libraries in ALPS and the cluster library of
 `dca`. The following changes were made:
 
-- Optical conductivity and Raman, four-point vertex, chi(tau) and static
+- The two-particle measurement (`ctauxfourpoint.cpp`) keeps its algorithm and
+  observable names. Its optical-conductivity and Raman variants, which
+  upstream refused to run, were removed; its buffers became members of the
+  solver instead of static variables; its observables have error bars
+  (logarithmic binning) and exist only for the measured representative of
+  each class of momentum triplets.
+- Optical conductivity and Raman, chi(tau) and static
   susceptibility, and Gaussian measurements, Wang–Landau sampling, disorder,
   and the separate single-site loop (`SC_LOOP`) were removed, as was code
   that could not run (the self-energy (W) measurement and the real-space
@@ -34,6 +40,10 @@ it builds against the ALPSCore libraries in ALPS and the cluster library of
 - Each MPI rank stops after exactly `ctaux.SWEEPS` sweeps (or `MAX_TIME`).
   The run loop of `alps::mcmpiadapter` checked completion only on a
   wall-clock schedule and ran many more sweeps than requested.
+- Adjoint NFFTs with too few Fourier modes for the NFFT window (for example
+  six, with `NMATSUBARA` = 3 or the two-particle window `NOMEGA4` = 2,
+  `NOMEGA4_BOSE` = 1) use the direct transform (`ctauxnfft.h`). NFFT 3.4 and
+  later switch to it themselves; NFFT 3.3 ran the fast transform out of bounds.
 - MPI is optional and follows `ALPS_ENABLE_MPI` (`ALPS_HAVE_MPI`) instead of
   `USE_MPI`.
 - The high-frequency tail of G, from which `dca` computes the tail of the
@@ -78,6 +88,10 @@ Besides the `dca` parameters, the main parameters are:
 | `ctaux.NFLIP` | Spin-flip submatrix steps per sweep, each with up to `KMAX` flip attempts (default 5) |
 | `ctaux.RECOMPUTE_INTERVAL` | Initial number of sweeps between recomputations of N from scratch; adapted to the roundoff between 10 and 5000 (default 5000) |
 | `SEED` | Random number seed |
+| `ctaux.FOURPOINT_MEAS_TYPE` | `MEAS_SPIN_CHANNEL_VERTEX` measures the two-particle Green's function G4 (normal state only); `NONE` (default) does not |
+| `ctaux.FOURPOINT_CHANNELS` | Channels of G4: `PH` (particle-hole), `PP` (particle-particle) or `BOTH` (default) |
+| `ctaux.NOMEGA4` | G4 at the fermionic frequencies −`NOMEGA4`, …, `NOMEGA4`−1 |
+| `ctaux.NOMEGA4_BOSE` | G4 at the bosonic frequencies −`NOMEGA4_BOSE`, …, `NOMEGA4_BOSE` |
 
 `ctaux` writes its measurements to `sim.h5` and returns G(K, iωn) and G(K, τ)
 to `dca`. G(K, iωn) carries the high-frequency tail of the orders 1 to 3: with
@@ -87,12 +101,54 @@ s1 = U² n (1 − n) for the density n of the other spin on each site, it is
 c2 = m1 + s0 and c3 = m2 + m1 s0 + s0 m1 + s0² + s1 (2 × 2 matrices in the
 double unit cell).
 
+## Two-particle measurement
+
+With `ctaux.FOURPOINT_MEAS_TYPE = MEAS_SPIN_CHANNEL_VERTEX`, `ctaux` measures
+the two-particle Green's function. For each configuration it computes the
+two-frequency Green's function g(K1 ω1, K2 ω2) from M with two passes of
+nonequispaced FFTs and obtains G4 from Wick's theorem for the configuration,
+in four channels: particle-hole and particle-particle, opposite (`ud`) and
+equal (`uu`) spins, averaged over both spins and over the momentum triplets
+that the cluster symmetries map onto each other. `ctaux.FOURPOINT_CHANNELS`
+selects the particle-hole (`PH`) or the particle-particle (`PP`) channels or
+`BOTH`; measuring one of them halves the output and saves the time of the
+other's contractions, but not that of g(K1 ω1, K2 ω2). It needs
+`NMATSUBARA` ≥ `NOMEGA4` + `NOMEGA4_BOSE`. The observables in `sim.h5`, all
+multiplied by the sign, are
+
+- `G4_Q_K_Kprime_nu_omega_omegaprime_<channel>_<re|im>_<Q>_<K>_<K'>_times_sign`,
+  `<channel>` one of `ph_ud`, `ph_uu`, `pp_ud`, `pp_uu` (those measured), for one triplet
+  (Q, K, K') of each symmetry class, as vectors over
+  (ν + `NOMEGA4_BOSE`) (2 `NOMEGA4`)² + (ω + `NOMEGA4`) 2 `NOMEGA4` + (ω′ + `NOMEGA4`);
+- `G_omega_omega_<up|down>_<re|im><K1>_<K2>_times_sign`, g(K1 ω1, K2 ω2) at
+  the fermionic frequencies −w, …, w−1, w = `NOMEGA4` + `NOMEGA4_BOSE`, as
+  vectors over (ω1 + w) 2w + (ω2 + w).
+
+The fermionic index n stands for ωn = (2n+1)π/β and the bosonic index ν for
+2νπ/β. With the modes c_K = Σ_r e^{−iKr} c_r/√N of the N-site cluster, an
+annihilator at ω carrying e^{iωτ} and a creator at ω carrying e^{−iωτ}, G4 is
+N/β times the Fourier transform over all four times of
+
+- `ph`: ⟨T c_{K↑}(ω) c†_{K+Q↑}(ω+ν) c_{K′+Q σ}(ω′+ν) c†_{K′ σ}(ω′)⟩,
+- `pp`: ⟨T c_{K↑}(ω) c†_{Q−K′↑}(ν−ω′) c_{Q−K σ}(ν−ω) c†_{K′ σ}(ω′)⟩,
+
+with σ = ↓ for `ud` and ↑ for `uu`. Its disconnected part in the particle-hole
+channel is βN G(K, ω) G(K′, ω′) at Q = 0, ν = 0.
+
 ## Citations
 
 `ctaux` asks users to cite the CT-AUX algorithm, Gull, Werner, Parcollet and
 Troyer, EPL 82, 57003 (2008), and the review Gull et al., Rev. Mod. Phys. 83,
 349 (2011), and for this implementation the submatrix updates, Gull et al.,
 Phys. Rev. B 83, 075122 (2011). Users of the DCA loop should also cite `dca`.
+
+With the two-particle measurement, `ctaux` adds the papers for the channels
+it measures to the citations it prints at startup: for the particle-hole
+channel Dong, Chen and Gull, Phys. Rev. B 100, 235107 (2019), and for the
+particle-particle channel Chen, LeBlanc and Gull, Phys. Rev. Lett. 115, 116402
+(2015) (the components `ctaux_ph`, `ctaux_pp` and `ctaux_ph_pp` of
+`CITATIONS.yaml`). Without it, it asks for neither. `ctaux --citations` lists
+the references without the two-particle measurement.
 
 ## Tests
 
@@ -113,3 +169,19 @@ with `ctaux` and compares with exact results:
 The statistical comparisons are in units of the error bars: the densities and
 double occupancy of each site, G(K, iωn) at the two lowest frequencies, and the
 tail c2 and c3 of the returned G.
+
+`ctaux_fourpoint_test` checks the two-particle measurement. It is an extensive
+test, built only with `ALPS_BUILD_EXTENSIVE_TESTS=ON`; CI runs it weekly in the
+Compatibility workflow.
+
+- The isolated 2×2 Hubbard cluster at weak coupling (U = 1, MU = 0, BETA = 5),
+  G4 of all four channels at every measured triplet and frequency against the
+  exact two-particle Green's function of the cluster, from exact
+  diagonalization.
+- A one-site cluster with an impurity level coupled to three bath levels
+  (U = 2), the particle-hole G4 against `g2w` of `ct-hyb-segment` for the same
+  impurity. CT-HYB records `g2w` without error bars; the test runs it 16 times
+  with different seeds and uses the error of the mean.
+- `ctaux.FOURPOINT_CHANNELS`: with one seed, `PH` and `PP` measure only their
+  channels, with values identical to those of `BOTH`, and each run prints the
+  citations of the channels it measures, none without the measurement.
