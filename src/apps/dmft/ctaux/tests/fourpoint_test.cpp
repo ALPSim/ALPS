@@ -29,6 +29,12 @@
 // the mean of the runs. CT-HYB's g2w(W, w2, w3) is
 // <c(w2+W) c^+(w2) c(w3) c^+(w3+W)>/beta, which is ph(nu = -W, w = w2+W, w' = w3+W).
 //
+// CtauxTwoParticle.ChannelSwitchAndCitations: ctaux.FOURPOINT_CHANNELS = PH or
+// PP measures only those channels, with the same values as BOTH (the
+// measurement does not change the Markov chain, so with one seed the runs are
+// identical), and ctaux asks for the citations of the channels it measures:
+// none without the measurement.
+//
 // The measured G4 is (n_sites/beta) X, with X the Fourier transform of
 // <T c(tau_1) c^+(tau_2) c(tau_3) c^+(tau_4)> over all four times
 // (exact_two_particle.hpp) for the modes c_K = sum_r e^{-i K r} c_r/sqrt(n_sites):
@@ -43,6 +49,8 @@
 #include <complex>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -213,6 +221,67 @@ TEST(CtauxTwoParticle, IsolatedClusterAgainstExactDiagonalization) {
   mc_hypothesis::family checks(statistical);
   for (const comparison& m : comparisons)
     if (m.error > rounding) checks.expect(m.name, m.mean, m.error, m.exact);
+}
+
+TEST(CtauxTwoParticle, ChannelSwitchAndCitations) {
+  struct run {
+    std::string channels;  // empty: no two-particle measurement
+    bool ph, pp;
+    const char* citation;  // title of ctaux's citation box
+  };
+  const run runs[] = {{"", false, false, "ALPS CT-AUX cluster impurity solver:"},
+                      {"BOTH", true, true, "ALPS CT-AUX solver with ph and pp G4 measurement:"},
+                      {"PH", true, false, "ALPS CT-AUX solver with ph G4 measurement:"},
+                      {"PP", false, true, "ALPS CT-AUX solver with pp G4 measurement:"}};
+  std::map<std::string, std::vector<double> > both;  // G4 of the BOTH run
+  for (const run& r : runs) {
+    const std::string extra = r.channels.empty()
+                                  ? std::string()
+                                  : fourpoint_parameters + "ctaux.FOURPOINT_CHANNELS = " + r.channels + "\n";
+    const dca_case c{"ctaux_g4_channels_" + (r.channels.empty() ? std::string("none") : r.channels), "Betts2D-4A", 4,
+                     1., 0., std::string(isolated) + extra, 2000};
+    const fs::path dir = case_directory(c);
+    ASSERT_NO_FATAL_FAILURE(run_dca(dir, c));
+    SCOPED_TRACE(c.name);
+
+    // ctaux's citation box (in dca.log, after dca's own): the references of the
+    // channels it measures
+    std::ifstream log(dir / "dca.log");
+    const std::string text((std::istreambuf_iterator<char>(log)), std::istreambuf_iterator<char>());
+    EXPECT_NE(text.find(std::string("Recommended citations for ") + r.citation), std::string::npos);
+    EXPECT_EQ(text.find("Physical Review B 100, 235107 (2019)") != std::string::npos, r.ph);
+    EXPECT_EQ(text.find("Physical Review Letters 115, 116402") != std::string::npos, r.pp);
+
+    alps::hdf5::archive ar((dir / "sim.h5").string(), "r");
+    int compared = 0;
+    for (int Q = 0; Q < 4; ++Q)
+      for (int K = 0; K < 4; ++K)
+        for (int Kp = 0; Kp < 4; ++Kp)
+          for (const char* channel : ctaux_names::G4_channels)
+            for (const char* part : {"re", "im"}) {
+              const std::string name = ctaux_names::G4(channel, part, Q, K, Kp);
+              const std::string path = "/simulation/results/" + name + "/mean/value";
+              const bool ph_channel = std::string(channel).compare(0, 2, "ph") == 0;
+              const bool expected = ph_channel ? r.ph : r.pp;
+              if (!ar.is_data(path)) {
+                if (r.channels == "BOTH") continue;  // not a representative triplet
+                EXPECT_FALSE(expected && both.count(name)) << name << " is missing";
+                continue;
+              }
+              EXPECT_TRUE(expected) << name << " is measured but its channel is not";
+              std::vector<double> value;
+              ar[path] >> value;
+              if (r.channels == "BOTH")
+                both[name] = value;
+              else {
+                ASSERT_TRUE(both.count(name)) << name;
+                EXPECT_EQ(value, both[name]) << name << " differs from the BOTH run";
+                ++compared;
+              }
+            }
+    if (r.channels == "BOTH") EXPECT_FALSE(both.empty());
+    if (r.channels == "PH" || r.channels == "PP") EXPECT_EQ(compared, int(both.size()) / 2);
+  }
 }
 
 TEST(CtauxTwoParticle, OneSiteClusterAgainstCthybSegment) {
