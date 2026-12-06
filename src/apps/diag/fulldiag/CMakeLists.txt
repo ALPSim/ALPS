@@ -27,22 +27,18 @@ target_link_libraries(fulldiag_evaluate PRIVATE fulldiag_impl)
 
 if(ALPS_BUILD_TESTING)
   add_test(NAME fulldiag_evaluate_help COMMAND fulldiag_evaluate --help)
-  set_tests_properties(fulldiag_evaluate_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage:")
+  set_tests_properties(fulldiag_evaluate_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage:.*\\.out\\.xml")
   add_test(NAME fulldiag_evaluate_license COMMAND fulldiag_evaluate --license)
   set_tests_properties(fulldiag_evaluate_license PROPERTIES PASS_REGULAR_EXPRESSION
                                                             "Licensed under the MIT License")
   add_test(NAME fulldiag_evaluate_no_arguments COMMAND fulldiag_evaluate)
   set_tests_properties(fulldiag_evaluate_no_arguments PROPERTIES WILL_FAIL TRUE)
+  add_test(NAME fulldiag_evaluate_refuses_out_h5 COMMAND fulldiag_evaluate x.task1.out.h5)
+  set_tests_properties(fulldiag_evaluate_refuses_out_h5 PROPERTIES PASS_REGULAR_EXPRESSION
+    "Expected the \\.out\\.xml file of a task, got: x\\.task1\\.out\\.h5")
   set_tests_properties(fulldiag_evaluate_help fulldiag_evaluate_license
-    fulldiag_evaluate_no_arguments PROPERTIES LABELS "fulldiag;cli" TIMEOUT 60
+    fulldiag_evaluate_no_arguments fulldiag_evaluate_refuses_out_h5 PROPERTIES LABELS "fulldiag;cli" TIMEOUT 60
     ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
-  add_executable(fulldiag_evaluate_refuses_out_h5 tests/fulldiag_evaluate_refuses_out_h5.cpp)
-  target_compile_definitions(fulldiag_evaluate_refuses_out_h5 PRIVATE
-    PARAMETER2XML_EXECUTABLE="$<TARGET_FILE:parameter2xml>"
-    FULLDIAG_EXECUTABLE="$<TARGET_FILE:fulldiag>"
-    FULLDIAG_EVALUATE_EXECUTABLE="$<TARGET_FILE:fulldiag_evaluate>")
-  add_dependencies(fulldiag_evaluate_refuses_out_h5 parameter2xml fulldiag fulldiag_evaluate)
-  alps_add_gtest(fulldiag_evaluate_refuses_out_h5 COMPONENT diag)
   if(TARGET parameter2xml)
     add_test(NAME fulldiag_fcidump_tasks
       COMMAND ${CMAKE_COMMAND}
