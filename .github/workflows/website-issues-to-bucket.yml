@@ -1,0 +1,48 @@
+name: Website issues to Bucket
+
+# Puts every open issue of the website repository (ALPSim/alpsim.github.io) on
+# the project board with Owner "Bucket", like issue-to-bucket.yml does for
+# issues here. That repository has no BOARD_TOKEN, so this runs here on a
+# schedule. Website PRs are put on the board by review-cards.yml.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-issues-to-bucket
+
+jobs:
+  bucket:
+    # The schedule runs upstream only, not on every fork.
+    if: github.event_name != 'schedule' || github.repository == 'ALPSim/ALPS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Add new website issues to the board in Bucket
+        env:
+          GH_TOKEN: ${{ secrets.BOARD_TOKEN }}
+          # Open issues with no card on the board, archived cards included, so
+          # an archived card isn't brought back.
+          QUERY: |
+            query($endCursor: String) {
+              repository(owner: "ALPSim", name: "alpsim.github.io") {
+                issues(states: OPEN, first: 100, after: $endCursor) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { url projectItems(first: 20, includeArchived: true) { nodes { project { number } } } }
+                }
+              }
+            }
+        run: |
+          new=$(gh api graphql --paginate -f query="$QUERY" --jq '.data.repository.issues.nodes[]
+                     | select([.projectItems.nodes[].project.number] | index(5) | not) | .url')
+          for url in $new; do
+            echo "Adding $url"
+            item=$(gh project item-add 5 --owner ALPSim --url "$url" --format json --jq .id)
+            # Project 5, its Owner field and the Bucket option, as in issue-to-bucket.yml.
+            gh project item-edit --id "$item" --project-id PVT_kwDOClreF84BpeQ0 \
+              --field-id PVTSSF_lADOClreF84BpeQ0zhn8nwk --single-select-option-id 478ea68c
+          done

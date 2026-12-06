@@ -49,10 +49,10 @@ The imported copyright and license notices are retained in [COPYRIGHT.TXT](COPYR
 | --- | --- | --- |
 | `alea/include/alps/alea.hpp` | `include/alps/alea.hpp` | Copied |
 | `alea/include/alps/alea/**` | `include/alps/alea/**` | Copied with the local changes listed below; `mpi.hpp` is installed only by MPI builds |
-| `alea/src/*.cpp` (13 files) | `src/` | Copied except for the zero-step correction in `propagation.cpp` |
+| `alea/src/*.cpp` (13 files) | `src/` | Copied except for the zero-step correction in `propagation.cpp` and the hypothesis-test fixes in `testing.cpp` |
 | `utilities/include/alps/common/view.hpp` | `include/alps/common/view.hpp` | Copied |
 | `utilities/include/alps/serialization/{core,eigen,util}.hpp` | `include/alps/serialization/` | Copied, except that `core.hpp` gains an include (see below) |
-| `alea/test/*.cpp` (10 files), `alea/test/dataset.hpp` | `tests/` | Copied with local regression cases in `transform.cpp` and `compare_test.cpp` |
+| `alea/test/*.cpp` (10 files), `alea/test/dataset.hpp` | `tests/` | Copied with local regression cases in `transform.cpp` and `compare_test.cpp`; `model.cpp` follows the new return type of `internal::pool_var` |
 | `utilities/include/alps/testing/near.hpp` | `tests/support/alps/testing/near.hpp` in the repository root | Adapted to enforce absolute matrix tolerances; shared test support |
 | `COPYRIGHT.TXT`, `LICENSE.TXT` | here | Copied |
 
@@ -60,7 +60,7 @@ ALPSCore keeps `view.hpp` and the serialization headers in its utilities
 module. In ALPS only ALEA v2 uses them, so they live here, at ALPSCore's include
 spellings.
 
-The CMake files, `tests/coexistence.cpp` and this README are ALPS's own.
+The CMake files, `tests/coexistence.cpp`, `tests/testing.cpp` and this README are ALPS's own.
 
 ### Local changes
 
@@ -75,6 +75,72 @@ observables. Nonzero steps retain their existing behavior. `propagation.hpp`
 documents this extension. Regression tests check the Jacobian at zero and large
 coordinates and preserve zero variance through identity transformations for
 variance, covariance, autocorrelation and batch results.
+
+The hypothesis tests (`testing.hpp`, `src/testing.cpp`, `internal/pooling.hpp`)
+are corrected; `tests/testing.cpp` checks them against hand-computed statistics
+and their false-alarm rate:
+
+- A result with a covariance is rotated into its principal axes with the
+  adjoint of the eigenvectors. The imported code multiplied a column by a
+  matrix, which is undefined for more than one component, and returned a
+  dangling reference to a `cov_result`'s covariance.
+- `test_mean(result1, result2)` uses the covariance of the difference of the
+  means, C1/N1 + C2/N2, with the Krishnamoorthy-Yu degrees of freedom (Welch's
+  test for one component). The imported pooled form assumed equal variances,
+  divided only one of the two covariances by the degrees of freedom, and
+  took N1 N2/(N1 + N2) observations.
+- `t2_result::pvalue()` is two-sided for more than three components: twice
+  the smaller tail. It returned the smaller tail, which rejects twice as often
+  as the level says, and 1 instead of NaN when there were too few
+  observations. For three or fewer components it is the upper tail, as
+  before. It is 1 when nothing is left to test (exact results that agree).
+- Exact components (constants, and components related by a symmetry or sum
+  rule, which make the covariance singular) are those the measurement
+  computes to within `atol + rtol |x|`, in the units of the data, with
+  |x| = sqrt(var + mean^2) per component; `test_mean` takes `rtol` (default
+  64 eps) and `atol` (default 0), and adds the rounding of the accumulation
+  (2 count eps). The covariance is scaled per component by |x| before the
+  exact directions are found as its numerical null space for these
+  tolerances, so the test does not depend on the units of any component.
+  An exact direction is dropped if the difference along it is within the
+  tolerance, and otherwise tested with the largest variance the data cannot
+  tell from zero.
+- With too few observations for Hotelling's T^2 (no more than the tested
+  directions plus one, or, for two samples, fewer than 1.5 per direction in
+  the smaller one), `test_mean` tests each component separately, with a
+  t-test (Welch's for two samples), and takes Bonferroni's p-value, p times
+  the smallest one for p components (`t2_result::bonferroni()`). It needs no
+  covariance and only two observations, and whatever the correlation of the
+  components it rejects a correct result at most as often as the level says,
+  for one sample of Gaussian data exactly. T^2 returned NaN for one sample,
+  and for two samples with the larger variance in a sample with fewer
+  observations than components it rejected far more often than the level
+  (47% at 5% for 40 components, 20 and 30 observations, variances 9 and 1).
+  The test finds a few components that are off much better than a test of
+  all components together, and small shifts of all components much worse:
+  in simulations with 40 components and 20 observations, at a level of
+  1e-3, one component off by 5 standard errors was found 37% of the time,
+  against 0% to 23% with the test of Srivastava and Du (2008), the sum of
+  the squared components that an earlier version of this change used; all
+  components off by 0.5 standard errors 0.2% to 0.5% of the time, against
+  3% to 5% for independent components and 0% to 1% for correlated ones.
+  That test also rejected up to 6 times too many correct results at 1e-3.
+- Two samples with fewer than 1.5 observations per direction keep T^2 if
+  they have equal numbers of observations and neither has more than 0.9 of
+  the variance of the difference (averaged over the components): 3.9% to
+  5.5% are then rejected at 5% in simulations. T^2 rejected up to 14% with
+  unequal numbers (4 components, 5 and 100 observations) and 99% (20
+  components, 14 and 200, variance ratio 9).
+- `t2_result::reliable_to()` is the smallest p-value that can be taken at
+  face value: 0 for one sample, whose tests are exact; for two samples it
+  depends on the smaller sample, whose Welch degrees of freedom are
+  approximate, worst when it has the larger variance. In simulations of
+  that case one Welch test rejected correct results within twice the level
+  down to 1e-2 with 3 observations, 1e-3 with 4 to 6, and 1e-4, the
+  smallest level checked, from 7 on; the per-component test multiplies this
+  by the number of components. A test suite can compare its level with
+  `reliable_to()` and treat a smaller p-value with care, or require more
+  observations.
 
 The shared `near.hpp` helper now enforces an absolute error bound for each matrix
 entry instead of a relative matrix norm. `compare_test.cpp` adds regression
