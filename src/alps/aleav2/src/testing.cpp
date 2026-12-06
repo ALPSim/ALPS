@@ -51,6 +51,42 @@ t2_result t2_test(const column<T> &diff,
     return t2_result(score, nsize, dof);
 }
 
+namespace internal {
+
+double welch_reliable_to(double min_obs)
+{
+    // from simulations; see testing.hpp
+    if (!std::isfinite(min_obs)) return 0;
+    if (min_obs >= 7) return 1e-4;
+    if (min_obs >= 4) return 1e-3;
+    if (min_obs >= 3) return 1e-2;
+    return 1;
+}
+
+t2_result component_test(const component_stats &c, double min_obs)
+{
+    const int p = c.z2.rows();
+    const double reliable_to = std::min(1.0, p * welch_reliable_to(min_obs));
+    if (p == 0)
+        return t2_result(0, 0, 1);              // nothing to test
+    if (c.complex_data)
+        return t2_result::bonferroni(NAN, p, reliable_to);
+
+    double pmin = 1;
+    for (int i = 0; i != p; ++i) {
+        // two-sided t-test (F(1, nu)); chi^2 with one dof for a known variance
+        const double pi = std::isinf(c.nu[i])
+                ? std::erfc(std::sqrt(c.z2[i] / 2))
+                : fisher_f_distribution(1, c.nu[i]).ccdf(c.z2[i]);
+        if (std::isnan(pi))
+            return t2_result::bonferroni(NAN, p, reliable_to);
+        pmin = std::min(pmin, pi);
+    }
+    return t2_result::bonferroni(pmin, p, reliable_to);
+}
+
+} // namespace internal
+
 template t2_result t2_test(const column<double> &diff, const column<double> &var,
                            double nmeas, size_t pools, double atol);
 template t2_result t2_test(const column<std::complex<double>> &diff,

@@ -15,11 +15,18 @@
 #define PARAPACK_UTIL_H
 
 #include <alps/config.h>
+#include <cstdint>
 #include <string>
 
 namespace alps {
 
 ALPS_DECL int hash(int n, int s = 826);
+
+// Worker seed of MPI rank `rank` in a run started as `program --mpi < parm`.
+// Rank 0 keeps `seed`; rank k > 0 takes the first value of
+// std::seed_seq{seed, k}. The ranks of one run get distinct seeds, and rank
+// k > 0 no longer repeats rank 0 of a nearby seed, as seed ^ (k << 11) did.
+ALPS_DECL std::uint32_t rank_seed(std::uint32_t seed, int rank);
 
 ALPS_DECL std::string id2string(int id, std::string const& pad = "_");
 
