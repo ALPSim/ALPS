@@ -1,12 +1,18 @@
 name: Website pages
 
-# Lists, in the job summary, the pages of the ALPS website that describe the
-# files a PR changes, from the map the website keeps
-# (.github/alps-source-map.json in ALPSim/alpsim.github.io), and warns about
-# map patterns that no longer match a file (.github/scripts/website_pages.py).
-# It never fails a PR.
+# Lists the pages of the ALPS website that describe the files a PR changes,
+# from the map the website keeps (.github/alps-source-map.json in
+# ALPSim/alpsim.github.io), and warns about map patterns that no longer match a
+# file (.github/scripts/website_pages.py). The list goes in the job summary and
+# in one comment on the PR, updated on every push. When the PR is merged, an
+# issue in the website repository lists the pages to check. It never fails a PR.
+#
+# pull_request_target so PRs from forks can be commented on too. The script
+# always comes from the default branch; the PR's head is fetched only to list
+# its files, never checked out or run.
 on:
-  pull_request:
+  pull_request_target:
+    types: [opened, synchronize, reopened, closed]
 
 permissions:
   contents: read
@@ -17,14 +23,51 @@ concurrency:
 
 jobs:
   pages:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Fetch the PR's head
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "+refs/pull/$PR/head:refs/remotes/pr/head"
+      - name: List the website pages to check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/website_pages.py --base "$BASE" --head pr/head --comment "$PR"
+
+  site-issue:
+    # Upstream only: a fork has no token for the website repository.
+    if: >-
+      github.event.action == 'closed' && github.event.pull_request.merged
+      && github.repository == 'ALPSim/ALPS'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           fetch-depth: 0
-      - name: List the website pages to check
+      - name: Fetch the PR's head
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "+refs/pull/$PR/head:refs/remotes/pr/head"
+      # GITHUB_TOKEN can't open issues in another repository; BOARD_TOKEN already
+      # reads that repository's issues for website-issues-to-bucket.yml.
+      - name: Open an issue in the website repository
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 .github/scripts/website_pages.py --base "$BASE" --head HEAD
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.BOARD_TOKEN }}
+        run: python3 .github/scripts/website_pages.py --base "$BASE" --head pr/head --site-issue "$PR"
