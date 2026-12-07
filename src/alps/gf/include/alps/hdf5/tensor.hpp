@@ -44,9 +44,13 @@ namespace alps {
         static void apply(alps::numerics::detail::tensor_base<T, N, A> & value, std::vector<std::size_t> const & size) {
           using alps::hdf5::set_extent;
           using alps::hdf5::get_extent;
-          if (N > size.size())
-            throw archive_error("invalid data size");
-          std::vector < std::size_t > extent(get_extent(value.data()[0]));
+          // The extent of one element (2 for a complex number); an empty
+          // tensor has no element to ask, and its data() is null.
+          std::vector < std::size_t > extent(value.size() ? get_extent(value.data()[0]) : get_extent(T()));
+          // N dimensions of the tensor and those of one element: any other rank
+          // would overrun new_size or leave some of it unset.
+          if (size.size() != N + extent.size())
+            throw wrong_dimensions("the stored rank does not match the tensor" + ALPS_STACKTRACE);
           std::array<size_t, N> new_size;
           std::copy(size.begin(), size.end() - extent.size(), new_size.begin());
           value.reshape(new_size);
