@@ -273,7 +273,9 @@ namespace ctaux_blas{
       }
     }
     void clear(){
-      memset(values_, 0, memory_size_*memory_size_*sizeof(double));
+      // values_ is null for an empty matrix, and memset must not get null
+      if(memory_size_>0)
+        memset(values_, 0, memory_size_*memory_size_*sizeof(double));
       /*for(int i=0;i<size_;++i){
        for(int j=0;j<size_;++j){
        operator()(i,j)=0;
