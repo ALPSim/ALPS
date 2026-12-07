@@ -49,5 +49,6 @@ if(ALPS_BUILD_TESTING)
     DCA_CLUSTER_LIBRARY="${PROJECT_SOURCE_DIR}/src/apps/dmft/dca/libcluster/cluster.xml"
     CTAUX_TEST_SWEEPS=$<IF:$<CONFIG:Debug>,30000,100000>)
   add_dependencies(ctaux_exact_test dca ctaux)
-  alps_add_gtest(ctaux_exact_test COMPONENT dmft LABELS regression TIMEOUT 300)
+  # Under ASan and UBSan (Debug) a 2x2 case takes about two minutes.
+  alps_add_gtest(ctaux_exact_test COMPONENT dmft LABELS regression TIMEOUT 900)
 endif()
