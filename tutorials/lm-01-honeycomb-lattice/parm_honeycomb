@@ -1,0 +1,17 @@
+LATTICE_LIBRARY="my_honeycomb.xml"
+LATTICE="honeycomb L x W"
+MODEL="Heisenberg"
+J=-1
+L=4
+W=4
+UPDATE="cluster"
+THERMALIZATION=5000
+SWEEPS=50000
+{T=0.1;}
+{T=0.3;}
+{T=0.5;}
+{T=0.8;}
+{T=1.0;}
+{T=1.5;}
+{T=2.0;}
+{T=3.0;}

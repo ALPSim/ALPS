@@ -1,0 +1,14 @@
+MODEL_LIBRARY            = "my_models.xml"
+LATTICE                  = "chain lattice"
+MODEL                    = "anisotropic spin chain"
+L                        = 8
+J                        = 1
+NUMBER_EIGENVALUES       = 1
+CONSERVED_QUANTUMNUMBERS = "Sz"
+
+{D=0.0; Sz_total=0;}
+{D=0.0; Sz_total=1;}
+{D=1.0; Sz_total=0;}
+{D=1.0; Sz_total=1;}
+{D=2.0; Sz_total=0;}
+{D=2.0; Sz_total=1;}

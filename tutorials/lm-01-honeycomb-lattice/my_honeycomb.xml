@@ -1,0 +1,32 @@
+<LATTICES>
+
+  <!-- 1. Bravais lattice: triangular, basis vectors a1 and a2 -->
+  <LATTICE name="triangular" dimension="2">
+    <BASIS>
+      <VECTOR>1 0</VECTOR>
+      <VECTOR>0.5 0.8660254037844387</VECTOR>
+    </BASIS>
+  </LATTICE>
+
+  <!-- 2. Unit cell: 2 sites (A and B sublattices) and 3 nearest-neighbor bonds -->
+  <UNITCELL name="honeycomb" dimension="2" vertices="2">
+    <VERTEX id="1" type="0"><COORDINATE>0.6666666666666666 -0.3333333333333333</COORDINATE></VERTEX>
+    <VERTEX id="2" type="1"><COORDINATE>0.3333333333333333 0.3333333333333333</COORDINATE></VERTEX>
+    <EDGE type="0"><SOURCE vertex="1"/><TARGET vertex="2"/></EDGE>
+    <EDGE type="1"><SOURCE vertex="2"/><TARGET vertex="1" offset="0 1"/></EDGE>
+    <EDGE type="2"><SOURCE vertex="1"/><TARGET vertex="2" offset="1 -1"/></EDGE>
+  </UNITCELL>
+
+  <!-- 3. Finite L x W honeycomb lattice with periodic boundary conditions -->
+  <LATTICEGRAPH name="honeycomb L x W">
+    <FINITELATTICE>
+      <LATTICE ref="triangular"/>
+      <PARAMETER name="W" default="L"/>
+      <EXTENT dimension="1" size="L"/>
+      <EXTENT dimension="2" size="W"/>
+      <BOUNDARY type="periodic"/>
+    </FINITELATTICE>
+    <UNITCELL ref="honeycomb"/>
+  </LATTICEGRAPH>
+
+</LATTICES>
