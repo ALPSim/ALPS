@@ -30,6 +30,11 @@
 // dca received, c2 = <{[c,H],c^+}> and c3 = <{[[c,H],H],c^+}>, which ctaux
 // computes from the tail of G0 and the measured densities.
 //
+// The same 2x2 cluster in the double unit cell with a staggered potential
+// (CO) or a staggered field (AFM), where the off-diagonal blocks K_Q and Q_K of
+// G and the staggered Hartree terms of its tail are nonzero: all four blocks of
+// G and of the tail, for both spins, against exact diagonalization.
+//
 // CtauxNoninteracting: at U = 0 the auxiliary fields do not couple and ctaux
 // returns G = G0 exactly, with the tail of G0, in every framework: the 2x2
 // cluster in the normal state, in the double unit cell with a staggered field
@@ -300,6 +305,182 @@ TEST(CtauxExactCluster, AntiferromagneticDoubleCell) {
           [&](int order, int k) {
             return G.tail(order)(alps::gf::momentum_index(k), alps::gf::index(0), alps::gf::index(0));
           });
+}
+
+// The interacting double unit cell with a staggered potential (CO) or a
+// staggered field (AFM), dca.MU_STAG_INIT or dca.H_INIT: the on-site energy of
+// spin s on site i is -(s h/2 + mu_stag) cos(Q r_i). Unlike the cases above,
+// the off-diagonal blocks K_Q and Q_K of G and the staggered Hartree terms of
+// its tail are nonzero here, so this compares all four blocks of G and of the
+// tails c2 and c3, for both spins, with exact diagonalization.
+struct exact_double_cell {
+  std::vector<double> n_up, n_dn, double_occupancy;  // of each site
+  // G[s][a][b][n] = G_ab(iw_n) of spin s between the cluster momenta a and b; c2, c3 its tail
+  std::vector<std::vector<std::vector<std::vector<cplx>>>> G;
+  std::vector<std::vector<std::vector<double>>> m1, c2, c3;
+
+  exact_double_cell(const Eigen::MatrixXd T[2], double U, const std::vector<Eigen::VectorXcd>& modes) {
+    const int N = T[0].rows(), M = 2 * N, dim = 1 << M, n_modes = modes.size();
+    std::vector<Eigen::MatrixXd> c(M, Eigen::MatrixXd::Zero(dim, dim));
+    for (int m = 0; m < M; ++m)
+      for (int s = 0; s < dim; ++s)
+        if (s >> m & 1) {
+          int below = 0;
+          for (int b = 0; b < m; ++b) below += s >> b & 1;
+          c[m](s ^ (1 << m), s) = below % 2 ? -1. : 1.;
+        }
+    const Eigen::MatrixXd id = Eigen::MatrixXd::Identity(dim, dim);
+    Eigen::MatrixXd H = Eigen::MatrixXd::Zero(dim, dim);
+    for (int s = 0; s < 2; ++s)
+      for (int i = 0; i < N; ++i)
+        for (int j = 0; j < N; ++j)
+          if (T[s](i, j) != 0.) H += T[s](i, j) * c[i + N * s].transpose() * c[j + N * s];
+    for (int i = 0; i < N; ++i)
+      H += U * (c[i].transpose() * c[i] - 0.5 * id) * (c[i + N].transpose() * c[i + N] - 0.5 * id);
+
+    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(H);
+    const Eigen::VectorXd& E = solver.eigenvalues();
+    const Eigen::MatrixXd& V = solver.eigenvectors();
+    Eigen::VectorXd w = (-beta * (E.array() - E.minCoeff())).exp();
+    w /= w.sum();
+    auto expect = [&](const Eigen::MatrixXcd& op) {
+      return ((V.transpose() * op * V).diagonal().array() * w.array()).sum().real();
+    };
+    for (int i = 0; i < N; ++i) {
+      const Eigen::MatrixXd up = c[i].transpose() * c[i], dn = c[i + N].transpose() * c[i + N];
+      n_up.push_back(expect(up.cast<cplx>()));
+      n_dn.push_back(expect(dn.cast<cplx>()));
+      double_occupancy.push_back(expect((up * dn).cast<cplx>()));
+    }
+    const Eigen::MatrixXcd Hc = H.cast<cplx>();
+    auto table = [&](auto value) { return std::vector<std::vector<decltype(value)>>(n_modes, std::vector<decltype(value)>(n_modes, value)); };
+    for (int s = 0; s < 2; ++s) {
+      std::vector<Eigen::MatrixXcd> cm(n_modes), A(n_modes);  // c_a and <x|c_a|y>
+      for (int a = 0; a < n_modes; ++a) {
+        cm[a] = Eigen::MatrixXcd::Zero(dim, dim);
+        for (int i = 0; i < N; ++i) cm[a] += modes[a](i) * c[i + N * s].cast<cplx>();
+        A[a] = V.transpose() * cm[a] * V;
+      }
+      G.push_back(table(std::vector<cplx>(n_freq, 0.)));
+      m1.push_back(table(0.));
+      c2.push_back(table(0.));
+      c3.push_back(table(0.));
+      for (int a = 0; a < n_modes; ++a)
+        for (int b = 0; b < n_modes; ++b) {
+          const Eigen::MatrixXcd Bd = A[b].adjoint();  // <y|c_b^+|x>
+          for (int n = 0; n < n_freq; ++n) {
+            const cplx iw(0., M_PI * (2 * n + 1) / beta);
+            for (int x = 0; x < dim; ++x)
+              for (int y = 0; y < dim; ++y) {
+                const cplx amplitude = A[a](x, y) * Bd(y, x);
+                if (std::norm(amplitude) > 1e-24) G[s][a][b][n] += amplitude * (w[x] + w[y]) / (iw - (E[y] - E[x]));
+              }
+          }
+          m1[s][a][b] = (modes[a].adjoint() * T[s].cast<cplx>() * modes[b])(0, 0).real();
+          const Eigen::MatrixXcd cd = cm[b].adjoint(), c_H = cm[a] * Hc - Hc * cm[a], c_HH = c_H * Hc - Hc * c_H;
+          c2[s][a][b] = expect(c_H * cd + cd * c_H);
+          c3[s][a][b] = expect(c_HH * cd + cd * c_HH);
+        }
+    }
+  }
+};
+
+void expect_staggered_double_cell(const std::string& name, const std::string& framework, double h, double mu_stag) {
+  std::ostringstream extra;
+  extra << isolated << framework << " = true\ndca.H_INIT = " << h << "\ndca.H = " << h << "\ndca.MU_STAG_INIT = " << mu_stag
+        << "\ndca.MU_STAG = " << mu_stag << "\n";
+  const dca_case c{name, "Betts2D-4A", 4, U_cluster, mu_cluster, extra.str(), CTAUX_TEST_SWEEPS};
+  const fs::path dir = case_directory(c);
+  ASSERT_NO_FATAL_FAILURE(run_dca(dir, c));
+
+  // the cluster Hamiltonian of each spin in real space, and the modes of the cluster momenta
+  alps::params p = cluster_parameters(c);
+  p["dca.AFM_SELFCONSISTENCY"] = true;
+  const ClusterHelper cluster(p);
+  const int N = c.sites, d = cluster.dimension();
+  auto phase = [&](int k, int i) {
+    double q = 0.;
+    for (int x = 0; x < d; ++x) q += cluster.cluster_momentum(k, x) * cluster.cluster_coordinate(i, x);
+    return q;
+  };
+  std::vector<double> eps(N, 0.);
+  for (int k = 0; k < N; ++k)
+    for (int x = 0; x < d; ++x) eps[k] += -2. * t * std::cos(cluster.cluster_momentum(k, x));
+  Eigen::MatrixXd T[2];
+  for (int s = 0; s < 2; ++s) {
+    const double field = (s == 0 ? 1. : -1.) * h / 2. + mu_stag;
+    T[s] = Eigen::MatrixXd::Zero(N, N);
+    for (int i = 0; i < N; ++i) {
+      for (int j = 0; j < N; ++j)
+        for (int k = 0; k < N; ++k) T[s](i, j) += eps[k] * std::cos(phase(k, i) - phase(k, j)) / N;
+      T[s](i, i) -= c.mu + field * std::cos(phase(1, i) - phase(0, i));  // K+1 is K+Q
+    }
+  }
+  std::vector<Eigen::VectorXcd> modes;
+  for (int k = 0; k < N; ++k) {
+    Eigen::VectorXcd mode(N);
+    for (int i = 0; i < N; ++i) mode(i) = std::exp(cplx(0., -phase(k, i))) / std::sqrt(double(N));
+    modes.push_back(mode);
+  }
+  const exact_double_cell exact(T, c.U, modes);
+
+  alps::hdf5::archive ar((dir / "sim.h5").string(), "r");
+  // The staggered potential breaks particle-hole symmetry, and the CO case has a
+  // small sign problem (average sign about 0.99). The measurements are <x s>;
+  // dividing by <s> without propagating its error is good to a few percent of the
+  // error bars here.
+  double sign;
+  ar["/simulation/results/Sign/mean/value"] >> sign;
+  ASSERT_GT(sign, 0.95);
+  auto signed_result = [&](const std::string& name) {
+    measured m = result(ar, name);
+    for (double& x : m.mean) x /= sign;
+    for (double& x : m.error) x /= sign;
+    return m;
+  };
+  const double_cell_matsubara_kspace_gf G = load_G<double_cell_matsubara_kspace_gf>(dir, "/G_komega");
+  const char* const blocks[4] = {"K_K", "K_Q", "Q_K", "Q_Q"};
+  mc_hypothesis::family checks(3 * N + 2 * (N / 2) * 4 * (2 * n_freq + 2));
+  const measured n_up = signed_result("density_up"), n_dn = signed_result("density_down"),
+                 docc = signed_result("doubleoc");
+  double n_error = 0.;
+  for (int i = 0; i < N; ++i) {
+    const std::string at = "[" + std::to_string(i) + "]";
+    checks.expect("density_up" + at, n_up.mean[i], n_up.error[i], exact.n_up[i]);
+    checks.expect("density_down" + at, n_dn.mean[i], n_dn.error[i], exact.n_dn[i]);
+    checks.expect("doubleoc" + at, docc.mean[i], docc.error[i], exact.double_occupancy[i]);
+    n_error = std::max({n_error, n_up.error[i], n_dn.error[i]});
+  }
+  for (int s = 0; s < 2; ++s) {
+    const std::string spin = s == 0 ? "up" : "dn";
+    for (int k = 0; k < N; k += 2) {
+      double m1_max = 0.;
+      for (int a = 0; a < 2; ++a)
+        for (int b = 0; b < 2; ++b) m1_max = std::max(m1_max, std::abs(exact.m1[s][k + a][k + b]));
+      for (int block = 0; block < 4; ++block) {
+        const int a = k + block / 2, b = k + block % 2;
+        const std::string at = spin + "_" + blocks[block] + std::to_string(k);
+        const measured re = signed_result("G_omega_" + spin + "_re_" + blocks[block] + std::to_string(k));
+        const measured im = signed_result("G_omega_" + spin + "_im_" + blocks[block] + std::to_string(k));
+        for (int n = 0; n < n_freq; ++n) {
+          checks.expect("Re G_" + at + "(iw_" + std::to_string(n) + ")", re.mean[n], re.error[n], exact.G[s][a][b][n].real());
+          checks.expect("Im G_" + at + "(iw_" + std::to_string(n) + ")", im.mean[n], im.error[n], exact.G[s][a][b][n].imag());
+        }
+        // c2 and c3 follow from the measured densities, as in compare()
+        auto tail = [&](int order) { return G.tail(order)(alps::gf::momentum_index(a), alps::gf::index(b - k), alps::gf::index(s)); };
+        checks.expect("c2 of G_" + at, tail(2), c.U * n_error, exact.c2[s][a][b]);
+        checks.expect("c3 of G_" + at, tail(3), (2. * m1_max + c.U) * c.U * n_error, exact.c3[s][a][b]);
+      }
+    }
+  }
+}
+
+TEST(CtauxExactCluster, ChargeOrderedDoubleCellWithStaggeredPotential) {
+  expect_staggered_double_cell("ctaux_exact_cluster_co_field", "dca.CO_SELFCONSISTENCY", 0., 0.4);
+}
+
+TEST(CtauxExactCluster, AntiferromagneticDoubleCellInAStaggeredField) {
+  expect_staggered_double_cell("ctaux_exact_cluster_afm_field", "dca.AFM_SELFCONSISTENCY", 0.6, 0.);
 }
 
 // Parameters with which the solver would do no valid simulation stop it. U < 0,
