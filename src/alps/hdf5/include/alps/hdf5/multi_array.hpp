@@ -138,6 +138,16 @@ namespace alps {
 
         }
 
+        namespace detail {
+            // A multi_array is stored as one dataset of scalars. Elements that
+            // are not scalars, such as std::vector, would each need their own
+            // slot in it, and that is not implemented.
+            inline std::string multi_array_elements_unsupported() {
+                return "a multi_array saved to or loaded from HDF5 must hold scalars "
+                       "(numbers, std::complex, std::string), not containers or objects";
+            }
+        }
+
         template<typename T, std::size_t N, typename A> void save(
               archive & ar
             , std::string const & path
@@ -146,32 +156,13 @@ namespace alps {
             , std::vector<std::size_t> chunk = std::vector<std::size_t>()
             , std::vector<std::size_t> offset = std::vector<std::size_t>()
         ) {
-            if (is_continuous<T>::value) {
-                std::vector<std::size_t> extent(get_extent(value));
-                std::copy(extent.begin(), extent.end(), std::back_inserter(size));
-                std::copy(extent.begin(), extent.end(), std::back_inserter(chunk));
-                std::fill_n(std::back_inserter(offset), extent.size(), 0);
-                ar.write(path, get_pointer(value), size, chunk, offset);
-            } else if (is_vectorizable(value)) {
-                std::copy(value.shape(), value.shape() + boost::multi_array<T, N, A>::dimensionality, std::back_inserter(size));
-                std::fill_n(std::back_inserter(chunk), value.num_elements(), 1);
-                for (std::size_t i = 1; i < value.num_elements(); ++i) {
-                    std::vector<std::size_t> local_offset(offset);
-                    local_offset.push_back(i / value.num_elements() * *value.shape());
-                    for (
-                        typename boost::multi_array<T, N, A>::size_type const * it = value.shape() + 1;
-                        it != value.shape() + boost::multi_array<T, N, A>::dimensionality;
-                        ++it
-                    )
-                        local_offset.push_back((i % std::accumulate(
-                            it, value.shape() + boost::multi_array<T, N, A>::dimensionality, std::size_t(1), std::multiplies<std::size_t>()
-                        )) / std::accumulate(
-                            it + 1, value.shape() + boost::multi_array<T, N, A>::dimensionality, std::size_t(1), std::multiplies<std::size_t>()
-                        ));
-                    save(ar, path, value.data()[i], size, chunk, local_offset);
-                }
-            } else
-                throw wrong_type("invalid type");
+            if (!is_continuous<T>::value)
+                throw wrong_type(detail::multi_array_elements_unsupported() + ALPS_STACKTRACE);
+            std::vector<std::size_t> extent(get_extent(value));
+            std::copy(extent.begin(), extent.end(), std::back_inserter(size));
+            std::copy(extent.begin(), extent.end(), std::back_inserter(chunk));
+            std::fill_n(std::back_inserter(offset), extent.size(), 0);
+            ar.write(path, get_pointer(value), size, chunk, offset);
         }
         template<typename T, std::size_t N, typename A> void save(
               archive & ar
@@ -191,6 +182,8 @@ namespace alps {
             , std::vector<std::size_t> chunk = std::vector<std::size_t>()
             , std::vector<std::size_t> offset = std::vector<std::size_t>()
         ) {
+            if (!is_continuous<T>::value)
+                throw wrong_type(detail::multi_array_elements_unsupported() + ALPS_STACKTRACE);
             if (ar.is_group(path))
                 throw invalid_path("invalid path");
             else {
@@ -199,30 +192,11 @@ namespace alps {
                 std::vector<std::size_t> size(ar.extent(path));
                 std::vector<std::size_t> stored(size.begin() + chunk.size(), size.end());
                 set_extent(value, stored);
-                if (is_continuous<T>::value) {
-                    if (value.num_elements() == 0)
-                        return;
-                    std::copy(size.begin() + chunk.size(), size.end(), std::back_inserter(chunk));
-                    std::fill_n(std::back_inserter(offset), size.size() - offset.size(), 0);
-                    ar.read(path, get_pointer(value), chunk, offset);
-                } else {
-                    std::fill_n(std::back_inserter(chunk), value.num_elements(), 1);
-                    for (std::size_t i = 1; i < value.num_elements(); ++i) {
-                        std::vector<std::size_t> local_offset(offset);
-                        local_offset.push_back(i / value.num_elements() * *value.shape());
-                        for (
-                            typename boost::multi_array<T, N, A>::size_type const * it = value.shape() + 1;
-                            it != value.shape() + boost::multi_array<T, N, A>::dimensionality;
-                            ++it
-                        )
-                            local_offset.push_back((i % std::accumulate(
-                                it, value.shape() + boost::multi_array<T, N, A>::dimensionality, std::size_t(1), std::multiplies<std::size_t>()
-                            )) / std::accumulate(
-                                it + 1, value.shape() + boost::multi_array<T, N, A>::dimensionality, std::size_t(1), std::multiplies<std::size_t>()
-                            ));
-                        load(ar, path, value.data()[i], chunk, local_offset);
-                    }
-                }
+                if (value.num_elements() == 0)
+                    return;
+                std::copy(size.begin() + chunk.size(), size.end(), std::back_inserter(chunk));
+                std::fill_n(std::back_inserter(offset), size.size() - offset.size(), 0);
+                ar.read(path, get_pointer(value), chunk, offset);
             }
         }
         template<typename T, std::size_t N, typename A> void load(
