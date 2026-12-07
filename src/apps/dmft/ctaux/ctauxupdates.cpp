@@ -97,7 +97,7 @@ void gemm_scaled_columns(int m, int n, int k, const double *a, int lda, const do
       av[i+static_cast<std::size_t>(j)*m]=v[j]*a[i+static_cast<std::size_t>(j)*lda];
   const char notrans='N';
   const double one=1., zero=0.;
-  blas::dgemm_(&notrans, &notrans, &m, &n, &k, &one, av.get(), &m, c, &ldc, &zero, d, &ldd);
+  ctaux_blas::dgemm_(&notrans, &notrans, &m, &n, &k, &one, av.get(), &m, c, &ldc, &zero, d, &ldd);
 }
 }
 
@@ -107,8 +107,8 @@ void CTAUX::compute_r_tilde(){
   R_tilde_up.resize(phani_maxins, spins.size());
   R_tilde_dn.resize(phani_maxins, spins.size());
 
-  blas::rsvector egmm1 (spins.size());
-  blas::rsvector emgmm1(spins.size());
+  ctaux_blas::rsvector egmm1 (spins.size());
+  ctaux_blas::rsvector emgmm1(spins.size());
   for(std::size_t j=0;j<spins.size();++j){
     egmm1 (j)=(std::exp(-gamma*spins[j])-1);
     emgmm1(j)=(std::exp( gamma*spins[j])-1);
@@ -195,7 +195,7 @@ double CTAUX::compute_determinant_ratio_up(){
   // w Gamma_inv s
   double i_up=0, i_dn=0;
   if(sub_k>0){
-    blas::vector v_up(sub_k), v_dn(sub_k);
+    ctaux_blas::vector v_up(sub_k), v_dn(sub_k);
     Gamma_inv_up.right_multiply(s_up, v_up);
     Gamma_inv_dn.right_multiply(s_dn, v_dn);
     for(int i=0;i<sub_k;++i){
@@ -241,7 +241,7 @@ double CTAUX::compute_determinant_ratio_down(int site){
   // w Gamma_inv s
   double i_up=0, i_dn=0;
   if(sub_k>0){
-    blas::vector v_up(sub_k), v_dn(sub_k);
+    ctaux_blas::vector v_up(sub_k), v_dn(sub_k);
     Gamma_inv_up.right_multiply(s_up,v_up);
     Gamma_inv_dn.right_multiply(s_dn,v_dn);
     for(int i=0;i<sub_k;++i){
@@ -283,10 +283,10 @@ void CTAUX::accept_move_up(){
   int index=(phani_curins-1)+spins.size();
   p_vec.push_back(index);
 
-  blas::vector Gammainv_s_up(sub_k);
-  blas::vector Gammainv_s_dn(sub_k);
-  blas::vector w_Gammainv_up(sub_k);
-  blas::vector w_Gammainv_dn(sub_k);
+  ctaux_blas::vector Gammainv_s_up(sub_k);
+  ctaux_blas::vector Gammainv_s_dn(sub_k);
+  ctaux_blas::vector w_Gammainv_up(sub_k);
+  ctaux_blas::vector w_Gammainv_dn(sub_k);
   if(sub_k > 0){
     Gamma_inv_up.right_multiply(s_up, Gammainv_s_up);
     Gamma_inv_dn.right_multiply(s_dn, Gammainv_s_dn);
@@ -326,10 +326,10 @@ void CTAUX::accept_move_down(int site){
   int sub_k=p_vec.size();
   p_vec.push_back(site);
 
-  blas::vector Gammainv_s_up(sub_k);
-  blas::vector Gammainv_s_dn(sub_k);
-  blas::vector w_Gammainv_up(sub_k);
-  blas::vector w_Gammainv_dn(sub_k);
+  ctaux_blas::vector Gammainv_s_up(sub_k);
+  ctaux_blas::vector Gammainv_s_dn(sub_k);
+  ctaux_blas::vector w_Gammainv_up(sub_k);
+  ctaux_blas::vector w_Gammainv_dn(sub_k);
   if(sub_k>0){
     Gamma_inv_up.right_multiply(s_up, Gammainv_s_up);
     Gamma_inv_dn.right_multiply(s_dn, Gammainv_s_dn);
@@ -381,10 +381,10 @@ void CTAUX::accept_move_down_new(int site){
   new_spins[site-spins.size()]=0;
   order--;
 
-  blas::vector Qtilde_up(sub_k);
-  blas::vector Qtilde_dn(sub_k);
-  blas::vector Rtilde_up(sub_k);
-  blas::vector Rtilde_dn(sub_k);
+  ctaux_blas::vector Qtilde_up(sub_k);
+  ctaux_blas::vector Qtilde_dn(sub_k);
+  ctaux_blas::vector Rtilde_up(sub_k);
+  ctaux_blas::vector Rtilde_dn(sub_k);
   for(int i=0;i<sub_k;++i){
     Qtilde_up(i)=Gamma_inv_up(oldindex,i);
     Qtilde_dn(i)=Gamma_inv_dn(oldindex,i);
@@ -413,12 +413,12 @@ void CTAUX::accept_move_down_new(int site){
 double CTAUX::compute_green_up_new_new(int i, int j){
   int one_int=1;
   int size=spins.size();
-  return size>0?blas::ddot_(&size,&(R_tilde_up(i,0)),&one_int,&(green0_up_i_n(0,j)),&(green0_up_i_n.size2()))+green0_up_n_n(i,j):green0_up_n_n(i,j);
+  return size>0?ctaux_blas::ddot_(&size,&(R_tilde_up(i,0)),&one_int,&(green0_up_i_n(0,j)),&(green0_up_i_n.size2()))+green0_up_n_n(i,j):green0_up_n_n(i,j);
 }
 double CTAUX::compute_green_dn_new_new(int i, int j){
   int one_int=1;
   int size=spins.size();
-  return size>0?blas::ddot_(&size,&(R_tilde_dn(i,0)),&one_int,&(green0_dn_i_n(0,j)),&(green0_dn_i_n.size2()))+green0_dn_n_n(i,j):green0_dn_n_n(i,j);
+  return size>0?ctaux_blas::ddot_(&size,&(R_tilde_dn(i,0)),&one_int,&(green0_dn_i_n(0,j)),&(green0_dn_i_n.size2()))+green0_dn_n_n(i,j):green0_dn_n_n(i,j);
 }
 
 /// N for the end of the submatrix step, and an empty step

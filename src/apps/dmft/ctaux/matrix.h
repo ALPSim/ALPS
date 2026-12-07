@@ -10,8 +10,8 @@
  * SPDX-License-Identifier: MIT
  *
  *****************************************************************************/
-#ifndef BLAS_MATRIX
-#define BLAS_MATRIX
+#ifndef ALPS_CTAUX_MATRIX_H
+#define ALPS_CTAUX_MATRIX_H
 
 #include "./blasheader.h"
 #include "./vector.h"
@@ -24,7 +24,7 @@
 #include <sys/types.h> //on osx for uint
 
 
-namespace blas{
+namespace ctaux_blas{
   //simple BLAS matrix that uses BLAS calls for rank one and matrix vector.
   std::ostream   &operator<<(std::ostream   &os, const matrix &M); //forward declaration
   class matrix{
@@ -87,16 +87,16 @@ namespace blas{
     //matrix size
     inline int size1()const{return size_;}
     inline int size2()const{return size_;}
-    inline void add_outer_product(const blas::vector &v1, const blas::vector &v2, double alpha=1.){
+    inline void add_outer_product(const ctaux_blas::vector &v1, const ctaux_blas::vector &v2, double alpha=1.){
       add_outer_product(&v1(0), &v2(0), alpha);
     }
-    inline void add_outer_product(const blas::rsvector &v1, const blas::rsvector &v2, double alpha=1.){
+    inline void add_outer_product(const ctaux_blas::rsvector &v1, const ctaux_blas::rsvector &v2, double alpha=1.){
       add_outer_product(&v1(0), &v2(0), alpha);
     }
     inline void add_outer_product(const double *v1, const double *v2, double alpha=1.){
       int inc=1;
       if(size_>1){
-        blas::dger_(&size_, &size_, &alpha,v2, &inc, v1, &inc, values_, &memory_size_);
+        ctaux_blas::dger_(&size_, &size_, &alpha,v2, &inc, v1, &inc, values_, &memory_size_);
       }else if(size_==1){
         values_[0]+=alpha*v1[0]*v2[0];
       }else
@@ -111,31 +111,31 @@ namespace blas{
       }
       return sum;
     }
-    inline void insert_row_column_last(blas::vector &row, blas::vector &col, double Mkk){
+    inline void insert_row_column_last(ctaux_blas::vector &row, ctaux_blas::vector &col, double Mkk){
       resize(size_+1);
       int one=1;
       int oldsize=size_-1;
-      blas::dcopy_(&oldsize, &(col(0)), &one, &(values_[oldsize   ]), &memory_size_); //copy in row (careful: col. major)
-      blas::dcopy_(&oldsize, &(row(0)), &one, &(values_[oldsize*memory_size_]), &one   );   //copy in column
+      ctaux_blas::dcopy_(&oldsize, &(col(0)), &one, &(values_[oldsize   ]), &memory_size_); //copy in row (careful: col. major)
+      ctaux_blas::dcopy_(&oldsize, &(row(0)), &one, &(values_[oldsize*memory_size_]), &one   );   //copy in column
       operator()(oldsize, oldsize)=Mkk;
     }
     inline void getrow(int k, double *row) const{
       int one=1;
-      blas::dcopy_(&size_, &(values_[k*memory_size_]), &one, row, &one);
+      ctaux_blas::dcopy_(&size_, &(values_[k*memory_size_]), &one, row, &one);
     }
     inline void getcol(int k, double *col) const{
       int one=1;
-      blas::dcopy_(&size_, &(values_[k]), &memory_size_, col, &one);
+      ctaux_blas::dcopy_(&size_, &(values_[k]), &memory_size_, col, &one);
     }
     inline void setrow(int k, const double *row){
       int one=1;
-      blas::dcopy_(&size_, row, &one, &(values_[k*memory_size_]), &one);
+      ctaux_blas::dcopy_(&size_, row, &one, &(values_[k*memory_size_]), &one);
     }
     inline void setcol(int k, const double *col){
       int one=1;
-      blas::dcopy_(&size_, col, &one, &(values_[k]), &memory_size_);
+      ctaux_blas::dcopy_(&size_, col, &one, &(values_[k]), &memory_size_);
     }
-    inline void insert_row_column(blas::vector &row, blas::vector &col, double Mkk, int k){
+    inline void insert_row_column(ctaux_blas::vector &row, ctaux_blas::vector &col, double Mkk, int k){
       resize(size_+1);
       double *new_values=new double[size_*size_];
       //insert a row and a column at position k. could be done more
@@ -157,7 +157,7 @@ namespace blas{
     //delete column k.
     inline void remove_row_column(int c){
       int new_size=size_-1;
-      blas::matrix new_matrix(new_size);
+      ctaux_blas::matrix new_matrix(new_size);
       for(int i=0, k=0;i<new_size;++i,++k){
         if(k==c) ++k;
         for(int j=0,l=0;j<new_size;++j,++l){
@@ -180,12 +180,12 @@ namespace blas{
     }
     inline void swap_column(int c1, int c2){
       if(c1==c2) return;
-      blas::dswap_(&size_, &(values_[c1]), &memory_size_, &(values_[c2]), &memory_size_);
+      ctaux_blas::dswap_(&size_, &(values_[c1]), &memory_size_, &(values_[c2]), &memory_size_);
     }
     inline void swap_row(int c1, int c2){
       if(c1==c2) return;
       int one=1;
-      blas::dswap_(&size_, &(values_[c1*memory_size_]), &one, &(values_[c2*memory_size_]), &one);
+      ctaux_blas::dswap_(&size_, &(values_[c1*memory_size_]), &one, &(values_[c2*memory_size_]), &one);
     }
     template<class mat> matrix convert_from(const mat &M){ //convert dense or sparse matrices (or any other with  (i,j) and size1() to blas matrix.
       assert(M.size1()==M.size2());
@@ -202,28 +202,28 @@ namespace blas{
       char trans='T';
       double alpha=1., beta=0.;	//no need to multiply a constant or add a vector
       int inc=1;
-      blas::dgemv_(&trans, &size_, &size_, &alpha, values_, &memory_size_, v1.values_, &inc, &beta, v2.values_, &inc);
+      ctaux_blas::dgemv_(&trans, &size_, &size_, &alpha, values_, &memory_size_, v1.values_, &inc, &beta, v2.values_, &inc);
     }
     inline void right_multiply(const std::vector<double> &v1, std::vector<double> &v2) const{ //perform v2[i]=M[ij]v1[j]
       //call the BLAS routine for matrix vector multiplication:
       char trans='T';
       double alpha=1., beta=0.; //no need to multiply a constant or add a vector
       int inc=1;
-      blas::dgemv_(&trans, &size_, &size_, &alpha, values_, &memory_size_, &(v1[0]), &inc, &beta, &(v2[0]), &inc);
+      ctaux_blas::dgemv_(&trans, &size_, &size_, &alpha, values_, &memory_size_, &(v1[0]), &inc, &beta, &(v2[0]), &inc);
     }
     inline void right_multiply(const rsvector &v1, rsvector &v2) const{ //perform v2[i]=M[ij]v1[j]
       //call the BLAS routine for matrix vector multiplication:
       char trans='T';
       double alpha=1., beta=0.;	//no need to multiply a constant or add a vector
       int inc=1;
-      blas::dgemv_(&trans, &size_, &size_, &alpha, values_, &memory_size_, v1.values_, &inc, &beta, v2.values_, &inc);
+      ctaux_blas::dgemv_(&trans, &size_, &size_, &alpha, values_, &memory_size_, v1.values_, &inc, &beta, v2.values_, &inc);
     }
     inline void left_multiply(const vector &v1, vector &v2) const{ //perform v2[i]=v1[j]M[ji]
       //call the BLAS routine for matrix vector multiplication:
       char trans='N';
       double alpha=1., beta=0.;   //no need to multiply a constant or add a vector
       int inc=1;
-      blas::dgemv_(&trans, &size_, &size_, &alpha, values_, &memory_size_, v1.values_, &inc, &beta, v2.values_, &inc);
+      ctaux_blas::dgemv_(&trans, &size_, &size_, &alpha, values_, &memory_size_, v1.values_, &inc, &beta, v2.values_, &inc);
       
     }
     inline void left_multiply(const rsvector &v1, rsvector &v2) const{ //perform v2[i]=v1[j]M[ji]
@@ -231,7 +231,7 @@ namespace blas{
       char trans='N';
       double alpha=1., beta=0.;   //no need to multiply a constant or add a vector
       int inc=1;
-      blas::dgemv_(&trans, &size_, &size_, &alpha, values_, &memory_size_, v1.values_, &inc, &beta, v2.values_, &inc);
+      ctaux_blas::dgemv_(&trans, &size_, &size_, &alpha, values_, &memory_size_, v1.values_, &inc, &beta, v2.values_, &inc);
       
     }
     //Mres=this*M2
@@ -241,14 +241,14 @@ namespace blas{
       double zero_double=0.;
       char notrans='N';
       Mres.clear(); //to satisfy valgrind on hreidar / acml
-      blas::dgemm_(&notrans, &notrans, &size_, &size_, &size_, &one_double, M2.values_, &M2.memory_size_, values_, &memory_size_, &zero_double, Mres.values_, &Mres.memory_size_);
+      ctaux_blas::dgemm_(&notrans, &notrans, &size_, &size_, &size_, &one_double, M2.values_, &M2.memory_size_, values_, &memory_size_, &zero_double, Mres.values_, &Mres.memory_size_);
     }
-    inline void matrix_right_multiply(const blas::general_matrix<double> &M2,  blas::general_matrix<double>&Mres, const double beta=0.) const{
+    inline void matrix_right_multiply(const ctaux_blas::general_matrix<double> &M2,  ctaux_blas::general_matrix<double>&Mres, const double beta=0.) const{
       //call the BLAS routine for matrix matrix multiplication:
       double one_double=1.;
       char notrans='N';
       int M2_size2=M2.size2();
-      blas::dgemm_(&notrans, &notrans, &M2_size2, &size_, &size_,
+      ctaux_blas::dgemm_(&notrans, &notrans, &M2_size2, &size_, &size_,
              &one_double, &(M2(0,0)), &(M2.size2()), values_,
              &memory_size_, &beta, &(Mres(0,0)), &(Mres.size2()));
     }
@@ -256,43 +256,6 @@ namespace blas{
       double tr=0;
       for(int i=0;i<size_;++i) tr+=operator()(i,i);
       return tr;
-    }
-    inline double determinant() const{
-      //the simple ones...
-      if(size_==0) return 1;
-      if(size_==1) return values_[0];
-      if(size_==2) return values_[0]*values_[memory_size_+1]-values_[1]*values_[memory_size_];
-      int info=0;
-      int *ipiv = new int[size_];
-      //assert(size_==memory_size_); //otherwise think about plugging ing memory size to lda
-      
-      blas::matrix det_matrix(*this); //will be changed...
-      blas::matrix identity(*this);
-      identity.set_to_identity();
-      //LU factorization
-      lapack::dgesv_(&size_, &size_, det_matrix.values_, &memory_size_, ipiv, identity.values_, &memory_size_,&info);
-      if(info < 0) {
-        std::cout << "LAPACK ERROR IN APPLY!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
-        std::cout << "INFO:" << info << std::endl;
-      } else if(info > 0){
-        //check dgesv page: that means that we haven an exactly singular
-        //matrix and the det is therefore =0:
-        return 0.;
-      }
-      //compute the determinant:
-      double det=1.;
-      //CAREFUL when pivoting: fortran uses array indexing starting
-      //from one. But we're in C here -> 'one off' error
-      for(int i=0;i<size_;++i){
-        if(ipiv[i]-1!=i){
-          det*=-det_matrix(i,i);
-        }
-        else{
-          det*=det_matrix(i,i);
-        }
-      }
-      delete[] ipiv;
-      return det;
     }
     inline void transpose(){
       for(int i=0;i<size_;++i){
@@ -374,8 +337,7 @@ namespace blas{
         //memset(values_, 0, sizeof(double)*new_size*new_size);
         return;
       }
-      if(size_!=0)
-        delete[] values_;
+      delete[] values_; // also when size_ is 0: an earlier resize can shrink to 0 and keep the buffer
       values_=new double[new_size*new_size];
       //memset(values_, 0, sizeof(double)*new_size*new_size);
       size_=new_size;
@@ -431,7 +393,7 @@ namespace blas{
       std::vector<int> ipiv(size_,0);
       int info;
       for(int i=0;i<size_;++i) B[i*size_+i]=1.;
-      lapack::dgesv_(&size_, &size_, values_, &memory_size_, &(ipiv[0]), &(B[0]), &size_, &info);
+      ctaux_lapack::dgesv_(&size_, &size_, values_, &memory_size_, &(ipiv[0]), &(B[0]), &size_, &info);
       if(info){ throw(std::logic_error("in dgesv: info was not zero.")); }
 
       for(int i=0;i<size_;++i){
@@ -450,10 +412,10 @@ namespace blas{
       char jobs='V';
       char uplo='L';
       //get optimal size for work
-      lapack::dsyev_(&jobs, &uplo, &size_, eigenvectors.values_, &size_, &(eigenvalues(0)),&work_size, &lwork, &info);
+      ctaux_lapack::dsyev_(&jobs, &uplo, &size_, eigenvectors.values_, &size_, &(eigenvalues(0)),&work_size, &lwork, &info);
       lwork=(int)work_size;
       double *work=new double[lwork];
-      lapack::dsyev_(&jobs, &uplo, &size_, eigenvectors.values_, &size_, &eigenvalues(0),work, &lwork, &info);
+      ctaux_lapack::dsyev_(&jobs, &uplo, &size_, eigenvectors.values_, &size_, &eigenvalues(0),work, &lwork, &info);
       /*matrix eigenvectors_trans(eigenvectors);
        eigenvectors_trans.transpose();
        std::cout<<*this<<std::endl;
@@ -470,14 +432,14 @@ namespace blas{
     }
     //compute M=D*M, where D is a diagonal matrix represented by the
     //vector.
-    void multiply_diagonal_matrix(const blas::vector &diagonal_matrix){
+    void multiply_diagonal_matrix(const ctaux_blas::vector &diagonal_matrix){
       int inc=1;
       for(int i=0;i<size_;++i){
         dscal_(&size_, &diagonal_matrix(i), values_+i*memory_size_, &inc);
       }
     }
     //same, but M=M*D. Slow because of much larger stride.
-    void right_multiply_diagonal_matrix(const blas::vector &diagonal_matrix){
+    void right_multiply_diagonal_matrix(const ctaux_blas::vector &diagonal_matrix){
       for(int i=0;i<size_;++i){
         dscal_(&size_, &diagonal_matrix(i), values_+i, &memory_size_);
       }

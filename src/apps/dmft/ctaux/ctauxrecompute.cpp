@@ -128,7 +128,7 @@ void CTAUX::construct_index_added_deleted(std::vector<int> &index_added_deleted,
 ///               / added added   | added deleted   \
 /// Gamma_inv =  |----------------+-----------------|
 ///               \ deleted added | deleted deleted /
-void CTAUX::construct_reshuffled_Gamma_inv(blas::general_matrix<double> &Gamma_inv_shuffled, const blas::matrix &Gamma_inv,
+void CTAUX::construct_reshuffled_Gamma_inv(ctaux_blas::general_matrix<double> &Gamma_inv_shuffled, const ctaux_blas::matrix &Gamma_inv,
                                            int n_added_spins, int n_deleted_spins, const std::vector<int> &index_added_deleted) const{
   Gamma_inv_shuffled.resize(n_added_spins+n_deleted_spins,n_added_spins+n_deleted_spins);
   for(int i=0;i<Gamma_inv_shuffled.size1();++i){
@@ -140,7 +140,7 @@ void CTAUX::construct_reshuffled_Gamma_inv(blas::general_matrix<double> &Gamma_i
 
 /// The columns of G of the added and deleted spins, in the rows of the invariant
 /// and the added spins.
-void CTAUX::construct_reshuffled_Green(blas::general_matrix<double> &Green_reshuffled, const blas::general_matrix<double> &G,
+void CTAUX::construct_reshuffled_Green(ctaux_blas::general_matrix<double> &Green_reshuffled, const ctaux_blas::general_matrix<double> &G,
                                        int n_unchanged_spins, int n_added_spins, int n_deleted_spins, int oldsize,
                                        const std::vector<int> &invariant_spins_old_index, const std::vector<int> &index_added_deleted,
                                        const std::vector<int> &added_spins_old_index) const{
@@ -161,7 +161,7 @@ void CTAUX::construct_reshuffled_Green(blas::general_matrix<double> &Green_reshu
 ///             /          |       \   added
 /// N_tilde =  |-----------+-------|
 ///             \          |       /   deleted
-void CTAUX::construct_Ntilde(blas::general_matrix<double> &N_tilde, const blas::general_matrix<double> &R_tilde, const blas::matrix &N,
+void CTAUX::construct_Ntilde(ctaux_blas::general_matrix<double> &N_tilde, const ctaux_blas::general_matrix<double> &R_tilde, const ctaux_blas::matrix &N,
                              int n_unchanged_spins, int n_added_spins, int n_deleted_spins,
                              const std::vector<int> &invariant_spins_old_index, const std::vector<int> &added_spins_old_index,
                              const std::vector<int> &deleted_spins_old_index) const{
@@ -185,8 +185,8 @@ void CTAUX::construct_Ntilde(blas::general_matrix<double> &N_tilde, const blas::
 }
 
 /// A = G Gamma_inv, with the rows of the added spins multiplied by D^{-1}
-void CTAUX::compute_A_matrix(blas::general_matrix<double> &A_matrix, const blas::general_matrix<double> &Green_reshuffled,
-                             const blas::general_matrix<double> &Gamma_inv_shuffled, const blas::vector &dinv_reordered,
+void CTAUX::compute_A_matrix(ctaux_blas::general_matrix<double> &A_matrix, const ctaux_blas::general_matrix<double> &Green_reshuffled,
+                             const ctaux_blas::general_matrix<double> &Gamma_inv_shuffled, const ctaux_blas::vector &dinv_reordered,
                              int n_unchanged_spins, int n_added_spins, int n_deleted_spins) const{
   A_matrix.resize(n_unchanged_spins+n_added_spins, n_added_spins+n_deleted_spins);
   if((n_unchanged_spins+n_added_spins>0) && (n_added_spins+n_deleted_spins >0)){
@@ -200,8 +200,8 @@ void CTAUX::compute_A_matrix(blas::general_matrix<double> &A_matrix, const blas:
 }
 
 /// B = -A, plus D^{-1} - 1 on the diagonal of the added spins
-void CTAUX::compute_B_matrix(blas::general_matrix<double> &B_matrix, const blas::general_matrix<double> &A_matrix,
-                             const blas::vector &dinv_reordered, int n_unchanged_spins, int n_added_spins, int n_deleted_spins) const{
+void CTAUX::compute_B_matrix(ctaux_blas::general_matrix<double> &B_matrix, const ctaux_blas::general_matrix<double> &A_matrix,
+                             const ctaux_blas::vector &dinv_reordered, int n_unchanged_spins, int n_added_spins, int n_deleted_spins) const{
   B_matrix.resize(n_unchanged_spins+n_added_spins, n_added_spins+n_deleted_spins);
   for(int i=0;i<n_unchanged_spins+n_added_spins;++i){
     for(int j=0;j<n_added_spins+n_deleted_spins;++j){
@@ -217,8 +217,8 @@ void CTAUX::compute_B_matrix(blas::general_matrix<double> &B_matrix, const blas:
 ///              / N(inv, inv) |  0  \   invariant
 /// N_final =   |--------------+-----|               + B N_tilde
 ///              \ R_tilde     |  1  /   added
-void CTAUX::compute_N_shrunk(blas::matrix &N_final, const blas::matrix &N, const blas::general_matrix<double> &R_tilde,
-                             const blas::general_matrix<double> &B_matrix, const blas::general_matrix<double> &N_tilde,
+void CTAUX::compute_N_shrunk(ctaux_blas::matrix &N_final, const ctaux_blas::matrix &N, const ctaux_blas::general_matrix<double> &R_tilde,
+                             const ctaux_blas::general_matrix<double> &B_matrix, const ctaux_blas::general_matrix<double> &N_tilde,
                              int n_unchanged_spins, int n_added_spins,
                              const std::vector<int> &invariant_spins_old_index, const std::vector<int> &added_spins_old_index) const{
   N_final.resize(n_unchanged_spins+n_added_spins, n_unchanged_spins+n_added_spins);
@@ -242,13 +242,13 @@ void CTAUX::compute_N_shrunk(blas::matrix &N_final, const blas::matrix &N, const
   char notrans='N';
   double one_double=1.;
   if((N_tilde.size2()>0) && (B_matrix.size2()>0)){
-    blas::dgemm_(&notrans, &notrans, &(N_tilde.size2()), &(B_matrix.size1()), &(B_matrix.size2()), &one_double, &(N_tilde(0,0)), &(N_tilde.size2()), &(B_matrix(0,0)),
+    ctaux_blas::dgemm_(&notrans, &notrans, &(N_tilde.size2()), &(B_matrix.size1()), &(B_matrix.size2()), &one_double, &(N_tilde(0,0)), &(N_tilde.size2()), &(B_matrix(0,0)),
                  &(B_matrix.size2()), &one_double, &(N_final(0,0)), &(N_final.memory_size()));
   }
 }
 
 /// D^{-1} in the new order: 1 for invariant spins, -1 for spins that were added and removed again
-void CTAUX::reorder_dinv(blas::vector &dinv_reordered, const blas::vector &dinv, int n_total, int n_unchanged_spins, int oldsize,
+void CTAUX::reorder_dinv(ctaux_blas::vector &dinv_reordered, const ctaux_blas::vector &dinv, int n_total, int n_unchanged_spins, int oldsize,
                          const std::vector<int> &added_spin_index, const std::vector<int> &oldspin_new_index) const{
   dinv_reordered.resize(n_total);
   for(int i=0;i<n_total;++i) dinv_reordered(i)=-1;

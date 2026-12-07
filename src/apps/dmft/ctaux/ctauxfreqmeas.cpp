@@ -59,8 +59,8 @@ void run_nfft_kernel(nfft_plan &nfft, const std::vector<std::complex<double> > &
 }
 }
 
-void CTAUX::recompute_green_matsubara_kspace(const blas::general_matrix<double> &M_up, k_omega_table &bgm_diff_w_k_up,
-                                             const blas::general_matrix<double> &M_dn, k_omega_table &bgm_diff_w_k_dn) const{
+void CTAUX::recompute_green_matsubara_kspace(const ctaux_blas::general_matrix<double> &M_up, k_omega_table &bgm_diff_w_k_up,
+                                             const ctaux_blas::general_matrix<double> &M_dn, k_omega_table &bgm_diff_w_k_dn) const{
   const int size=M_up.size1();
   const int size2=size*size;
   nfft_plan nfft;
@@ -87,7 +87,7 @@ void CTAUX::recompute_green_matsubara_kspace(const blas::general_matrix<double> 
   nfft_finalize(&nfft);
 }
 
-void CTAUX::compute_green_matsubara_kspace_afm(const blas::general_matrix<double> &M,
+void CTAUX::compute_green_matsubara_kspace_afm(const ctaux_blas::general_matrix<double> &M,
                                                k_omega_table &bgm_diff_w_K_K, k_omega_table &bgm_diff_w_K_Q,
                                                k_omega_table &bgm_diff_w_Q_K, k_omega_table &bgm_diff_w_Q_Q) const{
   const int size=M.size1();

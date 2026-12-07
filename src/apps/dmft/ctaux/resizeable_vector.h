@@ -10,14 +10,14 @@
  * SPDX-License-Identifier: MIT
  *
  *****************************************************************************/
-#ifndef BLAS_RSVECTOR
-#define BLAS_RSVECTOR
+#ifndef ALPS_CTAUX_RESIZEABLE_VECTOR_H
+#define ALPS_CTAUX_RESIZEABLE_VECTOR_H
 
 #include "./blasheader.h"
 #include <cmath>
 #include <iostream>
 
-namespace blas{
+namespace ctaux_blas{
   //forward declaration of matrix:
   class matrix;
   
@@ -56,6 +56,7 @@ public:
         delete[] values_;
         values_=size_>0?new double[size_]:0;
       }
+      size_=V.size_; // also when the buffer is kept
       if(size_>0)
         memcpy(values_, V.values_, size_*sizeof(double));
       return *this;
@@ -91,7 +92,7 @@ public:
       //osx veclib exp
       //for(int i=0;i<size_;++i){ values_[i]*=c; }
       int one=1;
-      blas::dscal_(&size_,&c,values_,&one);
+      ctaux_blas::dscal_(&size_,&c,values_,&one);
       vecLib::vvexp(values_, values_, &size_); 
 #else
 #ifdef ACML
@@ -116,7 +117,7 @@ public:
 #endif
 #endif
     }
-    void exp(const double &c, const blas::rsvector &v){
+    void exp(const double &c, const ctaux_blas::rsvector &v){
       resize(v.size());
       for(int i=0;i<size_;++i){
         operator()(i)=std::exp(c*v(i));
@@ -128,9 +129,7 @@ public:
         size_=new_size;
         return;
       }
-      if(size_!=0){
-        delete[] values_;
-      }
+      delete[] values_; // also when size_ is 0: an earlier resize can shrink to 0 and keep the buffer
       size_=new_size;
       memory_size_=new_size;
       values_=size_>0?new double[size_]:0;
@@ -139,7 +138,7 @@ private:
     int size_; //current size of matrix
     int memory_size_; //current size of matrix
     double *values_; //where the actual values are stored
-    friend class blas::matrix;
+    friend class ctaux_blas::matrix;
   };
   inline std::ostream &operator<<(std::ostream &os, const rsvector&M){
     os<<"[ ";

@@ -14,7 +14,7 @@
 #define CTAUX_BLASHEADER_H
 #include<complex>
 //function declaration for BLAS functions
-namespace blas{
+namespace ctaux_blas{
 //matrix vector multiplication
 extern "C" void dgemv_(const void *trans, const int *size1, const int *size2, const double *alpha, const double *values_, const int *memory_size,const double *v1, const int *inc, const double *beta, double *v2, const int *incb);
 extern "C" void zgemv_(const void *trans, const int *size1, const int *size2, const std::complex<double> *alpha, const std::complex<double>*values_, const int *memory_size,const std::complex<double>*v1, const int *inc, const std::complex<double>*beta, std::complex<double> *v2, const int *incb);
@@ -67,7 +67,7 @@ extern "C" void zaxpy_(const int *size, const std::complex<double> *alpha, const
 extern "C" void zscal_(const int *size, const void *alpha, void *v, const int *inc);     //complex double
 }
 
-namespace lapack{
+namespace ctaux_lapack{
 extern "C" void ssyev_(const char *jobs, const char *uplo, const int *size, float *matrix, const int *lda, float *eigenvalues, float *work, const int *lwork, int *info);
 extern "C" void dsyev_(const char *jobs, const char *uplo, const int *size, double *matrix, const int *lda, double *eigenvalues, double *work, const int *lwork, int *info);
 extern "C" void zgeev_( char* jobvl, char* jobvr, int* n, std::complex<double> * a, int* lda, std::complex<double>* w, std::complex<double>* vl, int* ldvl, std::complex<double>* vr, int* ldvr, std::complex<double>* work, int* lwork, double* rwork, int* info );

@@ -10,8 +10,8 @@
  * SPDX-License-Identifier: MIT
  *
  *****************************************************************************/
-#ifndef BLAS_VECTOR
-#define BLAS_VECTOR
+#ifndef ALPS_CTAUX_VECTOR_H
+#define ALPS_CTAUX_VECTOR_H
 
 #include "./blasheader.h"
 #include <string.h> //memcpy
@@ -19,7 +19,7 @@
 #include <stdexcept>
 #include <iostream>
 
-namespace blas{
+namespace ctaux_blas{
   //forward declaration of matrix:
   class matrix;
   
@@ -91,7 +91,7 @@ public:
       //osx veclib exp
       //for(int i=0;i<size_;++i){ values_[i]*=c; }
       int one=1;
-      blas::dscal_(&size_,&c,values_,&one);
+      ctaux_blas::dscal_(&size_,&c,values_,&one);
       vecLib::vvexp(values_, values_, &size_); 
 #else
 #ifdef ACML
@@ -118,7 +118,7 @@ public:
 #endif
 #endif
     }
-    void exp(const double &c, const blas::vector &v){
+    void exp(const double &c, const ctaux_blas::vector &v){
       resize(v.size());
       for(int i=0;i<size_;++i){
         operator()(i)=std::exp(c*v(i));
@@ -144,7 +144,7 @@ public:
 private:
     int size_; //current size of matrix
     double *values_; //where the actual values are stored
-    friend class blas::matrix;
+    friend class ctaux_blas::matrix;
   };
   inline std::ostream &operator<<(std::ostream &os, const vector&M){
     os<<"[ ";

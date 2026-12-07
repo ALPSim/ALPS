@@ -11,8 +11,8 @@
  *
  *****************************************************************************/
 
-#ifndef GENBLAS_MATRIX
-#define GENBLAS_MATRIX
+#ifndef ALPS_CTAUX_GENERAL_MATRIX_H
+#define ALPS_CTAUX_GENERAL_MATRIX_H
 
 #include "./blasheader.h"
 #include "./vector.h"
@@ -77,7 +77,7 @@ case BOOST_PP_SEQ_ELEM(nq,MSIZE_Q): switch(size2_){ BOOST_PP_REPEAT(BOOST_PP_SEQ
 #define CASE_MACRO_P(ignored, np, ignored2) \
 case BOOST_PP_SEQ_ELEM(np,MSIZE_P): switch(Mres.size2_){ BOOST_PP_REPEAT(BOOST_PP_SEQ_SIZE(MSIZE_Q), CASE_MACRO_Q, np) default: use_blas=true;} break;
 #endif
-namespace blas{
+namespace ctaux_blas{
   //simple BLAS matrix that uses BLAS calls for rank one and matrix vector.
   //contains size 1 and size 2 that do not have to be the same.
   //std::ostream &operator<<(std::ostream &os, const general_matrix &M); //forward declaration
@@ -335,7 +335,7 @@ namespace blas{
     //compute M=D*M, where D is a diagonal matrix represented by
     //the
     //vector. Mij*=Dii
-    void left_multiply_diagonal_matrix(const blas::vector &diagonal_matrix){
+    void left_multiply_diagonal_matrix(const ctaux_blas::vector &diagonal_matrix){
       assert(size1_==diagonal_matrix.size());
       for(int i=0;i<size1_;++i){ //for each col: multiply col. with constant
         //int start=i*size2_;
@@ -345,7 +345,7 @@ namespace blas{
       }
     }
     //same, but M=M*D. Slow because of much larger stride.. Mij *=Djj
-    void right_multiply_diagonal_matrix(const blas::vector &diagonal_matrix){
+    void right_multiply_diagonal_matrix(const ctaux_blas::vector &diagonal_matrix){
       assert(size2_==diagonal_matrix.size()); //must have as many rows as diag has size.
       for(int i=0;i<size1_;++i){
         //int start=i*size2_;
@@ -425,12 +425,12 @@ namespace blas{
       swap(M);
       return *this;
     }
-    general_matrix operator*(const blas::vector &v)const{
+    general_matrix operator*(const ctaux_blas::vector &v)const{
       general_matrix M(*this);
       right_multiply_diagonal_matrix(v);
       return M;
     }
-    general_matrix &operator*=(const blas::vector &v){
+    general_matrix &operator*=(const ctaux_blas::vector &v){
       right_multiply_diagonal_matrix(v);
       return *this;
     }
@@ -595,7 +595,7 @@ namespace blas{
       int *ipiv=new int[size1_];
       int info;
       B.set_to_identity();
-      using namespace lapack;
+      using namespace ctaux_lapack;
       zgesv_(&size1_, &size1_, values_, &size1_, ipiv, &(B(0,0)), &size1_, &info);
       if(info){ throw(std::logic_error("in dgesv: info was not zero.")); }
       swap(B);
@@ -608,7 +608,7 @@ namespace blas{
       int *ipiv=new int[size1_];
       int info;
       B.set_to_identity();
-      using namespace lapack;
+      using namespace ctaux_lapack;
       dgesv_(&size1_, &size1_, values_, &size1_, ipiv, &(B(0,0)), &size1_, &info);
       if(info){ throw(std::logic_error("in dgesv: info was not zero.")); }
       swap(B);
@@ -627,7 +627,7 @@ namespace blas{
       M2*=lambda;
       return M2;
     }
-    template<typename T> inline general_matrix<T>operator*(const blas::vector &v, const general_matrix<T> &M){
+    template<typename T> inline general_matrix<T>operator*(const ctaux_blas::vector &v, const general_matrix<T> &M){
       general_matrix<T> M2(M);
       M2.left_multiply_diagonal_matrix(v);
       return M2;

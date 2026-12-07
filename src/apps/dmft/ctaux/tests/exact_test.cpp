@@ -44,8 +44,10 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -102,7 +104,8 @@ fs::path case_directory(const dca_case& c) {
   return dir;
 }
 
-void run_dca(const fs::path& dir, const dca_case& c) {
+// Runs dca on the case and returns its exit status.
+int dca_status(const fs::path& dir, const dca_case& c) {
   std::ofstream parms(dir / "params.ini");
   parms << "BETA = " << beta << "\nMU = " << c.mu << "\nU = " << c.U << "\nt = " << t << "\ntprime = 0"
         << "\nN = 128\nNMATSUBARA = " << n_matsubara << "\nFLAVORS = 2\n"
@@ -116,7 +119,11 @@ void run_dca(const fs::path& dir, const dca_case& c) {
   fs::current_path(dir);
   const int status = std::system("\"" DCA_EXECUTABLE "\" params.ini > dca.log 2>&1");
   fs::current_path(cwd);
-  ASSERT_EQ(status, 0) << "dca failed, see " << (dir / "dca.log");
+  return status;
+}
+
+void run_dca(const fs::path& dir, const dca_case& c) {
+  ASSERT_EQ(dca_status(dir, c), 0) << "dca failed, see " << (dir / "dca.log");
 }
 
 // Exact diagonalization of n_orbitals orbitals with the hopping matrix T
@@ -293,6 +300,22 @@ TEST(CtauxExactCluster, AntiferromagneticDoubleCell) {
           [&](int order, int k) {
             return G.tail(order)(alps::gf::momentum_index(k), alps::gf::index(0), alps::gf::index(0));
           });
+}
+
+// Parameters with which the solver would do no valid simulation stop it. U < 0,
+// ctaux.K <= 0 and ctaux.KMAX = 0 used to return the U = 0 result with exit status 0.
+TEST(CtauxParameters, InvalidValuesStopTheSolver) {
+  const std::vector<std::pair<double, std::string>> cases = {
+      {-2., ""}, {U_cluster, "ctaux.K = 0\n"}, {U_cluster, "ctaux.KMAX = 0\n"}, {U_cluster, "ctaux.N_MEAS = 0\n"}};
+  for (std::size_t i = 0; i < cases.size(); ++i) {
+    const dca_case c{"ctaux_invalid_parameters_" + std::to_string(i), "Betts2D-4A", 4, cases[i].first, mu_cluster,
+                     std::string(isolated) + cases[i].second, 1000};
+    const fs::path dir = case_directory(c);
+    EXPECT_NE(dca_status(dir, c), 0) << "U = " << c.U << ", " << cases[i].second << "see " << (dir / "dca.log");
+    std::ifstream log(dir / "dca.log");
+    const std::string text((std::istreambuf_iterator<char>(log)), std::istreambuf_iterator<char>());
+    EXPECT_NE(text.find("ctaux: error"), std::string::npos) << "see " << (dir / "dca.log");
+  }
 }
 
 // An impurity level eps_d coupled with V_l to the bath levels eps_l:

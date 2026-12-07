@@ -12,8 +12,7 @@
 /// @file ctauxmain.cpp
 /// @brief the ctaux program, and the evaluation of the results
 
-#include <fstream>
-#include <iomanip>
+#include <exception>
 #include <iostream>
 
 #include "alps/config.hpp"
@@ -53,57 +52,69 @@ int main(int argc, char *argv[]) {
 #else
   const int rank=0;
 #endif
-  alps::parameters_type<CTAUX>::type parms(argc, (const char**)argv);
-  CTAUX::define_parameters(parms);
-  if(parms["sc.NAMBU"].as<bool>()){
+  // ctaux's own checks throw; report them and exit with an error instead of
+  // ending in std::terminate. Under MPI one failing rank aborts the run, so the
+  // others do not wait for it in collect_results.
+  try {
+    alps::parameters_type<CTAUX>::type parms(argc, (const char**)argv);
+    CTAUX::define_parameters(parms);
+    if(parms["sc.NAMBU"].as<bool>()){
+      if(rank==0)
+        std::cerr<<"ctaux solves the normal state and the AFM and CO double unit cell; it has no Nambu (sc.NAMBU) solver."<<std::endl;
+      return 1;
+    }
+    if(rank==0){
+      std::cout << "#################################################"<<std::endl;
+      std::cout << "### ALPS CT-AUX cluster impurity solver       ###"<<std::endl;
+      std::cout << "### Copyright Emanuel Gull, 2009 - 2026       ###"<<std::endl;
+      std::cout << "### Licensed under the MIT license            ###"<<std::endl;
+      std::cout << "#################################################"<<std::endl;
+      alps::print_citations(std::cout, "ctaux");
+      std::cout<<"the parameters are: "<<parms<<std::endl;
+    }
+#ifdef ALPS_HAVE_MPI
+    sim_type sim(parms, comm);
     if(rank==0)
-      std::cerr<<"ctaux solves the normal state and the AFM and CO double unit cell; it has no Nambu (sc.NAMBU) solver."<<std::endl;
+      std::cout<<"running on "<<comm.size()<<" MPI ranks"<<std::endl;
+#else
+    sim_type sim(parms, rank);
+#endif
+    // Each rank runs until it has done its ctaux.SWEEPS measurement sweeps, has run
+    // for MAX_TIME seconds, or receives a signal. The checks are local to the rank,
+    // so a rank that finishes does not wait for the others until the results are
+    // collected. (The run loop of alps::mcmpiadapter checks completion only on a
+    // wall-clock schedule, so it ran many more sweeps than requested.)
+    {
+      alps::signal signals;
+      while(sim.CTAUX::fraction_completed()<1. && !sim.time_is_up() && signals.empty()){
+        sim.update();
+        sim.measure();
+      }
+      if(rank==0)
+        std::cout<<"rank 0 stopped after "<<sim.sweeps_done()<<" sweeps"
+                 <<(sim.CTAUX::fraction_completed()>=1.?"":(signals.empty()?" (MAX_TIME reached)":" (signal received)"))<<std::endl;
+    }
+    alps::results_type<CTAUX>::type results = alps::collect_results(sim);
+
+    if(rank==0)
+    {
+      alps::hdf5::archive ar("sim.h5","w");
+      ar << alps::make_pvp("/parameters", parms);
+      ar << alps::make_pvp("/simulation/results", results);
+
+      sim.evaluate_results(results, parms["solver.OUTFILE_H5GF"].as<std::string>());
+    }
+#ifdef ALPS_HAVE_MPI
+    comm.barrier();
+#endif
+  } catch (const std::exception &e) {
+    std::cerr<<"ctaux: error on rank "<<rank<<": "<<e.what()<<std::endl;
+#ifdef ALPS_HAVE_MPI
+    if(comm.size()>1) alps::mpi::environment::abort(1);
+#endif
     return 1;
   }
-  if(rank==0){
-    std::cout << "#################################################"<<std::endl;
-    std::cout << "### ALPS CT-AUX cluster impurity solver       ###"<<std::endl;
-    std::cout << "### Copyright Emanuel Gull, 2009 - 2026       ###"<<std::endl;
-    std::cout << "### Licensed under the MIT license            ###"<<std::endl;
-    std::cout << "#################################################"<<std::endl;
-    alps::print_citations(std::cout, "ctaux");
-    std::cout<<"the parameters are: "<<parms<<std::endl;
-  }
-#ifdef ALPS_HAVE_MPI
-  sim_type sim(parms, comm);
-  if(rank==0)
-    std::cout<<"running on "<<comm.size()<<" MPI ranks"<<std::endl;
-#else
-  sim_type sim(parms, rank);
-#endif
-  // Each rank runs until it has done its ctaux.SWEEPS measurement sweeps, has run
-  // for MAX_TIME seconds, or receives a signal. The checks are local to the rank,
-  // so a rank that finishes does not wait for the others until the results are
-  // collected. (The run loop of alps::mcmpiadapter checks completion only on a
-  // wall-clock schedule, so it ran many more sweeps than requested.)
-  {
-    alps::signal signals;
-    while(sim.CTAUX::fraction_completed()<1. && !sim.time_is_up() && signals.empty()){
-      sim.update();
-      sim.measure();
-    }
-    if(rank==0)
-      std::cout<<"rank 0 stopped after "<<sim.sweeps_done()<<" sweeps"
-               <<(sim.CTAUX::fraction_completed()>=1.?"":(signals.empty()?" (MAX_TIME reached)":" (signal received)"))<<std::endl;
-  }
-  alps::results_type<CTAUX>::type results = alps::collect_results(sim);
-
-  if(rank==0)
-  {
-    alps::hdf5::archive ar("sim.h5","w");
-    ar << alps::make_pvp("/parameters", parms);
-    ar << alps::make_pvp("/simulation/results", results);
-
-    sim.evaluate_results(results, parms["solver.OUTFILE_H5GF"].as<std::string>());
-  }
-#ifdef ALPS_HAVE_MPI
-  comm.barrier();
-#endif
+  return 0;
 }
 
 void CTAUX::evaluate_results(const alps::results_type<CTAUX>::type &results, const std::string &outfile_name){
@@ -153,7 +164,6 @@ void CTAUX::evaluate_results(const alps::results_type<CTAUX>::type &results, con
 
 /// G(K, iw_n) of the double unit cell: the 2x2 blocks (K, Q=K+(pi,pi)) are stored at
 /// the momenta K (first index 0: K_K, 1: K_Q) and K+1 (0: Q_K, 1: Q_Q).
-/// Also written to g_omega_doublecell.dat.
 void CTAUX::compute_double_cell_G_omega_from_ALPS(double_cell_matsubara_kspace_gf &green_result_matsubara, const alps::results_type<CTAUX>::type &results) const{
   for(int k=0;k<n_sites;k+=2){
     for(int spin=0;spin<2;++spin){
@@ -167,7 +177,4 @@ void CTAUX::compute_double_cell_G_omega_from_ALPS(double_cell_matsubara_kspace_g
       }
     }
   }
-
-  std::ofstream g_omega_file("g_omega_doublecell.dat"); g_omega_file<<std::setprecision(14);
-  g_omega_file<<green_result_matsubara;
 }
