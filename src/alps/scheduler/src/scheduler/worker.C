@@ -34,8 +34,9 @@ namespace scheduler {
 
 namespace {
 // Run 0 of a task seeds its engine with SEED. The run with stream
-// SEED_STREAM = k > 0 (set by WorkerTask) seeds it from std::seed_seq{SEED, k},
-// so it does not repeat run 0 of the task with SEED + k.
+// SEED_STREAM = k > 0 (set by WorkerTask) seeds it from
+// std::seed_seq{lo(SEED), hi(SEED), lo(k), hi(k)}, the same words as
+// alps::mcbase, so it does not repeat run 0 of the task with SEED + k.
 void seed_engine(buffered_rng_base& engine, const alps::Parameters& parms)
 {
   int32_t stream = static_cast<int32_t>(parms.value_or_default("SEED_STREAM", 0));
@@ -43,8 +44,9 @@ void seed_engine(buffered_rng_base& engine, const alps::Parameters& parms)
     engine.seed(parms["SEED"]);
     return;
   }
-  std::seed_seq seq{static_cast<uint32_t>(static_cast<int32_t>(parms["SEED"])),
-                    static_cast<uint32_t>(stream)};
+  uint64_t const seed = static_cast<uint64_t>(static_cast<int64_t>(static_cast<int32_t>(parms["SEED"])));
+  std::seed_seq seq{static_cast<uint32_t>(seed), static_cast<uint32_t>(seed >> 32),
+                    static_cast<uint32_t>(stream), 0u};
   engine.seed(seq);
 }
 }

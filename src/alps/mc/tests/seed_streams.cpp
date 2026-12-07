@@ -4,7 +4,7 @@
 // with a neighbouring SEED. Rank k used SEED + k, so rank 1 of SEED=42 drew
 // the numbers of rank 0 of SEED=43, and averaging such jobs under-reported
 // the error. Rank 0 keeps SEED itself; rank k > 0 seeds from
-// std::seed_seq{SEED, k}.
+// std::seed_seq{lo(SEED), hi(SEED), lo(k), hi(k)}.
 
 #include <alps/mc/mcbase.hpp>
 
@@ -49,7 +49,7 @@ TEST(mc, RankZeroIsTheMersenneTwisterWithSeed) {
 TEST(mc, RankStreamsAreFixed) {
     // std::seed_seq and the engine's seeding from it are specified by the
     // standard, so these values do not depend on the compiler or library.
-    std::vector<std::uint32_t> const expected = {2119629221u, 3251431u, 1227410456u};
+    std::vector<std::uint32_t> const expected = {842089754u, 291491771u, 1133436381u};
     EXPECT_EQ(stream(42, 1, 3), expected);
 }
 
@@ -65,4 +65,12 @@ TEST(mc, RankStreamsDoNotRepeatANeighbouringSeed) {
             seen.insert(draws(params, rank).take(2));
     }
     EXPECT_EQ(seen.size(), 30000u);
+}
+
+TEST(mc, RankStreamsUseAllBitsOfSeed) {
+    // seeds that differ only above bit 31, such as time-based ones
+    if (sizeof(long) < 8) GTEST_SKIP() << "SEED is a 32-bit long";
+    long const low = 42;
+    long const high = low + (1L << 32);
+    EXPECT_NE(stream(low, 1), stream(high, 1));
 }
