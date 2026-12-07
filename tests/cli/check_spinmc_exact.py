@@ -20,14 +20,18 @@
 Inputs spinmc cannot run correctly stop with an error instead of a result:
 a negative T, both T and beta, a two-component Potts field (only the second
 number was used), and cluster updates for an antiferromagnetic Potts model.
+
+Each average is compared with its exact value in units of its error bar
+(mc_hypothesis), all comparisons sharing one level.
 Usage: check_spinmc_exact.py <spinmc> <directory with lattices.xml>
 """
 import os
 import subprocess
 import sys
 import tempfile
-import xml.etree.ElementTree as ET
 from pathlib import Path
+
+import mc_hypothesis
 
 CASES = {
     "nonsymmetric coupling": (
@@ -41,7 +45,7 @@ CASES = {
             "SEED": "2873",
             "J": "1 0.5 0 -0.5 1 0 0 0 1",
         },
-        {"Energy Density": (-0.241965, 0.008)},
+        {"Energy Density": -0.241965},
     ),
     "default update in a field": (
         {
@@ -55,7 +59,7 @@ CASES = {
             "SWEEPS": "1000000",
             "SEED": "2873",
         },
-        {"Energy": (-5.28997, 0.03), "Magnetization along Field": (0.58619, 0.008)},
+        {"Energy": -5.28997, "Magnetization along Field": 0.58619},
     ),
     "antiferromagnetic Potts model": (
         {
@@ -69,7 +73,7 @@ CASES = {
             "SWEEPS": "200000",
             "SEED": "41",
         },
-        {"Energy Density": (0.155324, 0.003)},
+        {"Energy Density": 0.155324},
     ),
     "Potts model with couplings of both signs": (
         {
@@ -84,7 +88,7 @@ CASES = {
             "SWEEPS": "200000",
             "SEED": "41",
         },
-        {"Energy": (-4.676918, 0.05)},
+        {"Energy": -4.676918},
     ),
     "J' sets the second bond type": (
         {
@@ -98,7 +102,7 @@ CASES = {
             "SWEEPS": "200000",
             "SEED": "2873",
         },
-        {"Energy": (-11.19957, 0.08)},
+        {"Energy": -11.19957},
     ),
 }
 
@@ -128,17 +132,16 @@ def run(spinmc, xml_path, parameters, check=True):
                                 text=True)
         if not check:
             return result
-        return {a.get("name"): float(a.findtext("MEAN")) for a in ET.parse(work / "task.out.xml").iter("SCALAR_AVERAGE")}
+        return mc_hypothesis.read_averages(work / "task.out.xml")
 
 
 def main():
     spinmc, xml_path = sys.argv[1:]
+    family = sum(len(expected) for _, expected in CASES.values())
     failures = []
     for case, (parameters, expected) in CASES.items():
         averages = run(spinmc, xml_path, parameters)
-        for name, (exact, tolerance) in expected.items():
-            if abs(averages[name] - exact) > tolerance:
-                failures.append(f"{case}: {name} {averages[name]}, expected {exact} +- {tolerance}")
+        failures += mc_hypothesis.compare(f"{case} (SEED={parameters['SEED']})", averages, expected, family=family)
     for case, (parameters, message) in REJECTED.items():
         result = run(spinmc, xml_path, parameters, check=False)
         if result.returncode == 0 or message not in result.stderr:
