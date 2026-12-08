@@ -24,8 +24,12 @@ Checks 1-3 compare averages from one run; check 4 uses exact diagonalization:
    - CHAIN_KAPPA on an open 3x2 lattice: "Chain density^2" is at least the
      square of "Chain density". It squared a vector of zeros and was 0. The
      finished run can be loaded again (worm parm.out.xml).
-   - CHAIN_KAPPA on a chain, which has no rows of equal y, stops with an
-     error. It read past the end of an empty vector.
+   - CHAIN_KAPPA on the triangular lattice, filled completely: 4 chains, the
+     rows of unit cells, each of density 1. The chains were the rows of equal
+     integer part of y, which merged two rows into one and gave 3 chains with
+     densities 1.6, 0.8 and 0.8.
+   - CHAIN_KAPPA on a chain, which has no rows, stops with an error. It read
+     past the end of an empty vector.
 4. MEASURE[CBS Order] for spins 1/2 on a square plaquette with one diagonal,
    all couplings antiferromagnetic, which has a sign problem. With
    c = |sum_i (-1)^(x_i+y_i) Sz_i|^2 / N, "CBS Order", "^2" and "^4" must agree
@@ -86,7 +90,10 @@ CHAINS = {
     "LATTICE": '"open square lattice"', "L": 3, "W": 2, "MODEL": '"hardcore boson"', "t": 1, "mu": 0.3, "V": 1,
     "T": 0.5, "SEED": 4744, "CHAIN_KAPPA": 1,
 }
-
+FULL_TRIANGULAR = {
+    "LATTICE": '"triangular lattice"', "L": 4, "W": 4, "MODEL": '"hardcore boson"', "t": 1, "mu": 30,
+    "T": 0.5, "SWEEPS": 2000, "SEED": 4746, "CHAIN_KAPPA": 1,
+}
 NO_ROWS = {"LATTICE": '"chain lattice"', "L": 4, "MODEL": '"hardcore boson"', "t": 1, "T": 0.5, "CHAIN_KAPPA": 1}
 PLAQUETTE = {
     "LATTICE": '"plaquette with diagonal"', "LATTICE_LIBRARY": '"alternating.xml"', "MODEL": '"spin"', "J": 1,
@@ -216,7 +223,11 @@ def main():
             if n2 + 3 * n2_error < n * n - 6 * abs(n) * n_error:
                 failures.append(f"worm: Chain density^2 = {n2} +- {n2_error} below Chain density^2 {n * n}")
 
-        refused, output = run(binary, parameter2xml, NO_ROWS, expect_error="CHAIN_KAPPA needs a lattice")
+        result = run(binary, parameter2xml, FULL_TRIANGULAR)
+        agree("worm: Chain density, full triangular lattice", result.get("Chain density", (None,))[0],
+              [1.0] * 4, failures)
+
+        refused, output = run(binary, parameter2xml, NO_ROWS, expect_error="CHAIN_KAPPA needs a LATTICE")
         if not refused:
             failures.append(f"worm: CHAIN_KAPPA on a chain should stop with an error:\n{output}")
 

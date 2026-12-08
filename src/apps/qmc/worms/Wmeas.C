@@ -14,6 +14,7 @@
 
 #include "WRun.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
@@ -55,22 +56,41 @@ void WRun::create_observables()
   if (chain_kappa) {
     measurements << alps::make_observable(alps::RealVectorObservable("Chain density"), is_signed_);
     measurements << alps::make_observable(alps::RealVectorObservable("Chain density^2"), is_signed_);
-    // the chains are the rows of sites with equal y coordinate; "where" is
-    // empty while the scheduler only loads the run information
+    // the chains are the rows of unit cells with equal second cell index n_2,
+    // as in the ladder or the square lattice. Rows of equal y would not do:
+    // on the triangular lattice they are not at integer y. "where" is empty
+    // while the scheduler only loads the run information.
     if (!where.empty()) {
-      bool has_rows = true;
-      for (boost::tie(it,end)=sites();it!=end;++it) 
-        if (coordinate(*it).size()>=2 && coordinate(*it)[1]>=0) {
-          chain_number[*it]=int(coordinate(*it)[1]);
-          if (coordinate(*it)[1]>=num_chains)
-            num_chains=int(coordinate(*it)[1]+1);
+      // the sites of a lattice are numbered cell by cell, in the order of
+      // cells(), with the vertices of the unit cell innermost; check it
+      // through the coordinates, which also refuses depleted lattices and GRAPHs
+      const unit_cell_type::graph_type& cell_graph = alps::graph::graph(unit_cell());
+      const std::size_t nv = boost::num_vertices(cell_graph);
+      bool cell_rows = dimension()>=2 && nv>0;
+      std::size_t s = 0;
+      cell_iterator c, cend;
+      if (cell_rows)
+        for (boost::tie(c,cend)=cells(); c!=cend && cell_rows; ++c) {
+          unit_cell_type::graph_type::vertex_iterator v, vend;
+          for (boost::tie(v,vend)=boost::vertices(cell_graph); v!=vend && cell_rows; ++v, ++s) {
+            if (s>=num_sites() || offset(*c).size()<2) { cell_rows = false; break; }
+            const vector_type x = coordinate(*c, boost::get(alps::coordinate_t(),cell_graph,*v));
+            const vector_type& y = coordinate(site(s));
+            if (x.size()!=y.size()) { cell_rows = false; break; }
+            for (std::size_t d=0; d<x.size(); ++d)
+              if (std::abs(x[d]-y[d]) > 1e-8*(1.+std::abs(x[d]))) cell_rows = false;
+            chain_number[s]=int(offset(*c)[1]);
+            num_chains=std::max(num_chains,chain_number[s]+1);
+          }
         }
-        else
-          has_rows = false;
-      if (!has_rows || num_chains==0)
+      if (!cell_rows || s!=num_sites() || num_chains==0)
         boost::throw_exception(std::runtime_error(
-          "CHAIN_KAPPA needs a lattice whose sites have coordinates (x, y) with y >= 0: "
-          "the chains are the rows of equal y. Remove CHAIN_KAPPA or use such a lattice."));
+          "CHAIN_KAPPA needs a LATTICE of dimension 2 or more without depleted sites: "
+          "the chains are the rows of unit cells with equal second cell index. "
+          "Remove CHAIN_KAPPA or use such a lattice."));
+      chain_size.assign(num_chains,0.);
+      for (s=0; s<num_sites(); ++s)
+        chain_size[chain_number[s]]+=1.;
     }
   }
 }
@@ -173,7 +193,8 @@ void WRun::make_meas()
     measure_winding_numbers();
 
   if(chain_kappa) {
-    chain_n/=double(num_sites()/num_chains);
+    for (int c=0; c<num_chains; ++c)
+      chain_n[c]/=chain_size[c];
     
     std::valarray<double> chain_n2 = chain_n*chain_n;
 
