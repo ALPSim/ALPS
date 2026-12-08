@@ -4,6 +4,8 @@ User-facing changes and migration notes are recorded here, starting with the bui
 
 ## Unreleased
 
+## 3.1.0 (2026-12-08)
+
 ### Added
 
 - n-site Hamiltonian terms for exact diagonalization (`fulldiag`, `sparsediag`) and `dmrg`. An `<NSITE>` in a `<UNITCELL>` or `<GRAPH>` lists an ordered group of sites; an `<NSITETERM sites="i j k l">` in a `<HAMILTONIAN>` is applied to every n-site group of its type, with arbitrary operator strings, any number of sites, and fermion signs handled. Terms that leave the `CONSERVED_QUANTUMNUMBERS` sector are refused. A term that changes a quantum number capped by a cutoff parameter, such as a boson `N <= Nmax`, prints a warning that the results depend on the cutoff. Random couplings (`random()`, `gaussian_random()`, `normal_random()`, `integer_random()`) are refused, since one draw would be shared by every n-site group. Other applications refuse models that combine n-site terms with n-site groups instead of ignoring them. See [the syntax](src/alps/model/docs/nsite_terms.md).
