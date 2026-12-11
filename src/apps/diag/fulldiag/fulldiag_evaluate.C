@@ -27,7 +27,7 @@ namespace {
 void print_usage(std::ostream& out, const char* pname)
 {
   out << "Usage:\n"
-      << pname << " [--T_MIN ...] [--T_MAX ...] [--DELTA_T ...] [--H_MIN ...] [--H_MAX ... ] [--DELTA_H ... ] [--versus h] [--DENSITIES ...] filenames\n"
+      << pname << " [--T_MIN ...] [--T_MAX ...] [--DELTA_T ...] [--H ...] [--H_MIN ...] [--H_MAX ... ] [--DELTA_H ... ] [--versus h] [--DENSITIES ...] filenames\n"
       << "or:\n"
       << pname << " --couple mu [--T_MIN ...] [--T_MAX ...] [--DELTA_T ...] [--MU_MIN ...] [--MU_MAX ... ] [--DELTA_MU ...] [--versus mu] [--DENSITIES ...] filenames\n"
       << "\nEach file is the .out.xml file of a fulldiag task, such as job.task1.out.xml.\n"

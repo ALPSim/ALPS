@@ -179,8 +179,8 @@ void EigenvectorMeasurements<ValueType>::load(alps::hdf5::archive & ar)
     }
     else {
       std::vector<std::vector<double> > vals;
-      std::vector<std::vector<ValueType> >  converted = numeric_cast<std::vector<std::vector<ValueType> > > (vals);
       ar >> make_pvp(path+"/mean/value", vals);
+      std::vector<std::vector<ValueType> >  converted = numeric_cast<std::vector<std::vector<ValueType> > > (vals);
       std::vector<std::string> labels;
       if (local_expressions.find(name) != local_expressions.end()) {
         if (bond_operator_[local_expressions.find(name)->first]) {
