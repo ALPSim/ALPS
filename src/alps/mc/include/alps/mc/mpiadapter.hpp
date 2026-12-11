@@ -30,7 +30,8 @@ namespace alps {
             /// Construct mcmpiadapter_base with a custom scheduler
             /**
                Initializes the wrapped simulation class, passes parameters and the random stream `rank*rng_seed_step + rng_seed_base`;
-           stream 0 uses SEED itself, stream k > 0 seeds from std::seed_seq{SEED, k}.
+               stream 0 seeds the generator with SEED, stream k > 0 from
+               std::seed_seq{lo(SEED), hi(SEED), lo(k), hi(k)}, the low and high 32-bit words of SEED and k.
 
                @tparam Base a single-process simulation class to be wrapped
                @tparam ScheduleChecker a schedule checker class
@@ -119,7 +120,8 @@ namespace alps {
         /// Construct mcmpiadapter with a custom scheduler
         /**
            Initializes the wrapped simulation class, passes parameters and the random stream `rank*rng_seed_step + rng_seed_base`;
-           stream 0 uses SEED itself, stream k > 0 seeds from std::seed_seq{SEED, k}.
+           stream 0 seeds the generator with SEED, stream k > 0 from
+           std::seed_seq{lo(SEED), hi(SEED), lo(k), hi(k)}, the low and high 32-bit words of SEED and k.
 
            @tparam Base a single-process simulation class to be wrapped
            @tparam ScheduleChecker a schedule checker class
@@ -155,7 +157,8 @@ namespace alps {
         /// Construct mcmpiadapter with a custom scheduler
         /**
            Initializes the wrapped simulation class, passes parameters and the random stream `rank*rng_seed_step + rng_seed_base`;
-           stream 0 uses SEED itself, stream k > 0 seeds from std::seed_seq{SEED, k}.
+           stream 0 seeds the generator with SEED, stream k > 0 from
+           std::seed_seq{lo(SEED), hi(SEED), lo(k), hi(k)}, the low and high 32-bit words of SEED and k.
 
            @tparam Base a single-process simulation class to be wrapped
            @tparam ScheduleChecker a schedule checker class
@@ -180,7 +183,8 @@ namespace alps {
         /// Construct mcmpiadapter_base with alps::check_schedule with the relevant parameters Tmin and Tmax taken from the provided parameters
         /**
            Initializes the wrapped simulation class, passes parameters and the random stream `rank*rng_seed_step + rng_seed_base`;
-           stream 0 uses SEED itself, stream k > 0 seeds from std::seed_seq{SEED, k}.
+           stream 0 seeds the generator with SEED, stream k > 0 from
+           std::seed_seq{lo(SEED), hi(SEED), lo(k), hi(k)}, the low and high 32-bit words of SEED and k.
 
            @tparam Base a single-process simulation class to be wrapped
            @tparam ScheduleChecker a schedule checker class
