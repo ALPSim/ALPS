@@ -99,6 +99,7 @@ private:
   
   void init();
   void use_temporary_directory();
+  void refuse_quantumnumber_changes(std::size_t first, std::string const& kind) const;
   dmtk::BasicOp<value_type > create_site_operator(std::string const& name, alps::SiteOperator const& siteop, int type);
   void build_site_operator(alps::SiteOperator const& siteop, int site, dmtk::Hami<value_type > &);
   void build_bond_operator(alps::BondOperator const& bondop, bond_descriptor const& b, dmtk::Hami<value_type > &this_hami);  
@@ -486,10 +487,13 @@ void DMRGTask<value_type>::dostep()
   // create site terms
   for (site_iterator it = sites().first ; it != sites().second ; ++it)
     build_site_operator(site_term(site_type(*it)),*it, hami);
+  refuse_quantumnumber_changes(0, "<SITETERM>");
 
   // create bond terms
+  std::size_t first_bond_term = hami.size();
   for (bond_iterator it = bonds().first ; it != bonds().second ; ++it)
     build_bond_operator(bond_term(bond_type(*it)),*it, hami);
+  refuse_quantumnumber_changes(first_bond_term, "<BONDTERM>");
 
   // create n-site terms on the n-site groups. The split depends only on the
   // group type and the site types, so do it once per combination.
@@ -693,7 +697,7 @@ void DMRGTask<value_type>::dostep()
     }
     dmtk::random_state() = at.random_state;
     if (use_vdisk)
-      S.load_vdisk(dmtk::tmp_files.committed_files());
+      S.load_vdisk(checkpoint.committed_files());
     S.resume(sweep, dir, iter);
   } else if(start_sweep != 0) {
     S.resume(start_sweep, start_dir, start_iter);
@@ -1075,6 +1079,25 @@ DMRGTask<value_type>::build_bond_operator(alps::BondOperator const& bondop, bond
   }
 }
 
+// dmtk keeps every block Hamiltonian block diagonal in the quantum numbers of
+// the site basis, conserved or not, and drops a term that changes one of them
+// (issue #296). Refuse the Hamiltonian terms from index first on that do.
+template<class value_type>
+void
+DMRGTask<value_type>::refuse_quantumnumber_changes(std::size_t first, std::string const& kind) const
+{
+  for (std::size_t t = first; t < hami.size(); ++t) {
+    dmtk::QN dqn;
+    for (std::size_t o = 0; o < hami[t].size(); ++o)
+      dqn += hami[t][o].dqn;
+    for (std::size_t i = 0; i < dmtk::QN::max_index(); ++i)
+      if (dqn[i] != 0)
+        boost::throw_exception(std::runtime_error("A " + kind + " changes " + dmtk::QN::qn_name(i)
+          + ". dmrg supports only Hamiltonians that conserve every quantum number of the site basis;"
+          + " use fulldiag or sparsediag."));
+  }
+}
+
 // Split an n-site term into products of site operators (nsiteoperator.h).
 // A term with an odd number of fermion operators is refused (building the
 // local table checks it), and so is a term that changes the total of any
@@ -1087,10 +1110,15 @@ DMRGTask<value_type>::split_nsite_operator(alps::NSiteOperator const& op, alps::
   for (std::size_t r = 0; r < p.sites.size(); ++r)
     bases.push_back(basis().site_basis(site_type(p.sites[r])));
   alps::nsite_matrix<value_type> mat = op.template matrix<value_type>(bases,parms);
-  if (!mat.nonconserved.empty())
+  if (!mat.nonconserved.empty()) {
+    std::vector<std::string> qns(mat.nonconserved.begin(), mat.nonconserved.end());
     throw std::runtime_error("<NSITETERM> on n-site groups of type "
-      + std::to_string(p.type) + " changes the total " + *mat.nonconserved.begin()
-      + ". dmrg supports only n-site terms that conserve every quantum number; use fulldiag or sparsediag.");
+      + std::to_string(p.type) + " changes the total " + alps::join_names(qns, "and")
+      + ". dmrg supports only n-site terms that conserve every quantum number. If the term should conserve "
+      + alps::join_names(qns, "and") + ", find the parts that change " + (qns.size() > 1 ? "them" : "it")
+      + "; otherwise use fulldiag or sparsediag on the full space, without fixing "
+      + alps::join_names(qns, "or") + ".");
+  }
   return op.template split<value_type>(bases,parms);
 }
 
