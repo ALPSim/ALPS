@@ -13,6 +13,7 @@
 # ****************************************************************************
 
 import urllib, copy, os, traceback
+from fractions import Fraction
 import numpy as np
 
 import pyalps.hdf5 as h5
@@ -69,6 +70,10 @@ class Hdf5Missing(Exception):
     
     def __str__(self):
         return 'Failed to find ' + self.what
+
+class LayoutError(ValueError):
+    """ a result file that this pyalps cannot read as asked """
+
 
 class Hdf5Loader:
     """The Hdf5Loader class loads simulation parameters and observables from hdf5-files and returns them as hierarchical datasets"""
@@ -184,10 +189,28 @@ class Hdf5Loader:
                 log(traceback.format_exc())
         return sets
 
-    def ReadEigenvectorsFromFile(self,flist,proppath='/parameters',respath='/spectrum',verbose=False):
+    def ReadSectorLabels(self,secpath):
+        """ the quantum numbers fixed in a sector, as numbers """
+        if self.h5f.is_group(secpath+'/sector'):
+            return dict((pt.hdf5_name_decode(q), float(self.h5f[secpath+'/sector/'+q]))
+                        for q in self.h5f.list_children(secpath+'/sector'))
+        # files without a version: only the looped quantum numbers, as text such as '-7/2'
+        labels = {}
+        if self.h5f.is_group(secpath+'/quantumnumbers'):
+            for q in self.h5f.list_children(secpath+'/quantumnumbers'):
+                try:
+                    labels[q] = float(Fraction(str(self.h5f[secpath+'/quantumnumbers/'+q])))
+                except ValueError:
+                    pass
+        return labels
+
+    def ReadEigenvectorsFromFile(self,flist,proppath='/parameters',respath='/spectrum',verbose=False,sectors=None):
+        if sectors is not None:
+            sectors = dict((q, float(Fraction(str(v)))) for q, v in sectors.items())
         fs = self.GetFileNames(flist)
         sets = []
         for f in fs:
+            seen = set()
             try:
                 fileset = []
                 self.h5f = h5.archive(f, 'r')
@@ -197,6 +220,9 @@ class Hdf5Loader:
                     log("no eigenvectors in " + f + " (run fulldiag or sparsediag with SAVE_EIGENVECTORS=1)")
                     sets.append(fileset)
                     continue
+                if self.h5f.is_data(respath+'/version/major') and int(self.h5f[respath+'/version/major']) > 1:
+                    raise LayoutError(f + " has a newer layout (version "
+                                      + str(int(self.h5f[respath+'/version/major'])) + ") than this pyalps reads")
                 params = self.ReadParameters(proppath)
                 site_type = [int(t) for t in self.h5f[respath+'/site_type']]
                 site_basis = {}
@@ -209,6 +235,11 @@ class Hdf5Loader:
                     secpath = respath+'/sectors/'+secnum
                     if not self.h5f.is_group(secpath+'/eigenvectors'):
                         continue
+                    labels = self.ReadSectorLabels(secpath)
+                    seen.update(labels)
+                    if sectors is not None and not all(
+                            q in labels and abs(labels[q] - v) < 1e-9 for q, v in sectors.items()):
+                        continue
                     d = DataSet()
                     d.props.update(params)
                     d.props['hdf5_path'] = secpath
@@ -217,6 +248,7 @@ class Hdf5Loader:
                         d.props.update(self.ReadParameters(secpath+'/quantumnumbers'))
                     except:
                         if verbose: log("no quantumnumbers stored ")
+                    d.props['sector'] = labels
                     d.props['site_type'] = site_type
                     d.props['site_basis'] = site_basis
                     shape = tuple(int(n) for n in self.h5f[secpath+'/basis/shape'])
@@ -226,6 +258,12 @@ class Hdf5Loader:
                     d.x = np.array(self.h5f[secpath+'/energies'])[:shape[0]]
                     fileset.append(d)
                 sets.append(fileset)
+                if sectors is not None and fileset == [] and not set(sectors) <= seen:
+                    raise LayoutError(f + " has no quantum number " + ", ".join(sorted(set(sectors) - seen))
+                                      + " to select sectors by; its sectors are labelled by "
+                                      + (", ".join(sorted(seen)) or "nothing"))
+            except LayoutError:
+                raise
             except Exception as e:
                 log(e)
                 log(traceback.format_exc())
@@ -697,20 +735,24 @@ def loadSpectra(files,verbose=False):
     ll = Hdf5Loader()
     return ll.ReadSpectrumFromFile(files,verbose=verbose)
 
-def loadEigenvectors(files,verbose=False):
+def loadEigenvectors(files,verbose=False,sectors=None):
     """ loads the eigenvectors written by the ALPS diagonalization applications
 
         Run fulldiag or sparsediag with SAVE_EIGENVECTORS=1 to store the eigenvectors
         of every quantum number sector in the result file. Momentum sectors are not
         supported, so use an open lattice or set TRANSLATION_SYMMETRY=false.
+        The file layout is described in src/apps/diag/docs/output.md in the ALPS sources.
 
         Parameters:
             files (list): ALPS result files which can be either XML or HDF5 files. XML file names will be changed to the corresponding HDF5 names.
             verbose (bool): optional argument that if set to True causes more output to be printed as the data is loaded.
+            sectors (dict): optional; load only the sectors whose quantum numbers have these values,
+                for example {'Sz': 0} or {'Nup': 2, 'Ndown': 1}. The other sectors are not read.
 
         Returns:
             list of lists of DataSet objects: the outer list has one entry per file,
             the inner list one DataSet per quantum number sector.
+            props['sector'] maps each quantum number fixed in the sector to its value.
             y is the array of eigenvectors indexed [eigenvector, basis state] and x the
             corresponding energies. props['basis'] is the array of basis states indexed
             [basis state, site], each entry the index of the local state on that site.
@@ -719,7 +761,7 @@ def loadEigenvectors(files,verbose=False):
             and props['site_type'] gives the type of each site.
     """
     ll = Hdf5Loader()
-    return ll.ReadEigenvectorsFromFile(files,verbose=verbose)
+    return ll.ReadEigenvectorsFromFile(files,verbose=verbose,sectors=sectors)
 
 def loadMPS(files,verbose=False):
     """ loads the matrix product state written by the ALPS dmrg application

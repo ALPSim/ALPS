@@ -71,6 +71,10 @@ public:
 
   void save(hdf5::archive &) const;
   void load(hdf5::archive &);
+
+  // version of the /spectrum layout written by save()
+  static constexpr int spectrum_version_major = 1;
+  static constexpr int spectrum_version_minor = 0;
   
 
 protected:
@@ -81,6 +85,9 @@ protected:
   std::vector<EigenvectorMeasurements<value_type> > measurements_;
 
   std::vector<std::vector<std::pair<std::string,std::string> > > quantumnumbervalues_;
+  // per sector, the value of every quantum number fixed in it, written to
+  // /spectrum/sectors/n/sector (layout version 1.0, src/apps/diag/docs/output.md)
+  std::vector<std::vector<std::pair<std::string,double> > > sector_labels_;
 
   // per sector, filled when SAVE_EIGENVECTORS is set: the basis states as
   // row-major [state][site] local-state indices and the eigenvectors as
@@ -171,6 +178,15 @@ unsigned DiagTask<T,G>::number_eigenvalues(std::size_t n) const {
 template <class T, class G>
 void DiagTask<T,G>::load(hdf5::archive & ar) {
   scheduler::Task::load(ar);
+  bool const versioned = ar.is_data("/spectrum/version/major");
+  if (versioned) {
+    int major = 0;
+    ar >> make_pvp("/spectrum/version/major", major);
+    if (major > spectrum_version_major)
+      boost::throw_exception(std::runtime_error("the /spectrum layout of this file has version "
+        + boost::lexical_cast<std::string>(major) + ", newer than this ALPS can read ("
+        + boost::lexical_cast<std::string>(spectrum_version_major) + ")"));
+  }
   if (ar.is_group("/spectrum/sectors")) {
       std::vector<std::string> list = ar.list_children("/spectrum/sectors");
       measurements_.resize(list.size(),EigenvectorMeasurements<value_type>(*this));
@@ -188,6 +204,18 @@ void DiagTask<T,G>::load(hdf5::archive & ar) {
           }
         }
         this->quantumnumbervalues_.push_back(qnvals);
+        // files of the 3.1.0 layout have no labels, and a rewrite keeps them unversioned
+        std::vector<std::pair<std::string,double> > labels;
+        if (versioned && ar.is_group(sectorpath+"/sector")) {
+          std::vector<std::string> names = ar.list_children(sectorpath+"/sector");
+          for (std::vector<std::string>::const_iterator it = names.begin(); it != names.end(); ++it) {
+            double v;
+            ar >> make_pvp(sectorpath+"/sector/"+*it, v);
+            labels.push_back(std::make_pair(hdf5_name_decode(*it), v));
+          }
+        }
+        if (versioned)
+          sector_labels_.push_back(labels);
 
         // read energies
         if (ar.is_data(sectorpath+"/energies")) {
@@ -222,11 +250,24 @@ void DiagTask<T,G>::save(hdf5::archive & ar) const {
     boost::throw_exception(std::runtime_error("the eigenvectors in this result file are not of this task's "
       "type (real or complex); rewriting the file would drop them"));
   scheduler::Task::save(ar);
+  // the version names the layout documented in src/apps/diag/docs/output.md;
+  // a file read from an older layout has no sector labels and keeps no version
+  bool const labelled = !eigenvalues_.empty() && sector_labels_.size() == eigenvalues_.size();
+  if (labelled) {
+    ar << make_pvp("/spectrum/version/major", spectrum_version_major);
+    ar << make_pvp("/spectrum/version/minor", spectrum_version_minor);
+  }
   for (unsigned  i=0;i<eigenvalues_.size();++i) {
     std::string sectorpath = "/spectrum/sectors/" + boost::lexical_cast<std::string>(i);
     for (unsigned j=0;j<this->quantumnumbervalues_[i].size();++j)
       ar << make_pvp(sectorpath + "/quantumnumbers/" + this->quantumnumbervalues_[i][j].first,
                      this->quantumnumbervalues_[i][j].second);
+    if (labelled)
+      ar.create_group(sectorpath + "/sector");
+    if (labelled)
+      for (unsigned j=0;j<sector_labels_[i].size();++j)
+        ar << make_pvp(sectorpath + "/sector/" + hdf5_name_encode(sector_labels_[i][j].first),
+                       sector_labels_[i][j].second);
     ar << make_pvp(sectorpath + "/energies",eigenvalues_[i]);
     if (calc_averages() || measure_energy())
       ar << make_pvp(sectorpath,measurements_[i]);
@@ -250,6 +291,13 @@ void DiagTask<T,G>::save(hdf5::archive & ar) const {
     ar << make_pvp("/spectrum/site_type", types);
     for (int type = 0; type <= alps::maximum_vertex_type(this->graph()); ++type) {
       alps::site_basis<short> b(this->site_basis(type));
+      // the fermionic quantum numbers in the order of their modes within a site
+      std::vector<std::string> fermions;
+      for (std::size_t q = 0; q < this->site_basis(type).size(); ++q)
+        if (this->site_basis(type)[q].fermionic())
+          fermions.push_back(this->site_basis(type)[q].name());
+      if (!fermions.empty())
+        ar << make_pvp("/spectrum/fermion_order/" + boost::lexical_cast<std::string>(type), fermions);
       for (std::size_t q = 0; q < this->site_basis(type).size(); ++q) {
         std::vector<double> values;
         for (std::size_t s = 0; s < b.size(); ++s)

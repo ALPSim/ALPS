@@ -275,6 +275,17 @@ SAVE_EIGENVECTORS=1
     # the sector loop's last Sz_total is not stored as a parameter of the run
     [props] = pyalps.loadProperties([str(result)])
     assert "Sz_total" not in props
+    [[zero]] = pyalps.loadEigenvectors([str(result)], sectors={"Sz": 0})
+    assert zero.props["sector"] == {"Sz": 0.0}
+    assert len(zero.props["basis"]) == 6
+    # a sector fixed by a parameter is labelled too
+    fixed = tmp_path / "fixed"
+    fixed.write_text(parameters.read_text().replace("{L=4}", "Sz_total=1\n{L=4}"))
+    run("parameter2xml", fixed.name)
+    run(application, fixed.name + ".in.xml")
+    [[one]] = pyalps.loadEigenvectors([str(tmp_path / (fixed.name + ".task1.out.h5"))])
+    assert one.props["sector"] == {"Sz": 1.0}
+    assert len(one.props["basis"]) == 4
 
 def test_simplemc_snapshot_to_vtk(wheel_cli, tmp_path):
     run, _, _ = wheel_cli

@@ -207,6 +207,15 @@ void DiagMatrix<T,M>::dostep()
         "set TRANSLATION_SYMMETRY=false or use an open lattice"));
     if (this->dimension()) {
       this->quantumnumbervalues_.push_back(qns);
+      // every quantum number fixed in this sector, looped or set by the user
+      std::vector<std::pair<std::string,double> > labels;
+      alps::Parameters const& p = this->alps::scheduler::Task::parms;
+      for (unsigned i=0;i<this->basis().all_constraints().size();++i)
+        if (this->basis().all_constraints()[i].second.can_evaluate(p))
+          // rounded to a half-integer as for the basis itself
+          labels.push_back(std::make_pair(this->basis().all_constraints()[i].first,
+            total_type(alps::evaluate<double>(this->basis().all_constraints()[i].second, p)).to_double()));
+      this->sector_labels_.push_back(labels);
       // get spectrum
       do_subspace();
     }
