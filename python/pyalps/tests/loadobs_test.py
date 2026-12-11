@@ -140,3 +140,20 @@ def test_loaded_observables_are_printable(results_archive):
     observable = alea.MCScalarData()
     observable.load(results_archive, RESULTS + "/" + pyalps.hdf5_name_encode("Energy"))
     assert "+/-" in str(observable)
+
+
+def test_load_measurements_skips_an_observable_without_mean(tmp_path):
+    """worm writes "Time interval", which it never measures: count 0, no mean (#421).
+
+    loadMeasurements without names used to stop at it and return nothing for
+    the whole file.
+    """
+    path = str(tmp_path / "worm.h5")
+    with hdf5.archive(path, "w") as archive:
+        archive["/parameters/L"] = 4
+        archive[RESULTS + "/Energy/mean/value"] = -1.5
+        archive[RESULTS + "/Time interval/count"] = 0
+
+    [loaded] = pyalps.loadMeasurements([path])
+    assert [dataset.props["observable"] for dataset in loaded] == ["Energy"]
+    assert loaded[0].y[0] == -1.5
