@@ -748,3 +748,53 @@ references:
   - type: other
     value: gull2013dca
     description: ALPS reference key
+- type: article
+  title: Continuous-time auxiliary-field Monte Carlo for quantum impurity models
+  authors:
+  - family-names: Gull
+    given-names: E.
+  - family-names: Werner
+    given-names: P.
+  - family-names: Parcollet
+    given-names: O.
+  - family-names: Troyer
+    given-names: M.
+  year: 2008
+  journal: EPL (Europhysics Letters)
+  volume: '82'
+  issue: '5'
+  doi: 10.1209/0295-5075/82/57003
+  start: '57003'
+  identifiers:
+  - type: other
+    value: gull2008ctaux
+    description: ALPS reference key
+- type: article
+  title: Submatrix updates for the continuous-time auxiliary-field algorithm
+  authors:
+  - family-names: Gull
+    given-names: E.
+  - family-names: Staar
+    given-names: P.
+  - family-names: Fuchs
+    given-names: S.
+  - family-names: Nukala
+    given-names: P.
+  - family-names: Summers
+    given-names: M. S.
+  - family-names: Pruschke
+    given-names: T.
+  - family-names: Schulthess
+    given-names: T. C.
+  - family-names: Maier
+    given-names: T.
+  year: 2011
+  journal: Physical Review B
+  volume: '83'
+  issue: '7'
+  doi: 10.1103/PhysRevB.83.075122
+  start: '075122'
+  identifiers:
+  - type: other
+    value: gull2011submatrix
+    description: ALPS reference key

@@ -156,8 +156,10 @@ jobs:
       with:
         python: '3.14'
     - name: Install MPI and Clang
+      # clang-tools-18 has clang-scan-deps. Without it, CMake with Ninja cannot
+      # scan C++20 sources, and FindMPI's test compile fails in C++20 consumers.
       run: |
-        sudo apt-get install -y clang-18 libopenmpi-dev openmpi-bin
+        sudo apt-get install -y clang-18 clang-tools-18 libopenmpi-dev openmpi-bin
         python -m pip install mpi4py
     - name: Build MPI-enabled SDK and applications
       run: |
