@@ -199,7 +199,8 @@ jobs:
         python -m pip install h5py && exit 0
         if [ "$RUNNER_OS" = macOS ]; then
           brew install hdf5
-          export HDF5_DIR="$(brew --prefix hdf5)"
+          HDF5_DIR="$(brew --prefix hdf5)"
+          export HDF5_DIR
         else
           sudo apt-get update
           sudo apt-get install -y libhdf5-dev pkg-config
