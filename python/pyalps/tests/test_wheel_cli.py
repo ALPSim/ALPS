@@ -287,6 +287,35 @@ SAVE_EIGENVECTORS=1
     assert one.props["sector"] == {"Sz": 1.0}
     assert len(one.props["basis"]) == 4
 
+
+def test_eigenvectors_in_one_file_per_sector(wheel_cli, tmp_path):
+    run, _, _ = wheel_cli
+    text = '''LATTICE="open chain lattice"
+MODEL="spin"
+local_S=0.5
+J=1
+CONSERVED_QUANTUMNUMBERS="Sz"
+SAVE_EIGENVECTORS=1
+EIGENVECTOR_FILES="{}"
+{{L=4}}
+'''
+    for name in ["single", "sector"]:
+        (tmp_path / name).write_text(text.format(name))
+        run("parameter2xml", name)
+        run("fulldiag", name + ".in.xml")
+    assert len(list(tmp_path.glob("sector.task1.sector*.h5"))) == 5
+    [single] = pyalps.loadEigenvectors([str(tmp_path / "single.task1.out.h5")])
+    [split] = pyalps.loadEigenvectors([str(tmp_path / "sector.task1.out.h5")])
+    assert len(single) == len(split) == 5
+    for a, b in zip(single, split):
+        assert a.props["sector"] == b.props["sector"]
+        np.testing.assert_array_equal(a.props["basis"], b.props["basis"])
+        np.testing.assert_array_equal(a.y, b.y)
+    # a result file without its sector files is an error, not fewer sectors
+    (tmp_path / "sector.task1.sector2.h5").rename(tmp_path / "elsewhere.h5")
+    with pytest.raises(pyalps.load.LayoutError, match="sector2"):
+        pyalps.loadEigenvectors([str(tmp_path / "sector.task1.out.h5")])
+
 def test_simplemc_snapshot_to_vtk(wheel_cli, tmp_path):
     run, _, _ = wheel_cli
     parameters = tmp_path / "snapshot"

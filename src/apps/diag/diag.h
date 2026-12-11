@@ -305,6 +305,8 @@ void DiagMatrix<T,M>::save_eigenvectors()
   this->basis_states_.push_back(basis);
   this->eigenvectors_.push_back(std::vector<value_type>());
   append_eigenvectors(this->eigenvectors_.back());
+  if (this->sector_files())
+    this->write_sector_file(this->eigenvectors_.size() - 1);
 }
 
 

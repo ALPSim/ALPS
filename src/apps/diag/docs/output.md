@@ -9,11 +9,11 @@ so that other programs can read it without ALPS. From Python,
 Momentum sectors are not supported: with eigenvectors, use an open lattice or
 set `TRANSLATION_SYMMETRY=false`.
 
-## Layout, version 1.0
+## Layout, version 1.1
 
 | Path | Type | Content |
 | --- | --- | --- |
-| `/spectrum/version/major`, `/spectrum/version/minor` | int | Layout version, 1 and 0. Files with the earlier layout of ALPS 3.1.0 have no version group. A reader refuses a larger major version. |
+| `/spectrum/version/major`, `/spectrum/version/minor` | int | Layout version, 1 and 1. Version 1.1 adds `file` for per-sector files; a reader of 1.0 reads 1.1 files unchanged. Files with the earlier layout of ALPS 3.1.0 have no version group. A reader refuses a larger major version. |
 | `/spectrum/site_type` | int [sites] | Site type of each site. |
 | `/spectrum/site_basis/<type>/<QN>` | double [local states] | Value of quantum number `<QN>` in each local state of site type `<type>`. |
 | `/spectrum/fermion_order/<type>` | string [ ] | The fermionic quantum numbers of site type `<type>`, in the order of their modes within a site (see Fermions below). Absent for a site type without fermions. |
@@ -22,6 +22,7 @@ set `TRANSLATION_SYMMETRY=false`.
 | `/spectrum/sectors/<n>/energies` | double [eigenvalues] | Energies in increasing order. |
 | `/spectrum/sectors/<n>/basis/values`, `.../basis/shape` | int, uint64 [2] | Basis states, `shape` = [states, sites]. |
 | `/spectrum/sectors/<n>/eigenvectors/values`, `.../eigenvectors/shape` | double, uint64 [2] | Eigenvectors, `shape` = [vectors, states]. |
+| `/spectrum/sectors/<n>/file` | string | Only with `EIGENVECTOR_FILES=sector`: the file holding this sector's `basis` and `eigenvectors`, relative to the result file. |
 | `/parameters/<name>` | | The run's parameters as given by the user, and the `SEED` the run used. |
 
 Sector numbers `<n>` carry no meaning: identify a sector by its `sector`
@@ -36,6 +37,21 @@ Complex eigenvectors (runs with `COMPLEX=1`, or the default
 `TRANSLATION_SYMMETRY=true`) are stored as pairs of doubles, real part
 first: `values` then has a trailing axis of length 2 and the attribute
 `__complex__`.
+
+## One file per sector
+
+With `EIGENVECTOR_FILES=sector`, each sector's basis and eigenvectors go to a
+file of their own, `<name>.task<n>.sector<k>.h5` next to the task's input
+file, as soon as the sector is diagonalized, and are dropped from memory.
+Use it when the vectors of all sectors together do not fit in memory; the
+default, `single`, keeps everything in the result file.
+
+In the result file, `basis` and `eigenvectors` of the sector are then HDF5
+external links to `/basis` and `/eigenvectors` in that file, so every reader
+above, h5py and `pyalps.loadEigenvectors` included, reads the layout
+unchanged. Keep the files together: moving the folder is fine, but a result
+file copied alone has energies and no vectors, and `pyalps.loadEigenvectors`
+stops with an error naming the missing file.
 
 ## Conventions
 
