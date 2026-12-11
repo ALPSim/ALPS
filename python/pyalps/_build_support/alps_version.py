@@ -167,8 +167,8 @@ def dynamic_metadata(settings, project):  # noqa: ARG001 - provider protocol
     if bundle_applications():
         cli = runpy.run_path(str(Path(__file__).resolve().parents[1] / "src/pyalps_cli/__init__.py"))
         scripts = {name: "pyalps_cli:main" for name in cli["COMMANDS"]}
-    # The MCP server for AI assistants; it needs the optional mcp dependency (pyalps[mcp]).
-    scripts["alps-mcp"] = "pyalps_mcp:main"
+        # The MCP server for AI assistants; it needs the optional mcp dependency (pyalps[mcp]).
+        scripts["alps-mcp"] = "pyalps_mcp:main"
     return {"version": version(), "scripts": scripts}
 
 
