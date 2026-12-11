@@ -155,14 +155,21 @@ void SparseDiagMatrix<T>::do_subspace()
       // calculate eigen vectors
       ietl::Info<magnitude_type> info; // (m1, m2, ma, eigenvalue, residualm, status).
   
+      // measurements and SAVE_EIGENVECTORS need the vectors: stop rather than go on without them
       try {
         eigenvectors.clear();
         lanczos.eigenvectors(lanczos.eigenvalues().begin(),lanczos.eigenvalues().begin()+n,
                              std::back_inserter(eigenvectors),info,generator); 
       }
       catch (std::runtime_error& e) {
-        std::cout <<"Exception during eigenvector calculation: " <<  e.what() << "\n";
+        boost::throw_exception(std::runtime_error(std::string("the Lanczos eigenvector calculation failed: ")
+          + e.what()));
       }  
+      // a vector Lanczos could not compute comes back as zeros, with its status in info
+      for (int i=0;i<info.size();++i)
+        if (info.error_info(i) != ietl::Info<magnitude_type>::ok)
+          boost::throw_exception(std::runtime_error("the Lanczos eigenvector calculation failed for eigenvalue "
+            + boost::lexical_cast<std::string>(i) + " of this sector"));
     }
     else {
       vector_type v(1);

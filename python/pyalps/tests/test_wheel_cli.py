@@ -236,6 +236,46 @@ SAVE_EIGENVECTORS=1
         parameters.name + ".task1.out.xml")
 
 
+
+@pytest.mark.parametrize("application", ["fulldiag", "sparsediag"])
+def test_saved_eigenvectors_solve_the_model(wheel_cli, tmp_path, application):
+    run, _, _ = wheel_cli
+    parameters = tmp_path / "heisenberg"
+    parameters.write_text('''LATTICE="open chain lattice"
+MODEL="spin"
+local_S=0.5
+J=1
+CONSERVED_QUANTUMNUMBERS="Sz"
+NUMBER_EIGENVALUES=2
+SAVE_EIGENVECTORS=1
+{L=4}
+''')
+    run("parameter2xml", parameters.name)
+    run(application, parameters.name + ".in.xml")
+    result = tmp_path / (parameters.name + ".task1.out.h5")
+    [sectors] = pyalps.loadEigenvectors([str(result)])
+    # the Heisenberg chain on the full Hilbert space, site 0 the most significant digit
+    sz = np.diag([-0.5, 0.5])
+    sp = np.array([[0.0, 0.0], [1.0, 0.0]])
+    def on(op, site):
+        return np.kron(np.kron(np.eye(2 ** site), op), np.eye(2 ** (3 - site)))
+    hamiltonian = sum(on(sz, i) @ on(sz, i + 1)
+                      + 0.5 * (on(sp, i) @ on(sp.T, i + 1) + on(sp.T, i) @ on(sp, i + 1))
+                      for i in range(3))
+    assert len(sectors) == 5
+    for d in sectors:
+        basis = d.props["basis"]
+        assert d.props["site_basis"][0]["Sz"].tolist() == [-0.5, 0.5]
+        assert d.y.shape == (min(2, len(basis)), len(basis))
+        index = basis @ (2 ** np.arange(3, -1, -1))
+        for energy, vector in zip(d.x, d.y):
+            state = np.zeros(16, dtype=vector.dtype)
+            state[index] = vector
+            np.testing.assert_allclose(hamiltonian @ state, energy * state, atol=1e-8)
+    # the sector loop's last Sz_total is not stored as a parameter of the run
+    [props] = pyalps.loadProperties([str(result)])
+    assert "Sz_total" not in props
+
 def test_simplemc_snapshot_to_vtk(wheel_cli, tmp_path):
     run, _, _ = wheel_cli
     parameters = tmp_path / "snapshot"

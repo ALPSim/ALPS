@@ -226,6 +226,12 @@ void DiagMatrix<T,M>::dostep()
     }
     done = (indices.size()==0 ? ik==0 : j==indices.size());
   } while (!done);
+  // the loop set the sector parameters; the user did not, so do not store
+  // the last sector's values as if they applied to the whole run
+  for (unsigned i=0;i<ranges_.size();++i)
+    this->alps::scheduler::Task::parms.erase(ranges_[i].first.second);
+  if (loop_momenta && !momenta.empty())
+    this->alps::scheduler::Task::parms.erase("TOTAL_MOMENTUM");
   this->finish();
 }
 

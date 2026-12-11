@@ -94,9 +94,9 @@ protected:
   bool measure_energy() const { return measure_energy_;}
   // the parameters define_parameters defined, read when the task is constructed
   const alps::params& settings() const { return settings_;}
-private:
   // NUMBER_EIGENVALUES, at most all n eigenvalues of a sector
   unsigned number_eigenvalues(std::size_t n) const;
+private:
 
   const alps::params settings_;
   const bool print_vectors_;

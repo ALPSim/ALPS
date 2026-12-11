@@ -4,6 +4,12 @@ User-facing changes and migration notes are recorded here, starting with the bui
 
 ## Unreleased
 
+### Fixed
+
+- `fulldiag` with `SAVE_EIGENVECTORS=1` and `NUMBER_EIGENVALUES=n` saves the n lowest eigenvectors of each sector. It saved all of them, dim² numbers per sector: 300 MB for a 14-site spin-1/2 chain instead of a few hundred kB, all held in memory until the run ended.
+- `sparsediag` stops with an error when the Lanczos eigenvector calculation fails while the eigenvectors are needed (`SAVE_EIGENVECTORS`, `PRINT_EIGENVECTORS` or measurements). It printed a message and went on without them: no vectors were saved and the measurements of that sector were missing.
+- `fulldiag` and `sparsediag` runs that loop over the sectors of a conserved quantum number, or over momenta, no longer store the last sector's `Sz_total` (or `N_total`, `TOTAL_MOMENTUM`, ...) among the run's parameters. Readers such as `pyalps.loadEigenvectors` gave every sector that stale value next to its correct label (`Sz`).
+
 ## 3.1.0 (2026-12-08)
 
 ### Added
