@@ -54,7 +54,7 @@ plot = ["matplotlib>=3.8"]
 test = ["pytest>=8"]
 tests = ["pytest>=8", "coverage>=7", "pytest-benchmark>=5"]
 mpi = ["mpi4py>=4"]
-mcp = ["mcp>=1.30"]
+mcp = ["mcp>=1.30", "pyyaml>=6"]
 
 [[tool.dynamic-metadata]]
 provider = { path = "_build_support", module = "alps_version" }

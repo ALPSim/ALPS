@@ -28,6 +28,7 @@ except ImportError:  # mcp < 2
 import pyalps_cli
 from . import corpus
 from .library import Lattices, Models
+from .papers import RELEASE_PAGE, Papers
 
 INSTRUCTIONS = """\
 Tools for ALPS (Algorithms and Libraries for Physics Simulations), answered from the
@@ -40,6 +41,8 @@ installed pyalps and its programs, so the answers match the version the user run
 - search_docs finds tutorials and documentation pages; search_source and
   read_source show the code of the installed release. Cite the page URL or the
   source path in answers.
+- list_papers gives the papers to cite for an application and the ALPS release
+  papers; search_papers finds a listed paper by author, title, year or topic.
 """
 
 mcp = MCPServer("alps", instructions=INSTRUCTIONS)
@@ -130,6 +133,12 @@ def _load(kind, path):
 @lru_cache(maxsize=1)
 def _docs():
     return corpus.DocsIndex(corpus.docs_directory())
+
+
+@lru_cache(maxsize=1)
+def _papers():
+    release = (corpus.docs_directory() / RELEASE_PAGE).read_text(encoding="utf-8")
+    return Papers(*corpus.citation_files(_version()), release)
 
 
 @tool
@@ -263,6 +272,25 @@ def search_docs(query: str, limit: int = 8) -> list[dict]:
 def read_doc(page: str, start: int = 1, end: int | None = None) -> str:
     """Read a documentation page found by search_docs (its 'page' value), with line numbers."""
     return corpus.read_file(corpus.docs_directory(), page, start, end)
+
+
+@tool
+def list_papers(application: str | None = None) -> dict:
+    """Papers listed on the ALPS website.
+
+    Without application: the citation policy, the paper to cite first, the ALPS
+    release papers and the applications that have citation rules. With application
+    (e.g. 'looper', 'dmrg', 'sparsediag'): its algorithm and implementation papers,
+    the framework paper, and the papers of what it uses (e.g. the scheduler).
+    """
+    return _papers().application(application) if application else _papers().overview()
+
+
+@tool
+def search_papers(query: str) -> list[dict]:
+    """Listed papers whose title, authors, journal, year, key or citing applications contain
+    every word of query, with the applications that cite each one."""
+    return _papers().search(query)
 
 
 @tool

@@ -4,8 +4,9 @@
 """The documentation and source code the tools search, downloaded once and cached.
 
 The documentation is the English part of the website repository
-(ALPSim/alpsim.github.io, content/en). The source is the ALPS release that
-matches the installed pyalps, so answers refer to the code the user runs.
+(ALPSim/alpsim.github.io, content/en). The source and the citation files are
+from the ALPS release that matches the installed pyalps, so answers refer to
+the code the user runs.
 """
 
 import io
@@ -20,6 +21,7 @@ import urllib.request
 
 SITE_TARBALL = "https://codeload.github.com/ALPSim/alpsim.github.io/tar.gz/refs/heads/main"
 SOURCE_TARBALL = "https://codeload.github.com/ALPSim/ALPS/tar.gz/refs/tags/v{version}"
+CITATION_FILE = "https://raw.githubusercontent.com/ALPSim/ALPS/v{version}/{name}"
 SITE_URL = "https://alps.comp-phys.org"
 # Re-download the documentation after this many seconds; a failed refresh keeps the old copy.
 DOCS_MAX_AGE = 7 * 24 * 3600
@@ -76,6 +78,22 @@ def source_directory(version):
                   lambda p: Path(p).suffix in SOURCE_SUFFIXES or Path(p).name.startswith("parm")
                   or Path(p).name == "CMakeLists.txt")
     return destination
+
+
+def citation_files(version):
+    """CITATION.cff and CITATIONS.yaml of the ALPS release, as text."""
+    destination = cache_directory() / f"citations-{version}"
+    texts = []
+    for name in ("CITATION.cff", "CITATIONS.yaml"):
+        path = destination / name
+        if not path.is_file():
+            destination.mkdir(parents=True, exist_ok=True)
+            with urllib.request.urlopen(CITATION_FILE.format(version=version, name=name), timeout=60) as response:
+                data = response.read()
+            path.with_name(name + ".partial").write_bytes(data)
+            path.with_name(name + ".partial").rename(path)
+        texts.append(path.read_text(encoding="utf-8"))
+    return texts
 
 
 def page_url(relative):
