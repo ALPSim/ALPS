@@ -54,13 +54,14 @@ plot = ["matplotlib>=3.8"]
 test = ["pytest>=8"]
 tests = ["pytest>=8", "coverage>=7", "pytest-benchmark>=5"]
 mpi = ["mpi4py>=4"]
+mcp = ["mcp>=1.30"]
 
 [[tool.dynamic-metadata]]
 provider = { path = "_build_support", module = "alps_version" }
 
 [tool.scikit-build]
 cmake.source-dir = "."
-wheel.packages = ["src/pyalps", "src/pyalps_cli"]
+wheel.packages = ["src/pyalps", "src/pyalps_cli", "src/pyalps_mcp"]
 # Older interpreters retain their own ABI; Python 3.12+ shares one abi3 wheel.
 wheel.py-api = "cp312"
 wheel.force-include = { "LICENSE.txt" = "${SKBUILD_METADATA_DIR}/licenses/LICENSE.txt" }
