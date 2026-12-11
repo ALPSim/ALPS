@@ -111,6 +111,9 @@ with `ctaux` and compares with exact results:
 - The isolated 2×2 Hubbard cluster (U = 4, MU = 0, BETA = 5, from the
   `ISOLATED` G0), in the normal state and the antiferromagnetic double unit
   cell, against exact diagonalization.
+- The same cluster in the double unit cell with a staggered potential (CO,
+  `dca.MU_STAG_INIT = 0.4`) and with a staggered field (AFM, `dca.H_INIT = 0.6`),
+  where the off-diagonal blocks of G and of its tail are nonzero.
 - A one-site cluster whose G0, written to `dca.G0_OMEGA_INPUT`, is that of an
   impurity level coupled to three bath levels away from half filling, against
   exact diagonalization of the four orbitals.
