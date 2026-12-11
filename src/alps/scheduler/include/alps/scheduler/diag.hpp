@@ -235,7 +235,17 @@ void DiagTask<T,G>::save(hdf5::archive & ar) const {
       shape[1] = this->num_sites();
       shape[0] = shape[1] ? basis_states_[i].size()/shape[1] : 0;
       ar << make_pvp(sectorpath + "/basis/shape", shape);
-      ar << make_pvp(sectorpath + "/basis/values", basis_states_[i]);
+      {
+        // the basis repeats the same few local-state indices and compresses
+        // about 30 times; the eigenvectors hardly compress and stay as they are
+        struct deflate_guard {
+          hdf5::archive& ar;
+          int const previous;
+          explicit deflate_guard(hdf5::archive& a) : ar(a), previous(a.get_deflate()) { ar.set_deflate(4); }
+          ~deflate_guard() { ar.set_deflate(previous); }
+        } guard(ar);
+        ar << make_pvp(sectorpath + "/basis/values", basis_states_[i]);
+      }
       shape[1] = shape[0];
       shape[0] = shape[1] ? eigenvectors_[i].size()/shape[1] : 0;
       ar << make_pvp(sectorpath + "/eigenvectors/shape", shape);

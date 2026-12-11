@@ -44,7 +44,8 @@ foreach(
   hdf5_open_intmode
   hdf5_open_strmode
   hdf5_fortran_string
-  hdf5_vecvecdbl)
+  hdf5_vecvecdbl
+  hdf5_deflate)
   add_executable(${name} ${name}.cpp)
 
   target_link_libraries(${name} PRIVATE ALPS::hdf5)

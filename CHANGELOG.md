@@ -4,6 +4,14 @@ User-facing changes and migration notes are recorded here, starting with the bui
 
 ## Unreleased
 
+### Added
+
+- `alps::hdf5::archive::set_deflate(level)` compresses the numeric datasets written after it with gzip (deflate) and HDF5's shuffle filter, which every HDF5 reader decodes. The existing `c` mode uses szip, which many HDF5 builds and readers lack.
+
+### Changed
+
+- `fulldiag` and `sparsediag` with `SAVE_EIGENVECTORS=1` store the basis gzip-compressed. Readers decompress it on their own. The basis made up most of a `sparsediag` result file, which gets about 8 times smaller: 15.5 MB to 1.8 MB for the Sz = 0 sector of a 20-site spin-1/2 chain with one eigenvector. The eigenvectors hardly compress and are stored as before.
+
 ## 3.1.0 (2026-12-08)
 
 ### Added
