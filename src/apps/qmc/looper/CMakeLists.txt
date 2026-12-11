@@ -21,3 +21,15 @@ add_executable(loop loop.C loop_custom.C loop_model.C path_integral.C sse.C)
 target_include_directories(loop PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(loop PRIVATE ALPS::alps)
 alps_install_applications(loop)
+
+if(ALPS_BUILD_TESTING AND TARGET parameter2xml)
+  add_test(NAME loop_green_function_refused
+    COMMAND ${CMAKE_COMMAND}
+      "-Dloop=$<TARGET_FILE:loop>"
+      "-Dparameter2xml=$<TARGET_FILE:parameter2xml>"
+      "-Dxml_dir=${PROJECT_SOURCE_DIR}/src/alps/resources"
+      "-Dtest_dir=${CMAKE_CURRENT_BINARY_DIR}/green-function"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/green_function.cmake")
+  set_tests_properties(loop_green_function_refused PROPERTIES LABELS "loop" TIMEOUT 120
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+endif()
