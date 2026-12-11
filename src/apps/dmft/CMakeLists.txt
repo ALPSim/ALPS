@@ -19,3 +19,4 @@
 
 add_subdirectory(qmc)
 add_subdirectory(dca)
+add_subdirectory(ctaux)

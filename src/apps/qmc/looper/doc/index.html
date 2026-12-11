@@ -422,11 +422,11 @@ the <tt class="docutils literal"><span class="pre">loop</span></tt> and <tt clas
 </tr>
 <tr><td><tt class="docutils literal"><span class="pre">MEASURE[Green</span> <span class="pre">Function]</span></tt></td>
 <td>false</td>
-<td>if true, Green's function will be calculated</td>
+<td>not available: loop stops with an error if true (dirloop_sse measures the Green's function)</td>
 </tr>
 <tr><td><tt class="docutils literal"><span class="pre">INITIAL_SITE</span></tt></td>
 <td><em>undefined</em></td>
-<td>initical site from which correlation function and Green's function are measured.  If not defined, correlation between all possible site pairs will be calculated</td>
+<td>initial site from which correlation function is measured.  If not defined, correlation between all possible site pairs will be calculated</td>
 </tr>
 <tr><td><tt class="docutils literal"><span class="pre">MEASURE[Local</span> <span class="pre">Susceptibility]</span></tt></td>
 <td>false</td>
@@ -605,9 +605,6 @@ equal to <tt class="docutils literal"><span class="pre">THERMALIZATION</span></t
 <tr><td>Generalized Staggered Spin Correlations</td>
 <td>generalized staggered correlation function <a class="footnote-reference" href="#id46" id="id35" name="id35">[1]</a> <a class="footnote-reference" href="#id47" id="id36" name="id36">[2]</a> <a class="footnote-reference" href="#id48" id="id37" name="id37">[3]</a></td>
 </tr>
-<tr><td>Green's Function</td>
-<td>Green's function <a class="footnote-reference" href="#id47" id="id38" name="id38">[2]</a> <a class="footnote-reference" href="#id49" id="id39" name="id39">[4]</a></td>
-</tr>
 <tr><td>Structure Factor</td>
 <td>static structure factor <a class="footnote-reference" href="#id50" id="id40" name="id40">[5]</a></td>
 </tr>
@@ -634,19 +631,13 @@ equal to <tt class="docutils literal"><span class="pre">THERMALIZATION</span></t
 <table class="docutils footnote" frame="void" id="id47" rules="none">
 <colgroup><col class="label" /><col /></colgroup>
 <tbody valign="top">
-<tr><td class="label"><a name="id47">[2]</a></td><td><em>(<a class="fn-backref" href="#id8">1</a>, <a class="fn-backref" href="#id9">2</a>, <a class="fn-backref" href="#id10">3</a>, <a class="fn-backref" href="#id11">4</a>, <a class="fn-backref" href="#id12">5</a>, <a class="fn-backref" href="#id13">6</a>, <a class="fn-backref" href="#id14">7</a>, <a class="fn-backref" href="#id15">8</a>, <a class="fn-backref" href="#id17">9</a>, <a class="fn-backref" href="#id19">10</a>, <a class="fn-backref" href="#id21">11</a>, <a class="fn-backref" href="#id23">12</a>, <a class="fn-backref" href="#id25">13</a>, <a class="fn-backref" href="#id27">14</a>, <a class="fn-backref" href="#id29">15</a>, <a class="fn-backref" href="#id33">16</a>, <a class="fn-backref" href="#id36">17</a>, <a class="fn-backref" href="#id38">18</a>)</em> measured only by improved estimator</td></tr>
+<tr><td class="label"><a name="id47">[2]</a></td><td><em>(<a class="fn-backref" href="#id8">1</a>, <a class="fn-backref" href="#id9">2</a>, <a class="fn-backref" href="#id10">3</a>, <a class="fn-backref" href="#id11">4</a>, <a class="fn-backref" href="#id12">5</a>, <a class="fn-backref" href="#id13">6</a>, <a class="fn-backref" href="#id14">7</a>, <a class="fn-backref" href="#id15">8</a>, <a class="fn-backref" href="#id17">9</a>, <a class="fn-backref" href="#id19">10</a>, <a class="fn-backref" href="#id21">11</a>, <a class="fn-backref" href="#id23">12</a>, <a class="fn-backref" href="#id25">13</a>, <a class="fn-backref" href="#id27">14</a>, <a class="fn-backref" href="#id29">15</a>, <a class="fn-backref" href="#id33">16</a>, <a class="fn-backref" href="#id36">17</a>)</em> measured only by improved estimator</td></tr>
 </tbody>
 </table>
 <table class="docutils footnote" frame="void" id="id48" rules="none">
 <colgroup><col class="label" /><col /></colgroup>
 <tbody valign="top">
 <tr><td class="label"><a name="id48">[3]</a></td><td><em>(<a class="fn-backref" href="#id30">1</a>, <a class="fn-backref" href="#id32">2</a>, <a class="fn-backref" href="#id34">3</a>, <a class="fn-backref" href="#id37">4</a>)</em> set <tt class="docutils literal"><span class="pre">MEASURE[Correlations]</span></tt> to <tt class="docutils literal"><span class="pre">true</span></tt></td></tr>
-</tbody>
-</table>
-<table class="docutils footnote" frame="void" id="id49" rules="none">
-<colgroup><col class="label" /><col /></colgroup>
-<tbody valign="top">
-<tr><td class="label"><a class="fn-backref" href="#id39" name="id49">[4]</a></td><td>set <tt class="docutils literal"><span class="pre">MEASURE[Green</span> <span class="pre">Function]</span></tt> to <tt class="docutils literal"><span class="pre">true</span></tt></td></tr>
 </tbody>
 </table>
 <table class="docutils footnote" frame="void" id="id50" rules="none">
