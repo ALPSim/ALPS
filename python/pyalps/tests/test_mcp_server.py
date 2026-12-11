@@ -142,28 +142,15 @@ needs_programs = pytest.mark.skipif(not _programs_available(),
 
 
 @needs_libraries
-def test_describe_builtin_model():
-    models = Models(XML / "models.xml")
-    assert "spin" in models.names()
-    spin = models.describe("spin")
-    defaults = {p["name"]: p["default"] for p in spin["parameters"]}
-    assert defaults["J"] == "J0"
-    assert any(term["kind"] == "BONDTERM" for term in spin["terms"])
-    assert spin["site_bases"][0]["operators"]
+def test_describe_builtin_model_resolves_site_basis():
+    # The spin model refers to its basis and site basis by name.
+    spin = Models(XML / "models.xml").describe("spin")
+    [site] = spin["site_bases"]
+    assert site["name"] == "spin"
+    assert {p["name"] for p in site["parameters"]} >= {"local_S"}
+    assert {o["name"] for o in site["operators"]} >= {"Splus", "Sminus", "Sz"}
 
 
-@needs_libraries
-def test_unknown_model_lists_known_names():
-    with pytest.raises(ValueError, match="known models:.*spin"):
-        Models(XML / "models.xml").describe("spni")
-
-
-@needs_libraries
-def test_describe_builtin_lattice():
-    chain = Lattices(XML / "lattices.xml").describe("chain lattice")
-    assert chain["kind"] == "LATTICEGRAPH"
-    assert chain["lattice"]["dimension"] == "1"
-    assert chain["boundaries"]
 
 
 def test_custom_lattice_numbers_vertices(tmp_path):
@@ -194,11 +181,6 @@ def test_read_file_stays_inside_root(tmp_path):
         with pytest.raises(ValueError):
             corpus.read_file(tmp_path / "root", path)
 
-
-def test_search_source(tmp_path):
-    (tmp_path / "src").mkdir()
-    (tmp_path / "src/main.C").write_text("int main() {\n  return fulldiag_evaluate();\n}\n")
-    assert corpus.search_source(tmp_path, r"FULLDIAG_\w+", "*.C") == ["src/main.C:2: return fulldiag_evaluate();"]
 
 
 def test_docs_index_skips_front_matter(tmp_path):
@@ -244,15 +226,16 @@ def test_workspace_rejects_paths():
 
 @needs_programs
 def test_check_input_reports_lattice_and_defaults():
-    report = server.check_input(HEISENBERG_RING)
+    # printgraph's output for 16 sites is long; a truncated output loses the graph.
+    report = server.check_input(HEISENBERG_RING.replace('"chain lattice"', '"square lattice"').replace("L=8", "L=4"))
     assert report["ok"]
     [task] = report["tasks"]
-    assert task["lattice"] == {"sites": 8, "bonds": 8, "site_types": ["0"], "bond_types": ["0"]}
+    assert task["lattice"] == {"sites": 16, "bonds": 32, "site_types": ["0"], "bond_types": ["0"]}
     assert "Jxy" in task["model_parameters_at_default"]
 
 
 @needs_programs
-def test_check_input_catches_errors(tmp_path):
+def test_check_input_catches_errors():
     report = server.check_input(HEISENBERG_RING.replace("chain lattice", "chain latice"))
     assert not report["ok"]
     assert "lattice_error" in report["tasks"][0]

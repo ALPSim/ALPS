@@ -28,6 +28,26 @@ Download inputs from the [ALPS tutorials](https://alps.comp-phys.org/tutorials/)
 
 For older tutorials, use `python` instead of the removed `alpspython` wrapper, and `pyalps.plot` or `alps-xml plot matplotlib` instead of `plot2mpl` or `extractmpl`.
 
+## AI assistants
+
+`alps-mcp` is an [MCP](https://modelcontextprotocol.io) server that lets an AI assistant (Claude Code, Claude Desktop, Cursor, VS Code Copilot, and others) look up and check ALPS on your computer. Install the `mcp` extra and register the command with the assistant, for example in Claude Code:
+
+```sh
+python -m pip install 'pyalps[mcp]'
+claude mcp add alps -- alps-mcp
+```
+
+Other assistants take the same command, `alps-mcp`, in their MCP settings. The server gives the assistant these tools:
+
+- `list_models`, `describe_model`, `list_lattices`, `describe_lattice`: the models and lattices of the installed `models.xml` and `lattices.xml`, or of a custom library file.
+- `check_input`: runs `parameter2xml` and `printgraph` on a parameter file and any custom XML, and lists the model parameters left at their defaults.
+- `run_ed`: exact diagonalization of a small system with `sparsediag` or `fulldiag`.
+- `search_docs`, `read_doc`: the [website](https://alps.comp-phys.org/) documentation.
+- `list_papers`, `search_papers`: the ALPS release papers and the papers each application asks you to cite (`CITATIONS.yaml`).
+- `search_source`, `read_source`: the source of the ALPS release that matches the installed pyalps.
+
+The server runs on your computer and sends your questions nowhere. On first use of the documentation, paper and source tools it downloads the website's Markdown pages, the release source and the citation files from GitHub, about 20 MB, into `~/.cache/alps-mcp` (`ALPS_MCP_CACHE` or `XDG_CACHE_HOME` to change it); the documentation is refreshed weekly.
+
 ## Building from source
 
 Requires GIL-enabled CPython 3.10+, CMake 3.27+, Ninja, a C++17 compiler, external Boost 1.76+, LP64 BLAS/LAPACK, and HDF5 1.10.5+. Building the SDK with applications also requires Eigen >= 3.3 for MaxEnt; Eigen is not needed to link bindings against an installed SDK. Reuse an installed ALPS C++ SDK, or build one with the `distribution` preset. From the repository root, build the SDK and Python wheel with:
