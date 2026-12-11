@@ -62,12 +62,12 @@ jobs:
         persist-credentials: false
     - uses: ./.github/actions/setup-native
     - name: Install compatibility tools
-      run: sudo apt-get install -y gcc-14 g++-14 gfortran xsltproc
+      run: sudo apt-get install -y gcc-14 g++-14 gfortran xsltproc libnfft3-dev libfftw3-dev
     - name: Build and test extensive C++20 and OpenMP configuration
       run: |
         cmake --preset extensive -B _build/ci \
           -DCMAKE_INSTALL_PREFIX="$PWD/_build/ci/install" \
-          -DCMAKE_CXX_STANDARD=20 -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DALPS_ENABLE_OPENMP=ON -DALPS_ENABLE_MPI=OFF -DALPS_BUILD_APPLICATIONS=ON
+          -DCMAKE_CXX_STANDARD=20 -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DALPS_ENABLE_OPENMP=ON -DALPS_ENABLE_MPI=OFF -DALPS_BUILD_APPLICATIONS=ON -DALPS_ENABLE_NFFT=ON
         cmake --build _build/ci
         ctest --test-dir _build/ci --output-on-failure --output-junit ctest.xml --no-tests=error
         cmake --install _build/ci
@@ -156,8 +156,10 @@ jobs:
       with:
         python: '3.14'
     - name: Install MPI and Clang
+      # clang-tools-18 has clang-scan-deps. Without it, CMake with Ninja cannot
+      # scan C++20 sources, and FindMPI's test compile fails in C++20 consumers.
       run: |
-        sudo apt-get install -y clang-18 libopenmpi-dev openmpi-bin
+        sudo apt-get install -y clang-18 clang-tools-18 libopenmpi-dev openmpi-bin
         python -m pip install mpi4py
     - name: Build MPI-enabled SDK and applications
       run: |

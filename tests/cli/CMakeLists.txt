@@ -94,6 +94,13 @@ if(Python_Interpreter_FOUND)
         "$<TARGET_FILE:dirloop_sse>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
     set_tests_properties(dirloop_sse_cutoff_growth PROPERTIES TIMEOUT 120 LABELS "cli")
   endif()
+  if(TARGET qwl AND TARGET qwl_evaluate AND TARGET parameter2xml)
+    add_test(NAME qwl_supported_models
+      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_qwl_supported_models.py"
+        "$<TARGET_FILE:qwl>" "$<TARGET_FILE:qwl_evaluate>" "$<TARGET_FILE:parameter2xml>"
+        "${PROJECT_SOURCE_DIR}/src/alps/resources")
+    set_tests_properties(qwl_supported_models PROPERTIES TIMEOUT 120 LABELS "cli")
+  endif()
   if(TARGET qwl AND TARGET qwl_evaluate AND ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE)
     add_test(NAME scheduler_qwl_runs_mpi
       COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_scheduler_qwl_runs.py"

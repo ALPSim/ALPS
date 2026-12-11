@@ -34,7 +34,7 @@ if(ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE)
 endif()
 foreach(app dmrg qwl dirloop_sse worm spinmc fulldiag sparsediag hirschfye loop
     dmft hybridization ct-hyb-segment interaction fulldiag_evaluate spinmc_evaluate checksign
-    qwl_evaluate worm_evaluate simplemc pevaluate maxent)
+    qwl_evaluate worm_evaluate simplemc pevaluate maxent ctaux)
   if(NOT TARGET ${app})
     continue()
   endif()

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <string>
 #include <cmath>
+#include <stdexcept>
 
 using namespace std;
 using namespace alps;
@@ -102,6 +103,10 @@ class QWL_SSE_Simulation : public scheduler::LatticeModelMCRun<> {
   
   void init_measurements();
   void init_tables();
+  void refuse_unless_heisenberg(const boost::multi_array<double,4>&, int, int);
+  void refuse_site_terms();
+  void refuse_frustration();
+  void refuse_no_coupling();
   void diagonal_update();
   void diagonal_update_multicanonical();
   void vertexbuild();
@@ -599,7 +604,7 @@ void QWL_SSE_Simulation::init_tables() {
     int source_num_states = model().basis().site_basis(source_site_type).num_states();
     int target_num_states = model().basis().site_basis(target_site_type).num_states();
     if (source_num_states!=2 || target_num_states!=2) 
-      boost::throw_exception(std::runtime_error("This model cannot be simulated with this code"));
+      boost::throw_exception(std::runtime_error("qwl simulates only the Heisenberg model of spins 1/2: other site states, such as spin 1 or bosons, are not supported. Use loop or dirloop_sse."));
     boost::multi_array<double,2> source_Szmatrix_symbolic =
       alps::get_matrix(double(),
       SiteOperator("Sz"),
@@ -618,6 +623,7 @@ void QWL_SSE_Simulation::init_tables() {
       model().basis().site_basis(source_site_type),
       model().basis().site_basis(target_site_type),
       parms);
+    refuse_unless_heisenberg(bondhamiltonian, source_spin_up_state, target_spin_up_state);
     is_ferromagnetic[this_bond_type]=
       bondhamiltonian[source_spin_up_state][target_spin_up_state]
                      [source_spin_up_state][target_spin_up_state]<0? 1 : 0;
@@ -627,6 +633,98 @@ void QWL_SSE_Simulation::init_tables() {
     offset+=
       fabs(bondhamiltonian[source_spin_up_state][target_spin_up_state]
                           [source_spin_up_state][target_spin_up_state]);
+  }
+  refuse_site_terms();
+  refuse_no_coupling();
+  refuse_frustration();
+}
+
+
+// The code reads only the <up up|H|up up> element of a bond and builds the
+// rest of a Heisenberg coupling J S_i.S_j from it, so any other bond term was
+// silently replaced by a Heisenberg one (#387).
+void QWL_SSE_Simulation::refuse_unless_heisenberg(const boost::multi_array<double,4>& h, int up1, int up2) {
+  const int dn1 = 1-up1, dn2 = 1-up2;
+  const double quarter = h[up1][up2][up1][up2];  // J/4
+  boost::multi_array<double,4> expected(boost::extents[2][2][2][2]);
+  std::fill(expected.data(), expected.data()+expected.num_elements(), 0.);
+  expected[up1][up2][up1][up2] = expected[dn1][dn2][dn1][dn2] = quarter;
+  expected[up1][dn2][up1][dn2] = expected[dn1][up2][dn1][up2] = -quarter;
+  expected[up1][dn2][dn1][up2] = expected[dn1][up2][up1][dn2] = 2.*quarter;
+  for (int i=0;i<2;++i)
+    for (int j=0;j<2;++j)
+      for (int k=0;k<2;++k)
+        for (int l=0;l<2;++l)
+          if (std::abs(h[i][j][k][l]-expected[i][j][k][l]) > 1e-12*(1.+std::abs(quarter)))
+            boost::throw_exception(std::runtime_error(
+              "qwl simulates only the Heisenberg model J S_i.S_j of spins 1/2: a bond term "
+              "with another form, such as Jz different from Jxy, is not supported. Use loop "
+              "or dirloop_sse."));
+}
+
+
+// The code has no site terms: a field h or Gamma was ignored (#387).
+void QWL_SSE_Simulation::refuse_site_terms() {
+  for (site_iterator it=sites().first; it!=sites().second; ++it) {
+    const int type=inhomogeneous_site_type(*it);
+    boost::multi_array<double,2> h =
+      alps::get_matrix(double(), model().site_term(type), model().basis().site_basis(type), parms);
+    for (std::size_t i=0;i<h.shape()[0];++i)
+      for (std::size_t j=0;j<h.shape()[1];++j)
+        if (h[i][j] != 0.)
+          boost::throw_exception(std::runtime_error(
+            "qwl simulates only the Heisenberg model without site terms: a magnetic field "
+            "h, Gamma or D is not supported. Use loop or dirloop_sse."));
+  }
+}
+
+
+// Without a coupled bond no operator can be inserted: the histogram never
+// becomes flat, or with no bonds at all (a lattice of one site) the
+// diagonal update picks a bond that does not exist.
+void QWL_SSE_Simulation::refuse_no_coupling() {
+  for (bond_iterator it=bonds().first; it!=bonds().second; ++it)
+    if (matrix_factor[inhomogeneous_bond_type(*it)] != 0.)
+      return;
+  boost::throw_exception(std::runtime_error(
+    "qwl needs at least one bond with a nonzero coupling J: this lattice has none "
+    "(J = 0, or a lattice without bonds such as a single site)."));
+}
+
+
+// The loop update samples |weights|: on a frustrated lattice, where a loop
+// of bonds holds an odd number of antiferromagnetic couplings, some weights
+// are negative and the result is wrong (#387).
+void QWL_SSE_Simulation::refuse_frustration() {
+  // neighbours[s]: (other site, ferromagnetic) for each coupled bond at s
+  std::vector<std::vector<std::pair<unsigned int,bool> > > neighbours(num_sites());
+  for (bond_iterator it=bonds().first; it!=bonds().second; ++it) {
+    const int bt = inhomogeneous_bond_type(*it);
+    if (matrix_factor[bt] == 0.) continue;
+    neighbours[source(*it)].push_back(std::make_pair(target(*it), bool(is_ferromagnetic[bt])));
+    neighbours[target(*it)].push_back(std::make_pair(source(*it), bool(is_ferromagnetic[bt])));
+  }
+  std::vector<int> side(num_sites(), -1);
+  for (unsigned int start=0; start<num_sites(); ++start) {
+    if (side[start] >= 0) continue;
+    side[start] = 0;
+    std::vector<unsigned int> todo(1, start);
+    while (!todo.empty()) {
+      const unsigned int s = todo.back();
+      todo.pop_back();
+      for (std::size_t i=0; i<neighbours[s].size(); ++i) {
+        const unsigned int other = neighbours[s][i].first;
+        const int wanted = neighbours[s][i].second ? side[s] : 1-side[s];
+        if (side[other] < 0) {
+          side[other] = wanted;
+          todo.push_back(other);
+        } else if (side[other] != wanted) {
+          boost::throw_exception(std::runtime_error(
+            "qwl cannot simulate a frustrated model (a loop of bonds with an odd number "
+            "of antiferromagnetic couplings): it has a sign problem. Use loop or dirloop_sse."));
+        }
+      }
+    }
   }
 }
 
