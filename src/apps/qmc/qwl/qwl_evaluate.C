@@ -19,8 +19,15 @@
 #include <string>
 #include <utility>
 #include <valarray>
+#include <algorithm>
+#include <vector>
+#include <iostream>
 
 std::pair<const std::basic_string<char,std::char_traits<char>,std::allocator<char> >,unsigned long> _buggy;
+
+// Relative weight of the highest expansion order above which a temperature
+// is reported as not supported by the cutoff.
+const double CUTOFF_WEIGHT = 1e-8;
 
 void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) {
   alps::ProcessList nowhere;
@@ -41,6 +48,10 @@ void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) 
 
 // calculate thermdynamic properties
 
+  // The coefficients stop at the expansion order CUTOFF. Where the weight of
+  // that order is not negligible, the sums below miss the higher orders and
+  // the results are wrong, without any other sign of it (#387).
+  std::vector<double> truncated;
   for (double T=T_min;T<T_max+T_delta/2.;T+=T_delta) {    
     double logbeta=-log(T);
     double maxx=g[0];
@@ -55,6 +66,8 @@ void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) 
       Sn+=i*factor;
       Sn2+=i*i*factor;
     };
+    if (exp(g[g.size()-1]+logbeta*(g.size()-1)-maxx)/Z > CUTOFF_WEIGHT)
+      truncated.push_back(T);
     double energy       =(offset.mean()-T*Sn/Z)/Ns;
     double free_energy  =offset.mean()/Ns-T*(log(Z)+maxx)/Ns;
     double entropy      =(energy-free_energy)/T;
@@ -64,6 +77,16 @@ void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) 
     entropy_set       << T << entropy;
     specific_heat_set << T << specific_heat;
   };
+  if (!truncated.empty()) {
+    // the truncation grows as T decreases: report the highest affected T
+    double t_max=truncated[0];
+    for (std::size_t i=1;i<truncated.size();++i)
+      t_max=std::max(t_max,truncated[i]);
+    std::cerr << "Warning: " << p.string() << ": at T <= " << t_max
+              << " the expansion order reaches its cutoff (CUTOFF), so the results "
+                 "there are not reliable. Rerun qwl with a larger CUTOFF, or evaluate "
+                 "at higher temperatures only.\n";
+  }
    std::string ss=p.string();
 
   ss.erase(ss.rfind(".out.xml"),8);

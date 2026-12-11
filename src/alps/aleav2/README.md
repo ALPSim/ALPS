@@ -105,6 +105,42 @@ and their false-alarm rate:
   An exact direction is dropped if the difference along it is within the
   tolerance, and otherwise tested with the largest variance the data cannot
   tell from zero.
+- With too few observations for Hotelling's T^2 (no more than the tested
+  directions plus one, or, for two samples, fewer than 1.5 per direction in
+  the smaller one), `test_mean` tests each component separately, with a
+  t-test (Welch's for two samples), and takes Bonferroni's p-value, p times
+  the smallest one for p components (`t2_result::bonferroni()`). It needs no
+  covariance and only two observations, and whatever the correlation of the
+  components it rejects a correct result at most as often as the level says,
+  for one sample of Gaussian data exactly. T^2 returned NaN for one sample,
+  and for two samples with the larger variance in a sample with fewer
+  observations than components it rejected far more often than the level
+  (47% at 5% for 40 components, 20 and 30 observations, variances 9 and 1).
+  The test finds a few components that are off much better than a test of
+  all components together, and small shifts of all components much worse:
+  in simulations with 40 components and 20 observations, at a level of
+  1e-3, one component off by 5 standard errors was found 37% of the time,
+  against 0% to 23% with the test of Srivastava and Du (2008), the sum of
+  the squared components that an earlier version of this change used; all
+  components off by 0.5 standard errors 0.2% to 0.5% of the time, against
+  3% to 5% for independent components and 0% to 1% for correlated ones.
+  That test also rejected up to 6 times too many correct results at 1e-3.
+- Two samples with fewer than 1.5 observations per direction keep T^2 if
+  they have equal numbers of observations and neither has more than 0.9 of
+  the variance of the difference (averaged over the components): 3.9% to
+  5.5% are then rejected at 5% in simulations. T^2 rejected up to 14% with
+  unequal numbers (4 components, 5 and 100 observations) and 99% (20
+  components, 14 and 200, variance ratio 9).
+- `t2_result::reliable_to()` is the smallest p-value that can be taken at
+  face value: 0 for one sample, whose tests are exact; for two samples it
+  depends on the smaller sample, whose Welch degrees of freedom are
+  approximate, worst when it has the larger variance. In simulations of
+  that case one Welch test rejected correct results within twice the level
+  down to 1e-2 with 3 observations, 1e-3 with 4 to 6, and 1e-4, the
+  smallest level checked, from 7 on; the per-component test multiplies this
+  by the number of components. A test suite can compare its level with
+  `reliable_to()` and treat a smaller p-value with care, or require more
+  observations.
 
 The shared `near.hpp` helper now enforces an absolute error bound for each matrix
 entry instead of a relative matrix norm. `compare_test.cpp` adds regression
