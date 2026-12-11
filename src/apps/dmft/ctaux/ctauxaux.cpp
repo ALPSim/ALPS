@@ -15,6 +15,8 @@
 #include <cmath>
 #include <cstring>
 #include <ctime>
+#include <stdexcept>
+#include <string>
 #include <iostream>
 #include <stdexcept>
 #include <vector>
@@ -24,7 +26,7 @@
 
 namespace {
 /// A_inv = A^{-1}; overwrites A.
-void matrix_inversion(blas::matrix &A, blas::matrix &A_inv){
+void matrix_inversion(ctaux_blas::matrix &A, ctaux_blas::matrix &A_inv){
   std::size_t size=A.size1(); assert(A.size1()==A.size2());
   if(A.size1()==0){
     A_inv.resize_nocopy(0);
@@ -36,13 +38,14 @@ void matrix_inversion(blas::matrix &A, blas::matrix &A_inv){
     A_inv(i,i)=1;
   }
   if(A.size1()==1){
+    if(A(0,0)==0.) throw std::runtime_error("the 1x1 N matrix to invert is singular");
     A_inv(0,0)=1./A(0,0);
   }else{
     int n=A.size();
     std::vector<int> ipiv(n);
     int info;
-    lapack::dgesv_(&n, &n, &(A(0,0)),&(A.memory_size()), ipiv.data(), &(A_inv(0,0)), &(A_inv.memory_size()), &info);
-    if(info!=0) std::cerr<<"dgesv went wrong!!"<<std::endl;
+    ctaux_lapack::dgesv_(&n, &n, &(A(0,0)),&(A.memory_size()), ipiv.data(), &(A_inv(0,0)), &(A_inv.memory_size()), &info);
+    if(info!=0) throw std::runtime_error("dgesv failed to invert the N matrix (info = "+std::to_string(info)+")");
   }
 }
 }
@@ -52,8 +55,8 @@ void matrix_inversion(blas::matrix &A, blas::matrix &A_inv){
 /// halved when they differ by more than 1e-5 and doubled below 1e-8 (between 10
 /// and 5000 sweeps), and the run stops above 1e-2.
 void CTAUX::update_from_zero() {
-  blas::matrix N_up_bup(N_up.size());
-  blas::matrix N_dn_bup(N_dn.size());
+  ctaux_blas::matrix N_up_bup(N_up.size());
+  ctaux_blas::matrix N_dn_bup(N_dn.size());
   for(int i=0;i<N_up.size();++i){
     for(int j=0;j<N_up.size();++j){
       N_up_bup(i,j)=N_up(i,j);
@@ -71,10 +74,10 @@ void CTAUX::update_from_zero() {
     e_gammas_dn[i]=std::exp( gamma*spins[i]);
   }
   // N^{-1} = e^V - G0 (e^V-1)
-  blas::matrix N_inv_up(n_spins);
-  blas::matrix N_inv_dn(n_spins);
-  blas::matrix bare_green_up(n_spins);
-  blas::matrix bare_green_dn(n_spins);
+  ctaux_blas::matrix N_inv_up(n_spins);
+  ctaux_blas::matrix N_inv_dn(n_spins);
+  ctaux_blas::matrix bare_green_up(n_spins);
+  ctaux_blas::matrix bare_green_dn(n_spins);
   build_green0_matrix(0,bare_green_up);
   build_green0_matrix(1,bare_green_dn);
   for(int i=0;i<n_spins;++i){

@@ -78,7 +78,7 @@ private:
   /// G0(delta_t) between sites s1 and s2, linearly interpolated, antiperiodic in beta
   double green0_spline(const double delta_t, const int s1, const int s2, const int flavor) const;
   /// the matrix G0(tau_i - tau_j) of the current configuration
-  void build_green0_matrix(const int spin, blas::matrix &green_matrix) const;
+  void build_green0_matrix(const int spin, ctaux_blas::matrix &green_matrix) const;
 
   // insertion and removal submatrix steps (ctauxupdates.cpp)
   void compute_new_green0();
@@ -107,26 +107,26 @@ private:
   void construct_index_added_deleted(std::vector<int> &index_added_deleted, const int n_unchanged_spins, const int n_added_spins,
                                      const int n_deleted_spins, const int oldsize, const std::vector<int> &oldspin_new_index,
                                      const std::vector<int> &added_spin_index) const;
-  void construct_reshuffled_Gamma_inv(blas::general_matrix<double> &Gamma_inv_shuffled, const blas::matrix &Gamma_inv,
+  void construct_reshuffled_Gamma_inv(ctaux_blas::general_matrix<double> &Gamma_inv_shuffled, const ctaux_blas::matrix &Gamma_inv,
                                       int n_added_spins, int n_deleted_spins, const std::vector<int> &index_added_deleted) const;
-  void construct_reshuffled_Green(blas::general_matrix<double> &Green_reshuffled, const blas::general_matrix<double> &G,
+  void construct_reshuffled_Green(ctaux_blas::general_matrix<double> &Green_reshuffled, const ctaux_blas::general_matrix<double> &G,
                                   int n_unchanged_spins, int n_added_spins, int n_deleted_spins, int oldsize,
                                   const std::vector<int> &invariant_spins_old_index, const std::vector<int> &index_added_deleted,
                                   const std::vector<int> &added_spins_old_index) const;
-  void construct_Ntilde(blas::general_matrix<double> &N_tilde, const blas::general_matrix<double> &R_tilde, const blas::matrix &N,
+  void construct_Ntilde(ctaux_blas::general_matrix<double> &N_tilde, const ctaux_blas::general_matrix<double> &R_tilde, const ctaux_blas::matrix &N,
                         int n_unchanged_spins, int n_added_spins, int n_deleted_spins,
                         const std::vector<int> &invariant_spins_old_index, const std::vector<int> &added_spins_old_index,
                         const std::vector<int> &deleted_spins_old_index) const;
-  void compute_A_matrix(blas::general_matrix<double> &A_matrix, const blas::general_matrix<double> &Green_reshuffled,
-                        const blas::general_matrix<double> &Gamma_inv_shuffled, const blas::vector &dinv_reordered,
+  void compute_A_matrix(ctaux_blas::general_matrix<double> &A_matrix, const ctaux_blas::general_matrix<double> &Green_reshuffled,
+                        const ctaux_blas::general_matrix<double> &Gamma_inv_shuffled, const ctaux_blas::vector &dinv_reordered,
                         int n_unchanged_spins, int n_added_spins, int n_deleted_spins) const;
-  void compute_B_matrix(blas::general_matrix<double> &B_matrix, const blas::general_matrix<double> &A_matrix,
-                        const blas::vector &dinv_reordered, int n_unchanged_spins, int n_added_spins, int n_deleted_spins) const;
-  void compute_N_shrunk(blas::matrix &N_final, const blas::matrix &N, const blas::general_matrix<double> &R_tilde,
-                        const blas::general_matrix<double> &B_matrix, const blas::general_matrix<double> &N_tilde,
+  void compute_B_matrix(ctaux_blas::general_matrix<double> &B_matrix, const ctaux_blas::general_matrix<double> &A_matrix,
+                        const ctaux_blas::vector &dinv_reordered, int n_unchanged_spins, int n_added_spins, int n_deleted_spins) const;
+  void compute_N_shrunk(ctaux_blas::matrix &N_final, const ctaux_blas::matrix &N, const ctaux_blas::general_matrix<double> &R_tilde,
+                        const ctaux_blas::general_matrix<double> &B_matrix, const ctaux_blas::general_matrix<double> &N_tilde,
                         int n_unchanged_spins, int n_added_spins,
                         const std::vector<int> &invariant_spins_old_index, const std::vector<int> &added_spins_old_index) const;
-  void reorder_dinv(blas::vector &dinv_reordered, const blas::vector &dinv, int n_total, int n_unchanged_spins, int oldsize,
+  void reorder_dinv(ctaux_blas::vector &dinv_reordered, const ctaux_blas::vector &dinv, int n_total, int n_unchanged_spins, int oldsize,
                     const std::vector<int> &added_spin_index, const std::vector<int> &oldspin_new_index) const;
   /// append the inserted spins to the configuration and drop the removed ones
   void rebuild_spin_vector();
@@ -136,7 +136,7 @@ private:
   double compute_flip_ratio(int index);
   void accept_flip(int index);
   /// N after a spin-flip submatrix step
-  void recompute_N_flip(const blas::general_matrix<double> &G, const blas::vector &dinv, const blas::matrix &Gamma_inv, blas::matrix &N);
+  void recompute_N_flip(const ctaux_blas::general_matrix<double> &G, const ctaux_blas::vector &dinv, const ctaux_blas::matrix &Gamma_inv, ctaux_blas::matrix &N);
 
   // measurements (ctauxmeasurements.cpp, ctauxfreqmeas.cpp)
   /// M = (e^V - 1) N, the matrix of the measurement estimators
@@ -145,10 +145,10 @@ private:
   void green_function_frequency_normal();
   void green_function_frequency_afm();
   /// sum_pq M_pq e^{i w_n (tau_p - tau_q)} e^{i K (r_p - r_q)} for all K and w_n, for both spins
-  void recompute_green_matsubara_kspace(const blas::general_matrix<double> &M_up, std::vector<std::vector<std::complex<double> > > &bgm_diff_w_k_up,
-                                        const blas::general_matrix<double> &M_dn, std::vector<std::vector<std::complex<double> > > &bgm_diff_w_k_dn) const;
+  void recompute_green_matsubara_kspace(const ctaux_blas::general_matrix<double> &M_up, std::vector<std::vector<std::complex<double> > > &bgm_diff_w_k_up,
+                                        const ctaux_blas::general_matrix<double> &M_dn, std::vector<std::vector<std::complex<double> > > &bgm_diff_w_k_dn) const;
   /// the same in the double unit cell, for the momenta K and Q=K+(pi,pi) of each block
-  void compute_green_matsubara_kspace_afm(const blas::general_matrix<double> &M,
+  void compute_green_matsubara_kspace_afm(const ctaux_blas::general_matrix<double> &M,
                                           std::vector<std::vector<std::complex<double> > > &bgm_diff_w_K_K, std::vector<std::vector<std::complex<double> > > &bgm_diff_w_K_Q,
                                           std::vector<std::vector<std::complex<double> > > &bgm_diff_w_Q_K, std::vector<std::vector<std::complex<double> > > &bgm_diff_w_Q_Q) const;
   void measure_green_matsubara_kspace_afm(const std::vector<std::vector<std::complex<double> > > &bgm_diff_w_K_K, const std::vector<std::vector<std::complex<double> > > &bgm_diff_w_K_Q,
@@ -204,13 +204,13 @@ private:
   int phani_kmax;                      // ctaux.KMAX: insertions, removals or flips per submatrix step
   int phani_maxins;                    // insertion attempts per step, kmax/2
   int phani_curins;                    // insertion attempts made in this step
-  blas::general_matrix<double> G_up, G_dn;               // the columns of G of the changed spins
-  blas::general_matrix<double> G_up_old_new, G_dn_old_new;
-  blas::matrix N_up, N_dn;             // N, G = N G0
-  blas::matrix M_up, M_dn;             // M = (e^V - 1) N
-  blas::vector s_up, s_dn, w_up, w_dn; // the new row and column of Gamma
-  blas::matrix Gamma_inv_up, Gamma_inv_dn;
-  blas::vector dinv_up, dinv_dn;       // D^{-1}
+  ctaux_blas::general_matrix<double> G_up, G_dn;               // the columns of G of the changed spins
+  ctaux_blas::general_matrix<double> G_up_old_new, G_dn_old_new;
+  ctaux_blas::matrix N_up, N_dn;             // N, G = N G0
+  ctaux_blas::matrix M_up, M_dn;             // M = (e^V - 1) N
+  ctaux_blas::vector s_up, s_dn, w_up, w_dn; // the new row and column of Gamma
+  ctaux_blas::matrix Gamma_inv_up, Gamma_inv_dn;
+  ctaux_blas::vector dinv_up, dinv_dn;       // D^{-1}
   double gamma_k_up, gamma_k_dn;
   double beta_up, beta_dn;
   std::vector<int> p_vec;              // the spins changed in this step
@@ -218,28 +218,28 @@ private:
   std::vector<double> new_times;       // the spins proposed for insertion in this step
   std::vector<int> new_sites;
   std::vector<int> new_spins;
-  blas::general_matrix<double> green0_up_n_i, green0_dn_n_i;  // G0(tau_new - tau_i)
-  blas::general_matrix<double> green0_up_i_n, green0_dn_i_n;  // G0(tau_i - tau_new)
-  blas::matrix green0_up_n_n, green0_dn_n_n;                  // G0(tau_new - tau_new')
-  blas::general_matrix<double> R_tilde_up, R_tilde_dn;
+  ctaux_blas::general_matrix<double> green0_up_n_i, green0_dn_n_i;  // G0(tau_new - tau_i)
+  ctaux_blas::general_matrix<double> green0_up_i_n, green0_dn_i_n;  // G0(tau_i - tau_new)
+  ctaux_blas::matrix green0_up_n_n, green0_dn_n_n;                  // G0(tau_new - tau_new')
+  ctaux_blas::general_matrix<double> R_tilde_up, R_tilde_dn;
 
   // scratch space of recompute_M for each spin, kept between steps so that it is not reallocated
   struct recompute_buffers {
-    blas::vector dinv_reordered;
-    blas::general_matrix<double> Gamma_inv_shuffled, Green_reshuffled, N_tilde, A_matrix, B_matrix;
-    blas::matrix N_final;
+    ctaux_blas::vector dinv_reordered;
+    ctaux_blas::general_matrix<double> Gamma_inv_shuffled, Green_reshuffled, N_tilde, A_matrix, B_matrix;
+    ctaux_blas::matrix N_final;
   };
   recompute_buffers recompute_up, recompute_dn;
   // scratch space of recompute_N_flip, shared by both spins
-  blas::general_matrix<double> flip_N_rows, flip_tmp;
-  blas::matrix flip_N0;
+  ctaux_blas::general_matrix<double> flip_N_rows, flip_tmp;
+  ctaux_blas::matrix flip_N0;
 
   // spin flips
   double S_tilde_up, S_tilde_dn;
-  blas::rsvector R_up, R_dn;
-  blas::rsvector Q_up, Q_dn;
-  blas::rsvector R_up_Gamma_inv_up, R_dn_Gamma_inv_dn;
-  blas::rsvector Gamma_inv_up_Q_up, Gamma_inv_dn_Q_dn;
+  ctaux_blas::rsvector R_up, R_dn;
+  ctaux_blas::rsvector Q_up, Q_dn;
+  ctaux_blas::rsvector R_up_Gamma_inv_up, R_dn_Gamma_inv_dn;
+  ctaux_blas::rsvector Gamma_inv_up_Q_up, Gamma_inv_dn_Q_dn;
 
   // exp(i K r) and exp(-i K r) at k + n_sites*r
   std::vector<std::complex<double> > exp_iksite;

@@ -75,7 +75,8 @@ inline fs::path case_directory(const dca_case& c) {
   return dir;
 }
 
-inline void run_dca(const fs::path& dir, const dca_case& c) {
+// Runs dca on the case and returns its exit status.
+inline int dca_status(const fs::path& dir, const dca_case& c) {
   std::ofstream parms(dir / "params.ini");
   parms << "BETA = " << beta << "\nMU = " << c.mu << "\nU = " << c.U << "\nt = " << t << "\ntprime = 0"
         << "\nN = 128\nNMATSUBARA = " << n_matsubara << "\nFLAVORS = 2\n"
@@ -89,7 +90,11 @@ inline void run_dca(const fs::path& dir, const dca_case& c) {
   fs::current_path(dir);
   const int status = std::system("\"" DCA_EXECUTABLE "\" params.ini > dca.log 2>&1");
   fs::current_path(cwd);
-  ASSERT_EQ(status, 0) << "dca failed, see " << (dir / "dca.log");
+  return status;
+}
+
+inline void run_dca(const fs::path& dir, const dca_case& c) {
+  ASSERT_EQ(dca_status(dir, c), 0) << "dca failed, see " << (dir / "dca.log");
 }
 
 struct measured {

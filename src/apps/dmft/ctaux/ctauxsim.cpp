@@ -61,7 +61,7 @@ void CTAUX::define_parameters(alps::params &p){
   // algorithm
   p.define<double>("ctaux.K",1,"decoupling constant");
   p.define<int>("ctaux.N_MEAS",50,"sweeps between measurements");
-  p.define<int>("ctaux.RECOMPUTE_INTERVAL",5000,"Interval after which the entire matrix is recomputed to guard against roundoff errors");
+  p.define<int>("ctaux.RECOMPUTE_INTERVAL",5000,"Initial number of sweeps between recomputations of N from scratch; adapted to the roundoff between 10 and 5000");
   p.define<int>("ctaux.KMAX",64,"Size of precomputed matrix for fastupdate");
   p.define<int>("ctaux.NFLIP",5,"number of spin-flip submatrix steps per sweep");
   p.define<unsigned long>("ctaux.SWEEPS",std::numeric_limits<unsigned long>::max(), "number of Monte Carlo sweeps");
@@ -119,7 +119,16 @@ sweeps(0),
 total_sweeps(parms["ctaux.SWEEPS"]),
 thermalization_sweeps(parms["ctaux.THERMALIZATION"])
 {
-  if(phani_kmax%2!=0) throw std::invalid_argument("ctaux.KMAX has to be even");
+  // Out of these ranges gamma is NaN or no update is ever proposed, and the
+  // simulation would silently return the U = 0 result; a recompute interval of
+  // 0 divides by zero, and N_MEAS < 1 never completes a sweep.
+  if(u<0) throw std::invalid_argument("U must be >= 0; CT-AUX with the decoupling used here needs a repulsive U");
+  if(!(K>0)) throw std::invalid_argument("ctaux.K must be > 0");
+  if(phani_kmax<2 || phani_kmax%2!=0) throw std::invalid_argument("ctaux.KMAX must be even and >= 2");
+  if(parms["ctaux.RECOMPUTE_INTERVAL"].as<int>()<1) throw std::invalid_argument("ctaux.RECOMPUTE_INTERVAL must be >= 1");
+  if(N_meas<1) throw std::invalid_argument("ctaux.N_MEAS must be >= 1");
+  if(nflip<0) throw std::invalid_argument("ctaux.NFLIP must be >= 0");
+  if(start_slices<0) throw std::invalid_argument("ctaux.START_SLICES must be >= 0");
 
   std::cout<<"initializing green0"<<std::endl;
   initialize_green0(parms);
@@ -185,8 +194,6 @@ thermalization_sweeps(parms["ctaux.THERMALIZATION"])
   measurements<<obs_t("Sz_tot");
   measurements<<vec_obs_t("ni_nj");
   measurements<<obs_t("order");
-  measurements<<obs_t("AuxMagnetization");
-  measurements<<obs_t("AuxMagnetizationSquared");
   measurements<<vec_obs_t("orders");
   if(!double_cell){
     for(int k=0;k<n_sites;++k)
@@ -252,13 +259,6 @@ void CTAUX::measure(){
   if(spins.size()<(unsigned int)max_orders) orders[spins.size()]++;
   measurements["orders"]<<orders;
   measurements["order"]<<(double)(spins.size());
-
-  double nup=std::count(spins.begin(), spins.end(), 1);
-  if(spins.size()>0){
-    double aux_mag=(nup - (spins.size()-nup))/(double)spins.size();
-    measurements["AuxMagnetization"]<<aux_mag;
-    measurements["AuxMagnetizationSquared"]<<(aux_mag*aux_mag);
-  }
 
   // rank 0 prints the timings of the first 10 recompute intervals
   if(measure_time && (sweeps%recompute_interval==0)){

@@ -53,7 +53,16 @@ it builds against the ALPSCore libraries in ALPS and the cluster library of
 - The real-space transform of the double unit cell G0(K, τ), which the cluster
   library of `dca` no longer has, moved into the solver (`ctauxcluster.cpp`).
 - The BLAS classes lost their unused uBLAS, Boost.Numeric.Bindings and
-  single-precision branches.
+  single-precision branches. They moved from the namespaces `blas` and
+  `lapack` to `ctaux_blas` and `ctaux_lapack`, with their own include guards,
+  so that they cannot be mixed up with the different deprecated classes of the
+  same names in `alps/numeric/detail/deprecated/`. `matrix::resize_nocopy` and
+  `rsvector::resize` no longer leak the old buffer after a resize to size 0.
+- A failed matrix inversion (`dgesv`) and parameters outside their range
+  (U < 0, `ctaux.K` ≤ 0, `ctaux.KMAX` < 2, `ctaux.RECOMPUTE_INTERVAL` < 1,
+  `ctaux.N_MEAS` < 1, `ctaux.NFLIP` < 0, `ctaux.START_SLICES` < 0) stop the
+  solver with an error. The unused `matrix::determinant`, which printed LAPACK
+  errors and continued, was removed.
 - The code was relicensed under MIT.
 
 ## Building
@@ -158,6 +167,9 @@ with `ctaux` and compares with exact results:
 - The isolated 2×2 Hubbard cluster (U = 4, MU = 0, BETA = 5, from the
   `ISOLATED` G0), in the normal state and the antiferromagnetic double unit
   cell, against exact diagonalization.
+- The same cluster in the double unit cell with a staggered potential (CO,
+  `dca.MU_STAG_INIT = 0.4`) and with a staggered field (AFM, `dca.H_INIT = 0.6`),
+  where the off-diagonal blocks of G and of its tail are nonzero.
 - A one-site cluster whose G0, written to `dca.G0_OMEGA_INPUT`, is that of an
   impurity level coupled to three bath levels away from half filling, against
   exact diagonalization of the four orbitals.

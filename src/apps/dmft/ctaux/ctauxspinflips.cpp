@@ -121,11 +121,11 @@ void CTAUX::accept_flip(int index){
 /// N after a spin-flip step: N minus the product of the columns G of the flipped
 /// spins, Gamma_inv and the rows of N of the flipped spins; then the rows of the
 /// flipped spins are scaled by D^{-1}.
-void CTAUX::recompute_N_flip(const blas::general_matrix<double> &G, const blas::vector &dinv, const blas::matrix &Gamma_inv, blas::matrix &N){
+void CTAUX::recompute_N_flip(const ctaux_blas::general_matrix<double> &G, const ctaux_blas::vector &dinv, const ctaux_blas::matrix &Gamma_inv, ctaux_blas::matrix &N){
   if(p_vec.size()==0) return;
   int newsize=N.size();
-  blas::general_matrix<double> &N_rows=flip_N_rows;
-  blas::matrix &N0=flip_N0;
+  ctaux_blas::general_matrix<double> &N_rows=flip_N_rows;
+  ctaux_blas::matrix &N0=flip_N0;
   N_rows.resize(p_vec.size(), newsize);
   N0.resize_nocopy(newsize);
 
@@ -146,12 +146,12 @@ void CTAUX::recompute_N_flip(const blas::general_matrix<double> &G, const blas::
   double minusone_double=-1.;
   double zero_double=0.;
 
-  blas::general_matrix<double> &tmp=flip_tmp;
+  ctaux_blas::general_matrix<double> &tmp=flip_tmp;
   tmp.resize(p_vec.size(), newsize);
-  blas::dgemm_(&notrans, &notrans, &newsize, &pvecsize, &pvecsize, &one_double, &(N_rows(0,0)), &(N_rows.size2()),
+  ctaux_blas::dgemm_(&notrans, &notrans, &newsize, &pvecsize, &pvecsize, &one_double, &(N_rows(0,0)), &(N_rows.size2()),
                &(Gamma_inv(0,0)), &(Gamma_inv.memory_size()),
                &zero_double, &(tmp(0,0)), &(tmp.size2()));
-  blas::dgemm_(&notrans, &notrans, &newsize, &newsize, &pvecsize, &minusone_double, &(tmp(0,0)), &(tmp.size2()),
+  ctaux_blas::dgemm_(&notrans, &notrans, &newsize, &newsize, &pvecsize, &minusone_double, &(tmp(0,0)), &(tmp.size2()),
                &(G(0,0)), &(G.size2()),
                &one_double, &(N0(0,0)), &(N0.memory_size()));
   for(unsigned int i=0;i<p_vec.size();++i){

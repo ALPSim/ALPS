@@ -23,7 +23,7 @@
 
 namespace {
 /// Mres = beta*Mres + M1^T * M2
-void transpose_and_matrix_right_multiply(const blas::general_matrix<double>& M1, const blas::general_matrix<double>& M2, blas::general_matrix<double> &Mres, const double beta) {
+void transpose_and_matrix_right_multiply(const ctaux_blas::general_matrix<double>& M1, const ctaux_blas::general_matrix<double>& M2, ctaux_blas::general_matrix<double> &Mres, const double beta) {
   const int M1size1(M1.size1()), M1size2(M1.size2()), M2size2(M2.size2());
   if(Mres.size1()!=M1size2) throw std::runtime_error("matrix first dimensions do not match, bye bye.");
   if(Mres.size2()!=M2size2) throw std::runtime_error("matrix second dimensions do not match, bye bye.");
@@ -31,14 +31,14 @@ void transpose_and_matrix_right_multiply(const blas::general_matrix<double>& M1,
   const double one_double=1.;
   char notrans='N';
   char trans='T';
-  blas::dgemm_(&notrans, &trans, &M2size2, &M1size2, &M1size1, &one_double, &(M2(0,0)), &M2size2, &(M1(0,0)),
+  ctaux_blas::dgemm_(&notrans, &trans, &M2size2, &M1size2, &M1size1, &one_double, &(M2(0,0)), &M2size2, &(M1(0,0)),
       &M1size2, &beta, &(Mres(0,0)), &M2size2);
 }
 
 typedef std::vector<std::vector<std::complex<double> > > k_omega_table;
 }
 
-void CTAUX::build_green0_matrix(const int spin, blas::matrix & green_matrix) const{
+void CTAUX::build_green0_matrix(const int spin, ctaux_blas::matrix & green_matrix) const{
   green_matrix.resize_nocopy(times.size());
   for (uint i=0; i<times.size(); i++) {
     for (uint j=0; j<times.size(); j++) {
@@ -93,13 +93,13 @@ void CTAUX::green_function_frequency(){
   double tau=beta*random();
   std::vector<double> density_up(n_sites,0.);
   std::vector<double> density_down(n_sites,0.);
-  blas::general_matrix<double> Gt0_up(n_sites, n_sites);
-  blas::general_matrix<double> Gt0_dn(n_sites, n_sites);
+  ctaux_blas::general_matrix<double> Gt0_up(n_sites, n_sites);
+  ctaux_blas::general_matrix<double> Gt0_dn(n_sites, n_sites);
   {
-    blas::general_matrix<double> M_g0_tau_up(spins.size(), n_sites);
-    blas::general_matrix<double> M_g0_tau_dn(spins.size(), n_sites);
-    blas::general_matrix<double> g0_tau_up(spins.size(), n_sites);
-    blas::general_matrix<double> g0_tau_dn(spins.size(), n_sites);
+    ctaux_blas::general_matrix<double> M_g0_tau_up(spins.size(), n_sites);
+    ctaux_blas::general_matrix<double> M_g0_tau_dn(spins.size(), n_sites);
+    ctaux_blas::general_matrix<double> g0_tau_up(spins.size(), n_sites);
+    ctaux_blas::general_matrix<double> g0_tau_dn(spins.size(), n_sites);
     for(std::size_t q=0;q<spins.size();++q)
       for(int s2=0;s2<n_sites;++s2) {
         g0_tau_up(q,s2) = green0_spline(times[q]-tau, sites[q], s2, 0);
@@ -185,8 +185,8 @@ void CTAUX::green_function_frequency(){
 }
 
 void CTAUX::compute_M_matrices(){
-  blas::rsvector e_v_min_1_up(spins.size());
-  blas::rsvector e_v_min_1_down(spins.size());
+  ctaux_blas::rsvector e_v_min_1_up(spins.size());
+  ctaux_blas::rsvector e_v_min_1_down(spins.size());
   const double egm1=std::exp(gamma)-1;
   const double emgm1=std::exp(-gamma)-1;
   M_up.resize(N_up.size());
@@ -198,7 +198,7 @@ void CTAUX::compute_M_matrices(){
   M_up.clear(); M_dn.clear();
   int one_int=1;
   for(int i=0;i<N_up.size();++i){
-    blas::daxpy_(&(N_up.size()),&(e_v_min_1_up(i)),&(N_up(i,0)),&one_int, &(M_up(i,0)),&one_int);
-    blas::daxpy_(&(N_dn.size()),&(e_v_min_1_down(i)),&(N_dn(i,0)),&one_int, &(M_dn(i,0)),&one_int);
+    ctaux_blas::daxpy_(&(N_up.size()),&(e_v_min_1_up(i)),&(N_up(i,0)),&one_int, &(M_up(i,0)),&one_int);
+    ctaux_blas::daxpy_(&(N_dn.size()),&(e_v_min_1_down(i)),&(N_dn(i,0)),&one_int, &(M_dn(i,0)),&one_int);
   }
 }
