@@ -240,6 +240,21 @@ run_dmrg(final_kills "" "")
 expect("final_kills_exit EQUAL 0" "resume after kills in the final sweep failed:\n${final_kills_output}")
 expect("final_kills_energy STREQUAL reference_energy" "final_kills energy ${final_kills_energy} differs")
 
+# A checkpoint in a sweep beyond SWEEPS is refused, not run to the final sweep
+# (#495), and not counted as a failed attempt: it resumes with enough sweeps.
+run_dmrg(fewer "" "kill:12")
+string(REPLACE "SWEEPS=2" "SWEEPS=1" fewer_physics "${physics}")
+foreach(attempt 1 2 3)
+  change_parameters(fewer "${fewer_physics}RESUME=1")
+  run_dmrg(fewer "" "")
+  expect_refused(fewer "SWEEPS below the checkpoint" "in sweep 2, beyond SWEEPS = 1")
+endforeach()
+expect("EXISTS \"${fewer_checkpoint}/progress\"" "checkpoint beyond SWEEPS was removed")
+set_resume(fewer)
+run_dmrg(fewer "" "")
+expect("fewer_exit EQUAL 0" "resume with enough SWEEPS failed:\n${fewer_output}")
+expect("fewer_energy STREQUAL reference_energy" "fewer energy ${fewer_energy} differs")
+
 # RESUME needs checkpoints and excludes START_SWEEP.
 run_dmrg(resume_off "RESUME=1\nCHECKPOINT=0" "")
 expect_refused(resume_off "RESUME=1 with CHECKPOINT=0" "RESUME=1 needs checkpoints")
