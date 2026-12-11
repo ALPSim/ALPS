@@ -4,6 +4,10 @@ User-facing changes and migration notes are recorded here, starting with the bui
 
 ## Unreleased
 
+### Fixed
+
+- The random streams of a simulation's MPI ranks (`alps::mcbase` with `alps::mcmpiadapter`: `hybridization`, `ct-hyb-segment`, CT-INT, pyalps simulations) and of the runs of a legacy-scheduler task (`spinmc`, `worm`, `qwl` and the other scheduler programs under MPI) no longer repeat those of a job with a neighbouring `SEED`. Rank or run k was seeded with `SEED + k`, so rank 1 of a job with `SEED=42` drew exactly the numbers of rank 0 of a job with `SEED=43`, and averaging such jobs under-reported the error. Rank 0 and the first run keep `SEED` itself, so serial C++ runs and `--mpi --Nmax 1` runs are unchanged; rank or run k > 0 seeds its generator from `std::seed_seq` with the low and high 32-bit words of `SEED` and of k (rank 0 uses the low 32 bits of `SEED`, as before), and Python subclasses of `pyalps.ngs.mcbase`, which use stream 42 by default, draw different numbers than before. The output of a legacy-scheduler task lists the input `SEED`; it listed `SEED` plus the number of runs, which the scheduler added while creating them. Each run's files record its stream as `SEED_STREAM`.
+
 ## 3.1.0 (2026-12-08)
 
 ### Added
