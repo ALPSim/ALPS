@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -103,6 +104,40 @@ inline int dca_status(const fs::path& dir, const dca_case& c) {
 inline void run_dca(const fs::path& dir, const dca_case& c) {
   ASSERT_EQ(dca_status(dir, c), 0) << "dca failed, see " << (dir / "dca.log");
 }
+
+// The cluster momenta of the case: sum[K][K'] is the index of K + K', minus[K]
+// that of -K and zero that of K = 0, which need not be the first. Two momenta
+// are the same if their phases agree on every site.
+struct cluster_momenta {
+  std::vector<std::vector<int> > sum;
+  std::vector<int> minus;
+  int zero;
+
+  explicit cluster_momenta(const dca_case& c) {
+    const ClusterHelper cluster(cluster_parameters(c));
+    const int N = c.sites, d = cluster.dimension();
+    auto phase = [&](int k, int r) {
+      double p = 0.;
+      for (int x = 0; x < d; ++x) p += cluster.cluster_momentum(k, x) * cluster.cluster_coordinate(r, x);
+      return p;
+    };
+    auto index_of = [&](auto phase_of_r) {
+      for (int k = 0; k < N; ++k) {
+        bool same = true;
+        for (int r = 0; r < N; ++r) same = same && std::abs(std::exp(cplx(0., phase(k, r) - phase_of_r(r))) - 1.) < 1e-9;
+        if (same) return k;
+      }
+      throw std::logic_error("not a cluster momentum");
+    };
+    zero = index_of([](int) { return 0.; });
+    sum.assign(N, std::vector<int>(N));
+    minus.resize(N);
+    for (int k = 0; k < N; ++k) {
+      minus[k] = index_of([&](int r) { return -phase(k, r); });
+      for (int kp = 0; kp < N; ++kp) sum[k][kp] = index_of([&](int r) { return phase(k, r) + phase(kp, r); });
+    }
+  }
+};
 
 struct measured {
   std::vector<double> mean, error;

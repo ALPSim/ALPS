@@ -99,21 +99,9 @@ struct exact_cluster {
       for (int x = 0; x < d; ++x) p += cluster.cluster_momentum(k, x) * cluster.cluster_coordinate(r, x);
       return p;
     };
-    // K'' = K + K' if their phases agree on every site of the cluster
-    auto index_of = [&](auto phase_of_r) {
-      for (int k = 0; k < N; ++k) {
-        bool same = true;
-        for (int r = 0; r < N; ++r) same = same && std::abs(std::exp(cplx(0., phase(k, r) - phase_of_r(r))) - 1.) < 1e-9;
-        if (same) return k;
-      }
-      throw std::logic_error("not a cluster momentum");
-    };
-    sum.assign(N, std::vector<int>(N));
-    minus.resize(N);
-    for (int k = 0; k < N; ++k) {
-      minus[k] = index_of([&](int r) { return -phase(k, r); });
-      for (int kp = 0; kp < N; ++kp) sum[k][kp] = index_of([&](int r) { return phase(k, r) + phase(kp, r); });
-    }
+    const cluster_momenta momenta(c);
+    sum = momenta.sum;
+    minus = momenta.minus;
 
     const int M = 2 * N, dim = 1 << M;
     const std::vector<Eigen::MatrixXcd> a = exact_two_particle::annihilators(M);

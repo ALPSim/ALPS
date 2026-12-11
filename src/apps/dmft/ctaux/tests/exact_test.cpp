@@ -41,7 +41,9 @@
 // (AFM) and with a staggered potential (CO), where G0 is spin dependent or has
 // off-diagonal blocks, and the one-site cluster, all with the lattice bath
 // (dca.INITIAL_G0 = FREE). This checks, to rounding, how ctaux reads G0 and
-// writes G for all momenta, flavors, spins and frequencies.
+// writes G for all momenta, flavors, spins and frequencies. On the 8-site
+// cluster, the two-particle measurement at U = 0 gives the Wick products of G0,
+// to rounding, for every channel, measured momentum triplet and frequency.
 
 #include <algorithm>
 #include <cmath>
@@ -62,6 +64,7 @@
 #include "alps/params.hpp"
 #include "cluster.h"
 #include "cluster_transform.h"
+#include "ctauxnames.h"
 #include "dca_test_run.hpp"
 #include "dmft_hypothesis.hpp"
 
@@ -477,6 +480,74 @@ TEST(CtauxNoninteracting, AntiferromagneticDoubleCellInAField) {
   expect_G_is_G0<double_cell_matsubara_kspace_gf>(
       {"ctaux_u0_afm", "Betts2D-4A", 4, 0., 0.3,
        std::string(free_G0) + "dca.AFM_SELFCONSISTENCY = true\ndca.H_INIT = 0.3\ndca.H = 0.3\n", u0_sweeps});
+}
+
+// The two-particle measurement at U = 0, where every configuration gives the
+// Wick products of G0 (dca's /G0_komega), to rounding. In the channels and
+// units of fourpoint_test.cpp (an annihilator c_K at w, a creator c^+_K at w),
+// with a factor N beta for N cluster sites:
+//   ph_ud(Q, K, K') = N beta G0(K, w) G0(K', w')                if Q = 0, nu = 0,
+//   pp_ud(Q, K, K') = N beta G0(K, w) G0(Q-K, nu-w)             if K + K' = Q, w + w' = nu,
+// and the equal-spin channels subtract the exchange term, if K = K' and w = w',
+//   ph_uu: N beta G0(K, w) G0(K+Q, w+nu),   pp_uu: N beta G0(K, w) G0(Q-K, nu-w).
+// On the 8-site cluster, unlike the 2x2 one, K+Q, K-Q and Q-K differ, so this
+// checks the momenta of every contraction; there, Q = 0 is not the first
+// cluster momentum.
+void expect_G4_is_wick_product(const dca_case& c) {
+  const int n_omega4 = 2, n_omega4_bose = 1;
+  dca_case run = c;
+  run.extra += "ctaux.FOURPOINT_MEAS_TYPE = MEAS_SPIN_CHANNEL_VERTEX\nctaux.NOMEGA4 = " + std::to_string(n_omega4) +
+               "\nctaux.NOMEGA4_BOSE = " + std::to_string(n_omega4_bose) + "\n";
+  const fs::path dir = case_directory(run);
+  ASSERT_NO_FATAL_FAILURE(run_dca(dir, run));
+  const cluster_matsubara_kspace_gf G0 = load_G<cluster_matsubara_kspace_gf>(dir, "/G0_komega");
+  const cluster_momenta momenta(c);
+  const double norm = c.sites * beta;
+  auto g0 = [&](int K, int n, int s) {  // G0(K, w_n), w_n = (2n+1) pi/beta, also for n < 0
+    const cplx v = G0(alps::gf::matsubara_index(n < 0 ? -n - 1 : n), alps::gf::momentum_index(K), alps::gf::index(s));
+    return n < 0 ? std::conj(v) : v;
+  };
+
+  alps::hdf5::archive ar((dir / "sim.h5").string(), "r");
+  int triplets = 0, nonzero = 0;
+  for (int Q = 0; Q < c.sites; ++Q)
+    for (int K = 0; K < c.sites; ++K)
+      for (int Kp = 0; Kp < c.sites; ++Kp) {
+        if (!ar.is_data("/simulation/results/" + ctaux_names::G4("ph_ud", "re", Q, K, Kp) + "/mean/value")) continue;
+        ++triplets;
+        for (const std::string channel : ctaux_names::G4_channels) {
+          const bool ph = channel.compare(0, 2, "ph") == 0, equal_spins = channel[4] == 'u';
+          const measured re = result(ar, ctaux_names::G4(channel.c_str(), "re", Q, K, Kp)),
+                         im = result(ar, ctaux_names::G4(channel.c_str(), "im", Q, K, Kp));
+          const int Q_minus_K = momenta.sum[Q][momenta.minus[K]];
+          int i = 0;  // frequencies in the order of the measured vector
+          for (int nu = -n_omega4_bose; nu <= n_omega4_bose; ++nu)
+            for (int w = -n_omega4; w < n_omega4; ++w)
+              for (int wp = -n_omega4; wp < n_omega4; ++wp, ++i) {
+                cplx expected = 0.;
+                if (ph) {
+                  if (Q == momenta.zero && nu == 0) expected += norm * g0(K, w, 0) * g0(Kp, wp, equal_spins ? 0 : 1);
+                  if (equal_spins && K == Kp && w == wp) expected -= norm * g0(K, w, 0) * g0(momenta.sum[K][Q], w + nu, 0);
+                } else {  // nu - w is the fermionic index nu - w - 1
+                  if (momenta.sum[K][Kp] == Q && w + wp + 1 == nu)
+                    expected += norm * g0(K, w, 0) * g0(Q_minus_K, nu - w - 1, equal_spins ? 0 : 1);
+                  if (equal_spins && K == Kp && w == wp) expected -= norm * g0(K, w, 0) * g0(Q_minus_K, nu - w - 1, 0);
+                }
+                if (std::abs(expected) > 1e-9) ++nonzero;
+                const std::string at = channel + "(Q=" + std::to_string(Q) + ",K=" + std::to_string(K) + ",K'=" +
+                                       std::to_string(Kp) + ")[" + std::to_string(i) + "]";
+                const double tolerance = 1e-10 * std::max(1., std::abs(expected));
+                EXPECT_NEAR(re.mean[i], expected.real(), tolerance) << "Re " << at;
+                EXPECT_NEAR(im.mean[i], expected.imag(), tolerance) << "Im " << at;
+              }
+        }
+      }
+  ASSERT_GT(triplets, 0) << "no G4 observables in " << (dir / "sim.h5");
+  EXPECT_GT(nonzero, 0);
+}
+
+TEST(CtauxNoninteracting, TwoParticleOnTheEightSiteCluster) {
+  expect_G4_is_wick_product({"ctaux_u0_g4_8a", "Betts2D-8A", 8, 0., 0.3, free_G0, u0_sweeps});
 }
 
 TEST(CtauxNoninteracting, ChargeOrderedDoubleCell) {

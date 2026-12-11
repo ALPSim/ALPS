@@ -40,10 +40,12 @@ if(ALPS_BUILD_TESTING)
   # exact diagonalization of the isolated 2x2 Hubbard cluster (normal state and
   # antiferromagnetic double unit cell) and of a one-site cluster with a
   # discrete bath, in units of the error bars, and G = G0 at U = 0 in all
-  # frameworks. Debug builds run fewer sweeps.
+  # frameworks, and the two-particle Green's function at U = 0 on the 8-site
+  # cluster, the Wick products of G0. Debug builds run fewer sweeps.
   add_executable(ctaux_exact_test tests/exact_test.cpp)
   target_link_libraries(ctaux_exact_test PRIVATE alps_dca)
-  target_include_directories(ctaux_exact_test PRIVATE "${PROJECT_SOURCE_DIR}/src/apps/dmft/qmc/tests")
+  target_include_directories(ctaux_exact_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+                             "${PROJECT_SOURCE_DIR}/src/apps/dmft/qmc/tests")
   target_compile_definitions(ctaux_exact_test PRIVATE
     DCA_EXECUTABLE="$<TARGET_FILE:dca>"
     CTAUX_EXECUTABLE="$<TARGET_FILE:ctaux>"
