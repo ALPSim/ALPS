@@ -46,12 +46,19 @@ struct dca_case {
   long sweeps;
 };
 
+// The cluster library of the case's lattice: DCA_CLUSTER_LIBRARY (cluster.xml),
+// or cluster1d.xml next to it for the chains.
+inline std::string cluster_library(const dca_case& c) {
+  const fs::path library(DCA_CLUSTER_LIBRARY);
+  return c.lattice.rfind("Chain1D", 0) == 0 ? (library.parent_path() / "cluster1d.xml").string() : library.string();
+}
+
 inline alps::params cluster_parameters(const dca_case& c) {
   alps::params p;
   p["dca.L"] = 8;
   p["dca.LATTICE"] = c.lattice;
   p["dca.SITES"] = c.sites;
-  p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
+  p["dca.LATTICE_LIBRARY"] = cluster_library(c);
   p["MU"] = c.mu;
   p["t"] = t;
   p["U"] = c.U;
@@ -80,7 +87,7 @@ inline int dca_status(const fs::path& dir, const dca_case& c) {
   std::ofstream parms(dir / "params.ini");
   parms << "BETA = " << beta << "\nMU = " << c.mu << "\nU = " << c.U << "\nt = " << t << "\ntprime = 0"
         << "\nN = 128\nNMATSUBARA = " << n_matsubara << "\nFLAVORS = 2\n"
-        << "dca.LATTICE = " << c.lattice << "\ndca.LATTICE_LIBRARY = " << DCA_CLUSTER_LIBRARY << "\n"
+        << "dca.LATTICE = " << c.lattice << "\ndca.LATTICE_LIBRARY = " << cluster_library(c) << "\n"
         << "dca.SITES = " << c.sites << "\ndca.L = 8\n" << c.extra
         << "dca.G0_OMEGA_OUTPUT = G0_out.h5\nsc.MAX_IT = 1\nsolver.SOLVER = " << CTAUX_EXECUTABLE
         << "\nsolver.INFILE_H5GF = solver_in.h5\nsolver.OUTFILE_H5GF = solver_out.h5\n"

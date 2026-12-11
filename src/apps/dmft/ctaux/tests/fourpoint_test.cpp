@@ -12,9 +12,12 @@
 // The two-particle measurement of CT-AUX (ctaux.FOURPOINT_MEAS_TYPE =
 // MEAS_SPIN_CHANNEL_VERTEX), run by dca for one iteration.
 //
-// CtauxTwoParticle.IsolatedClusterAgainstExactDiagonalization: the isolated
-// 2x2 Hubbard cluster (dca.INITIAL_G0 = ISOLATED, no bath) at weak coupling,
-// U = 1, where the connected part is up to a fifth of G4. G4 of all channels
+// CtauxTwoParticle.IsolatedClusterAgainstExactDiagonalization and
+// IsolatedChainAgainstExactDiagonalization: the isolated 2x2 Hubbard cluster
+// and the isolated 4-site chain (dca.INITIAL_G0 = ISOLATED, no bath) at weak
+// coupling, U = 1, where the connected part is up to a fifth of G4. On the 2x2
+// cluster every momentum is its own negative, so K+Q, K-Q and Q-K coincide; the
+// chain, with momenta 0, +-pi/2 and pi, tells them apart. G4 of all channels
 // (particle-hole and particle-particle, equal and opposite spins), at every
 // measured triplet (Q, K, K') and frequency, against the exact two-particle
 // Green's function of the cluster Hamiltonian (exact_two_particle.hpp), in
@@ -171,9 +174,8 @@ struct exact_cluster {
 
 const char* const isolated = "dca.INITIAL_G0 = ISOLATED\ndca.G0_OMEGA_INPUT = no_G0.h5\n";
 
-TEST(CtauxTwoParticle, IsolatedClusterAgainstExactDiagonalization) {
-  const dca_case c{"ctaux_g4_cluster", "Betts2D-4A", 4, 1., 0., std::string(isolated) + fourpoint_parameters,
-                   CTAUX_TEST_SWEEPS};
+// G4 of the isolated cluster of the case against exact diagonalization.
+void expect_exact_G4(const dca_case& c) {
   const fs::path dir = case_directory(c);
   ASSERT_NO_FATAL_FAILURE(run_dca(dir, c));
   const exact_cluster exact(c);
@@ -221,6 +223,16 @@ TEST(CtauxTwoParticle, IsolatedClusterAgainstExactDiagonalization) {
   mc_hypothesis::family checks(statistical);
   for (const comparison& m : comparisons)
     if (m.error > rounding) checks.expect(m.name, m.mean, m.error, m.exact);
+}
+
+TEST(CtauxTwoParticle, IsolatedClusterAgainstExactDiagonalization) {
+  expect_exact_G4({"ctaux_g4_cluster", "Betts2D-4A", 4, 1., 0., std::string(isolated) + fourpoint_parameters,
+                   CTAUX_TEST_SWEEPS});
+}
+
+TEST(CtauxTwoParticle, IsolatedChainAgainstExactDiagonalization) {
+  expect_exact_G4({"ctaux_g4_chain", "Chain1D_4", 4, 1., 0., std::string(isolated) + fourpoint_parameters,
+                   CTAUX_TEST_SWEEPS});
 }
 
 TEST(CtauxTwoParticle, ChannelSwitchAndCitations) {

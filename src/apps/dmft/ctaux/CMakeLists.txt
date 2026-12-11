@@ -53,9 +53,9 @@ if(ALPS_BUILD_TESTING)
   alps_add_gtest(ctaux_exact_test COMPONENT dmft LABELS regression TIMEOUT 300)
 
   # The two-particle measurement against the exact G4 of the isolated 2x2
-  # cluster at weak coupling, and against CT-HYB-SEGMENT for a one-site cluster
-  # with a bath (tests/fourpoint_test.cpp). Too slow to run on every
-  # pull request, so it is an extensive test.
+  # cluster and 4-site chain at weak coupling, and against CT-HYB-SEGMENT for
+  # a one-site cluster with a bath (tests/fourpoint_test.cpp). Too slow to run
+  # on every pull request, so it is an extensive test.
   if(ALPS_BUILD_EXTENSIVE_TESTS)
     add_executable(ctaux_fourpoint_test tests/fourpoint_test.cpp)
     target_link_libraries(ctaux_fourpoint_test PRIVATE alps_dca)
