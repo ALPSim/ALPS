@@ -57,7 +57,7 @@ In either mode, pass a full executable path to a Python helper to select a diffe
 ## Compatibility
 
 - Python 3.10 and 3.11 have separate `cp310` and `cp311` wheels; Python 3.12+ shares a `cp312-abi3` wheel. Free-threaded Python is unsupported.
-- Rebuild downstream C++ extensions against the same SDK revision, nanobind internals ABI, and C++ standard library as the wheel. Nanobind is pinned to 2.15.0; its version and internals ABI are recorded in the installed `pyalps/runtime.json`.
+- Rebuild downstream C++ extensions against the same SDK revision, nanobind internals ABI, and C++ standard library as the wheel. Nanobind is pinned to 3.1.0; its version and internals ABI are recorded in the installed `pyalps/runtime.json`.
 - Legacy HDF5 signed-byte datasets without type metadata are read as booleans. Use a typed reader such as h5py when such a dataset contains integers.
 - `pyalps.mpi` uses mpi4py's protocol, which is incompatible with Boost.MPI serialization. Communicators cannot be used as dictionary keys.
 
@@ -82,7 +82,7 @@ execute_process(
   COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir
   OUTPUT_VARIABLE nanobind_ROOT
   OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
-find_package(nanobind 2.15.0 EXACT CONFIG REQUIRED)
+find_package(nanobind 3.1.0 EXACT CONFIG REQUIRED)
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -m pyalps --cmake-dir
   OUTPUT_VARIABLE pyalps_DIR

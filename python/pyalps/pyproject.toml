@@ -1,12 +1,12 @@
 [build-system]
 # nanobind is pinned exactly: downstream modules that derive from pyalps
 # types must share its internals ABI, which changes within 2.x minor
-# releases (2.10 -> v17, 2.15 -> v21). An unpinned build would let every
+# releases (2.10 -> v17, 2.15 -> v21, 3.1 -> v22). An unpinned build would let every
 # wheel pick up whatever is newest. Bump deliberately, with a full test run,
 # and keep the test-requires pin below in step.
 # Keep patchelf aligned with the Linux repair command below. Downgrading
 # from 0.19.3 to 0.19.1 between ELF rewrites can corrupt load mappings.
-requires = ["scikit-build-core>=1.0", "nanobind==2.15.0", "patchelf==0.19.3.0; sys_platform == 'linux'"]
+requires = ["scikit-build-core>=1.0", "nanobind==3.1.0", "patchelf==0.19.3.0; sys_platform == 'linux'"]
 build-backend = "scikit_build_core.build"
 
 [project]
@@ -79,7 +79,7 @@ ALPS_DIR = { env = "ALPS_DIR" }
 # cibuildwheel reuses the abi3 wheel while testing each newer interpreter.
 build = ["cp310-*", "cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp315-*"]
 manylinux-x86_64-image = "manylinux_2_28"
-test-requires = ["pytest", "ninja>=1.12", "nanobind==2.15.0", "scikit-build-core>=1.0"]
+test-requires = ["pytest", "ninja>=1.12", "nanobind==3.1.0", "scikit-build-core>=1.0"]
 # h5py can publish wheels for a new CPython some time after its release. Until it
 # does, the script builds it from source, with a newer HDF5 than manylinux_2_28's
 # if it has to; pip still takes the wheel whenever there is one.

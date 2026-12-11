@@ -28,7 +28,6 @@ def consumer(tmp_path):
         'set_property(TARGET ALPS::alps PROPERTY INTERFACE_LINK_LIBRARIES "ALPS::utilities;ALPS::headers")\n'
         'set_property(TARGET ALPS::utilities PROPERTY INTERFACE_LINK_LIBRARIES "Boost::headers")\n')
     (sdk / "src").mkdir()
-    (sdk / "src/nb_abi.h").write_text("#  define NB_INTERNALS_VERSION 21\n")
     package = tmp_path / "original" / "pyalps"
     (package / "cmake").mkdir(parents=True)
     shutil.copy2(CONFIG, package / "cmake")
@@ -79,9 +78,11 @@ else()
 endif()
 ''')
 
-    def configure(*, repaired=True, version="3.0.0", libraries=None, failure="", abi="21"):
+    def configure(*, repaired=True, version="3.0.0", libraries=None, failure="", abi="22",
+                  nanobind_header="nb_internals.h", nanobind_abi="22"):
+        (sdk / "src" / nanobind_header).write_text(f"#  define NB_INTERNALS_VERSION {nanobind_abi}\n")
         metadata = {
-            "nanobind": {"version": "2.15.0", "internals_abi": abi},
+            "nanobind": {"version": "3.1.0", "internals_abi": abi},
             "schema": 1, "alps_version": version, "repaired": repaired,
             "libraries": libraries if libraries is not None else packaged_libraries,
         }
@@ -118,3 +119,8 @@ def test_runtime_rejects_missing_or_escaping_libraries(consumer, libraries):
 
 def test_runtime_rejects_incompatible_nanobind(consumer):
     consumer(abi="20", failure="does not match pyalps nanobind")
+
+
+def test_runtime_rejects_nanobind_2_consumer(consumer):
+    # nanobind 2 defines its internals ABI in src/nb_abi.h, nanobind 3 in src/nb_internals.h.
+    consumer(nanobind_header="nb_abi.h", nanobind_abi="21", failure="does not match pyalps nanobind")

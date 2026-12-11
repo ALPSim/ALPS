@@ -71,12 +71,11 @@ namespace alps {
     // Trampoline: holds Python overrides for pure-virtuals.
     class PyMCBase : public mcbase {
         public:
-            // Slot count = the number of NB_OVERRIDE* calls below.
             // mcbase (src/alps/mc/include/alps/mc/mcbase.hpp) declares five virtuals:
             // update / measure / fraction_completed (pure) and
             // save(archive&) / load(archive&); all five must be
             // forwarded so Python overrides are seen by C++ callers.
-            NB_TRAMPOLINE(mcbase, 5);
+            NB_TRAMPOLINE(mcbase);
             PyMCBase(nb::dict const & arg,
                      std::size_t seed_offset = 42,
                      nb::handle /*communicator*/ = nb::none())
@@ -145,6 +144,8 @@ NB_MODULE(pyngsbase_c, m) {
              [](alps::mcbase & self, nb::object stop_callback) {
                  return self.run([stop_callback = std::move(stop_callback)]() -> bool {
                      nb::gil_scoped_acquire gil;
+                     // Python is shutting down: stop instead of calling it.
+                     if (!gil.is_valid()) return true;
                      return nb::cast<bool>(stop_callback());
                  });
              })

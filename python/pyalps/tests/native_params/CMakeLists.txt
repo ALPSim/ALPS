@@ -7,7 +7,7 @@ execute_process(
   OUTPUT_VARIABLE _nanobind_dir
   OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 list(PREPEND CMAKE_PREFIX_PATH "${_nanobind_dir}")
-find_package(nanobind 2.15.0 EXACT CONFIG REQUIRED)
+find_package(nanobind 3.1.0 EXACT CONFIG REQUIRED)
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -m pyalps --cmake-dir
   OUTPUT_VARIABLE pyalps_DIR
