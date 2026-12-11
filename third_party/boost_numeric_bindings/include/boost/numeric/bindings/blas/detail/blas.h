@@ -58,6 +58,13 @@ float BLAS_SDOT( const fortran_int_t* n, const float* x,
 double BLAS_DDOT( const fortran_int_t* n, const double* x,
         const fortran_int_t* incx, const double* y,
         const fortran_int_t* incy );
+// ALPS: Clang warns in every translation unit that these extern "C" functions
+// return std::complex. The declarations are unchanged and still rely on BLAS
+// returning COMPLEX the way C++ returns std::complex; only the warning is off.
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
+#endif
 std::complex<float> BLAS_CDOTU( const fortran_int_t* n, const void* x,
         const fortran_int_t* incx, const void* y, const fortran_int_t* incy );
 std::complex<double> BLAS_ZDOTU( const fortran_int_t* n, const void* x,
@@ -68,6 +75,9 @@ std::complex<float> BLAS_CDOTC( const fortran_int_t* n, const void* x,
         const fortran_int_t* incx, const void* y, const fortran_int_t* incy );
 std::complex<double> BLAS_ZDOTC( const fortran_int_t* n, const void* x,
         const fortran_int_t* incx, const void* y, const fortran_int_t* incy );
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
 // Value-type variants of iamax
 fortran_int_t BLAS_ISAMAX( const fortran_int_t* n, const float* x,
