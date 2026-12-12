@@ -4,6 +4,12 @@ User-facing changes and migration notes are recorded here, starting with the bui
 
 ## Unreleased
 
+### Added
+
+- The eigenvector output of `fulldiag` and `sparsediag` (`SAVE_EIGENVECTORS=1`) is documented in [src/apps/diag/docs/output.md](src/apps/diag/docs/output.md): the layout, the basis ordering, the fermion convention and an h5py example, so that other programs can read it without ALPS.
+- The result files of `fulldiag` and `sparsediag` carry a layout version (`/spectrum/version`, 1.0) and give every sector's fixed quantum numbers as numbers (`/spectrum/sectors/<n>/sector/<QN>`). That includes runs that fix the sector with a parameter such as `Nup_total`, which had no label in the file.
+- `pyalps.loadEigenvectors(files, sectors={'Sz': 0})` reads only the matching sectors, and gives each sector's labels in `props['sector']`.
+
 ### Fixed
 
 - `fulldiag` with `SAVE_EIGENVECTORS=1` and `NUMBER_EIGENVALUES=n` saves the n lowest eigenvectors of each sector. It saved all of them, dim² numbers per sector: 300 MB for a 14-site spin-1/2 chain instead of a few hundred kB, all held in memory until the run ended.
