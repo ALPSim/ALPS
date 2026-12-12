@@ -1,0 +1,13 @@
+MODEL_LIBRARY            = "my_models.xml"
+LATTICE                  = "open chain lattice"
+MODEL                    = "Bose-Hubbard chain"
+Nmax                     = 3
+L                        = 6
+t                        = 1
+NUMBER_EIGENVALUES       = 2
+CONSERVED_QUANTUMNUMBERS = "N"
+
+{U=0.0;  mu=0; N_total=6;}
+{U=2.0;  mu=0; N_total=6;}
+{U=5.0;  mu=0; N_total=6;}
+{U=10.0; mu=0; N_total=6;}

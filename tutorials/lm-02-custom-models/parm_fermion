@@ -1,0 +1,13 @@
+MODEL_LIBRARY            = "my_models.xml"
+LATTICE                  = "open chain lattice"
+MODEL                    = "spinless fermion chain"
+L                        = 10
+t                        = 1
+mu                       = 0
+NUMBER_EIGENVALUES       = 4
+CONSERVED_QUANTUMNUMBERS = "N"
+
+{V=0.0; N_total=5;}
+{V=1.0; N_total=5;}
+{V=2.0; N_total=5;}
+{V=3.0; N_total=5;}
