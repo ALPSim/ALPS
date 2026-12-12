@@ -721,7 +721,10 @@ dictionary * iniparser_load(const char * ininame)
     char line    [ASCIILINESZ+1] ;
     char section [ASCIILINESZ+1] ;
     char key     [ASCIILINESZ+1] ;
-    char tmp     [(ASCIILINESZ * 2) + 1] ;
+    /* ALPS: + 2 so "section.key" and its NUL fit for any section and key
+       buffer contents, which lets GCC see that the sprintf below cannot
+       overflow. */
+    char tmp     [(ASCIILINESZ * 2) + 2] ;
     char val     [ASCIILINESZ+1] ;
 
     int  last=0 ;
