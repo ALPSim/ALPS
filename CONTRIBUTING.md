@@ -269,7 +269,7 @@ Add exported headers to the owning target's CMake `HEADERS` file set. Public `<a
 | `BUILD_SHARED_LIBS` | `ON` when unset | Shared libraries; required for Python bindings |
 | `ALPS_ENABLE_MPI` | `OFF` | Enable MPI; requires an MPI installation |
 | `ALPS_ENABLE_OPENMP` | `OFF` | Enable OpenMP, including worker scheduling |
-| `ALPS_BUILD_EXTENSIVE_TESTS` | `OFF` | Add expensive graph and HDF5 type-matrix tests when testing is enabled |
+| `ALPS_BUILD_EXTENSIVE_TESTS` | `OFF` | Add expensive graph, HDF5 type-matrix and CT-AUX two-particle tests when testing is enabled |
 
 Choose a release preset for the parallel capabilities you need:
 
