@@ -84,7 +84,8 @@ public:
       return *this;
     }
     void clear(){
-      memset(values_, 0, sizeof(double)*size_);
+      if(size_>0) // values_ is null for an empty vector
+        memset(values_, 0, sizeof(double)*size_);
     }
     void exp( double c){
       //std::cout<<"exp-ing for c: "<<c<<std::endl;

@@ -21,7 +21,7 @@ target_link_libraries(gf_check_eigen PRIVATE alps_gf_test_support)
 foreach(name gf_new_test gf_new_tail_test index_test mesh_test one_index_gf_test
              gf1_print_test two_index_gf_test three_index_gf_test four_index_gf_test
              four_index_gf_pn_test seven_index_gf_test itime_gf_test fourier_test
-             grid_test piecewise_polynomial_test)
+             grid_test piecewise_polynomial_test tensor_hdf5_test)
   # Prefix the target names, which are global, unless they already start with gf.
   if(name MATCHES "^gf")
     set(target ${name})

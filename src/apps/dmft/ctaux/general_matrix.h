@@ -396,7 +396,8 @@ namespace ctaux_blas{
     }
     void set_to_identity(){
       assert(size1_==size2_);
-      memset(values_, 0, size1_*size2_*sizeof(T));
+      if(size1_*size2_>0) // values_ is null for an empty matrix
+        memset(values_, 0, size1_*size2_*sizeof(T));
       for(int i=0;i<size1_;++i){
         operator()(i,i)=1;
       }
