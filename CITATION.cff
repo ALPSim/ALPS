@@ -798,3 +798,41 @@ references:
   - type: other
     value: gull2011submatrix
     description: ALPS reference key
+- type: article
+  title: Superconducting Fluctuations in the Normal State of the Two-Dimensional Hubbard Model
+  authors:
+  - family-names: Chen
+    given-names: X.
+  - family-names: LeBlanc
+    given-names: J. P. F.
+  - family-names: Gull
+    given-names: E.
+  year: 2015
+  journal: Physical Review Letters
+  volume: '115'
+  issue: '11'
+  doi: 10.1103/PhysRevLett.115.116402
+  start: '116402'
+  identifiers:
+  - type: other
+    value: chen2015pairing
+    description: ALPS reference key
+- type: article
+  title: Dynamical Charge Susceptibility in the Hubbard Model
+  authors:
+  - family-names: Dong
+    given-names: X.
+  - family-names: Chen
+    given-names: X.
+  - family-names: Gull
+    given-names: E.
+  year: 2019
+  journal: Physical Review B
+  volume: '100'
+  issue: '23'
+  doi: 10.1103/PhysRevB.100.235107
+  start: '235107'
+  identifiers:
+  - type: other
+    value: dong2019charge
+    description: ALPS reference key
