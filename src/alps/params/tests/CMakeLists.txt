@@ -56,6 +56,9 @@ if(ALPS_ENABLE_MPI)
     endif()
     add_executable(${target} ${name}.cpp "${PROJECT_SOURCE_DIR}/tests/support/src/unique_file.cpp")
     target_link_libraries(${target} PRIVATE ALPS::params)
+    # Like the serial copies above, they keep ALPSCore's TYPED_TEST_CASE.
+    target_compile_options(${target} PRIVATE
+      $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wno-deprecated-declarations>)
     alps_add_mpi_gtest(${target} COMPONENT params RANKS 2 OWN_MAIN)
     alps_add_mpi_gtest(${target} COMPONENT params RANKS 3 OWN_MAIN)
   endforeach()
