@@ -234,6 +234,10 @@ class Hdf5Loader:
                 for secnum in self.h5f.list_children(respath+'/sectors'):
                     secpath = respath+'/sectors/'+secnum
                     if not self.h5f.is_group(secpath+'/eigenvectors'):
+                        if self.h5f.is_data(secpath+'/file'):
+                            raise LayoutError("the eigenvectors of sector " + secnum + " of " + f + " are in "
+                                              + str(self.h5f[secpath+'/file']) + ", which cannot be opened;"
+                                              " keep it next to the output file")
                         continue
                     labels = self.ReadSectorLabels(secpath)
                     seen.update(labels)
@@ -742,6 +746,8 @@ def loadEigenvectors(files,verbose=False,sectors=None):
         of every quantum number sector in the result file. Momentum sectors are not
         supported, so use an open lattice or set TRANSLATION_SYMMETRY=false.
         The file layout is described in src/apps/diag/docs/output.md in the ALPS sources.
+        Runs with EIGENVECTOR_FILES=sector keep each sector's vectors in a file of its
+        own next to the result file; a missing one raises pyalps.load.LayoutError.
 
         Parameters:
             files (list): ALPS result files which can be either XML or HDF5 files. XML file names will be changed to the corresponding HDF5 names.

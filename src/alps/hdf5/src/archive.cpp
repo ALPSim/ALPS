@@ -766,6 +766,25 @@ namespace alps {
             }
         }
     
+        void archive::create_external_link(std::string path, std::string const & target_file,
+                                           std::string const & target_path) const {
+            if (context_ == NULL)
+                throw archive_closed("the archive is closed" + ALPS_STACKTRACE);
+            if ((path = complete_path(path)).find_last_of('@') != std::string::npos)
+                throw invalid_path("no link path: " + path + ALPS_STACKTRACE);
+            if (!context_->write_)
+                throw archive_error("the archive is not writeable" + ALPS_STACKTRACE);
+            ALPS_HDF5_FAKE_THREADSAFETY
+            std::string const parent = path.substr(0, path.find_last_of('/'));
+            if (!parent.empty())
+                create_group(parent);
+            // the link itself, whether or not its target can be opened
+            if (detail::check_error(H5Lexists(context_->file_id_, path.c_str(), H5P_DEFAULT)) > 0)
+                detail::check_error(H5Ldelete(context_->file_id_, path.c_str(), H5P_DEFAULT));
+            detail::check_error(H5Lcreate_external(target_file.c_str(), target_path.c_str(),
+                                                   context_->file_id_, path.c_str(), H5P_DEFAULT, H5P_DEFAULT));
+        }
+
         void archive::delete_data(std::string path) const {
             if (context_ == NULL)
                 throw archive_closed("the archive is closed" + ALPS_STACKTRACE);
