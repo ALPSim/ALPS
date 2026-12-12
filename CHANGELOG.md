@@ -16,6 +16,10 @@ User-facing changes and migration notes are recorded here, starting with the bui
 - The random streams of a simulation's MPI ranks (`alps::mcbase` with `alps::mcmpiadapter`: `hybridization`, `ct-hyb-segment`, CT-INT, pyalps simulations) and of the runs of a legacy-scheduler task (`spinmc`, `worm`, `qwl` and the other scheduler programs under MPI) no longer repeat those of a job with a neighbouring `SEED`. Rank or run k was seeded with `SEED + k`, so rank 1 of a job with `SEED=42` drew exactly the numbers of rank 0 of a job with `SEED=43`, and averaging such jobs under-reported the error. Rank 0 and the first run keep `SEED` itself, so serial C++ runs and `--mpi --Nmax 1` runs are unchanged; rank or run k > 0 seeds its generator from `std::seed_seq` with the low and high 32-bit words of `SEED` and of k (rank 0 uses the low 32 bits of `SEED`, as before), and Python subclasses of `pyalps.ngs.mcbase`, which use stream 42 by default, draw different numbers than before. The output of a legacy-scheduler task lists the input `SEED`; it listed `SEED` plus the number of runs, which the scheduler added while creating them. Each run's files record its stream as `SEED_STREAM`.
 - `fulldiag_evaluate` refuses a file whose name does not end in `.out.xml` (or is only `.out.xml`), such as the task's `.out.h5`, with `Expected the .out.xml file of a task, got: <file>`, and its usage says it reads the tasks' `.out.xml` files. It stopped with `basic_string::erase: __pos ... > this->size()` (#433).
 
+### Migration
+
+- pyalps is built with nanobind 3.1.0 instead of 2.15.0, which changes nanobind's internals ABI from 21 to 22. C++ extensions that use pyalps types (`find_package(pyalps)`) must be rebuilt with nanobind 3.1.0; `find_package(pyalps)` refuses a nanobind 2 build with a message naming both versions. nanobind 3 changes a few binding APIs, such as the `NB_TRAMPOLINE` macro, which no longer takes a slot count; see [its changelog](https://nanobind.readthedocs.io/en/latest/changelog.html).
+
 ## 3.1.0 (2026-12-08)
 
 ### Added
