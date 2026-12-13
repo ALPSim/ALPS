@@ -92,6 +92,20 @@ is provenance, not a dependency of the build.
   2013 paper with this version of the code. Boehnke et al., PRB 84, 075145 (2011),
   remains in the manual; CT-INT cites the 2005 PRB rather than the 2004 JETP letter.
   The improved-estimator paper's existing manual-only treatment is unchanged.
+- CT-AUX credits Gull, Werner, Parcollet and Troyer, EPL 82, 57003 (2008), and the
+  2011 review as algorithm references, and Gull et al., PRB 83, 075122 (2011), which
+  describes the submatrix updates of the shipped solver, as implementation reference.
+  Emanuel Gull confirmed this on 2026-12-03. Rombouts, Heyde and Jachowicz, PRL 82,
+  4155 (1999), is not cited: it is a discrete-length lattice formalism that works very
+  differently from the continuous-time solver.
+- The two-particle measurement of CT-AUX (`ctaux.FOURPOINT_MEAS_TYPE`) has its own
+  components, which `ctaux` prints at startup instead of `ctaux` by the channels it
+  measures (`ctaux.FOURPOINT_CHANNELS`): `ctaux_ph` adds Dong, Chen and Gull, PRB 100,
+  235107 (2019), for the particle-hole channel, `ctaux_pp` adds Chen, LeBlanc and Gull,
+  PRL 115, 116402 (2015), for the particle-particle channel, and `ctaux_ph_pp` both.
+  Like the DMFT driver's choice of `interaction` or `hirschfye`, the program selects
+  the component at run time; `ctaux --citations` gives `ctaux`. Emanuel Gull chose
+  these papers on 2026-12-04 and 2026-12-05.
 
 Recommendations are application-level; parameter-dependent algorithm selection is
 not inferred.
