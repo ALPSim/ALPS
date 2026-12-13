@@ -90,3 +90,22 @@ components:
     algorithm: [maier2005]
     implementation: [gull2009dca, gull2013dca]
     note: Cite the relevant impurity-solver references as well when using a solver through the DCA loop.
+  ctaux:
+    name: ALPS CT-AUX cluster impurity solver
+    algorithm: [gull2008ctaux, gull2011]
+    implementation: [gull2011submatrix]
+  # ctaux prints one of these instead of ctaux when it measures the two-particle
+  # Green's function (ctaux.FOURPOINT_MEAS_TYPE), by the channels it measures
+  # (ctaux.FOURPOINT_CHANNELS).
+  ctaux_ph:
+    name: ALPS CT-AUX solver with ph G4 measurement
+    algorithm: [gull2008ctaux, gull2011]
+    implementation: [gull2011submatrix, dong2019charge]
+  ctaux_pp:
+    name: ALPS CT-AUX solver with pp G4 measurement
+    algorithm: [gull2008ctaux, gull2011]
+    implementation: [gull2011submatrix, chen2015pairing]
+  ctaux_ph_pp:
+    name: ALPS CT-AUX solver with ph and pp G4 measurement
+    algorithm: [gull2008ctaux, gull2011]
+    implementation: [gull2011submatrix, dong2019charge, chen2015pairing]
