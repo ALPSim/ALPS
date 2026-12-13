@@ -50,8 +50,8 @@ first: `values` then has a trailing axis of length 2 and the attribute
 - **Fermions.** A basis state with fermions is the product of creation
   operators in mode order applied to the empty state. Modes are ordered by
   site, and within a site as in `fermion_order` (`Nup` before `Ndown` in the
-  `fermion` site basis). Within a sector, a reversed operator order changes
-  only the overall sign.
+  `fermion` site basis). Within a sector of fixed particle number, a reversed
+  operator order changes only the overall sign.
 - **Lattice.** The file stores the lattice parameters (`LATTICE`, `L`, ...),
   not the graph. `printgraph` prints the sites and bonds for them.
 

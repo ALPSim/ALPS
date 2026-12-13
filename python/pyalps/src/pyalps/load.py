@@ -137,6 +137,12 @@ class Hdf5Loader:
     
     def read_one_spectrum(self,path):
         pass
+
+    def CheckSpectrumVersion(self,f,respath='/spectrum'):
+        """ raises LayoutError if the open file f has a newer major layout version than this pyalps reads """
+        if self.h5f.is_data(respath+'/version/major') and int(self.h5f[respath+'/version/major']) > 1:
+            raise LayoutError(f + " has a newer layout (version "
+                              + str(int(self.h5f[respath+'/version/major'])) + ") than this pyalps reads")
         
     def ReadSpectrumFromFile(self,flist,proppath='/parameters',respath='/spectrum',verbose=False):
         fs = self.GetFileNames(flist)
@@ -147,6 +153,7 @@ class Hdf5Loader:
                 self.h5f = h5.archive(f, 'r')
                 self.h5fname = f
                 if verbose: log("Loading from file " + f)
+                self.CheckSpectrumVersion(f,respath)
                 params = self.ReadParameters(proppath)
                 if 'energies' in self.h5f.list_children(respath):
                         try:
@@ -184,6 +191,8 @@ class Hdf5Loader:
                             log( "Could not create DataSet")
                             pass
                 sets.append(fileset)
+            except LayoutError:
+                raise
             except Exception as e:
                 log(e)
                 log(traceback.format_exc())
@@ -220,9 +229,7 @@ class Hdf5Loader:
                     log("no eigenvectors in " + f + " (run fulldiag or sparsediag with SAVE_EIGENVECTORS=1)")
                     sets.append(fileset)
                     continue
-                if self.h5f.is_data(respath+'/version/major') and int(self.h5f[respath+'/version/major']) > 1:
-                    raise LayoutError(f + " has a newer layout (version "
-                                      + str(int(self.h5f[respath+'/version/major'])) + ") than this pyalps reads")
+                self.CheckSpectrumVersion(f,respath)
                 params = self.ReadParameters(proppath)
                 site_type = [int(t) for t in self.h5f[respath+'/site_type']]
                 site_basis = {}
