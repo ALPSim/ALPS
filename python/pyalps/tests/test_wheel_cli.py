@@ -286,6 +286,12 @@ SAVE_EIGENVECTORS=1
     [[one]] = pyalps.loadEigenvectors([str(tmp_path / (fixed.name + ".task1.out.h5"))])
     assert one.props["sector"] == {"Sz": 1.0}
     assert len(one.props["basis"]) == 4
+    # a newer major layout version is refused
+    with pyalps.hdf5.archive(str(result), "w") as ar:
+        ar["/spectrum/version/major"] = 2
+    for load in [pyalps.loadEigenvectors, pyalps.loadSpectra]:
+        with pytest.raises(pyalps.load.LayoutError, match="newer layout"):
+            load([str(result)])
 
 
 def test_eigenvectors_in_one_file_per_sector(wheel_cli, tmp_path):
