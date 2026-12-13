@@ -124,6 +124,7 @@ private:
   const bool measure_energy_;
   const bool sector_files_mode_;
   bool skipped_vectors_;
+  bool missing_sector_files_;
   bool read_hdf5_;
 };
 
@@ -140,6 +141,7 @@ DiagTask<T,G>::DiagTask(const ProcessList& where , const std::filesystem::path& 
     , measure_energy_(settings_["MEASURE_ENERGY"].template as<bool>())
     , sector_files_mode_(settings_["EIGENVECTOR_FILES"].template as<std::string>() == "sector")
     , skipped_vectors_(false)
+    , missing_sector_files_(false)
     , read_hdf5_(false)
 {
   if (!delay_construct)
@@ -256,9 +258,13 @@ void DiagTask<T,G>::load(hdf5::archive & ar) {
           std::filesystem::path file(name);
           if (file.is_relative())
             file = std::filesystem::absolute(ar.get_filename()).parent_path() / file;
-          if (!std::filesystem::exists(file))
-            boost::throw_exception(std::runtime_error("the eigenvectors of sector " + list[i] + " of "
-              + ar.get_filename() + " are in " + file.string() + ", which does not exist"));
+          // readers of the energies and measurements (fulldiag_evaluate) go on
+          // without it; rewriting the file stops in save()
+          if (!std::filesystem::exists(file) || !ar.is_group(sectorpath+"/eigenvectors")) {
+            std::cerr << "Warning: the eigenvectors of sector " << list[i] << " of " << ar.get_filename()
+                      << " are in " << file.string() << ", which is missing or cannot be read\n";
+            missing_sector_files_ = true;
+          }
           sector_files_.resize(i+1);
           sector_files_[i] = file;
         }
@@ -316,6 +322,10 @@ void DiagTask<T,G>::write_sector_file(unsigned i) {
 
 template <class T, class G>
 void DiagTask<T,G>::save(hdf5::archive & ar) const {
+  if (missing_sector_files_)
+    boost::throw_exception(std::runtime_error("the eigenvectors of some sectors of this result file are in "
+      "sector files that are missing or cannot be read (see the warnings above); put them back next to "
+      "the result file"));
   if (skipped_vectors_)
     boost::throw_exception(std::runtime_error("the eigenvectors in this result file are not of this task's "
       "type (real or complex); rewriting the file would drop them"));

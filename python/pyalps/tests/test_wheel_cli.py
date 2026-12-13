@@ -315,6 +315,8 @@ EIGENVECTOR_FILES="{}"
     (tmp_path / "sector.task1.sector2.h5").rename(tmp_path / "elsewhere.h5")
     with pytest.raises(pyalps.load.LayoutError, match="sector2"):
         pyalps.loadEigenvectors([str(tmp_path / "sector.task1.out.h5")])
+    # the energies are still there for the thermodynamics
+    run("fulldiag_evaluate", "--T_MIN", "0.5", "--T_MAX", "2", "--DELTA_T", "0.5", "sector.task1.out.xml")
 
 def test_simplemc_snapshot_to_vtk(wheel_cli, tmp_path):
     run, _, _ = wheel_cli

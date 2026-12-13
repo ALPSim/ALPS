@@ -50,8 +50,9 @@ In the result file, `basis` and `eigenvectors` of the sector are then HDF5
 external links to `/basis` and `/eigenvectors` in that file, so every reader
 above, h5py and `pyalps.loadEigenvectors` included, reads the layout
 unchanged. Keep the files together: moving the folder is fine, but a result
-file copied alone has energies and no vectors, and `pyalps.loadEigenvectors`
-stops with an error naming the missing file.
+file copied alone has energies and no vectors: `fulldiag_evaluate` still
+computes the thermodynamics from it, with a warning, while
+`pyalps.loadEigenvectors` stops with an error naming the missing file.
 
 ## Conventions
 
