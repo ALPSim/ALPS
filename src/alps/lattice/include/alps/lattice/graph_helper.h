@@ -254,6 +254,13 @@ public:
   // the sites and bonds of the graph
   const nsite_group_list& nsite_groups() const { return nsite_groups_; }
   std::size_t num_nsite_groups() const { return nsite_groups_.size(); }
+  // whether the unit cell or graph defines <NSITE>s, even if none of them fits
+  // on a small open lattice
+  bool defines_nsite_groups() const
+  {
+    return !nsite_groups_.empty()
+      || (have_lattice_ && !detail::unit_cell_nsite_groups(alps::unit_cell(l_)).empty());
+  }
 
   vertices_size_type num_vertices() const
   { return detail::num_vertices_wrap(graph()); }

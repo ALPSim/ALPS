@@ -593,7 +593,7 @@ void hamiltonian_matrix<M,G>::apply_operator(const GlobalOperator& op, const V& 
   // expression evaluator is slow.
   if (!op.has_nsite_terms())
     return;
-  if (graph_.nsite_groups().empty())
+  if (!graph_.defines_nsite_groups())
     refuse_nsite_terms_without_groups();
   typedef std::pair<unsigned int,std::vector<unsigned int> > key_type;
   std::map<key_type,nsite_matrix<value_type> > cache;

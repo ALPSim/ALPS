@@ -47,7 +47,7 @@ Block<T>::Block(std::istream& in) : Expression<T>(in)
 {
   char c;
   if (!(in >> c))
-    boost::throw_exception(std::runtime_error(") expected at end of expression"));
+    throw std::runtime_error(") expected at end of expression");
   if (c != ')' && c != ',')
     boost::throw_exception(std::runtime_error(") or , expected in expression"));
   if (c == ',') {

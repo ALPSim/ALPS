@@ -803,6 +803,26 @@ TEST(NSiteHamiltonian, LatticeWithoutGroupsRefuses) {
   EXPECT_THROW(spectrum(p), std::runtime_error);
 }
 
+// One rung of the open ladder: the unit cell defines an <NSITE> group, but none
+// fits, so H is the two-site Hubbard model with E0 = U/2 - sqrt(U^2/4 + 4t^2).
+TEST(NSiteHamiltonian, OpenLatticeTooSmallForItsGroupsKeepsSiteAndBondTerms) {
+  Files f(ladder_cell, hubbard_model("pair hopping",
+          "<NSITETERM sites=\"i j k l\">" + std::string(pair_hop) + "</NSITETERM>"));
+  alps::Parameters p = sector(f.parms(), 1, 1);
+  p["LATTICE"] = "open ladder"; p["L"] = 1; p["MODEL"] = "pair hopping";
+  p["U"] = 8.0; p["K"] = 1.0;
+  EXPECT_NEAR(spectrum(p)[0], 4 - std::sqrt(20.), 1e-12);
+}
+
+// The lattice has <NSITE> groups of type 0 only, so a term of type 1 acts nowhere.
+TEST(NSiteHamiltonian, TermMatchingNoGroupTypeRefuses) {
+  Files f(ladder_cell, hubbard_model("pair hopping",
+          "<NSITETERM type=\"1\" sites=\"i j k l\">" + std::string(pair_hop) + "</NSITETERM>"));
+  alps::Parameters p = sector(f.parms(), 1, 1);
+  p["LATTICE"] = "open ladder"; p["L"] = 2; p["MODEL"] = "pair hopping"; p["K"] = 1.0;
+  EXPECT_THROW(spectrum(p), std::runtime_error);
+}
+
 // Bosons: no Jordan-Wigner sign, local range N = 0..Nmax. A term that would
 // take a site above Nmax has that matrix element dropped. The reference below
 // builds H densely on all (Nmax+1)^4 occupations of a 4-site ring.

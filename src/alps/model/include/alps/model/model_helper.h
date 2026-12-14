@@ -18,6 +18,7 @@
 
 #include <alps/model/modellibrary.h>
 #include <alps/lattice/graph_helper.h>
+#include <stdexcept>
 
 namespace alps {
 
@@ -25,9 +26,9 @@ namespace alps {
 // terms would have nowhere to act and be left out of the Hamiltonian.
 inline void refuse_nsite_terms_without_groups()
 {
-  boost::throw_exception(std::runtime_error(
+  throw std::runtime_error(
     "The model has <NSITETERM>s (n-site terms), but the lattice defines no <NSITE> groups, "
-    "so they would be left out. Use a lattice whose unit cell defines <NSITE> groups."));
+    "so they would be left out. Use a lattice whose unit cell defines <NSITE> groups.");
 }
 
 template <class I=short>
@@ -64,8 +65,16 @@ public:
         "The model has <NSITETERM>s (n-site terms), "
         "but this application supports only site and bond terms. "
         "n-site terms are currently supported by exact diagonalization (fulldiag, sparsediag) and dmrg."));
-    if (model_.has_nsite_terms() && !g.num_nsite_groups())
+    if (model_.has_nsite_terms() && !g.defines_nsite_groups())
       refuse_nsite_terms_without_groups();
+    // An open lattice too small for its groups has none left: nothing is dropped.
+    bool dropped = model_.has_nsite_terms() && !g.nsite_groups().empty();
+    for (nsite_group const& q : g.nsite_groups())
+      dropped = dropped && model_.nsite_term(q.type).term().empty();
+    if (dropped)
+      throw std::runtime_error(
+        "The model has <NSITETERM>s (n-site terms), but their types match no <NSITE> group of the "
+        "lattice, so they would be left out. Give the <NSITETERM> the type of the <NSITE> groups.");
   }
 
   const ModelLibrary& model_library() const { return model_library_; }  
