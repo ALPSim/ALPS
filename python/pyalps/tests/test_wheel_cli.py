@@ -236,6 +236,28 @@ SAVE_EIGENVECTORS=1
         parameters.name + ".task1.out.xml")
 
 
+def test_saved_basis_is_compressed(wheel_cli, tmp_path):
+    h5py = pytest.importorskip("h5py")
+    run, _, _ = wheel_cli
+    parameters = tmp_path / "chain"
+    parameters.write_text('''LATTICE="open chain lattice"
+MODEL="spin"
+local_S=0.5
+J=1
+CONSERVED_QUANTUMNUMBERS="Sz"
+SAVE_EIGENVECTORS=1
+{L=12}
+''')
+    run("parameter2xml", parameters.name)
+    run("sparsediag", parameters.name + ".in.xml")
+    with h5py.File(tmp_path / (parameters.name + ".task1.out.h5"), "r") as f:
+        # the largest sector, Sz = 0, is big enough for the filter to apply
+        sizes = {n: s["basis/values"].size for n, s in f["spectrum/sectors"].items()}
+        sector = f["spectrum/sectors"][max(sizes, key=sizes.get)]
+        assert sector["basis/values"].compression == "gzip"
+        assert sector["eigenvectors/values"].compression is None
+
+
 def test_simplemc_snapshot_to_vtk(wheel_cli, tmp_path):
     run, _, _ = wheel_cli
     parameters = tmp_path / "snapshot"
