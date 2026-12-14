@@ -406,12 +406,12 @@ public:
   unsigned int stage_count() const { return count_; }
   bool can_work() const {
     return !is_thermalized() &&
-      (mcs_ - optstep_ - therm_) < sweep_.max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+      (mcs_ - optstep_ - therm_) < sweep_.max();
   }
   bool is_thermalized() const { return mcs_ >= optstep_ && (mcs_ - optstep_) >= therm_; }
   double progress() const {
     return static_cast<double>(mcs_) /
-      (optstep_ + therm_ + sweep_.min BOOST_PREVENT_MACRO_SUBSTITUTION ());
+      (optstep_ + therm_ + sweep_.min());
   }
   bool doing_optimization() const { return perform_optimization() && (stage_ < iteration_); }
 

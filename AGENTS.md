@@ -13,6 +13,8 @@ testing guide, and [REVIEW.md](REVIEW.md) what reviewers look for.
 - Add only the tests a real bug would fail
   ([when to add a test](tests/README.md#when-to-add-a-test)).
 - A change to numerical results is checked against an independent value.
+- New C++ code uses the standard library where C++17 has an equivalent, not
+  Boost.
 - Code that cannot do what the input asks stops with an error. It does not
   print a warning and compute something else.
 - Describe a bug without assigning blame. Saying which change introduced it is

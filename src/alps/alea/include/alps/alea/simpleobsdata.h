@@ -848,8 +848,8 @@ template <class T> SimpleObservableData<T> & SimpleObservableData<T>::operator<<
         //  / double(count_ + run.count_);
       }
 
-      discardedmeas_ = std::min BOOST_PREVENT_MACRO_SUBSTITUTION (discardedmeas_, run.discardedmeas_);
-      max_bin_number_ = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (max_bin_number_, run.max_bin_number_);
+      discardedmeas_ = std::min(discardedmeas_, run.discardedmeas_);
+      max_bin_number_ = std::max(max_bin_number_, run.max_bin_number_);
       count_ += run.count();
 
       if (binsize_ <= run.bin_size()) {

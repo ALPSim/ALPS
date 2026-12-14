@@ -37,8 +37,8 @@
 
 template <int n, int m, typename T> // n # of workgroup, T double or std::complex<double>
 struct size {
-   BOOST_STATIC_ASSERT(n>0);
-   BOOST_STATIC_ASSERT(n*ValueWG > m);
+   static_assert(n>0);
+   static_assert(n*ValueWG > m);
    typedef T value_type; // To template later
    enum {valuex = n*ValueWG+m};// n is the number or work group, m how we resize
    enum {valuey = n*ValueWG-m};// n is the number or work group, m how we resize

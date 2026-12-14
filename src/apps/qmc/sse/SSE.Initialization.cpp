@@ -209,7 +209,7 @@ void SSE::determine_bonds_offset()
 
     /******************* Replacement *******************/
 
-    double min=std::numeric_limits<double>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    double min=std::numeric_limits<double>::max();
     bool diag=0;
     for (state_type l1=0;l1<number_states_for_site_type_[site_type_for_bond_type_[i].first];l1++) 
       for (state_type l2=0;l2<number_states_for_site_type_[site_type_for_bond_type_[i].second];l2++) { 

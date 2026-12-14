@@ -19,7 +19,7 @@
 #include "hyb.hpp"
 #include "hybevaluate.hpp"
 #include <alps/config.h>
-#include <boost/cstdint.hpp>
+#include <cstdint>
 #include <boost/numeric/ublas/matrix.hpp>
 #include <stdexcept>
 #include <vector>
@@ -93,7 +93,7 @@ void evaluate_basics(const alps::results_type<hybridization>::type &results,
   std::size_t N_meas=input.n_meas;
   double beta=input.beta;
 
-  boost::uint64_t sweeps = results["Sign"].count()+(boost::uint64_t)input.thermalization;
+  std::uint64_t sweeps = results["Sign"].count()+(std::uint64_t)input.thermalization;
 
   if(static_cast<bool>(input.text_output)){
     std::ofstream sim_file("simulation.dat");

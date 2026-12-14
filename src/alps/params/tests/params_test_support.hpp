@@ -11,7 +11,7 @@
 #ifndef PARAMS_TEST_PARAMS_TEST_SUPPORT_HPP_3f7fd28aba0945619cbf187223b2f501
 #define PARAMS_TEST_PARAMS_TEST_SUPPORT_HPP_3f7fd28aba0945619cbf187223b2f501
 
-#include <boost/scoped_ptr.hpp>
+#include <memory>
 #include <alps/params.hpp>
 #include <alps/testing/unique_file.hpp>
 
@@ -71,7 +71,7 @@ class ini_maker {
 
 class ParamsAndFile {
     alps::testing::unique_file uniqf_;
-    boost::scoped_ptr<alps::params_ns::params> params_ptr_;
+    std::unique_ptr<alps::params_ns::params> params_ptr_;
 
     void write_ini_(const std::string& content) const {
         std::ofstream outf(uniqf_.name().c_str());
@@ -81,7 +81,7 @@ class ParamsAndFile {
 
     public:
     // Make param object from a given file content
-    ParamsAndFile(const char* ini_content) : uniqf_("params.ini.", alps::testing::unique_file::REMOVE_AFTER), params_ptr_(0)
+    ParamsAndFile(const char* ini_content) : uniqf_("params.ini.", alps::testing::unique_file::REMOVE_AFTER), params_ptr_()
     {
         write_ini_(ini_content);
         params_ptr_.reset(new alps::params_ns::params(uniqf_.name()));

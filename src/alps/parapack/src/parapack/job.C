@@ -25,7 +25,6 @@
 #undef toupper
 
 #include <boost/config.hpp>
-#include <boost/foreach.hpp>
 #include <regex>
 
 namespace alps {
@@ -104,7 +103,7 @@ void task::load() {
   running_.clear();
   suspended_.clear();
   finished_.clear();
-  BOOST_FOREACH(clone_info const& info, clone_info_) {
+  for (clone_info const& info : clone_info_) {
     if (info.progress() < 1){
       clone_status_.push_back(clone_status::Suspended);
       suspended_.insert(info.clone_id());
@@ -258,11 +257,11 @@ void task::check_parameter(alps::parapack::option const& opt) {
     if (params_.defined("SEED")) params_in["SEED"] = params_["SEED"];
 
     bool changed = false;
-    BOOST_FOREACH(Parameter const& p, params_) {
+    for (Parameter const& p : params_) {
       if (p.key() != "NUM_CLONES")
         if (!params_in.defined(p.key()) || params_in[p.key()] != p.value()) changed = true;
     }
-    BOOST_FOREACH(Parameter const& p, params_in) {
+    for (Parameter const& p : params_in) {
       if (p.key() != "NUM_CLONES")
         if (!params_.defined(p.key())) changed = true;
     }
@@ -299,7 +298,7 @@ void task::check_parameter(alps::parapack::option const& opt) {
 }
 
 bool task::can_dispatch() const {
-  return num_suspended() > 0 || num_started() < num_clones_.max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+  return num_suspended() > 0 || num_started() < num_clones_.max();
 }
 
 void task::info_updated(cid_t cid, clone_info const& info) {
@@ -339,10 +338,10 @@ void task::evaluate(alps::parapack::option const& opt) {
 
   obs_.clear();
   std::vector<cid_t> clones;
-  BOOST_FOREACH(cid_t cid, finished_) clones.push_back(cid);
+  for (cid_t cid : finished_) clones.push_back(cid);
   if (!only_finished) {
-    BOOST_FOREACH(cid_t cid, running_) clones.push_back(cid);
-    BOOST_FOREACH(cid_t cid, suspended_) clones.push_back(cid);
+    for (cid_t cid : running_) clones.push_back(cid);
+    for (cid_t cid : suspended_) clones.push_back(cid);
   }
   std::sort(clones.begin(), clones.end());
 
@@ -355,7 +354,7 @@ void task::evaluate(alps::parapack::option const& opt) {
 
   std::cout << "  loading clones: ";
   // std::vector<std::vector<ObservableSet> > oss;
-  BOOST_FOREACH(cid_t cid, clones) {
+  for (cid_t cid : clones) {
     std::cout << (cid+1) << ' ' << std::flush;
     // std::vector<ObservableSet> os;
     if (clone_info_[cid].checkpoints().size() == 1) {
@@ -445,7 +444,7 @@ void task::write_xml_archive(oxstream& os) const {
 
 double task::calc_progress() const {
   if (!on_memory()) boost::throw_exception(std::logic_error("task not loaded"));
-  return (double)(num_finished()) / num_clones().min BOOST_PREVENT_MACRO_SUBSTITUTION ();
+  return (double)(num_finished()) / num_clones().min();
 }
 
 std::pair<double, double> task::calc_weight() const {
@@ -456,12 +455,12 @@ std::pair<double, double> task::calc_weight() const {
   else if (num_started() == 0)
     // NotStarted
     w = 3.0;
-  else if (num_started() < num_clones().min BOOST_PREVENT_MACRO_SUBSTITUTION ())
+  else if (num_started() < num_clones().min())
     // Running
-    w = 2.0 - (double)(num_started()) / num_clones().min BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    w = 2.0 - (double)(num_started()) / num_clones().min();
   else
     // Continuing
-    w = 1.0 - (double)(num_started()) / num_clones().max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    w = 1.0 - (double)(num_started()) / num_clones().max();
   double d = (num_running() + num_suspended() > 0) ? 4.0 : w;
   return std::make_pair(w, d);
 }
@@ -470,9 +469,9 @@ task_status_t task::calc_status() const {
   if (!on_memory()) boost::throw_exception(std::logic_error("task not loaded"));
   if (num_started() == 0)
     return task_status::Ready;
-  else if (num_finished() < num_clones_.min BOOST_PREVENT_MACRO_SUBSTITUTION ())
+  else if (num_finished() < num_clones_.min())
     return task_status::Running;
-  else if (num_finished() < num_clones_.max BOOST_PREVENT_MACRO_SUBSTITUTION ())
+  else if (num_finished() < num_clones_.max())
     return task_status::Continuing;
   else
     return task_status::Idling;

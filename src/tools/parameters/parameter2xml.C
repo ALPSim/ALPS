@@ -29,8 +29,8 @@ void convert_params(const std::string& inname, const std::string& basename,
                     const alps::Parameters& params_add)
 {
   alps::ParameterList list = alps::read_parameter_list(inname);
-  BOOST_FOREACH(alps::Parameters& params, list) {
-    BOOST_FOREACH(alps::Parameter const& padd, params_add) {
+  for (alps::Parameters& params : list) {
+    for (alps::Parameter const& padd : params_add) {
       std::string key = padd.key();
       if (params.defined(key)) {
         if (params[key] != padd.value()) {
@@ -59,7 +59,7 @@ void convert_params(const std::string& inname, const std::string& basename,
   }
 
   std::string sim_name = list[0].value_or_default("SIMULATION_NAME", "");
-  BOOST_FOREACH(alps::Parameters& p, list) {
+  for (alps::Parameters& p : list) {
     if (p.value_or_default("SIMULATION_NAME", "") != sim_name)
       boost::throw_exception(std::invalid_argument("inconsistent SIMULATION_NAME parameter"));
     if (p.defined("SIMULATION_NAME")) p.erase("SIMULATION_NAME");

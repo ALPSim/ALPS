@@ -33,13 +33,10 @@
 #include <cassert>
 #include <stdexcept>
 #include <boost/config.hpp>
-#include <boost/limits.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/detail/workaround.hpp>
 #include <boost/parameter/macros.hpp>
 #include <boost/preprocessor/cat.hpp>
-#include <boost/assert.hpp>
-#include <boost/integer_traits.hpp>
+#include <limits>
 #include <alps/random/parallel/keyword.hpp>
 #include <alps/random/parallel/detail/get_prime.hpp>
 #include <alps/random/parallel/detail/seed_macros.hpp>
@@ -65,7 +62,7 @@ public:
   /// @brief The minimum vaue is 0
   static const result_type min_value = 0;
   /// @brief The maximum value is the largest unsigned 64 bit integer
-  static const result_type max_value =boost::integer_traits<uint64_t>::const_max;
+  static const result_type max_value =std::numeric_limits<uint64_t>::max();
   /// @brief The maximum number of streams is 146138719, the number of primes among all 64-bit unsigned integer values
   static const result_type max_streams = 146138719;
 
@@ -111,8 +108,8 @@ BOOST_PP_REPEAT_FROM_TO(0, ALPS_RANDOM_MAXARITY, BOOST_LCG64_SEED_IT,~)
   {
     unsigned int stream = p[stream_number|0u];
     unsigned int s=p[global_seed|0u];
-    BOOST_ASSERT(stream < p[total_streams|1u]);
-    BOOST_ASSERT(p[total_streams|1u] < max_streams);
+    assert(stream < p[total_streams|1u]);
+    assert(p[total_streams|1u] < max_streams);
     // seed the generator
     c = detail::get_prime_64(stream);
     _x =  (uint64_t(0x2bc6ffffU)<<32 | 0x8cfe166dU)^((uint64_t(s)<<33)|stream);
@@ -123,8 +120,8 @@ BOOST_PP_REPEAT_FROM_TO(0, ALPS_RANDOM_MAXARITY, BOOST_LCG64_SEED_IT,~)
 
   ALPS_RANDOM_PARALLEL_ITERATOR_SEED_DEFAULT()
 
-  result_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { return 0; }
-  result_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { return (std::numeric_limits<result_type>::max)(); }
+  result_type min() const { return 0; }
+  result_type max() const { return (std::numeric_limits<result_type>::max)(); }
 #endif
 
   /// @returns the next random number

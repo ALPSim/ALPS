@@ -17,7 +17,6 @@
 #define ALPS_FIXED_CAPACITY_UNINITIALIZED_ARRAY_HPP
 
 #include <boost/config.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/type_traits/alignment_traits.hpp>
 #include <cstddef>
 
@@ -37,7 +36,7 @@ public:
   typedef T*          iterator;
   typedef const T*    const_iterator;
 
-  BOOST_STATIC_CONSTANT(size_type, static_size = N);
+  static const size_type static_size = N;
 
   // compiler-generated constructors/destructor are fine
 
@@ -57,7 +56,7 @@ public:
   const_reference operator[](size_type i) const { return *(begin() + i); }
   
 private:
-  BOOST_STATIC_ASSERT(N > 0);
+  static_assert(N > 0);
 
   union {
     char buffer_[N * sizeof(T)];

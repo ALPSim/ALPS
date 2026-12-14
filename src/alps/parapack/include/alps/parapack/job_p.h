@@ -50,7 +50,7 @@ struct job_xml_writer {
          << attribute("string", application_version_str) << end_tag("VERSION");
     os << start_tag("INPUT") << attribute("file", file_in_str) << end_tag("INPUT")
        << start_tag("OUTPUT") << attribute("file", file_out_str) << end_tag("OUTPUT");
-    BOOST_FOREACH(task const& t, tasks) t.write_xml_summary(os);
+    for (task const& t : tasks) t.write_xml_summary(os);
     os << end_tag("JOB");
     if (make_backup && exists(file_bak)) remove(file_bak);
   }

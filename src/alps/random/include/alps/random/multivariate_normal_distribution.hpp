@@ -27,9 +27,7 @@
 #include <cmath>
 #include <cassert>
 #include <iostream>
-#include <boost/limits.hpp>
-#include <boost/assert.hpp>
-#include <boost/static_assert.hpp>
+#include <limits>
 #include <boost/numeric/ublas/vector.hpp>
 #include <boost/numeric/ublas/matrix.hpp>
 #include <boost/numeric/ublas/io.hpp>
@@ -65,7 +63,7 @@ public:
   typedef boost::numeric::ublas::matrix<RealType> matrix_type;
 
 /// INTERNAL ONLY
-    BOOST_STATIC_ASSERT(!std::numeric_limits<RealType>::is_integer);
+    static_assert(!std::numeric_limits<RealType>::is_integer);
 
   /// @brief the constructor of the multi-variate normal distribution
   /// @param mean the vector of mean values
@@ -84,7 +82,7 @@ public:
     , buffer_(mean_.size())
     , ptr_(buffer_.end())
   {
-    BOOST_ASSERT(mean_.size()==cholesky_.size1() && mean_.size()==cholesky_.size2());
+    assert(mean_.size()==cholesky_.size1() && mean_.size()==cholesky_.size2());
   }
 
   /// @brief the constructor of the multi-variate normal distribution with zero mean

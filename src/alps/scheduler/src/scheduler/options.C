@@ -17,7 +17,7 @@
 #include <alps/utilities/copyright.hpp>
 #include <alps/cli.hpp>
 #include <alps/cli/options.hpp>
-#include <boost/limits.hpp>
+#include <limits>
 #include <boost/throw_exception.hpp>
 #include <iostream>
 #include <stdexcept>

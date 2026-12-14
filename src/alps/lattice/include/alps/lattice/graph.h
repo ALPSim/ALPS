@@ -348,7 +348,7 @@ inline std::size_t maximum_edge_type(const G& g)
 
   std::size_t num=0;
   for (; it!=end;++it)
-    num = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (num,static_cast<std::size_t>(edge_type_map[*it]));
+    num = std::max(num,static_cast<std::size_t>(edge_type_map[*it]));
 
   return num;
 }
@@ -366,7 +366,7 @@ inline std::size_t maximum_vertex_type(const G& g)
 
   std::size_t num=0;
   for (boost::tie(it,end)=boost::vertices(g); it!=end;++it)
-    num = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (num,static_cast<std::size_t>(vertex_type_map[*it]));
+    num = std::max(num,static_cast<std::size_t>(vertex_type_map[*it]));
 
   return num;
 }

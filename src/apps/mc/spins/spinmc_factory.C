@@ -64,29 +64,29 @@ int SpinFactory::findDominantMatrixString(const alps::Parameters& parms) const
   int count = 0;
   /* should be done more elegantly ... */
   if (parms.defined("J")) 
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J"]));
+    count = std::max(count, countElements(parms["J"]));
   if (parms.defined("J'"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J'"]));
+    count = std::max(count, countElements(parms["J'"]));
   if (parms.defined("J0"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J0"]));
+    count = std::max(count, countElements(parms["J0"]));
   if (parms.defined("J1"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J1"]));
+    count = std::max(count, countElements(parms["J1"]));
   if (parms.defined("J2"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J2"]));
+    count = std::max(count, countElements(parms["J2"]));
   if (parms.defined("J3"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J3"]));
+    count = std::max(count, countElements(parms["J3"]));
   if (parms.defined("D"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D"]));
+    count = std::max(count, countElements(parms["D"]));
   if (parms.defined("D'"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D'"]));
+    count = std::max(count, countElements(parms["D'"]));
   if (parms.defined("D0"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D0"]));
+    count = std::max(count, countElements(parms["D0"]));
   if (parms.defined("D1"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D1"]));
+    count = std::max(count, countElements(parms["D1"]));
   if (parms.defined("D2"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D2"]));
+    count = std::max(count, countElements(parms["D2"]));
   if (parms.defined("D3"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D3"]));
+    count = std::max(count, countElements(parms["D3"]));
 
   return count;
 }

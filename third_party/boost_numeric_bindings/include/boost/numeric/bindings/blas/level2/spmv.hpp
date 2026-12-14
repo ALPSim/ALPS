@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_BLAS_LEVEL2_SPMV_HPP
 #define BOOST_NUMERIC_BINDINGS_BLAS_LEVEL2_SPMV_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/data_order.hpp>
 #include <boost/numeric/bindings/is_mutable.hpp>
@@ -23,7 +23,6 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/type_traits/is_same.hpp>
 #include <boost/type_traits/remove_const.hpp>
 
@@ -93,7 +92,7 @@ template< typename Order, typename UpLo >
 inline void spmv( const Order order, const UpLo uplo, const int n,
         const float alpha, const float* ap, const float* x, const int incx,
         const float beta, float* y, const int incy ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     cublasSspmv( blas_option< UpLo >::value, n, alpha, ap, x, incx, beta, y,
             incy );
 }
@@ -107,7 +106,7 @@ template< typename Order, typename UpLo >
 inline void spmv( const Order order, const UpLo uplo, const int n,
         const double alpha, const double* ap, const double* x, const int incx,
         const double beta, double* y, const int incy ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -122,7 +121,7 @@ inline void spmv( const Order order, const UpLo uplo, const fortran_int_t n,
         const float alpha, const float* ap, const float* x,
         const fortran_int_t incx, const float beta, float* y,
         const fortran_int_t incy ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     BLAS_SSPMV( &blas_option< UpLo >::value, &n, &alpha, ap, x, &incx, &beta,
             y, &incy );
 }
@@ -137,7 +136,7 @@ inline void spmv( const Order order, const UpLo uplo, const fortran_int_t n,
         const double alpha, const double* ap, const double* x,
         const fortran_int_t incx, const double beta, double* y,
         const fortran_int_t incy ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     BLAS_DSPMV( &blas_option< UpLo >::value, &n, &alpha, ap, x, &incx, &beta,
             y, &incy );
 }
@@ -168,15 +167,15 @@ struct spmv_impl {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixAP >::type order;
         typedef typename result_of::uplo_tag< MatrixAP >::type uplo;
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+        static_assert(is_same< typename remove_const<
                 typename bindings::value_type< MatrixAP >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorX >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+                VectorX >::type >::type >::value);
+        static_assert(is_same< typename remove_const<
                 typename bindings::value_type< MatrixAP >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorY >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorY >::value) );
+                VectorY >::type >::type >::value);
+        static_assert(bindings::is_mutable< VectorY >::value);
         detail::spmv( order(), uplo(), bindings::size_column(ap), alpha,
                 bindings::begin_value(ap), bindings::begin_value(x),
                 bindings::stride(x), beta, bindings::begin_value(y),

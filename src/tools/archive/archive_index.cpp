@@ -135,7 +135,7 @@ void Index::exec(fs::path xmlPath) {
           fs::path file_out = alps::fs::absolute(fs::path(file_out_str), basedir);
           std::string simname;
           alps::parapack::load_tasks(file_in, file_out, basedir, simname, tasks);
-          BOOST_FOREACH(alps::task& t, tasks) {
+          for (alps::task& t : tasks) {
             fs::path f = alps::fs::absolute(fs::path(t.file_out_str()), basedir);
             if (fs::exists(f)) {
               files.push_back(f);
@@ -152,7 +152,7 @@ void Index::exec(fs::path xmlPath) {
                 std::clock_t timer;
         #endif
         std::clock_t fulltime = std::clock();
-        BOOST_FOREACH(fs::path const& path, files) {
+        for (fs::path const& path : files) {
                 if (mDB(std::string("SELECT * FROM uri WHERE path='") + path.string() + "';").empty()) {
                         #ifdef DEBUG
                                 timer = std::clock();

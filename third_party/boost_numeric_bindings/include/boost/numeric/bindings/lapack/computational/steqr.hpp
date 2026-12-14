@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_LAPACK_COMPUTATIONAL_STEQR_HPP
 #define BOOST_NUMERIC_BINDINGS_LAPACK_COMPUTATIONAL_STEQR_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/detail/array.hpp>
 #include <boost/numeric/bindings/is_column_major.hpp>
@@ -26,7 +26,6 @@
 #include <boost/numeric/bindings/size.hpp>
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/type_traits/is_same.hpp>
 #include <boost/type_traits/remove_const.hpp>
 #include <boost/utility/enable_if.hpp>
@@ -127,25 +126,25 @@ struct steqr_impl< Value, typename boost::enable_if< is_real< Value > >::type > 
     static std::ptrdiff_t invoke( const char compz, VectorD& d, VectorE& e,
             MatrixZ& z, detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixZ >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixZ >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< VectorD >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorE >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+                VectorE >::type >::type >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< VectorD >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                MatrixZ >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorD >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorE >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixZ >::value) );
-        BOOST_ASSERT( bindings::size(d) >= 0 );
-        BOOST_ASSERT( bindings::size(e) >= bindings::size(d)-1 );
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+                MatrixZ >::type >::type >::value);
+        static_assert(bindings::is_mutable< VectorD >::value);
+        static_assert(bindings::is_mutable< VectorE >::value);
+        static_assert(bindings::is_mutable< MatrixZ >::value);
+        assert( bindings::size(d) >= 0 );
+        assert( bindings::size(e) >= bindings::size(d)-1 );
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_work( bindings::size(d), compz ));
-        BOOST_ASSERT( bindings::size_minor(z) == 1 ||
+        assert( bindings::size_minor(z) == 1 ||
                 bindings::stride_minor(z) == 1 );
-        BOOST_ASSERT( compz == 'N' || compz == 'V' || compz == 'I' );
+        assert( compz == 'N' || compz == 'V' || compz == 'I' );
         return detail::steqr( compz, bindings::size(d),
                 bindings::begin_value(d), bindings::begin_value(e),
                 bindings::begin_value(z), bindings::stride_major(z),
@@ -215,21 +214,21 @@ struct steqr_impl< Value, typename boost::enable_if< is_complex< Value > >::type
     static std::ptrdiff_t invoke( const char compz, VectorD& d, VectorE& e,
             MatrixZ& z, detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixZ >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixZ >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< VectorD >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorE >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorD >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorE >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixZ >::value) );
-        BOOST_ASSERT( bindings::size(d) >= 0 );
-        BOOST_ASSERT( bindings::size(e) >= bindings::size(d)-1 );
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+                VectorE >::type >::type >::value);
+        static_assert(bindings::is_mutable< VectorD >::value);
+        static_assert(bindings::is_mutable< VectorE >::value);
+        static_assert(bindings::is_mutable< MatrixZ >::value);
+        assert( bindings::size(d) >= 0 );
+        assert( bindings::size(e) >= bindings::size(d)-1 );
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_work( bindings::size(d), compz ));
-        BOOST_ASSERT( bindings::size_minor(z) == 1 ||
+        assert( bindings::size_minor(z) == 1 ||
                 bindings::stride_minor(z) == 1 );
-        BOOST_ASSERT( compz == 'N' || compz == 'V' || compz == 'I' );
+        assert( compz == 'N' || compz == 'V' || compz == 'I' );
         return detail::steqr( compz, bindings::size(d),
                 bindings::begin_value(d), bindings::begin_value(e),
                 bindings::begin_value(z), bindings::stride_major(z),

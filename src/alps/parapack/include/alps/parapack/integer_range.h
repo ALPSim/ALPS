@@ -46,11 +46,11 @@ public:
   }
   integer_range(integer_range const& r) : mi_(r.mi_), ma_(r.ma_) {}
   integer_range(std::string const& str) :
-    mi_(std::numeric_limits<value_type>::min BOOST_PREVENT_MACRO_SUBSTITUTION ()), ma_(std::numeric_limits<value_type>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) {
+    mi_(std::numeric_limits<value_type>::min()), ma_(std::numeric_limits<value_type>::max()) {
     init(str, Parameters());
   }
   integer_range(std::string const& str, Parameters const& p) :
-    mi_(std::numeric_limits<value_type>::min BOOST_PREVENT_MACRO_SUBSTITUTION ()), ma_(std::numeric_limits<value_type>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) {
+    mi_(std::numeric_limits<value_type>::min()), ma_(std::numeric_limits<value_type>::max()) {
     init(str, p);
   }
   integer_range(std::string const& str, Parameters const& p, param_type def_mi,
@@ -69,12 +69,12 @@ public:
   template<typename U>
   integer_range& operator*=(U x) {
     if (x > U(0)) {
-      if (x > U(1) && mi_ > static_cast<value_type>(std::numeric_limits<value_type>::max BOOST_PREVENT_MACRO_SUBSTITUTION () / x))
-        mi_ = std::numeric_limits<value_type>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+      if (x > U(1) && mi_ > static_cast<value_type>(std::numeric_limits<value_type>::max() / x))
+        mi_ = std::numeric_limits<value_type>::max();
       else
         mi_ = static_cast<value_type>(x * mi_);
-      if (x > U(1) && ma_ > static_cast<value_type>(std::numeric_limits<value_type>::max BOOST_PREVENT_MACRO_SUBSTITUTION () / x))
-        ma_ = std::numeric_limits<value_type>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+      if (x > U(1) && ma_ > static_cast<value_type>(std::numeric_limits<value_type>::max() / x))
+        ma_ = std::numeric_limits<value_type>::max();
       else
         ma_ = static_cast<value_type>(x * ma_);
     } else {
@@ -89,8 +89,8 @@ public:
   }
   void include(param_type v) {
     if (valid()) {
-      mi_ = std::min BOOST_PREVENT_MACRO_SUBSTITUTION (mi_, v);
-      ma_ = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (ma_, v);
+      mi_ = std::min(mi_, v);
+      ma_ = std::max(ma_, v);
     } else {
       mi_ = v;
       ma_ = v;
@@ -99,17 +99,17 @@ public:
   void include(integer_range const& r) {
     if (r.valid()) {
       if (valid()) {
-        mi_ = std::min BOOST_PREVENT_MACRO_SUBSTITUTION (mi_, r.min BOOST_PREVENT_MACRO_SUBSTITUTION ());
-        ma_ = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (ma_, r.max BOOST_PREVENT_MACRO_SUBSTITUTION ());
+        mi_ = std::min(mi_, r.min());
+        ma_ = std::max(ma_, r.max());
       } else {
-        mi_ = r.min BOOST_PREVENT_MACRO_SUBSTITUTION ();
-        ma_ = r.max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+        mi_ = r.min();
+        ma_ = r.max();
       }
     }
   }
 
-  value_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { return mi_; }
-  value_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { return ma_; }
+  value_type min() const { return mi_; }
+  value_type max() const { return ma_; }
   value_type size() const {
     if (empty()) return 0;
     using unsigned_type = typename std::make_unsigned<value_type>::type;
@@ -120,11 +120,11 @@ public:
   }
   bool empty() const { return mi_ > ma_; }
   bool valid() const { return !empty(); }
-  bool is_included(param_type v) const { return (v >= min BOOST_PREVENT_MACRO_SUBSTITUTION ()) && (v <= max BOOST_PREVENT_MACRO_SUBSTITUTION ()); }
+  bool is_included(param_type v) const { return (v >= min()) && (v <= max()); }
 
   integer_range overlap(integer_range const& r) const {
     return (empty() || r.empty()) ? integer_range()
-      : integer_range(std::max BOOST_PREVENT_MACRO_SUBSTITUTION (min BOOST_PREVENT_MACRO_SUBSTITUTION (), r.min BOOST_PREVENT_MACRO_SUBSTITUTION ()), std::min BOOST_PREVENT_MACRO_SUBSTITUTION (max BOOST_PREVENT_MACRO_SUBSTITUTION (), r.max BOOST_PREVENT_MACRO_SUBSTITUTION ()));
+      : integer_range(std::max(min(), r.min()), std::min(max(), r.max()));
   }
 
   void save(ODump& dp) const { dp << mi_ << ma_; }
@@ -154,21 +154,21 @@ protected:
       ma_str = "0";
     }
     if (mi_str.empty()) {
-      mi_ = std::numeric_limits<value_type>::min BOOST_PREVENT_MACRO_SUBSTITUTION ();
+      mi_ = std::numeric_limits<value_type>::min();
     } else {
       double v = alps::evaluate(mi_str, p);
-      if (v < std::numeric_limits<value_type>::min BOOST_PREVENT_MACRO_SUBSTITUTION () ||
-          v > std::numeric_limits<value_type>::max BOOST_PREVENT_MACRO_SUBSTITUTION ())
+      if (v < std::numeric_limits<value_type>::min() ||
+          v > std::numeric_limits<value_type>::max())
         boost::throw_exception(std::runtime_error("integer_range: range error"));
       mi_ = static_cast<value_type>(v);
       // Note: boost::numeric_cast<value_type>(v) does not work for intel C++ for x86_64
     }
     if (ma_str.empty()) {
-      ma_ = std::numeric_limits<value_type>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+      ma_ = std::numeric_limits<value_type>::max();
     } else {
       double v = alps::evaluate(ma_str, p);
-      if (v < std::numeric_limits<value_type>::min BOOST_PREVENT_MACRO_SUBSTITUTION () ||
-          v > std::numeric_limits<value_type>::max BOOST_PREVENT_MACRO_SUBSTITUTION ())
+      if (v < std::numeric_limits<value_type>::min() ||
+          v > std::numeric_limits<value_type>::max())
         boost::throw_exception(std::runtime_error("integer_range: range error"));
       ma_ = static_cast<value_type>(v);
       // Note: boost::numeric_cast<value_type>(v) does not work for intel C++ for x86_64
@@ -221,7 +221,7 @@ alps::integer_range<T> operator*(U x, alps::integer_range<T> const& t) {
 template<class T>
 std::ostream& operator<<(std::ostream& os, integer_range<T> const& ir) {
   if (ir.valid())
-    os << '[' << ir.min BOOST_PREVENT_MACRO_SUBSTITUTION () << ':' << ir.max BOOST_PREVENT_MACRO_SUBSTITUTION () << ']';
+    os << '[' << ir.min() << ':' << ir.max() << ']';
   else
     os << "[]";
   return os;

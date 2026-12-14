@@ -55,8 +55,8 @@ class NoBinning : public AbstractBinning<T>
   typedef typename average_type<T>::type result_type;
   typedef typename change_value_type<T,int>::type convergence_type;
 
-  BOOST_STATIC_CONSTANT(bool, has_tau=false);
-  BOOST_STATIC_CONSTANT(int, magic_id=1);
+  static const bool has_tau=false;
+  static const int magic_id=1;
 
   NoBinning(uint32_t=0, uint32_t=0);
 

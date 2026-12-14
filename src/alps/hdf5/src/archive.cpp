@@ -17,9 +17,7 @@
 #include <alps/utilities/signal.hpp>
 #include <alps/utilities/stacktrace.hpp>
 
-#include <boost/scoped_array.hpp>
 #include <filesystem>
-#include <boost/noncopyable.hpp>
 
 #include <hdf5.h>
 
@@ -243,7 +241,9 @@ namespace alps {
                 return 0;
             }
 
-            struct ALPS_HDF5_DECL archivecontext : boost::noncopyable {
+            struct ALPS_HDF5_DECL archivecontext {
+                archivecontext(archivecontext const&) = delete;
+                archivecontext& operator=(archivecontext const&) = delete;
 
                 archivecontext(std::string const & filename, bool write, bool replace, bool compress, bool large, bool memory)
                     : compress_(compress)
@@ -926,7 +926,7 @@ namespace alps {
                 H5Tequal(detail::type_type(detail::value_type(native_id)), detail::type_type(detail::get_native_type(alps::detail::type_wrapper< U >::type())))                    \
             ) > 0) {                                                                                                                                                    \
                 std::size_t len = std::accumulate(chunk.begin(), chunk.end(), std::size_t(1), std::multiplies<std::size_t>());                                          \
-                boost::scoped_array<U> raw(                                                                                                                             \
+                std::unique_ptr<U[]> raw(                                                                                                                             \
                     new alps::detail::type_wrapper< U >::type[len]                                                                                                      \
                 );                                                                                                                                                      \
                 if (std::equal(chunk.begin(), chunk.end(), data_size.begin())) {                                                                                        \
@@ -946,7 +946,7 @@ namespace alps {
                 H5Tequal(detail::type_type(detail::value_type(native_id)), detail::type_type(detail::get_native_type(alps::detail::type_wrapper< U >::type())))                    \
             ) > 0) {                                                                                                                                                    \
                 std::size_t len = std::accumulate(chunk.begin(), chunk.end(), std::size_t(1), std::multiplies<std::size_t>());                                          \
-                boost::scoped_array<U> raw(                                                                                                                             \
+                std::unique_ptr<U[]> raw(                                                                                                                             \
                     new alps::detail::type_wrapper< U >::type[len]                                                                                                      \
                 );                                                                                                                                                      \
                 if (std::equal(chunk.begin(), chunk.end(), data_size.begin())) {                                                                                        \
@@ -985,7 +985,7 @@ namespace alps {
                             throw std::logic_error("multidimensional dataset of fixed string datas is not implemented (" + path + ")" + ALPS_STACKTRACE);               \
                         else if (H5Tget_class(native_id) == H5T_STRING) {                                                                                               \
                             std::size_t len = std::accumulate(chunk.begin(), chunk.end(), std::size_t(1), std::multiplies<std::size_t>());                              \
-                            boost::scoped_array<char *> raw(                                                                                                            \
+                            std::unique_ptr<char *[]> raw(                                                                                                            \
                                 new char * [len]                                                                                                                        \
                             );                                                                                                                                          \
                             if (std::equal(chunk.begin(), chunk.end(), data_size.begin())) {                                                                            \
@@ -1023,7 +1023,7 @@ namespace alps {
                             throw std::logic_error("multidimensional dataset of fixed string datas is not implemented (" + path + ")" + ALPS_STACKTRACE);               \
                         else if (H5Tget_class(native_id) == H5T_STRING) {                                                                                               \
                             std::size_t len = std::accumulate(chunk.begin(), chunk.end(), std::size_t(1), std::multiplies<std::size_t>());                              \
-                            boost::scoped_array<char *> raw(                                                                                                            \
+                            std::unique_ptr<char *[]> raw(                                                                                                            \
                                 new char * [len]                                                                                                                        \
                             );                                                                                                                                          \
                             if (std::equal(chunk.begin(), chunk.end(), data_size.begin())) {                                                                            \

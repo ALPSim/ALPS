@@ -19,6 +19,7 @@
 #include <alps/numeric/is_equal.hpp>
 #include <alps/numeric/is_zero.hpp>
 #include <alps/parameter.h>
+#include <boost/range/iterator_range.hpp>
 #include <boost/array.hpp>
 #include <algorithm> // for std::min std::max
 #include <cmath>     // for std::abs
@@ -31,7 +32,7 @@ namespace looper {
 
 struct site_weight_helper {
 
-  BOOST_STATIC_CONSTANT(int, num_graphs = 1);
+  static const int num_graphs = 1;
   int sign;
   double offset;
   boost::array<double, num_graphs> v;
@@ -75,7 +76,7 @@ struct site_weight_helper {
 
 struct xxz_bond_weight_helper {
 
-  BOOST_STATIC_CONSTANT(int, num_graphs = 4);
+  static const int num_graphs = 4;
   int sign;
   double offset;
   boost::array<double, num_graphs> v;
@@ -184,7 +185,7 @@ struct xxz_bond_weight_helper {
 
 struct xyz_bond_weight_helper {
 
-  BOOST_STATIC_CONSTANT(int, num_graphs = 6);
+  static const int num_graphs = 6;
   int sign;
   double offset;
   boost::array<double, num_graphs> v;
@@ -325,8 +326,8 @@ public:
   typedef typename std::vector<std::pair<int, site_t> >::const_iterator site_weight_iterator;
   typedef typename std::vector<std::pair<int, bond_t> >::const_iterator bond_weight_iterator;
 
-  BOOST_STATIC_CONSTANT(int, num_site_graphs = site_t::num_graphs);
-  BOOST_STATIC_CONSTANT(int, num_bond_graphs = bond_t::num_graphs);
+  static const int num_site_graphs = site_t::num_graphs;
+  static const int num_bond_graphs = bond_t::num_graphs;
 
   template<class M, class LAT>
   weight_helper(M const& m, const LAT& lat, alps::input::looper_weight_parameters const& params) {
@@ -338,24 +339,24 @@ public:
     weight_ = 0;
     site_weights_.clear();
     bond_weights_.clear();
-    BOOST_FOREACH(typename real_site_descriptor<LAT>::type rs, sites(lat.rg())) {
+    for (typename real_site_descriptor<LAT>::type rs : boost::make_iterator_range(sites(lat.rg()))) {
       site_t sw(m.site(rs, lat.rg()), params);
-      BOOST_FOREACH(typename virtual_site_descriptor<LAT>::type vs, sites(lat, rs)) {
+      for (typename virtual_site_descriptor<LAT>::type vs : boost::make_iterator_range(sites(lat, rs))) {
         site_weights_.push_back(std::make_pair(get(site_index_t(), lat.vg(), vs), sw));
         weight_ += sw.weight();
       }
     }
-    BOOST_FOREACH(typename real_bond_descriptor<LAT>::type rb, bonds(lat.rg())) {
+    for (typename real_bond_descriptor<LAT>::type rb : boost::make_iterator_range(bonds(lat.rg()))) {
       bond_t bw(m.bond(rb, lat.rg()), params);
-      BOOST_FOREACH(typename virtual_bond_descriptor<LAT>::type vb, bonds(lat, rb)) {
+      for (typename virtual_bond_descriptor<LAT>::type vb : boost::make_iterator_range(bonds(lat, rb))) {
         bond_weights_.push_back(std::make_pair(get(bond_index_t(), lat.vg(), vb), bw));
         weight_ += bw.weight();
       }
     }
     if (m.has_d_term()) {
-      BOOST_FOREACH(typename real_site_descriptor<LAT>::type rs, sites(lat.rg())) {
+      for (typename real_site_descriptor<LAT>::type rs : boost::make_iterator_range(sites(lat.rg()))) {
         bond_t bw(m.site(rs, lat.rg()), params);
-        BOOST_FOREACH(typename virtual_bond_descriptor<LAT>::type vb, bonds(lat, rs)) {
+        for (typename virtual_bond_descriptor<LAT>::type vb : boost::make_iterator_range(bonds(lat, rs))) {
           bond_weights_.push_back(std::make_pair(get(bond_index_t(), lat.vg(), vb), bw));
           weight_ += bw.weight();
         }
@@ -364,10 +365,10 @@ public:
 
     site_offset_ = 0;
     bond_offset_ = 0;
-    BOOST_FOREACH(site_weight_t const& w, site_weights_) site_offset_ += w.second.offset;
-    BOOST_FOREACH(bond_weight_t const& w, bond_weights_) bond_offset_ += w.second.offset;
+    for (site_weight_t const& w : site_weights_) site_offset_ += w.second.offset;
+    for (bond_weight_t const& w : bond_weights_) bond_offset_ += w.second.offset;
     if (m.has_d_term()) {
-      BOOST_FOREACH(typename real_site_descriptor<LAT>::type rs, sites(lat.rg()))
+      for (typename real_site_descriptor<LAT>::type rs : boost::make_iterator_range(sites(lat.rg())))
         site_offset_ -= 0.25 * m.site(rs, lat.rg()).s.get_twice() * m.site(rs, lat.rg()).d;
     }
   }

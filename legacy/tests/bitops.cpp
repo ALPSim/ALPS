@@ -12,13 +12,13 @@
 *****************************************************************************/
 
 #include <alps/utility/bitops.hpp>
-#include <boost/cstdint.hpp>
+#include <cstdint>
 
 #include <gtest/gtest.h>
 
 TEST(BitOperations, CountsHighBitsInBothWidths) {
-    const boost::uint32_t ui = boost::uint32_t(5) << (sizeof(boost::uint32_t)*8-4);
-    const boost::uint64_t uli = boost::uint64_t(5) << (sizeof(boost::uint64_t)*8-4);
+    const std::uint32_t ui = std::uint32_t(5) << (sizeof(std::uint32_t)*8-4);
+    const std::uint64_t uli = std::uint64_t(5) << (sizeof(std::uint64_t)*8-4);
     EXPECT_EQ(alps::popcnt(ui), 2);
     EXPECT_EQ(alps::popcnt(uli), 2);
 }

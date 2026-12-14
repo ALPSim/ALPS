@@ -60,7 +60,7 @@ namespace alps {
             template<> struct inf<std::vector<double> > {
                 operator std::vector<double> const() {
                     std::vector<double> retval;
-                    BOOST_FOREACH(double & arg, retval) {
+                    for (double & arg : retval) {
                         arg = std::numeric_limits<double>::infinity();
                     }
                     return retval;

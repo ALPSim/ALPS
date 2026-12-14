@@ -53,7 +53,7 @@ public:
 
   template <class X, class Y> friend class AbstractSignedObservable;
 
-  BOOST_STATIC_CONSTANT(int,version=observable_type::version+(1<<24));
+  static const int version=observable_type::version+(1<<24);
 
   AbstractSignedObservable(const OBS& obs, const std::string& s="Sign")
     : base_type(obs), obs_(obs), sign_name_(s), sign_(0)

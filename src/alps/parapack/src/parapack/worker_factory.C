@@ -77,7 +77,7 @@ void abstract_evaluator::evaluate(ObservableSet&) const {
 }
 
 void abstract_evaluator::evaluate(std::vector<ObservableSet>& obs_out) const {
-  BOOST_FOREACH(ObservableSet& m, obs_out) { this->evaluate(m); }
+  for (ObservableSet& m : obs_out) { this->evaluate(m); }
 }
 
 //

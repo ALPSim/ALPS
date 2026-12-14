@@ -13,7 +13,7 @@
 #define LOOPER_TEMPERATURE_H
 
 #include <alps/input/looper.hpp>
-#include <boost/next_prior.hpp>
+#include <iterator>
 #include <boost/throw_exception.hpp>
 #include <stdexcept>
 
@@ -69,8 +69,8 @@ public:
     if (itr == seq_.begin()) {
       return itr->second;
     } else if (itr != seq_.end()) {
-      return boost::prior(itr)->second + (step - boost::prior(itr)->first) *
-        (itr->second - boost::prior(itr)->second) / (itr->first - boost::prior(itr)->first);
+      return std::prev(itr)->second + (step - std::prev(itr)->first) *
+        (itr->second - std::prev(itr)->second) / (itr->first - std::prev(itr)->first);
     } else {
       return final_;
     }

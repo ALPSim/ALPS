@@ -128,7 +128,7 @@ public:
   template<typename PROXY>
   void suspend_remote_clones(PROXY& proxy, alps::parapack::option const& opt) {
     if (on_memory()) {
-      BOOST_FOREACH(cid_t cid, running_) {
+      for (cid_t cid : running_) {
         if (clone_status_[cid] == clone_status::Running && !proxy.is_local(clone_master_[cid])) {
           clone_status_[cid] = clone_status::Stopping;
           proxy.suspend(clone_master_[cid]);

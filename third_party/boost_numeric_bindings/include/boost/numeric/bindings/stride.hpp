@@ -19,7 +19,6 @@
 #include <boost/mpl/greater.hpp>
 #include <boost/mpl/plus.hpp>
 #include <boost/type_traits/is_same.hpp>
-#include <boost/static_assert.hpp>
 
 namespace boost {
 namespace numeric {
@@ -161,7 +160,7 @@ namespace result_of {
 
 template< typename T, typename Tag = tag::addressing_index<1> >
 struct stride {
-    BOOST_STATIC_ASSERT( (is_tag<Tag>::value) );
+    static_assert(is_tag<Tag>::value);
     typedef typename detail::stride_impl< T, Tag >::result_type type;
 };
 

@@ -13,6 +13,7 @@
 *
 *****************************************************************************/
 
+#include <cstdint>
 #include <utility> // Boost.Math 1.76 includes this inside a namespace.
 #include <boost/math/constants/constants.hpp>
 #include "interaction_expansion.hpp"
@@ -39,7 +40,7 @@ InteractionExpansionRun::InteractionExpansionRun(const alps::ProcessList &where,
     n_tau((int)parms["N"]),
     n_tau_inv(1./n_tau),
     n_self(parms.value_or_default("NSELF",10*n_tau)),
-    mc_steps((boost::uint64_t)parms["SWEEPS"]*(boost::uint64_t)parms.value_or_default("SWEEP_MULTIPLICATOR", 1L)),
+    mc_steps((std::uint64_t)parms["SWEEPS"]*(std::uint64_t)parms.value_or_default("SWEEP_MULTIPLICATOR", 1L)),
     therm_steps((unsigned int)parms["THERMALIZATION"]),        
     nruns(parms.value_or_default("NRUNS", 1)),
     max_time_in_seconds(parms.value_or_default("MAX_TIME", 86400)),        

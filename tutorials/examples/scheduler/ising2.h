@@ -19,6 +19,7 @@
 //=======================================================================
 
 #include <alps/scheduler/montecarlo.h>
+#include <cstdint>
 
 typedef boost::adjacency_list<boost::vecS,boost::vecS,boost::undirectedS,
                               // vertex property
@@ -42,9 +43,9 @@ public:
 
 private:
   double beta;                      // the inverse temperature
-  boost::uint32_t sweeps;                  // the number of sweeps done
-  boost::uint32_t thermalization_sweeps;   // the number of sweeps to be done for equilibration
-  boost::uint32_t total_sweeps;            // the total number of sweeps to be done after equilibration
+  std::uint32_t sweeps;                  // the number of sweeps done
+  std::uint32_t thermalization_sweeps;   // the number of sweeps to be done for equilibration
+  std::uint32_t total_sweeps;            // the total number of sweeps to be done after equilibration
   std::vector<int> spins;           // the vector to store the spins
 };
 

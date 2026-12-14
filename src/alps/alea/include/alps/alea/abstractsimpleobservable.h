@@ -105,10 +105,10 @@ public:
   virtual bool has_minmax() const { return false;}
 
   /// the minimum value
-  virtual value_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { boost::throw_exception(std::logic_error("No min provided in observable")); return value_type();}
+  virtual value_type min() const { boost::throw_exception(std::logic_error("No min provided in observable")); return value_type();}
 
   /// the maximum value
-  virtual value_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { boost::throw_exception(std::logic_error("No max provided in observable")); return value_type();}
+  virtual value_type max() const { boost::throw_exception(std::logic_error("No max provided in observable")); return value_type();}
 
   /// is autocorrelation information available ?
   virtual bool has_tau() const { return false;}

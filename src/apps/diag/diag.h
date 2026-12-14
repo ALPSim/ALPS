@@ -325,7 +325,7 @@ void DiagMatrix<T,M>::perform_measurements()
 
     // perform measurements
 
-    BOOST_FOREACH (string_pair const& ex, this->average_expressions) {
+    for (string_pair const& ex : this->average_expressions) {
       //std::cerr << "Evaluating " << ex.first << "\n";
       alps::SiteOperator op(ex.second+"(i)/"+ boost::lexical_cast<std::string>(this->num_sites()),"i");
       this->substitute_operators(op,this->alps::scheduler::Task::parms);
@@ -334,7 +334,7 @@ void DiagMatrix<T,M>::perform_measurements()
 
     // calculate local measurements
     if (!this->uses_translation_invariance()) {
-      BOOST_FOREACH (string_pair const& ex, this->local_expressions) {
+      for (string_pair const& ex : this->local_expressions) {
         //std::cerr << "Evaluating " << ex.first << "\n";
         if (this->has_bond_operator(ex.second)) {
           for (bond_iterator bit=this->bonds().first; bit!=this->bonds().second;++bit) {
@@ -357,7 +357,7 @@ void DiagMatrix<T,M>::perform_measurements()
     
     // calculate correlations
     typedef std::pair<std::string,std::pair<std::string,std::string> > string_string_pair_pair;
-    BOOST_FOREACH (string_string_pair_pair const& ex, this->correlation_expressions) {
+    for (string_string_pair_pair const& ex : this->correlation_expressions) {
       //std::cerr << "Evaluating " << ex.first << "\n";
       std::vector<bool> done(this->num_distances(),false);
       for (site_iterator sit1=this->sites().first; sit1!=this->sites().second ; ++sit1) {
@@ -391,7 +391,7 @@ void DiagMatrix<T,M>::perform_measurements()
 
 
     // calculate structure factor
-    BOOST_FOREACH (string_string_pair_pair const& ex, this->structurefactor_expressions) {
+    for (string_string_pair_pair const& ex : this->structurefactor_expressions) {
       //std::cerr << "Evaluating " << ex.first << "\n";
       boost::multi_array<std::vector<value_type>,2> corrs(boost::extents[this->num_sites()][this->num_sites()]);
       for (site_iterator sit1=this->sites().first; sit1!=this->sites().second ; ++sit1)

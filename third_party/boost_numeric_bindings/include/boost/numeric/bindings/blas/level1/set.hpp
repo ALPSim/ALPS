@@ -11,12 +11,11 @@
 #ifndef BOOST_NUMERIC_BINDINGS_BLAS_LEVEL1_SET_HPP
 #define BOOST_NUMERIC_BINDINGS_BLAS_LEVEL1_SET_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/end.hpp>
 #include <boost/numeric/bindings/is_mutable.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
 
 namespace boost {
 namespace numeric {
@@ -39,7 +38,7 @@ namespace blas {
 template< typename VectorX >
 inline void
 set( const typename bindings::value_type< VectorX >::type a, VectorX& x ) {
-    BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorX >::value) );
+    static_assert(bindings::is_mutable< VectorX >::value);
     std::fill( bindings::begin(x), bindings::end(x), a );
 }
 
@@ -50,7 +49,7 @@ set( const typename bindings::value_type< VectorX >::type a, VectorX& x ) {
 template< typename VectorX >
 inline void
 set( const typename bindings::value_type< const VectorX >::type a,  const VectorX& x ) {
-    BOOST_STATIC_ASSERT( (bindings::is_mutable< const VectorX >::value) );
+    static_assert(bindings::is_mutable< const VectorX >::value);
     std::fill( bindings::begin(x), bindings::end(x), a );
 }
 

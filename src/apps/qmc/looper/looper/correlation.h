@@ -14,6 +14,7 @@
 
 #include "measurement.h"
 #include <alps/input/looper.hpp>
+#include <boost/range/iterator_range.hpp>
 #include <boost/optional.hpp>
 #include <boost/throw_exception.hpp>
 #include <stdexcept>
@@ -253,7 +254,7 @@ struct correlation {
         for (boost::tie(mit, mit_end) = momenta(lat); mit != mit_end;
              ++mit, ++k) {
           std::complex<double> val;
-          BOOST_FOREACH(typename virtual_site_descriptor<lattice_t>::type s, sites(lat.vg()))
+          for (typename virtual_site_descriptor<lattice_t>::type s : boost::make_iterator_range(sites(lat.vg())))
           {
             double phase = alps::numeric::scalar_product(momentum(*mit,lat), coordinate[real_site[s]]);
             val += (0.5-spins[s]) * std::complex<double>(std::cos(phase), std::sin(phase));

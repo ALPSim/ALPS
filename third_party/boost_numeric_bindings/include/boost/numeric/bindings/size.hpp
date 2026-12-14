@@ -17,7 +17,6 @@
 #include <boost/mpl/min.hpp>
 #include <boost/mpl/greater.hpp>
 #include <boost/mpl/less_equal.hpp>
-#include <boost/static_assert.hpp>
 
 namespace boost {
 namespace numeric {
@@ -76,7 +75,7 @@ namespace result_of {
 
 template< typename T, typename Tag = tag::addressing_index<1> >
 struct size {
-    BOOST_STATIC_ASSERT( (is_tag<Tag>::value) );
+    static_assert(is_tag<Tag>::value);
     typedef typename detail::size_impl< T, Tag >::result_type type;
 };
 

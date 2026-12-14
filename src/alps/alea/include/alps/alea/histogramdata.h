@@ -54,8 +54,8 @@ public:
 
   count_type count() const {return count_;}
   size_type value(uint32_t) const;
-  range_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { return min_;}
-  range_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { return max_;}
+  range_type min() const { return min_;}
+  range_type max() const { return max_;}
   range_type stepsize() const { return stepsize_;}
 
 #ifndef ALPS_WITHOUT_OSIRIS
@@ -185,8 +185,8 @@ template <class T>
   inline HistogramObservableData<T>::HistogramObservableData(const HistogramObservable<T>& obs)
     : count_(obs.count()),
      histogram_(obs.size()),
-     min_(obs.min BOOST_PREVENT_MACRO_SUBSTITUTION ()),
-     max_(obs.max BOOST_PREVENT_MACRO_SUBSTITUTION ()),
+     min_(obs.min()),
+     max_(obs.max()),
      stepsize_(obs.stepsize())
 {
   if(count())
