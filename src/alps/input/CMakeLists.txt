@@ -5,6 +5,7 @@ target_sources(alps PRIVATE
   hybridization.cpp
   looper.cpp
   parapack.cpp
+  qwl.cpp
   simplemc.cpp)
 
 target_sources(alps_headers INTERFACE
@@ -14,6 +15,7 @@ target_sources(alps_headers INTERFACE
         include/alps/input/hybridization.hpp
         include/alps/input/looper.hpp
         include/alps/input/parapack.hpp
+        include/alps/input/qwl.hpp
         include/alps/input/simplemc.hpp)
 
 if(ALPS_BUILD_TESTING)
