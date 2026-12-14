@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "alps/gf/fourier.hpp"
+#include "alps/input/ctaux.hpp"
 #include "alps/mc/api.hpp"
 #include "alps/mc/mcbase.hpp"
 #include "alps/params.hpp"
@@ -40,10 +41,9 @@
 class CTAUX : public alps::mcbase {
 public:
   CTAUX(const alps::mcbase::parameters_type &p, int rank);
-  static void define_parameters(alps::params &p);
   /// the citation component of CITATIONS.yaml for these parameters: ctaux, or
   /// ctaux_ph, ctaux_pp, ctaux_ph_pp with the two-particle channels measured
-  static std::string citation_component(const alps::params &p);
+  static std::string citation_component(const alps::input::ctaux_parameters &p);
 
   /// ctaux.N_MEAS sweeps, each a submatrix step of insertions and removals and nflip spin-flip steps
   void update();
@@ -58,6 +58,8 @@ public:
   void evaluate_results(const alps::results_type<CTAUX>::type &results, const std::string &outfile_name);
 
 private:
+  CTAUX(const alps::mcbase::parameters_type &parms, int rank, const alps::input::ctaux_parameters &p);
+
   typedef alps::accumulators::LogBinningAccumulator<std::vector<double> > vec_obs_t;
   typedef alps::accumulators::LogBinningAccumulator<double> obs_t;
   typedef std::chrono::system_clock system_clock;
@@ -65,9 +67,9 @@ private:
   bool is_thermalized() const { return sweeps > thermalization_sweeps; }
 
   // initialization (ctauxaux.cpp)
-  void initialize_green0(const alps::params &p);
-  void initialize_green0_paramagnet(const alps::params &p);
-  void initialize_green0_double_cell(const alps::params &p);
+  void initialize_green0(const std::string &infile);
+  void initialize_green0_paramagnet(const std::string &infile);
+  void initialize_green0_double_cell(const std::string &infile);
   /// precompute exp(i K r) and exp(-i K r)
   void compute_exp_iksite(const alps::gf::momentum_index_mesh::container_type &k_points,
                           const alps::gf::real_space_index_mesh::container_type &rs_points);

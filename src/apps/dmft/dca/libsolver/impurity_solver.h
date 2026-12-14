@@ -21,6 +21,7 @@
 #include "alps/hdf5.hpp"
 #include "alps/utilities/temporary_filename.hpp"
 #include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 #include "alps/gf/fourier.hpp"
 
 
@@ -31,18 +32,8 @@ public:
   /// (--NAME=value overrides), which the solver gets too (#463)
   ImpuritySolver(const std::string & launch_command, const std::string &param_file_name, const alps::params &p,
                  const std::vector<std::string> &arguments = std::vector<std::string>()) :
-    launch_command_(launch_command),
-    param_file_name_(param_file_name),
-    arguments_(arguments),
-    infile_str_(p["solver.INFILE_H5GF"].as<std::string>()),
-    outfile_str_(p["solver.OUTFILE_H5GF"].as<std::string>()),
-    params_(p),
-    mu_(p["MU"]){}
+    ImpuritySolver(launch_command, param_file_name, alps::input::read_dca_solver_parameters(p), p, arguments){}
 
-  static void define_parameters(alps::params &p){
-    p.define<std::string>("solver.INFILE_H5GF", "alps_solver_in.h5gf","Filename for temporary file");
-    p.define<std::string>("solver.OUTFILE_H5GF", "alps_solver_out.h5gf","Filename for temporary file");
-  }
   template<typename MGF, typename IGF> void solve(const MGF& G0_omega, const IGF &G0_tau, MGF &G_omega, IGF &G_tau){
     std::cout<<"entering solve() command."<<std::endl;
     // Only a file the solver writes now can be read as its result: an output
@@ -72,13 +63,24 @@ public:
     std::remove(outfile_str_.c_str());
   }
   void adjust_mu(double mu){
-    double mu_old=params_["MU"];
+    double mu_old=mu_;
     params_["MU"]=mu;
     std::cout<<"adjusting solver mu from: "<<mu_old<<" to: "<<mu<<std::endl;
     mu_=mu;
   }
 
 private:
+  ImpuritySolver(const std::string & launch_command, const std::string &param_file_name,
+                 const alps::input::dca_solver_parameters &input, const alps::params &p,
+                 const std::vector<std::string> &arguments) :
+    launch_command_(launch_command),
+    param_file_name_(param_file_name),
+    arguments_(arguments),
+    infile_str_(input.infile),
+    outfile_str_(input.outfile),
+    params_(p),
+    mu_(input.mu){}
+
   /// The solver's G_omega has to be on the meshes of the G0 it was given:
   /// another BETA, NMATSUBARA, cluster or number of flavors would be combined
   /// with G0 on the loop's meshes (#459).
@@ -141,11 +143,7 @@ private:
   const std::vector<std::string> arguments_;
   const std::string infile_str_;
   const std::string outfile_str_;
+  ///written to the solver's input file, with the loop's MU
   alps::params params_;
   double mu_;
 };
-
-inline void define_solver_parameters(alps::params &p){ 
-  p.define<std::string>("solver.SOLVER", "path to the solver executable");
-  ImpuritySolver::define_parameters(p);
-}
