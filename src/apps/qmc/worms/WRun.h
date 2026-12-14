@@ -236,8 +236,6 @@ private:
   std::vector<wormhead_type> worm_head;
   std::valarray<double> stat;
   int32_t steps; // steps already done
-  int min_number;
-  int max_number;
   double eta;
   int32_t thermal_sweeps;
   int skip_measurements;
