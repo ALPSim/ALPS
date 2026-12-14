@@ -9,6 +9,7 @@ struct citation_entry {
   const char* component;
   const char* text;
   const char* details;
+  const char* bibtex;
 };
 
 #include <alps/utilities/citations_data.inc>
@@ -31,6 +32,13 @@ std::string alps::citation_details(const std::string& component) {
   for (const auto& entry : citation_entries)
     if (component == entry.component)
       return entry.details;
+  throw std::invalid_argument("Unknown ALPS citation component: " + component);
+}
+
+std::string alps::citation_bibtex(const std::string& component) {
+  for (const auto& entry : citation_entries)
+    if (component == entry.component)
+      return entry.bibtex;
   throw std::invalid_argument("Unknown ALPS citation component: " + component);
 }
 

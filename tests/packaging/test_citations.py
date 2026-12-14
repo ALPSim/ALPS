@@ -239,7 +239,7 @@ class CitationTests(unittest.TestCase):
         source = self.root / "escaping.cpp"
         source.write_text(
             '#include <iostream>\n#include <string>\n'
-            'struct citation_entry { const char* component; const char* text; const char* details; };\n'
+            'struct citation_entry { const char* component; const char* text; const char* details; const char* bibtex; };\n'
             + generator.cpp_data(self.policy, self.references, self.framework)
             + '\nint main() { for (auto e : citation_entries) if (std::string(e.component) == "framework") std::cout << e.text; }\n',
             encoding="utf-8")
@@ -254,6 +254,7 @@ class CitationTests(unittest.TestCase):
         shutil.copytree(ROOT / ".github/scripts/citations", self.root / ".github/scripts/citations")
         shutil.copyfile(ROOT / ".github/scripts/generate_citations.py", self.root / ".github/scripts/generate_citations.py")
         shutil.copyfile(ROOT / "CITATION.md", self.root / "CITATION.md")
+        shutil.copyfile(ROOT / "CITATION.bib", self.root / "CITATION.bib")
         project = self.root / "CMakeLists.txt"
         project.write_text(
             'cmake_minimum_required(VERSION 3.22)\nproject(citation_test LANGUAGES NONE)\nset(CMAKE_INSTALL_DATADIR share)\n'
@@ -271,7 +272,7 @@ class CitationTests(unittest.TestCase):
                 prefix = self.root / ("install-" + mode)
                 subprocess.run(["cmake", "--install", str(build), "--prefix", str(prefix), "--component", "libraries"],
                                check=True, capture_output=True)
-                for filename in ("CITATION.cff", "CITATIONS.yaml", "CITATION.md"):
+                for filename in ("CITATION.cff", "CITATIONS.yaml", "CITATION.md", "CITATION.bib"):
                     self.assertTrue((prefix / "share/alps" / filename).is_file())
         data = build / "generated/include/alps/utilities/citations_data.inc"
         before = data.read_text(encoding="utf-8")

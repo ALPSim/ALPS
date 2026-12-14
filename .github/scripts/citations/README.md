@@ -30,7 +30,7 @@ python .github/scripts/generate_citations.py --check
 python -m unittest discover -s tests/packaging -p '*citations.py' -v
 ```
 
-Commit the two authority files, generated `CITATION.md`, and
+Commit the two authority files, generated `CITATION.md` and `CITATION.bib`, and
 `.github/scripts/citations/generated/`. CI regenerates all derived files and checks that
 they match. To add an application, add its component mapping and connect
 its startup path to the component key; do not put bibliographic text in C++.
