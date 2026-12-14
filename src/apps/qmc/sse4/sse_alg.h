@@ -17,6 +17,7 @@
 #include <vector>
 #include <limits>
 
+#include <alps/input/dirloop_sse.hpp>
 #include <alps/osiris/dump.h>
 
 #include "lattice.h"
@@ -46,21 +47,22 @@ public:
     typedef typename worm_prob_type::wprob_table_type wprob_table_type;
     
     SSE_alg(lattice_type const& lattice, model_type const& model,
-            worker_type& worker, alps::Parameters const& params) :
+            worker_type& worker,
+            alps::input::dirloop_sse_parameters const& input) :
         lattice(lattice),
         model(model),
         worker(worker),
         lat_units(lattice.lat_units()),
         nbstates(model.nbstates()),
-        measurement(lattice, model, worker, params, state, opstring),
+        measurement(lattice, model, worker, state, opstring),
         green(measurement.get_green())
     {
-        nworms = params.value_or_default("NUMBER_OF_WORMS_PER_SWEEP", 0);
-        nops = params.value_or_default("INITIAL_CUTOFF", 10);
+        nworms = input.worms_per_sweep;
+        nops = input.initial_cutoff;
         // WORM_ABORT: a worm longer than WORM_ABORT * nops is abandoned and
         // the operator string restored to its state before the worm. The
         // limit follows nops, which can grow between sweeps.
-        abort_factor = params.value_or_default("WORM_ABORT", 0.0);
+        abort_factor = input.worm_abort;
         
         if (abort_factor != 0.0)
             worker.measure_green_function(false);
@@ -75,7 +77,7 @@ public:
         cc *= worker.beta();
 
         // worm probabilities
-        worm_prob_type worm_prob(params, lattice, model);
+        worm_prob_type worm_prob(input, lattice, model);
         worm_prob.calc_probabilities(wprobs, -1, 1);
         
         // diagonal probabilities

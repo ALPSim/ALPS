@@ -57,14 +57,13 @@ public:
     typedef boost::multi_array<double, 2> site_tensor_type;
     typedef boost::multi_array<double, 4> bond_tensor_type;
 
-    Model(alps::Parameters const& params,
+    Model(alps::Parameters const& params, double epsilon,
         model_type& model, lattice_type& lattice) :
     model(model),
     lattice(lattice),
-    params(params)
+    params(params),
+    epsilon(epsilon)
 	{
-    epsilon = params.value_or_default("EPSILON", 0.0);
-
     _nbstates.resize(lattice.max_site_type() + 1);
     for (unsigned i = 0; i < lattice.nsites(); ++i) {
         unsigned stype = lattice.sitei2alps_type(i);

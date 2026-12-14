@@ -29,31 +29,38 @@ void WRun::print_copyright(std::ostream& out)
 //- Constructor/setup run -------------------------------------------------
 
 WRun::WRun(const alps::ProcessList& w, const alps::Parameters& myparms,int n)
-  : QMCRun<>(w,myparms,n,myparms.defined("NUMBER_OF_PARTICLES")),
-    canonical(parms.defined("NUMBER_OF_PARTICLES")),
+  : WRun(w,myparms,n,alps::input::read_worm_parameters(myparms))
+{
+}
+
+WRun::WRun(const alps::ProcessList& w, const alps::Parameters& myparms,int n,
+           const alps::input::worm_parameters& input)
+  : QMCRun<>(w,myparms,n,input.number_of_particles.has_value()),
+    canonical(input.number_of_particles.has_value()),
+    number_of_bosons(input.number_of_particles.value_or(0)),
     corrections_upwards(0),
     corrections_downwards(0),
     preadjustment_done(false),
     adjustment_done(false),
-    adjust_parameter(parms.defined("ADJUST") ? static_cast<std::string>(parms["ADJUST"]) : std::string("mu")),
+    adjust_parameter(input.adjust_parameter),
     worm_head(2,wormhead_type(graph(),kinks)),
     stat(4),
     steps(0),
-    min_number(parms.value_or_default("MIN_NUMBER",0)),
-    max_number(parms.value_or_default("MAX_NUMBER",min_number-1)),
-    eta(beta*double(parms.value_or_default("eta", 1.))),
-    thermal_sweeps(parms.required_value("THERMALIZATION")),
-    skip_measurements(parms.value_or_default("SKIP",1)),
+    min_number(input.min_number),
+    max_number(input.max_number),
+    eta(beta*input.eta),
+    thermal_sweeps(input.thermalization),
+    skip_measurements(input.skip),
     measurements_done(skip_measurements),
     have_worm(false),
-    chain_kappa(parms.value_or_default("CHAIN_KAPPA",false)),
+    chain_kappa(input.chain_kappa),
     num_kinks(num_sites()),
-    worms_per_kink(parms.value_or_default("WORMS_PER_KINK",1)),
+    worms_per_kink(input.worms_per_kink),
     worms_per_update(1.),
     log_numeric_limits_double(std::log(std::numeric_limits<double>::max())),
     Sign(1),
-    nonlocal(parms.value_or_default("NONLOCAL",true)),
-    use_1D_stiffness(parms.value_or_default("USE_1D_STIFFNESS",false)),  //@#$br
+    nonlocal(input.nonlocal),
+    use_1D_stiffness(input.use_1D_stiffness),  //@#$br
     chain_number(num_sites()),
     bond_type(alps::get_or_default(alps::bond_type_t(),graph(),0)),
     boundary_crossing(alps::get_or_default(alps::boundary_crossing_t(),graph(),alps::boundary_crossing()))

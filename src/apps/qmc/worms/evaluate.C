@@ -13,6 +13,7 @@
 /* $Id$ */
 
 #include <alps/cli.hpp>
+#include <alps/input/worm.hpp>
 #include <alps/utilities/copyright.hpp>
 #include <alps/scheduler.h>
 #include <alps/alea.h>
@@ -25,11 +26,10 @@ void evaluate(const std::filesystem::path& p, std::ostream& out, const bool writ
 
   // read in parameters
   alps::Parameters parms=sim.get_parameters();
-  double beta=parms.defined("beta") ? alps::evaluate<double>("beta",parms) : 
-         1./alps::evaluate<double>("T",parms);     
+  alps::input::worm_evaluate_parameters const input=alps::input::read_worm_evaluate_parameters(parms);
+  double beta=input.beta;
+  int L=input.L;
 
-  int L=alps::evaluate<double>("L",parms) ;
-         
   alps::graph_helper<> graph(parms);
   double numsites = graph.num_sites();
 
@@ -40,7 +40,7 @@ void evaluate(const std::filesystem::path& p, std::ostream& out, const bool writ
   alps::RealObsevaluator kappa= beta*(n2 - numsites*n*n);  // add factor of beta
   kappa.rename("Compressibility");
 
-  bool use_1D_stiffness = parms.defined("USE_1D_STIFFNESS") ? static_cast<bool>(parms["USE_1D_STIFFNESS"]) : false ; 
+  bool use_1D_stiffness = input.use_1D_stiffness ; 
   //bool use_1D_stiffness = parms.defined("USE_1D_STIFFNESS") ? true : false ; 
 
   if (use_1D_stiffness){

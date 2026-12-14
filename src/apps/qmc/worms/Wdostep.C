@@ -19,7 +19,7 @@ using namespace alps;
 
 double WRun::work_done() const
 {
-  return (is_thermalized() ? (steps-thermal_sweeps)/double(parms.required_value("SWEEPS")) :0.);
+  return (is_thermalized() ? (steps-thermal_sweeps)/alps::input::read_worm_sweeps(parms) :0.);
 }  
 
 void WRun::start()
@@ -66,7 +66,7 @@ if (canonical&&!adjustment_done&&steps>25) {
 }
 
 if (canonical) {
-  if (static_cast<int>(parms["NUMBER_OF_PARTICLES"])==get_particle_number()) 
+  if (number_of_bosons==get_particle_number()) 
     measure();
 }
 else
