@@ -20,6 +20,10 @@ User-facing changes and migration notes are recorded here, starting with the bui
 - ALPS throws its exceptions directly instead of through `boost::throw_exception`, so they no longer carry the `boost::exception` base, and ALPS headers no longer include `boost/throw_exception.hpp`; code that uses it through an ALPS header must include it itself.
 - ALPS headers no longer include `boost/lambda/lambda.hpp`, `boost/lambda/bind.hpp`, `boost/type_traits.hpp`, `boost/utility/enable_if.hpp`, `boost/bind/bind.hpp`, `boost/functional.hpp`, and fewer of them include Boost.MPL headers; code that uses Boost.Lambda, Boost type traits, `boost::enable_if` or Boost.MPL through an ALPS header must include them itself.
 
+### Removed
+
+- `alps/lambda.hpp`, the Boost.Lambda return-type rules for `std::valarray` operands. ALPS no longer uses Boost.Lambda; write C++ lambdas instead.
+
 ### Fixed
 
 - The random streams of a simulation's MPI ranks (`alps::mcbase` with `alps::mcmpiadapter`: `hybridization`, `ct-hyb-segment`, CT-INT, pyalps simulations) and of the runs of a legacy-scheduler task (`spinmc`, `worm`, `qwl` and the other scheduler programs under MPI) no longer repeat those of a job with a neighbouring `SEED`. Rank or run k was seeded with `SEED + k`, so rank 1 of a job with `SEED=42` drew exactly the numbers of rank 0 of a job with `SEED=43`, and averaging such jobs under-reported the error. Rank 0 and the first run keep `SEED` itself, so serial C++ runs and `--mpi --Nmax 1` runs are unchanged; rank or run k > 0 seeds its generator from `std::seed_seq` with the low and high 32-bit words of `SEED` and of k (rank 0 uses the low 32 bits of `SEED`, as before), and Python subclasses of `pyalps.ngs.mcbase`, which use stream 42 by default, draw different numbers than before. The output of a legacy-scheduler task lists the input `SEED`; it listed `SEED` plus the number of runs, which the scheduler added while creating them. Each run's files record its stream as `SEED_STREAM`.

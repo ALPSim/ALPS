@@ -56,7 +56,7 @@ class RealVectorObsevaluatorXMLHandler;
 
 namespace detail {
 
-// Bin arithmetic as Boost.Lambda evaluated it with alps/lambda.hpp: a
+// Bin arithmetic as Boost.Lambda evaluated it with the former alps/lambda.hpp: a
 // std::valarray operand gives a std::valarray, not an expression template
 // that refers to its operands.
 template <class A, class B, class R> struct evaluated_type { typedef R type; };
