@@ -104,9 +104,9 @@ if(!crank){
   if(input.measure_sector_statistics) std::cout << "measuring sector statistics" << std::endl;
   if(input.compute_vertex) std::cout << "vertex will be computed" << std::endl;
   if(input.ret_int_k) std::cout << "using retarded interaction" << std::endl;
-  if(input.u_matrix) std::cout << "reading U matrix from file " << named_value("U_MATRIX",*input.u_matrix) << std::endl;
-  if(input.mu_vector) std::cout << "reading MU vector from file " << named_value("MU_VECTOR",*input.mu_vector) << std::endl;
-  std::cout << "Simulation scheduled to run " << named_value("MAX_TIME",input.max_time) << " seconds" << std::endl << std::endl;
+  if(input.u_matrix) std::cout << "reading U matrix from file " << *input.u_matrix << std::endl;
+  if(input.mu_vector) std::cout << "reading MU vector from file " << *input.mu_vector << std::endl;
+  std::cout << "Simulation scheduled to run " << input.max_time << " seconds" << std::endl << std::endl;
 }
 return;
 }

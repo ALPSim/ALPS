@@ -36,13 +36,6 @@ extern int64_t nsweeps;
 extern std::vector<std::string> update_type;
 #endif
 
-//the parameter `key` with this value: it prints with its type and key, as alps::params prints it
-template <typename T>
-alps::params_ns::dict_value named_value(const std::string &key, const T &value){
-  alps::params_ns::dict_value named(key);
-  named=value;
-  return named;
-}
 
 class hybridization:public alps::mcbase
 {

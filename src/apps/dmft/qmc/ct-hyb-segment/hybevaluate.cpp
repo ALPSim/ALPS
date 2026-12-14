@@ -33,7 +33,7 @@ void evaluate_basics(const alps::accumulators::result_set &results,
     sim_file << "simulation details:" << std::endl;
     sim_file << "average sign: " << results["Sign"].mean<double>() << std::endl;
     sim_file << "total (effective) number of sweeps, normalized by N_meas: " << results["Sign"].count()*(double)input.n_meas << std::endl;
-    sim_file << "number thermalization sweeps: " << named_value("cthyb.THERMALIZATION",input.thermalization) << std::endl;
+    sim_file << "number thermalization sweeps: " << input.thermalization << std::endl;
     sim_file << "inverse temperature: " << beta << std::endl;
     sim_file << "perturbation order:" << std::endl;
     for(std::size_t i=0;i<n_orbitals;++i){//replace Green function endpoints by corresponding densities
