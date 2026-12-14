@@ -99,6 +99,10 @@ protected:
   // holding its basis and eigenvectors, linked from the output file; empty
   // for a sector whose vectors are in basis_states_ and eigenvectors_
   std::vector<std::filesystem::path> sector_files_;
+  // per sector, the file the vectors were written to while the run goes on;
+  // save() renames it to sector_files_[i], so that an interrupted rerun does
+  // not change the vectors an earlier result file links to
+  mutable std::vector<std::filesystem::path> unsaved_sector_files_;
 
   // EIGENVECTOR_FILES=sector: one file per sector instead of the output file
   bool sector_files() const { return sector_files_mode_;}
@@ -309,13 +313,16 @@ void DiagTask<T,G>::write_sector_file(unsigned i) {
   else
     base = (this->infilename.parent_path() / this->infilename.stem()).string();
   std::filesystem::path file = std::filesystem::absolute(base + ".sector" + boost::lexical_cast<std::string>(i) + ".h5");
-  std::filesystem::remove(file);
+  std::filesystem::path unsaved = file.string() + ".part";
+  std::filesystem::remove(unsaved);
   {
-    hdf5::archive ar(file.string(), "w");
+    hdf5::archive ar(unsaved.string(), "w");
     write_vectors(ar, "", i);
   }
   sector_files_.resize(i+1);
   sector_files_[i] = file;
+  unsaved_sector_files_.resize(i+1);
+  unsaved_sector_files_[i] = unsaved;
   std::vector<int>().swap(basis_states_[i]);
   std::vector<value_type>().swap(eigenvectors_[i]);
 }
@@ -330,6 +337,11 @@ void DiagTask<T,G>::save(hdf5::archive & ar) const {
     boost::throw_exception(std::runtime_error("the eigenvectors in this result file are not of this task's "
       "type (real or complex); rewriting the file would drop them"));
   scheduler::Task::save(ar);
+  for (unsigned i=0;i<unsaved_sector_files_.size();++i)
+    if (!unsaved_sector_files_[i].empty()) {
+      std::filesystem::rename(unsaved_sector_files_[i], sector_files_[i]);
+      unsaved_sector_files_[i].clear();
+    }
   // the version names the layout documented in src/apps/diag/docs/output.md;
   // a file read from an older layout has no sector labels and keeps no version
   bool const labelled = !eigenvalues_.empty() && sector_labels_.size() == eigenvalues_.size();

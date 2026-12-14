@@ -310,6 +310,7 @@ EIGENVECTOR_FILES="{}"
         run("parameter2xml", name)
         run("fulldiag", name + ".in.xml")
     assert len(list(tmp_path.glob("sector.task1.sector*.h5"))) == 5
+    assert not list(tmp_path.glob("*.part"))
     [single] = pyalps.loadEigenvectors([str(tmp_path / "single.task1.out.h5")])
     [split] = pyalps.loadEigenvectors([str(tmp_path / "sector.task1.out.h5")])
     assert len(single) == len(split) == 5
@@ -321,6 +322,9 @@ EIGENVECTOR_FILES="{}"
     (tmp_path / "sector.task1.sector2.h5").rename(tmp_path / "elsewhere.h5")
     with pytest.raises(pyalps.load.LayoutError, match="sector2"):
         pyalps.loadEigenvectors([str(tmp_path / "sector.task1.out.h5")])
+    # the other sectors can still be loaded on their own
+    [[one]] = pyalps.loadEigenvectors([str(tmp_path / "sector.task1.out.h5")], sectors={"Sz": 1})
+    assert len(one.props["basis"]) == 4
     # the energies are still there for the thermodynamics
     run("fulldiag_evaluate", "--T_MIN", "0.5", "--T_MAX", "2", "--DELTA_T", "0.5", "sector.task1.out.xml")
 

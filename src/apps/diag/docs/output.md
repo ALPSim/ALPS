@@ -45,6 +45,9 @@ file of their own, `<name>.task<n>.sector<k>.h5` next to the task's input
 file, as soon as the sector is diagonalized, and are dropped from memory.
 Use it when the vectors of all sectors together do not fit in memory; the
 default, `single`, keeps everything in the result file.
+Until the result file is written, the sector files carry the suffix `.part`,
+so a rerun that is interrupted leaves the earlier result and its sector
+files as they were.
 
 In the result file, `basis` and `eigenvectors` of the sector are then HDF5
 external links to `/basis` and `/eigenvectors` in that file, so every reader

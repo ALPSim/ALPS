@@ -240,16 +240,16 @@ class Hdf5Loader:
                         for q in self.h5f.list_children(tpath))
                 for secnum in self.h5f.list_children(respath+'/sectors'):
                     secpath = respath+'/sectors/'+secnum
+                    labels = self.ReadSectorLabels(secpath)
+                    seen.update(labels)
+                    if sectors is not None and not all(
+                            q in labels and abs(labels[q] - v) < 1e-9 for q, v in sectors.items()):
+                        continue
                     if not self.h5f.is_group(secpath+'/eigenvectors'):
                         if self.h5f.is_data(secpath+'/file'):
                             raise LayoutError("the eigenvectors of sector " + secnum + " of " + f + " are in "
                                               + str(self.h5f[secpath+'/file']) + ", which cannot be opened;"
                                               " keep it next to the output file")
-                        continue
-                    labels = self.ReadSectorLabels(secpath)
-                    seen.update(labels)
-                    if sectors is not None and not all(
-                            q in labels and abs(labels[q] - v) < 1e-9 for q, v in sectors.items()):
                         continue
                     d = DataSet()
                     d.props.update(params)
