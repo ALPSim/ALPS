@@ -85,6 +85,21 @@ const char* ladder_cell = R"(
 </LATTICEGRAPH>
 )";
 
+// The same ladder without <NSITE> groups.
+const char* plain_ladder_cell = R"(
+<UNITCELL name="plain ladder cell" dimension="1" vertices="2">
+  <VERTEX id="1"/><VERTEX id="2"/>
+  <EDGE type="1"><SOURCE vertex="1" offset="0"/><TARGET vertex="2" offset="0"/></EDGE>
+  <EDGE type="0"><SOURCE vertex="1" offset="0"/><TARGET vertex="1" offset="1"/></EDGE>
+  <EDGE type="0"><SOURCE vertex="2" offset="0"/><TARGET vertex="2" offset="1"/></EDGE>
+</UNITCELL>
+<LATTICEGRAPH name="open plain ladder">
+  <FINITELATTICE><LATTICE ref="chain lattice"/><EXTENT dimension="1" size="L"/>
+    <BOUNDARY type="open"/></FINITELATTICE>
+  <UNITCELL ref="plain ladder cell"/>
+</LATTICEGRAPH>
+)";
+
 const char* hop = "-t*fermion_hop(i,j)";
 const char* pair_hop =
   "-K*( (cdag_up(l)*cdag_down(k) - cdag_down(l)*cdag_up(k)) * (c_down(j)*c_up(i) - c_up(j)*c_down(i))"
@@ -773,6 +788,19 @@ TEST(NSiteHamiltonian, ApplicationsWithoutSupportRefuse) {
   alps::graph_helper<> g(p);
   EXPECT_THROW(alps::model_helper<> m(g, p), std::runtime_error);
   EXPECT_NO_THROW(alps::model_helper<> m(g, p, false, true));
+}
+
+// Without <NSITE> groups the n-site terms have nowhere to act; leaving them
+// out would give the Hamiltonian without them (#370).
+TEST(NSiteHamiltonian, LatticeWithoutGroupsRefuses) {
+  Files f(std::string(ladder_cell) + plain_ladder_cell, hubbard_model("pair hopping",
+          "<NSITETERM sites=\"i j k l\">" + std::string(pair_hop) + "</NSITETERM>"));
+  alps::Parameters p = sector(f.parms(), 1, 1);
+  p["LATTICE"] = "open plain ladder"; p["L"] = 2; p["MODEL"] = "pair hopping"; p["K"] = 1.0;
+  alps::graph_helper<> g(p);
+  EXPECT_THROW(alps::model_helper<> m(g, p), std::runtime_error);
+  EXPECT_THROW(alps::model_helper<> m(g, p, false, true), std::runtime_error);
+  EXPECT_THROW(spectrum(p), std::runtime_error);
 }
 
 // Bosons: no Jordan-Wigner sign, local range N = 0..Nmax. A term that would

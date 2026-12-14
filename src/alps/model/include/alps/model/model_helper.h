@@ -21,6 +21,15 @@
 
 namespace alps {
 
+// A model with <NSITETERM>s on a lattice without <NSITE> groups: the n-site
+// terms would have nowhere to act and be left out of the Hamiltonian.
+inline void refuse_nsite_terms_without_groups()
+{
+  boost::throw_exception(std::runtime_error(
+    "The model has <NSITETERM>s (n-site terms), but the lattice defines no <NSITE> groups, "
+    "so they would be left out. Use a lattice whose unit cell defines <NSITE> groups."));
+}
+
 template <class I=short>
 class model_helper
 {
@@ -41,8 +50,8 @@ public:
   // allow_nsite_terms: only codes that apply n-site <NSITETERM>s
   // (hamiltonian_matrix, i.e. exact diagonalization, and dmrg) pass true. Everyone else
   // builds the Hamiltonian from site and bond terms and would silently drop
-  // them, so a model with n-site terms on a lattice with n-site groups is
-  // refused.
+  // them, so a model with n-site terms is refused. On a lattice without
+  // n-site groups the terms have nowhere to act, so every code refuses them.
   template <class G>
   model_helper(alps::graph_helper<G> const& g, alps::Parameters const& p, bool issymbolic=false,
                bool allow_nsite_terms=false)
@@ -50,11 +59,13 @@ public:
      parms_(p) 
   {
     model_ = model_library_.get_hamiltonian(g,p,issymbolic);
-    if (!allow_nsite_terms && model_.has_nsite_terms() && g.num_nsite_groups())
+    if (!allow_nsite_terms && model_.has_nsite_terms())
       boost::throw_exception(std::runtime_error(
-        "The model has <NSITETERM>s (n-site terms) and the lattice has <NSITE>s, "
+        "The model has <NSITETERM>s (n-site terms), "
         "but this application supports only site and bond terms. "
         "n-site terms are currently supported by exact diagonalization (fulldiag, sparsediag) and dmrg."));
+    if (model_.has_nsite_terms() && !g.num_nsite_groups())
+      refuse_nsite_terms_without_groups();
   }
 
   const ModelLibrary& model_library() const { return model_library_; }  
