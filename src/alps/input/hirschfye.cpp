@@ -27,6 +27,7 @@ namespace alps { namespace input {
         define_if_supplied<std::string>(p, "INFILE", "input file, set by the program");
         define_if_supplied<std::string>(p, "OUTFILE", "output file, set by the program");
         define_impurity_parameters(p);
+        p.define<long>("SEED", 0, "seed of the random number generator");
         define_impurity_scheduler_parameters(p);
     }
 

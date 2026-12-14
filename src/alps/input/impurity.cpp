@@ -51,7 +51,6 @@ namespace alps { namespace input {
     }
 
     void define_impurity_scheduler_parameters(params & p) {
-        p.define<int>("SEED", 0, "seed of the random number generator");
         define_if_supplied<std::string>(p, "RNG", "random number generator");
         define_if_supplied<std::string>(p, "DISORDERSEED", "seed of the disorder");
         define_if_supplied<std::string>(p, "ERROR_VARIABLE", "observable whose error ends the run");

@@ -34,7 +34,8 @@ namespace alps { namespace input {
 
     ALPS_DECL impurity_parameters read_impurity_parameters(params const & parameters);
 
-    // Defines what the scheduler of the solvers built into dmft reads.
+    // Defines what the scheduler of the solvers built into dmft reads, except
+    // SEED, which CT-INT also reads itself, as an int.
     ALPS_DECL void define_impurity_scheduler_parameters(params & parameters);
 
     // @throws std::invalid_argument "<program>: ..." if a required parameter

@@ -35,6 +35,7 @@ namespace alps { namespace input {
         define_if_supplied<int>(p, "CONVERGENCE_CHECK_PERIOD", "number of updates between convergence checks; RECALC_PERIOD by default");
         define_if_supplied<std::string>(p, "CHECKPOINT", "a checkpoint is written to CHECKPOINT.xml");
         define_impurity_parameters(p);
+        p.define<int>("SEED", 0, "seed of the random number generator");
         define_impurity_scheduler_parameters(p);
     }
 
