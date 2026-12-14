@@ -471,18 +471,22 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
   } 
   
   if (is_charge_model_) {
+    std::valarray<double> sites_of_type;
     if(measure_site_type_density_) {
       site_type_density_.resize(num_site_types_);
       for (int i=0;i<num_site_types_;++i)
         site_type_density_[i]=0.;
+      sites_of_type.resize(num_site_types_, 0.);
     }
     double n=0.;
     double sn=0.;
     for (unsigned int i=0;i<this->num_sites();++i) {
       double nloc = local[i] = matrix_element_n[this->site_type(i)][state[i]];
       n+=nloc;
-      if(measure_site_type_density_)
+      if(measure_site_type_density_) {
         site_type_density_[this->site_type(i)] += nloc;
+        sites_of_type[this->site_type(i)] += 1.;
+      }
       if (this->is_bipartite())
         sn += this->parity(i)*nloc;
       
@@ -492,12 +496,15 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
       return false;
 
     if (this->is_bipartite()) {
-      this->measurements["Checkerboard Charge Order"] << sn/NbSites/NbSites*sign;
+      this->measurements["Checkerboard Charge Order"] << sn/NbSites*sign;
       this->measurements["Checkerboard Charge Order^2"] << sn*sn/NbSites/NbSites*sign;
       this->measurements["Checkerboard Charge Order^4"] << sn*sn*sn*sn/NbSites/NbSites/NbSites/NbSites*sign;
     }
     if(measure_site_type_density_) {
-      site_type_density_ *= sign/this->num_sites();
+      // the density of each site type, averaged over the sites of that type
+      for (std::size_t t=0;t<num_site_types_;++t)
+        if (sites_of_type[t] > 0.)
+          site_type_density_[t] *= sign/sites_of_type[t];
       this->measurements["Site Type Density"] << site_type_density_;
     }
     if (measure_local_density_) {
@@ -585,6 +592,7 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
       for (int i=0;i<corr.size();++i)
         corr[i]/=distance_mult[i];
     }
+    corr *= sign;
     this->measurements[is_charge_model_ ? "Density Correlations" : "Spin Correlations"] << corr;
   }
 
@@ -641,10 +649,11 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
             double phase = boost::math::constants::pi<double>() * (alps::scheduler::LatticeModelMCRun<G>::coordinate(*sit)[0] + alps::scheduler::LatticeModelMCRun<G>::coordinate(*sit)[1]);
             val += local[*sit] * (std::complex<double> ( std::cos(phase), std::sin(phase) ));            
         }
-        double CBS_order = (std::abs(val) * std::abs(val) * sign) / this->num_sites();
-        this->measurements["CBS Order"] << CBS_order;
-        this->measurements["CBS Order^2"] << CBS_order * CBS_order;
-        this->measurements["CBS Order^4"] << CBS_order * CBS_order * CBS_order * CBS_order;
+        // weight each power with the sign once, after taking it
+        const double CBS_order = std::norm(val) / this->num_sites();
+        this->measurements["CBS Order"] << CBS_order * sign;
+        this->measurements["CBS Order^2"] << CBS_order * CBS_order * sign;
+        this->measurements["CBS Order^4"] << CBS_order * CBS_order * CBS_order * CBS_order * sign;
   }
   
   return true;
