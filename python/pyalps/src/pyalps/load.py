@@ -502,6 +502,12 @@ class Hdf5Loader:
                         xstep = self.h5f[respath+'/'+m+'/@stepsize']
                         size = len(obs)
                         x = np.arange(xmin,xmin+xstep*size,xstep)
+                    elif "mean" not in self.h5f.list_children(respath+'/'+m):
+                        # an observable that was never measured, such as the worm's
+                        # "Time interval" (count 0, no mean), has nothing to load
+                        if verbose or measurements is not None:
+                            log("Skipping " + pt.hdf5_name_decode(m) + ": it has no mean")
+                        continue
                     elif "error" in self.h5f.list_children(respath+'/'+m+'/mean'): 
                         if self.h5f.is_scalar(respath+'/'+m+'/mean/value'):
                             obs = pa.MCScalarData()

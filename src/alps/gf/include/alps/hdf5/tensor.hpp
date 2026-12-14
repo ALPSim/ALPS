@@ -44,11 +44,13 @@ namespace alps {
         static void apply(alps::numerics::detail::tensor_base<T, N, A> & value, std::vector<std::size_t> const & size) {
           using alps::hdf5::set_extent;
           using alps::hdf5::get_extent;
-          if (N > size.size())
-            throw archive_error("invalid data size");
           std::vector < std::size_t > extent(get_extent(value.data()[0]));
+          // The stored data must have exactly N tensor dimensions on top of the
+          // element extent; otherwise new_size would be overrun or left unset.
+          if (size.size() != N + extent.size())
+            throw archive_error("invalid data size");
           std::array<size_t, N> new_size;
-          std::copy(size.begin(), size.end() - extent.size(), new_size.begin());
+          std::copy_n(size.begin(), N, new_size.begin());
           value.reshape(new_size);
         }
       };
