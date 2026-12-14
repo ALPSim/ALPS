@@ -52,7 +52,7 @@ namespace alps {
           if (size.size() != N + extent.size())
             throw wrong_dimensions("the stored rank does not match the tensor" + ALPS_STACKTRACE);
           std::array<size_t, N> new_size;
-          std::copy(size.begin(), size.end() - extent.size(), new_size.begin());
+          std::copy_n(size.begin(), N, new_size.begin());
           value.reshape(new_size);
         }
       };

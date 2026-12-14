@@ -21,7 +21,7 @@ target_link_libraries(gf_check_eigen PRIVATE alps_gf_test_support)
 foreach(name gf_new_test gf_new_tail_test index_test mesh_test one_index_gf_test
              gf1_print_test two_index_gf_test three_index_gf_test four_index_gf_test
              four_index_gf_pn_test seven_index_gf_test itime_gf_test fourier_test
-             grid_test piecewise_polynomial_test tensor_hdf5_test)
+             grid_test piecewise_polynomial_test)
   # Prefix the target names, which are global, unless they already start with gf.
   if(name MATCHES "^gf")
     set(target ${name})
@@ -34,6 +34,11 @@ foreach(name gf_new_test gf_new_tail_test index_test mesh_test one_index_gf_test
   # use their own, so they can run in parallel.
   alps_add_gtest(${target} COMPONENT gf)
 endforeach()
+
+# ALPS's own tests.
+add_executable(gf_tensor_hdf5_test tensor_hdf5_test.cpp)
+target_link_libraries(gf_tensor_hdf5_test PRIVATE alps_gf_test_support)
+alps_add_gtest(gf_tensor_hdf5_test COMPONENT gf)
 
 if(ALPS_ENABLE_MPI)
   # The MPI tests define main() and count broadcasts by intercepting MPI_Init and

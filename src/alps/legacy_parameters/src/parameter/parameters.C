@@ -28,7 +28,7 @@
 
 #include <alps/hdf5.hpp>
 #include <alps/hdf5/vector.hpp>
-#include <alps/utility/vectorio.hpp>
+#include <alps/utilities/vectorio.hpp>
 
 namespace bs = boost::spirit::classic;
 
