@@ -8,27 +8,24 @@
 #pragma message("<alps/utility/generator.hpp> is deprecated: no replacement; it has no users")
 #include <vector>
 #include <algorithm>
+#include <functional>
 #include <boost/function.hpp>
 #include <boost/ref.hpp>
 #include <boost/shared_ptr.hpp>
 #include <boost/make_shared.hpp>
-#include <boost/lambda/lambda.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/construct.hpp>
-#include <boost/lambda/exceptions.hpp>
 
 namespace boost{
     template<typename R> class generator {
         public:
             static std::size_t const buffer_size = 1000;
             template<typename Generator> generator(Generator const & gen, std::size_t size = buffer_size)
-                : clone_buf(lambda::bind(lambda::constructor<shared_ptr<buffer> >(), lambda::bind(lambda::new_ptr<buffer>(), lambda::bind(&shared_ptr<buffer>::operator*, lambda::_1))))
+                : clone_buf([](shared_ptr<buffer> const & p) { return shared_ptr<buffer>(new buffer(*p)); })
                 , buf(make_shared<buffer>(gen, size))
                 , cur(buf->cur)
                 , end(buf->end())
             {}
             template<class Generator> generator(reference_wrapper<Generator> gen, std::size_t size = buffer_size)
-                : clone_buf(lambda::_1)
+                : clone_buf([](shared_ptr<buffer> const & p) { return p; })
                 , buf(make_shared<buffer>(gen, size))
                 , cur(buf->cur)
                 , end(buf->end())
@@ -56,13 +53,13 @@ namespace boost{
                         : std::vector<R>(size)
                         , engine(make_shared<Generator>(gen))
                         , cur(this->end())
-                        , fill_helper(lambda::bind(std::generate<typename buffer::iterator, Generator &>, lambda::_1, lambda::_2, ref(*reinterpret_cast<Generator *>(engine.get()))))
-                        , clone(lambda::bind(buffer::template type_keeper<Generator>, lambda::_1, lambda::_2))
+                        , fill_helper([g = reinterpret_cast<Generator *>(engine.get())](typename buffer::iterator first, typename buffer::iterator last) { std::generate(first, last, std::ref(*g)); })
+                        , clone(&buffer::template type_keeper<Generator>)
                     {}
                     template<typename Generator> buffer(reference_wrapper<Generator> gen, std::size_t size)
                         : std::vector<R>(size)
                         , cur(this->end())
-                        , fill_helper(lambda::bind(std::generate<typename buffer::iterator, Generator &>, lambda::_1, lambda::_2, gen))
+                        , fill_helper([g = &gen.get()](typename buffer::iterator first, typename buffer::iterator last) { std::generate(first, last, std::ref(*g)); })
                     {} 
                     buffer(buffer const & rhs)
                         : std::vector<R>(rhs)
@@ -80,7 +77,7 @@ namespace boost{
                 private:
                     template<typename Generator> static void type_keeper(buffer & lhs, buffer const & rhs) {
                         lhs.engine = make_shared<Generator>(*reinterpret_cast<Generator *>(rhs.engine.get()));
-                        lhs.fill_helper = lambda::bind(std::generate<typename buffer::iterator, Generator &>, lambda::_1, lambda::_2, ref(*reinterpret_cast<Generator *>(lhs.engine.get())));
+                        lhs.fill_helper = [g = reinterpret_cast<Generator *>(lhs.engine.get())](typename buffer::iterator first, typename buffer::iterator last) { std::generate(first, last, std::ref(*g)); };
                     }
                     shared_ptr<void> engine;
                     typename std::vector<R>::const_iterator cur;

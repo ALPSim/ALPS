@@ -6,7 +6,6 @@
 #include "heisenberg.hpp"
 #include "helper.hpp"
 
-#include <boost/lambda/lambda.hpp>
 
 // Defines the parameters the simulation reads; main() calls it before
 // constructing the simulation and reports missing ones.

@@ -28,8 +28,7 @@
 
 #include <boost/call_traits.hpp>
 #include <boost/smart_ptr.hpp>
-#include <boost/type_traits/is_arithmetic.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 #include <boost/mpl/bool.hpp>
 
 #include <cmath>

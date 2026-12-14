@@ -24,7 +24,7 @@ namespace alps {
     namespace hdf5 {
 
         template <typename T, typename F, typename A> struct scalar_type<boost::numeric::ublas::matrix<T, F, A> > {
-            typedef typename scalar_type<typename boost::remove_reference<typename boost::remove_cv<T>::type>::type>::type type;
+            typedef typename scalar_type<typename std::remove_reference<typename std::remove_cv<T>::type>::type>::type type;
         };
 
         template <typename T, typename F, typename A> struct has_complex_elements<boost::numeric::ublas::matrix<T, F, A> >
@@ -70,7 +70,7 @@ namespace alps {
                 static bool apply(boost::numeric::ublas::matrix<T, F, A> const & value) {
                     using alps::hdf5::get_extent;
                     using alps::hdf5::is_vectorizable;
-                    if (!boost::is_scalar<typename boost::numeric::ublas::matrix<T, F, A>::value_type>::value) {
+                    if (!std::is_scalar<typename boost::numeric::ublas::matrix<T, F, A>::value_type>::value) {
                         std::vector<std::size_t> size(get_extent(value(0, 0)));
                         for (std::size_t i = 0; i < value.size1(); ++i)
                             for (std::size_t j = 1; j < value.size2(); ++j)

@@ -9,6 +9,7 @@
 *
 *****************************************************************************/
 
+#include <type_traits>
 #include <boost/range/iterator_range.hpp>
 #include "loop_config.h"
 #include <looper/cluster.h>
@@ -148,14 +149,14 @@ void loop_worker::run(alps::ObservableSet& obs) {
   build();
 
   //   FIELD               SIGN                IMPROVE
-  flip<boost::mpl::true_,  boost::mpl::true_,  boost::mpl::true_ >(obs);
-  flip<boost::mpl::true_,  boost::mpl::true_,  boost::mpl::false_>(obs);
-  flip<boost::mpl::true_,  boost::mpl::false_, boost::mpl::true_ >(obs);
-  flip<boost::mpl::true_,  boost::mpl::false_, boost::mpl::false_>(obs);
-  flip<boost::mpl::false_, boost::mpl::true_,  boost::mpl::true_ >(obs);
-  flip<boost::mpl::false_, boost::mpl::true_,  boost::mpl::false_>(obs);
-  flip<boost::mpl::false_, boost::mpl::false_, boost::mpl::true_ >(obs);
-  flip<boost::mpl::false_, boost::mpl::false_, boost::mpl::false_>(obs);
+  flip<std::true_type,  std::true_type,  std::true_type >(obs);
+  flip<std::true_type,  std::true_type,  std::false_type>(obs);
+  flip<std::true_type,  std::false_type, std::true_type >(obs);
+  flip<std::true_type,  std::false_type, std::false_type>(obs);
+  flip<std::false_type, std::true_type,  std::true_type >(obs);
+  flip<std::false_type, std::true_type,  std::false_type>(obs);
+  flip<std::false_type, std::false_type, std::true_type >(obs);
+  flip<std::false_type, std::false_type, std::false_type>(obs);
 }
 
 

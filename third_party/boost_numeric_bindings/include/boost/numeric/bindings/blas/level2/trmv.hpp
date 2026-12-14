@@ -25,8 +25,7 @@
 #include <boost/numeric/bindings/trans_tag.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The BLAS-backend is selected by defining a pre-processor variable,
@@ -124,7 +123,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void trmv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const int n, const float* a, const int lda, float* x,
         const int incx ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasStrmv( blas_option< UpLo >::value, blas_option< Trans >::value,
             blas_option< Diag >::value, n, a, lda, x, incx );
 }
@@ -138,7 +137,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void trmv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const int n, const double* a, const int lda,
         double* x, const int incx ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -151,7 +150,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void trmv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const int n, const std::complex<float>* a,
         const int lda, std::complex<float>* x, const int incx ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -164,7 +163,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void trmv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const int n, const std::complex<double>* a,
         const int lda, std::complex<double>* x, const int incx ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -178,7 +177,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void trmv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const fortran_int_t n, const float* a,
         const fortran_int_t lda, float* x, const fortran_int_t incx ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_STRMV( &blas_option< UpLo >::value, &blas_option< Trans >::value,
             &blas_option< Diag >::value, &n, a, &lda, x, &incx );
 }
@@ -192,7 +191,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void trmv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const fortran_int_t n, const double* a,
         const fortran_int_t lda, double* x, const fortran_int_t incx ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_DTRMV( &blas_option< UpLo >::value, &blas_option< Trans >::value,
             &blas_option< Diag >::value, &n, a, &lda, x, &incx );
 }
@@ -207,7 +206,7 @@ inline void trmv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const fortran_int_t n, const std::complex<float>* a,
         const fortran_int_t lda, std::complex<float>* x,
         const fortran_int_t incx ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_CTRMV( &blas_option< UpLo >::value, &blas_option< Trans >::value,
             &blas_option< Diag >::value, &n, a, &lda, x, &incx );
 }
@@ -222,7 +221,7 @@ inline void trmv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const fortran_int_t n, const std::complex<double>* a,
         const fortran_int_t lda, std::complex<double>* x,
         const fortran_int_t incx ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_ZTRMV( &blas_option< UpLo >::value, &blas_option< Trans >::value,
             &blas_option< Diag >::value, &n, a, &lda, x, &incx );
 }
@@ -254,9 +253,9 @@ struct trmv_impl {
         typedef typename result_of::trans_tag< MatrixA, order >::type trans;
         typedef typename result_of::uplo_tag< MatrixA, trans >::type uplo;
         typedef typename result_of::diag_tag< MatrixA >::type diag;
-        static_assert(is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 VectorX >::type >::type >::value);
         static_assert(bindings::is_mutable< VectorX >::value);
         assert( bindings::size_minor(a) == 1 ||

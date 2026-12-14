@@ -29,7 +29,7 @@
 #include <boost/random/mersenne_twister.hpp>
 
 #include <limits>
-#include <boost/type_traits.hpp>
+#include <type_traits>
 #include <boost/generator_iterator.hpp>
 #include <boost/detail/workaround.hpp>
 
@@ -121,7 +121,7 @@ private:
 template <class RNG> class buffered_rng : public buffered_rng_base
 {
 private:
-  static_assert(::boost::is_same<typename RNG::result_type, uint32_t>::value);
+  static_assert(::std::is_same<typename RNG::result_type, uint32_t>::value);
 
 public:
   /// constructs a default-seeded generator

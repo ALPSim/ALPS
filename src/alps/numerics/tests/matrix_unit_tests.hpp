@@ -16,7 +16,6 @@
 
 #include <gtest/gtest.h>
 
-#include <boost/lambda/lambda.hpp>
 #include <complex>
 #include <numeric>
 #include <iostream>
@@ -81,7 +80,7 @@ T fill_range_with_numbers(OutputIterator begin, OutputIterator end, T iota)
 {
     // Unfortunately we can't use the postincrement operator, due to std:complex<>
     // -> so we have to emulate it's behaviour...
-    std::transform(begin,end,begin,boost::lambda::_1 = (boost::lambda::var(iota)+=T(1))-T(1));
+    std::transform(begin,end,begin,[&iota](auto & x) { return x = (iota+=T(1))-T(1); });
     return iota;
 }
 

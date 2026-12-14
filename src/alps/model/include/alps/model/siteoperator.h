@@ -187,7 +187,7 @@ SiteOperator::matrix(const SiteBasisDescriptor<I>& b,  const Parameters& p) cons
           }
           else
             mat[i][j].second=evaluator.fermionic();
-          if (boost::is_arithmetic<T>::value || is_complex<T>::value)
+          if (std::is_arithmetic<T>::value || is_complex<T>::value)
             if (!can_evaluate(boost::lexical_cast<std::string>(term)))
               throw std::runtime_error("Cannot evaluate expression " + boost::lexical_cast<std::string>(term));
           mat[i][j].first += evaluate<T>(term);

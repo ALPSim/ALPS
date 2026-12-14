@@ -40,7 +40,7 @@ public:
     : terms_(1,Term<T>(val)) {}
 #ifndef BOOST_NO_SFINAE
   template<class U>
-  Expression(U val, typename boost::enable_if<boost::is_arithmetic<U> >::type* = 0) : terms_(1,Term<T>(value_type(val))) {}
+  Expression(U val, typename std::enable_if<std::is_arithmetic<U>::value >::type* = 0) : terms_(1,Term<T>(value_type(val))) {}
 #else
   Expression(int val) : terms_(1,Term<T>(value_type(val))) {}
 #endif

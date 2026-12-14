@@ -28,9 +28,7 @@
 #include <boost/numeric/bindings/traits/detail/utils.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for hesv is the netlib-compatible backend.
@@ -128,7 +126,7 @@ struct hesv_impl {};
 // This implementation is enabled if Value is a real type.
 //
 template< typename Value >
-struct hesv_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
+struct hesv_impl< Value, typename std::enable_if< is_real< Value >::value >::type > {
 
     typedef Value value_type;
     typedef typename remove_imaginary< Value >::type real_type;
@@ -146,9 +144,9 @@ struct hesv_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
         static_assert(bindings::is_column_major< MatrixA >::value);
         static_assert(bindings::is_column_major< MatrixB >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixB >::type >::type >::value);
         static_assert(bindings::is_mutable< MatrixA >::value);
         static_assert(bindings::is_mutable< VectorIPIV >::value);
@@ -225,7 +223,7 @@ struct hesv_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
 // This implementation is enabled if Value is a complex type.
 //
 template< typename Value >
-struct hesv_impl< Value, typename boost::enable_if< is_complex< Value > >::type > {
+struct hesv_impl< Value, typename std::enable_if< is_complex< Value >::value >::type > {
 
     typedef Value value_type;
     typedef typename remove_imaginary< Value >::type real_type;
@@ -243,9 +241,9 @@ struct hesv_impl< Value, typename boost::enable_if< is_complex< Value > >::type 
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
         static_assert(bindings::is_column_major< MatrixA >::value);
         static_assert(bindings::is_column_major< MatrixB >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixB >::type >::type >::value);
         static_assert(bindings::is_mutable< MatrixA >::value);
         static_assert(bindings::is_mutable< VectorIPIV >::value);
@@ -334,7 +332,7 @@ struct hesv_impl< Value, typename boost::enable_if< is_complex< Value > >::type 
 //
 template< typename MatrixA, typename VectorIPIV, typename MatrixB,
         typename Workspace >
-inline typename boost::enable_if< detail::is_workspace< Workspace >,
+inline typename std::enable_if< detail::is_workspace< Workspace >::value,
         std::ptrdiff_t >::type
 hesv( MatrixA& a, VectorIPIV& ipiv, MatrixB& b, Workspace work ) {
     return hesv_impl< typename bindings::value_type<
@@ -346,7 +344,7 @@ hesv( MatrixA& a, VectorIPIV& ipiv, MatrixB& b, Workspace work ) {
 // * Default workspace-type (optimal)
 //
 template< typename MatrixA, typename VectorIPIV, typename MatrixB >
-inline typename boost::disable_if< detail::is_workspace< MatrixB >,
+inline typename std::enable_if< !detail::is_workspace< MatrixB >::value,
         std::ptrdiff_t >::type
 hesv( MatrixA& a, VectorIPIV& ipiv, MatrixB& b ) {
     return hesv_impl< typename bindings::value_type<

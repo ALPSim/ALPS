@@ -26,8 +26,7 @@
 #include <boost/numeric/bindings/traits/detail/utils.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for syevd is the netlib-compatible backend.
@@ -102,9 +101,9 @@ struct syevd_impl {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
         static_assert(bindings::is_column_major< MatrixA >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 VectorW >::type >::type >::value);
         static_assert(bindings::is_mutable< MatrixA >::value);
         static_assert(bindings::is_mutable< VectorW >::value);
@@ -215,7 +214,7 @@ struct syevd_impl {
 // * User-defined workspace
 //
 template< typename MatrixA, typename VectorW, typename Workspace >
-inline typename boost::enable_if< detail::is_workspace< Workspace >,
+inline typename std::enable_if< detail::is_workspace< Workspace >::value,
         std::ptrdiff_t >::type
 syevd( const char jobz, MatrixA& a, VectorW& w, Workspace work ) {
     return syevd_impl< typename bindings::value_type<
@@ -227,7 +226,7 @@ syevd( const char jobz, MatrixA& a, VectorW& w, Workspace work ) {
 // * Default workspace-type (optimal)
 //
 template< typename MatrixA, typename VectorW >
-inline typename boost::disable_if< detail::is_workspace< VectorW >,
+inline typename std::enable_if< !detail::is_workspace< VectorW >::value,
         std::ptrdiff_t >::type
 syevd( const char jobz, MatrixA& a, VectorW& w ) {
     return syevd_impl< typename bindings::value_type<

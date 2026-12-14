@@ -24,8 +24,7 @@
 #include <boost/numeric/bindings/trans_tag.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The BLAS-backend is selected by defining a pre-processor variable,
@@ -125,7 +124,7 @@ template< typename Order, typename UpLo, typename Trans >
 inline void syrk( const Order order, const UpLo uplo, const Trans trans,
         const int n, const int k, const float alpha, const float* a,
         const int lda, const float beta, float* c, const int ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasSsyrk( blas_option< UpLo >::value, blas_option< Trans >::value, n,
             k, alpha, a, lda, beta, c, ldc );
 }
@@ -139,7 +138,7 @@ template< typename Order, typename UpLo, typename Trans >
 inline void syrk( const Order order, const UpLo uplo, const Trans trans,
         const int n, const int k, const double alpha, const double* a,
         const int lda, const double beta, double* c, const int ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasDsyrk( blas_option< UpLo >::value, blas_option< Trans >::value, n,
             k, alpha, a, lda, beta, c, ldc );
 }
@@ -155,7 +154,7 @@ inline void syrk( const Order order, const UpLo uplo, const Trans trans,
         const std::complex<float>* a, const int lda,
         const std::complex<float> beta, std::complex<float>* c,
         const int ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasCsyrk( blas_option< UpLo >::value, blas_option< Trans >::value, n,
             k, alpha, a, lda, beta, c, ldc );
 }
@@ -171,7 +170,7 @@ inline void syrk( const Order order, const UpLo uplo, const Trans trans,
         const std::complex<double>* a, const int lda,
         const std::complex<double> beta, std::complex<double>* c,
         const int ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasZsyrk( blas_option< UpLo >::value, blas_option< Trans >::value, n,
             k, alpha, a, lda, beta, c, ldc );
 }
@@ -187,7 +186,7 @@ inline void syrk( const Order order, const UpLo uplo, const Trans trans,
         const fortran_int_t n, const fortran_int_t k, const float alpha,
         const float* a, const fortran_int_t lda, const float beta, float* c,
         const fortran_int_t ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_SSYRK( &blas_option< UpLo >::value, &blas_option< Trans >::value, &n,
             &k, &alpha, a, &lda, &beta, c, &ldc );
 }
@@ -202,7 +201,7 @@ inline void syrk( const Order order, const UpLo uplo, const Trans trans,
         const fortran_int_t n, const fortran_int_t k, const double alpha,
         const double* a, const fortran_int_t lda, const double beta,
         double* c, const fortran_int_t ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_DSYRK( &blas_option< UpLo >::value, &blas_option< Trans >::value, &n,
             &k, &alpha, a, &lda, &beta, c, &ldc );
 }
@@ -218,7 +217,7 @@ inline void syrk( const Order order, const UpLo uplo, const Trans trans,
         const std::complex<float> alpha, const std::complex<float>* a,
         const fortran_int_t lda, const std::complex<float> beta,
         std::complex<float>* c, const fortran_int_t ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_CSYRK( &blas_option< UpLo >::value, &blas_option< Trans >::value, &n,
             &k, &alpha, a, &lda, &beta, c, &ldc );
 }
@@ -234,7 +233,7 @@ inline void syrk( const Order order, const UpLo uplo, const Trans trans,
         const std::complex<double> alpha, const std::complex<double>* a,
         const fortran_int_t lda, const std::complex<double> beta,
         std::complex<double>* c, const fortran_int_t ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_ZSYRK( &blas_option< UpLo >::value, &blas_option< Trans >::value, &n,
             &k, &alpha, a, &lda, &beta, c, &ldc );
 }
@@ -266,9 +265,9 @@ struct syrk_impl {
         typedef typename result_of::data_order< MatrixC >::type order;
         typedef typename result_of::trans_tag< MatrixA, order >::type trans;
         typedef typename result_of::uplo_tag< MatrixC >::type uplo;
-        static_assert(is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixC >::type >::type >::value);
         static_assert(bindings::is_mutable< MatrixC >::value);
         assert( bindings::size_minor(a) == 1 ||

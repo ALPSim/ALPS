@@ -20,7 +20,7 @@ namespace detail {
 template< typename T, typename Alloc, typename Id, typename Enable >
 struct adaptor< ublas::scalar_vector< T, Alloc >, Id, Enable > {
 
-    typedef typename add_const< T >::type value_type;
+    typedef typename std::add_const< T >::type value_type;
     typedef mpl::map<
         mpl::pair< tag::value_type, value_type >,
         mpl::pair< tag::entity, tag::vector >,

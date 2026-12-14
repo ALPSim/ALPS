@@ -17,6 +17,7 @@
 
 #define TYPE @HDF5_TEST_TYPE@
 
+#include <type_traits>
 #include "creator.hpp"
 #include <hdf5.h>
 #include <gtest/gtest.h>
@@ -28,7 +29,7 @@ bool szip_compress = false;
 }
 
 template<typename base_type> struct test {
-    static void write(std::string const & filename, boost::true_type) {
+    static void write(std::string const & filename, std::true_type) {
         std::vector<std::size_t> size_0;
         base_type* write_0_value = NULL;
         std::size_t length = MATRIX_SIZE;
@@ -80,7 +81,7 @@ template<typename base_type> struct test {
             EXPECT_TRUE(equal(&write_3_value[0][0][0], &read_3_value[0][0][0], size_3[0] * size_3[1] * size_3[2])) << "rank 3";
         }
     }
-    static void write(std::string const & filename, boost::false_type) {
+    static void write(std::string const & filename, std::false_type) {
         base_type random_write(creator<base_type>::random());
         base_type empty_write(creator<base_type>::empty());
         base_type special_write(creator<base_type>::special());
@@ -139,7 +140,7 @@ template<typename base_type> struct test {
 };
 
 template<typename T> struct test<boost::shared_array<T> > {
-    static void write(std::string const & filename, boost::mpl::false_) {
+    static void write(std::string const & filename, std::false_type) {
         std::size_t length = MATRIX_SIZE;
         std::vector<std::size_t> size_1(1, MATRIX_SIZE);
         boost::shared_array<T> write_1_value(new T[MATRIX_SIZE]);
@@ -186,46 +187,46 @@ template<typename T> struct test<boost::shared_array<T> > {
 };
 
 // TODO: this should be possible
-template<typename T> struct skip_attribute: public boost::mpl::false_ {};
+template<typename T> struct skip_attribute: public std::false_type {};
 
-template<typename T> struct skip_attribute<userdefined_class<T> >: public boost::mpl::true_ {};
-template<typename T, typename U> struct skip_attribute<cast_type<T, U> >: public boost::mpl::true_ {};
-template<> struct skip_attribute<enum_type>: public boost::mpl::true_ {};
+template<typename T> struct skip_attribute<userdefined_class<T> >: public std::true_type {};
+template<typename T, typename U> struct skip_attribute<cast_type<T, U> >: public std::true_type {};
+template<> struct skip_attribute<enum_type>: public std::true_type {};
 
-template<> struct skip_attribute<std::vector<bool> >: public boost::mpl::true_ {};
-template<typename T> struct skip_attribute<std::vector<std::vector<T> > >: public boost::mpl::true_ {};
-template<typename T> struct skip_attribute<std::valarray<std::vector<T> > >: public boost::mpl::true_ {};
-template<typename T> struct skip_attribute<std::vector<std::valarray<T> > >: public boost::mpl::true_ {};
-template<typename T> struct skip_attribute<std::valarray<std::valarray<T> > >: public boost::mpl::true_ {};
-template<typename T> struct skip_attribute<boost::numeric::ublas::vector<boost::numeric::ublas::vector<T> > >: public boost::mpl::true_ {};
-template<typename T> struct skip_attribute<std::valarray<boost::numeric::ublas::vector<T> > >: public boost::mpl::true_ {};
-template<typename T> struct skip_attribute<std::vector<boost::numeric::ublas::vector<T> > >: public boost::mpl::true_ {};
-template<typename T> struct skip_attribute<boost::numeric::ublas::vector<std::vector<T> > >: public boost::mpl::true_ {};
-template<typename T> struct skip_attribute<boost::numeric::ublas::vector<std::valarray<T> > >: public boost::mpl::true_ {};
+template<> struct skip_attribute<std::vector<bool> >: public std::true_type {};
+template<typename T> struct skip_attribute<std::vector<std::vector<T> > >: public std::true_type {};
+template<typename T> struct skip_attribute<std::valarray<std::vector<T> > >: public std::true_type {};
+template<typename T> struct skip_attribute<std::vector<std::valarray<T> > >: public std::true_type {};
+template<typename T> struct skip_attribute<std::valarray<std::valarray<T> > >: public std::true_type {};
+template<typename T> struct skip_attribute<boost::numeric::ublas::vector<boost::numeric::ublas::vector<T> > >: public std::true_type {};
+template<typename T> struct skip_attribute<std::valarray<boost::numeric::ublas::vector<T> > >: public std::true_type {};
+template<typename T> struct skip_attribute<std::vector<boost::numeric::ublas::vector<T> > >: public std::true_type {};
+template<typename T> struct skip_attribute<boost::numeric::ublas::vector<std::vector<T> > >: public std::true_type {};
+template<typename T> struct skip_attribute<boost::numeric::ublas::vector<std::valarray<T> > >: public std::true_type {};
 
-template<typename T, std::size_t N> struct skip_attribute<boost::array<std::vector<T>, N> >: public boost::mpl::true_ {};
+template<typename T, std::size_t N> struct skip_attribute<boost::array<std::vector<T>, N> >: public std::true_type {};
 
-template<typename T, std::size_t N, typename A> struct skip_attribute<std::vector<boost::multi_array<T, N, A> > >: public boost::mpl::true_ {};
-template<typename T, std::size_t N, typename A> struct skip_attribute<std::vector<alps::multi_array<T, N, A> > >: public boost::mpl::true_ {};
+template<typename T, std::size_t N, typename A> struct skip_attribute<std::vector<boost::multi_array<T, N, A> > >: public std::true_type {};
+template<typename T, std::size_t N, typename A> struct skip_attribute<std::vector<alps::multi_array<T, N, A> > >: public std::true_type {};
 
-template<typename T, std::size_t N, typename A> struct skip_attribute<boost::multi_array<T, N, A> * >: public boost::mpl::true_ {};
-template<typename T, std::size_t N, typename A> struct skip_attribute<alps::multi_array<T, N, A> * >: public boost::mpl::true_ {};
+template<typename T, std::size_t N, typename A> struct skip_attribute<boost::multi_array<T, N, A> * >: public std::true_type {};
+template<typename T, std::size_t N, typename A> struct skip_attribute<alps::multi_array<T, N, A> * >: public std::true_type {};
 
 template <
     typename T0, typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7, typename T8, typename T9
-> struct skip_attribute<std::vector<boost::tuple<T0, T1, T2, T3, T4, T5, T6, T7, T8, T9> > >: public boost::mpl::true_ {};
+> struct skip_attribute<std::vector<boost::tuple<T0, T1, T2, T3, T4, T5, T6, T7, T8, T9> > >: public std::true_type {};
 
-template <typename T, typename M> struct skip_attribute<alps::numeric::matrix<T, M> > : public boost::mpl::true_ {};
+template <typename T, typename M> struct skip_attribute<alps::numeric::matrix<T, M> > : public std::true_type {};
 
 template<typename T> struct skip_attribute<T *>: public skip_attribute<T> {};
 template<typename T> struct skip_attribute<std::vector<T> >: public skip_attribute<T> {};
 template<typename T> struct skip_attribute<std::valarray<T> >: public skip_attribute<T> {};
-template<typename T, typename U> struct skip_attribute<std::pair<T, U> >: public boost::mpl::or_<skip_attribute<T>, skip_attribute<U> >::type {};
+template<typename T, typename U> struct skip_attribute<std::pair<T, U> >: public std::disjunction<skip_attribute<T>, skip_attribute<U> >::type {};
 
 template<typename T> struct skip_attribute<std::pair<T *, std::vector<std::size_t> > >: public skip_attribute<T> {};
-template<typename T> struct skip_attribute<std::pair<std::vector<T> *, std::vector<std::size_t> > >: public boost::mpl::true_ {};
-template<typename T, std::size_t N, typename A> struct skip_attribute<std::pair<boost::multi_array<T, N, A> *, std::vector<std::size_t> > >: public boost::mpl::true_ {};
-template<typename T, std::size_t N, typename A> struct skip_attribute<std::pair<alps::multi_array<T, N, A> *, std::vector<std::size_t> > >: public boost::mpl::true_ {};
+template<typename T> struct skip_attribute<std::pair<std::vector<T> *, std::vector<std::size_t> > >: public std::true_type {};
+template<typename T, std::size_t N, typename A> struct skip_attribute<std::pair<boost::multi_array<T, N, A> *, std::vector<std::size_t> > >: public std::true_type {};
+template<typename T, std::size_t N, typename A> struct skip_attribute<std::pair<alps::multi_array<T, N, A> *, std::vector<std::size_t> > >: public std::true_type {};
 
 template<typename T> struct skip_attribute<boost::shared_array<T> >: public skip_attribute<T> {};
 
@@ -253,7 +254,7 @@ TEST_P(Hdf5TypeContract, RoundTrip) {
     SCOPED_TRACE("@HDF5_TEST_TYPE@");
     for (std::size_t iteration = 0; iteration < 32; ++iteration) {
         SCOPED_TRACE(iteration);
-        test<boost::remove_pointer<TYPE>::type>::write(filename, boost::is_pointer<TYPE>::type());
+        test<std::remove_pointer<TYPE>::type>::write(filename, std::is_pointer<TYPE>::type());
         if (HasFailure()) break;
     }
 }
@@ -267,7 +268,7 @@ TEST_P(Hdf5TypeContract, ScalarOverwriteWithConcurrentHandles) {
     alps::hdf5::archive copy = first;
     for (std::size_t iteration = 0; iteration < 32; ++iteration) {
         SCOPED_TRACE(iteration);
-        test<boost::remove_pointer<TYPE>::type>::overwrite(filename, boost::is_pointer<TYPE>::type());
+        test<std::remove_pointer<TYPE>::type>::overwrite(filename, std::is_pointer<TYPE>::type());
         if (HasFailure() || IsSkipped()) break;
     }
 }

@@ -21,12 +21,12 @@ template< typename T, typename Enable = void >
 struct data_order {};
 
 template< typename T >
-struct data_order< T, typename boost::enable_if< is_column_major<T> >::type > {
+struct data_order< T, typename std::enable_if< is_column_major<T>::value >::type > {
     typedef tag::column_major type;
 };
 
 template< typename T >
-struct data_order< T, typename boost::enable_if< is_row_major<T> >::type > {
+struct data_order< T, typename std::enable_if< is_row_major<T>::value >::type > {
     typedef tag::row_major type;
 };
 

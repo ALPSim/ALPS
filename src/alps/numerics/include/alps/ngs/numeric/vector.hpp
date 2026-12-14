@@ -23,9 +23,6 @@
 
 #include <boost/accumulators/numeric/functional/vector.hpp>
 #include <boost/accumulators/numeric/functional.hpp>
-#include <boost/lambda/lambda.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/bind/bind.hpp>
 
 #include <vector>
 #include <algorithm>
@@ -141,7 +138,7 @@ namespace alps {
             }
             template<typename T>
             std::vector<T> operator / (T const & scalar, std::vector<T> rhs) {
-                std::transform(rhs.begin(), rhs.end(), rhs.begin(), scalar / boost::lambda::_1);
+                std::transform(rhs.begin(), rhs.end(), rhs.begin(), [scalar](T const & x) { return scalar / x; });
                 return rhs;
             }
 
@@ -184,7 +181,8 @@ namespace alps {
 
             template<typename T, typename U> std::vector<T> pow(std::vector<T> vec, U index) {
                 using std::pow;
-                std::transform(vec.begin(), vec.end(), vec.begin(), boost::lambda::bind<T>(static_cast<T (*)(T, U)>(&pow), boost::lambda::_1, index));
+                T (*power)(T, U) = &pow;
+                std::transform(vec.begin(), vec.end(), vec.begin(), [power, index](T const & x) -> T { return power(x, index); });
                 return vec;
             }
         }

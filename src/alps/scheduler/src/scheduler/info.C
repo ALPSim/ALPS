@@ -18,7 +18,6 @@
 #include <alps/utilities/os.hpp>
 
 #include <algorithm>
-#include <boost/functional.hpp>
 
 namespace alps {
 namespace scheduler {
@@ -199,7 +198,7 @@ void TaskInfo::halt()
 
 void TaskInfo::write_xml(alps::oxstream& xml) const
 {
-  std::for_each(begin(),end(),boost::bind2nd(boost::mem_fun_ref(&Info::write_xml),xml));
+  std::for_each(begin(),end(),[&xml](Info const& i) { i.write_xml(xml); });
 }
 
 } // namespace scheduler

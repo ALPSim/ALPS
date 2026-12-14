@@ -457,7 +457,7 @@ std::vector<nsite_product<T> > NSiteOperator::split(const std::vector<SiteBasisD
     term.simplify();
     if (!numeric::is_nonzero(term))
       continue;
-    if (boost::is_arithmetic<T>::value || is_complex<T>::value)
+    if (std::is_arithmetic<T>::value || is_complex<T>::value)
       if (!can_evaluate(boost::lexical_cast<std::string>(term)))
         throw std::runtime_error("Cannot evaluate expression " + boost::lexical_cast<std::string>(term));
     nsite_product<T> prod;

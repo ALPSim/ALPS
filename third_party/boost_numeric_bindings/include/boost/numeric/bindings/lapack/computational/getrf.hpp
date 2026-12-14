@@ -22,8 +22,7 @@
 #include <boost/numeric/bindings/size.hpp>
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for getrf is selected by defining a pre-processor
@@ -109,7 +108,7 @@ template< typename Order >
 inline std::ptrdiff_t getrf( Order, const fortran_int_t m,
         const fortran_int_t n, float* a, const fortran_int_t lda,
         fortran_int_t* ipiv ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_SGETRF( &m, &n, a, &lda, ipiv, &info );
     return info;
@@ -124,7 +123,7 @@ template< typename Order >
 inline std::ptrdiff_t getrf( Order, const fortran_int_t m,
         const fortran_int_t n, double* a, const fortran_int_t lda,
         fortran_int_t* ipiv ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_DGETRF( &m, &n, a, &lda, ipiv, &info );
     return info;
@@ -139,7 +138,7 @@ template< typename Order >
 inline std::ptrdiff_t getrf( Order, const fortran_int_t m,
         const fortran_int_t n, std::complex<float>* a,
         const fortran_int_t lda, fortran_int_t* ipiv ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_CGETRF( &m, &n, a, &lda, ipiv, &info );
     return info;
@@ -154,7 +153,7 @@ template< typename Order >
 inline std::ptrdiff_t getrf( Order, const fortran_int_t m,
         const fortran_int_t n, std::complex<double>* a,
         const fortran_int_t lda, fortran_int_t* ipiv ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_ZGETRF( &m, &n, a, &lda, ipiv, &info );
     return info;

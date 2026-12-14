@@ -41,7 +41,7 @@ namespace alps {
                     std::vector<std::size_t> result(1, value.size());
                     if (value.size()) {
                         std::vector<std::size_t> first(get_extent(value[0]));
-                        if (!boost::is_scalar<typename boost::numeric::ublas::vector<T, A>::value_type>::value)
+                        if (!std::is_scalar<typename boost::numeric::ublas::vector<T, A>::value_type>::value)
                             for(typename boost::numeric::ublas::vector<T, A>::const_iterator it = value.begin() + 1; it != value.end(); ++it) {
                                 std::vector<std::size_t> size(get_extent(*it));
                                 if (
@@ -74,7 +74,7 @@ namespace alps {
                         if (!is_vectorizable(value[0]))
                             return false;
                         std::vector<std::size_t> first(get_extent(value[0]));
-                        if (!boost::is_scalar<typename boost::numeric::ublas::vector<T, A>::value_type>::value)
+                        if (!std::is_scalar<typename boost::numeric::ublas::vector<T, A>::value_type>::value)
                             for(typename boost::numeric::ublas::vector<T, A>::const_iterator it = value.begin(); it != value.end(); ++it){
                                 if (!is_vectorizable(*it))
                                     return false;

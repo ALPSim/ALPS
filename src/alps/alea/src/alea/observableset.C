@@ -193,7 +193,7 @@ bool ObservableSet::has(const std::string& name) const
 
 void ObservableSet::reset(bool why)
 {
-  do_for_all(boost::bind2nd(boost::mem_fun_ref(&Observable::reset),why));
+  do_for_all([why](Observable& o) { o.reset(why); });
 }
 
 void ObservableSet::addObservable(Observable* obs)

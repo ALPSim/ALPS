@@ -21,8 +21,7 @@
 #include <boost/numeric/bindings/size.hpp>
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The BLAS-backend is selected by defining a pre-processor variable,
@@ -206,9 +205,9 @@ struct axpy_impl {
     static result_type invoke( const value_type a, const VectorX& x,
             VectorY& y ) {
         namespace bindings = ::boost::numeric::bindings;
-        static_assert(is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< VectorX >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 VectorY >::type >::type >::value);
         static_assert(bindings::is_mutable< VectorY >::value);
         detail::axpy( bindings::size(x), a, bindings::begin_value(x),

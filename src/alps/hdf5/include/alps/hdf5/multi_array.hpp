@@ -24,7 +24,7 @@ namespace alps {
     namespace hdf5 {
 
         template<typename T, std::size_t N, typename A> struct scalar_type<boost::multi_array<T, N, A> > {
-            typedef typename scalar_type<typename boost::remove_reference<typename boost::remove_cv<T>::type>::type>::type type;
+            typedef typename scalar_type<typename std::remove_reference<typename std::remove_cv<T>::type>::type>::type type;
         };
         template<typename T, std::size_t N, typename A> struct scalar_type<alps::multi_array<T, N, A> > 
             : public scalar_type<boost::multi_array<T, N, A> > 

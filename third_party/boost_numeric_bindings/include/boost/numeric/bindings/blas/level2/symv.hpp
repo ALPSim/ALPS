@@ -23,8 +23,7 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The BLAS-backend is selected by defining a pre-processor variable,
@@ -92,7 +91,7 @@ template< typename Order, typename UpLo >
 inline void symv( const Order order, const UpLo uplo, const int n,
         const float alpha, const float* a, const int lda, const float* x,
         const int incx, const float beta, float* y, const int incy ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasSsymv( blas_option< UpLo >::value, n, alpha, a, lda, x, incx, beta,
             y, incy );
 }
@@ -106,7 +105,7 @@ template< typename Order, typename UpLo >
 inline void symv( const Order order, const UpLo uplo, const int n,
         const double alpha, const double* a, const int lda, const double* x,
         const int incx, const double beta, double* y, const int incy ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -121,7 +120,7 @@ inline void symv( const Order order, const UpLo uplo, const fortran_int_t n,
         const float alpha, const float* a, const fortran_int_t lda,
         const float* x, const fortran_int_t incx, const float beta, float* y,
         const fortran_int_t incy ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_SSYMV( &blas_option< UpLo >::value, &n, &alpha, a, &lda, x, &incx,
             &beta, y, &incy );
 }
@@ -136,7 +135,7 @@ inline void symv( const Order order, const UpLo uplo, const fortran_int_t n,
         const double alpha, const double* a, const fortran_int_t lda,
         const double* x, const fortran_int_t incx, const double beta,
         double* y, const fortran_int_t incy ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_DSYMV( &blas_option< UpLo >::value, &n, &alpha, a, &lda, x, &incx,
             &beta, y, &incy );
 }
@@ -167,13 +166,13 @@ struct symv_impl {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixA >::type order;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
-        static_assert(is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 VectorX >::type >::type >::value);
-        static_assert(is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 VectorY >::type >::type >::value);
         static_assert(bindings::is_mutable< VectorY >::value);
         assert( bindings::size_minor(a) == 1 ||

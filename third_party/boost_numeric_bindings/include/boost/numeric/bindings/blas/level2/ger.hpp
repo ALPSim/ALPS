@@ -22,8 +22,7 @@
 #include <boost/numeric/bindings/size.hpp>
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The BLAS-backend is selected by defining a pre-processor variable,
@@ -91,7 +90,7 @@ template< typename Order >
 inline void ger( const Order order, const int m, const int n,
         const float alpha, const float* x, const int incx, const float* y,
         const int incy, float* a, const int lda ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasSger( m, n, alpha, x, incx, y, incy, a, lda );
 }
 
@@ -104,7 +103,7 @@ template< typename Order >
 inline void ger( const Order order, const int m, const int n,
         const double alpha, const double* x, const int incx, const double* y,
         const int incy, double* a, const int lda ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasDger( m, n, alpha, x, incx, y, incy, a, lda );
 }
 
@@ -119,7 +118,7 @@ inline void ger( const Order order, const fortran_int_t m,
         const fortran_int_t n, const float alpha, const float* x,
         const fortran_int_t incx, const float* y, const fortran_int_t incy,
         float* a, const fortran_int_t lda ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_SGER( &m, &n, &alpha, x, &incx, y, &incy, a, &lda );
 }
 
@@ -133,7 +132,7 @@ inline void ger( const Order order, const fortran_int_t m,
         const fortran_int_t n, const double alpha, const double* x,
         const fortran_int_t incx, const double* y, const fortran_int_t incy,
         double* a, const fortran_int_t lda ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_DGER( &m, &n, &alpha, x, &incx, y, &incy, a, &lda );
 }
 
@@ -162,13 +161,13 @@ struct ger_impl {
             const VectorY& y, MatrixA& a ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixA >::type order;
-        static_assert(is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< VectorX >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 VectorY >::type >::type >::value);
-        static_assert(is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< VectorX >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixA >::type >::type >::value);
         static_assert(bindings::is_mutable< MatrixA >::value);
         assert( bindings::size_minor(a) == 1 ||

@@ -30,7 +30,7 @@ struct entity
 };
 
 template <typename T>
-struct get_entity : entity<typename boost::remove_const<T>::type>
+struct get_entity : entity<typename std::remove_const<T>::type>
 {
 };
 

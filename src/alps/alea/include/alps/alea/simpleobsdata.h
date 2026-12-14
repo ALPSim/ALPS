@@ -35,15 +35,15 @@
 #include <alps/numeric/numeric_cast.hpp>
 #include <alps/utilities/resize.hpp>
 #include <alps/utility/assign.hpp>
-#include <alps/lambda.hpp>
 #include <alps/hdf5.hpp>
 
-#include <boost/lambda/lambda.hpp>
-#include <boost/functional.hpp>
 
 #include <iostream>
 #include <numeric>
 #include <vector>
+#include <functional>
+#include <type_traits>
+#include <utility>
 #include <boost/config.hpp>
 #include <valarray>
 
@@ -53,6 +53,24 @@ namespace alps {
 
 class RealObsevaluatorXMLHandler;
 class RealVectorObsevaluatorXMLHandler;
+
+namespace detail {
+
+// Bin arithmetic as Boost.Lambda evaluated it with alps/lambda.hpp: a
+// std::valarray operand gives a std::valarray, not an expression template
+// that refers to its operands.
+template <class A, class B, class R> struct evaluated_type { typedef R type; };
+template <class T, class B, class R> struct evaluated_type<std::valarray<T>, B, R> { typedef std::valarray<T> type; };
+template <class A, class T, class R> struct evaluated_type<A, std::valarray<T>, R> { typedef std::valarray<T> type; };
+template <class T, class R> struct evaluated_type<std::valarray<T>, std::valarray<T>, R> { typedef std::valarray<T> type; };
+
+template <class Op> struct evaluated {
+  template <class A, class B>
+  typename evaluated_type<A, B, decltype(Op()(std::declval<A const&>(), std::declval<B const&>()))>::type
+  operator()(A const& a, B const& b) const { return Op()(a, b); }
+};
+
+}
 
 
 //=======================================================================
@@ -260,12 +278,12 @@ SimpleObservableData<T>::SimpleObservableData(const SimpleObservableData<U>& x, 
    any_converged_errors_(slice_value(x.any_converged_errors_,s))
 {
   std::transform(x.values_.begin(), x.values_.end(), values_.begin(),
-                 boost::bind2nd(slice_it<U>(),s));
+                 [&s](auto const& v) { return slice_it<U>()(v, s); });
   std::transform(x.values2_.begin(), x.values2_.end(), values2_.begin(),
-                 boost::bind2nd(slice_it<U>(),s));
+                 [&s](auto const& v) { return slice_it<U>()(v, s); });
   if (jack_valid_) {
     std::transform(x.jack_.begin(), x.jack_.end(), jack_.begin(),
-                   boost::bind2nd(slice_it<U>(),s));
+                   [&s](auto const& v) { return slice_it<U>()(v, s); });
   }
 }
 
@@ -552,7 +570,7 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator+=(const SimpleObserva
     error_ = sqrt(error_);
     // error_=sqrt(error_*error_+x.error()*x.error());
   }
-  transform(x, boost::lambda::_1+boost::lambda::_2);
+  transform(x, detail::evaluated<std::plus<> >());
   return (*this);
 }
 
@@ -567,7 +585,7 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator-=(const SimpleObserva
     error_ = sqrt(error_);
     //error_=sqrt(error_*error_+x.error()*x.error());
   }
-  transform(x,boost::lambda::_1-boost::lambda::_2);
+  transform(x, detail::evaluated<std::minus<> >());
   return (*this);
 }
 
@@ -588,7 +606,7 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator*=(const SimpleObserva
     mean_ *= x.mean();
     //error_=sqrt(error()*error()*x.mean()*x.mean()+mean()*mean()*x.error()*x.error());
   }
-  transform(x,boost::lambda::_1*boost::lambda::_2,1./x.bin_size());
+  transform(x, detail::evaluated<std::multiplies<> >(),1./x.bin_size());
   return (*this);
 }
 
@@ -610,7 +628,7 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator/=(const SimpleObserva
     mean_ /= x.mean();
     //error_ = sqrt((error()*error()+mean()*mean()*x.error()*x.error()/x.mean()/x.mean())/x.mean()/x.mean());
   }
-  transform(x,boost::lambda::_1/boost::lambda::_2,x.bin_size());
+  transform(x, detail::evaluated<std::divides<> >(),x.bin_size());
   return (*this);
 }
 
@@ -682,9 +700,9 @@ void SimpleObservableData<T>::transform(OP op)
   has_variance_ = false;
   has_tau_ = false;
   values2_.clear();
-  std::transform(values_.begin(), values_.end(), values_.begin(),boost::lambda::_1/double(bin_size()));
+  std::transform(values_.begin(), values_.end(), values_.begin(), [n = double(bin_size())](auto const& v) -> std::decay_t<decltype(v)> { return v/n; });
   std::transform(values_.begin(), values_.end(), values_.begin(), op);
-  std::transform(values_.begin(), values_.end(), values_.begin(),boost::lambda::_1*double(bin_size()));
+  std::transform(values_.begin(), values_.end(), values_.begin(), [n = double(bin_size())](auto const& v) -> std::decay_t<decltype(v)> { return v*n; });
   std::transform(jack_.begin(), jack_.end(), jack_.begin(), op);
 }
 
@@ -692,14 +710,14 @@ template <class T>
 void SimpleObservableData<T>::negate()
 {
   if (count())
-    transform_linear(-boost::lambda::_1);
+    transform_linear([](auto const& v) -> std::decay_t<decltype(v)> { return -v; });
 }
 
 template <class T> template <class X>
 SimpleObservableData<T>& SimpleObservableData<T>::operator+=(X x)
 {
   if (count()) {
-    transform_linear(boost::lambda::_1 + x);
+    transform_linear([x](auto const& v) -> std::decay_t<decltype(v)> { return v + x; });
     for (std::size_t i=0;i<values2_.size();++i)
       values2_[i] += 2.*values_[i]*x+x*x;
   }
@@ -710,7 +728,7 @@ template <class T> template <class X>
 SimpleObservableData<T>& SimpleObservableData<T>::operator-=(X x)
 {
   if(count()) {
-    transform_linear(boost::lambda::_1-x);
+    transform_linear([x](auto const& v) -> std::decay_t<decltype(v)> { return v-x; });
     for (std::size_t i=0;i<values2_.size();++i)
       values2_[i] += -2.*values_[i]*x+x*x;
   }
@@ -721,7 +739,7 @@ template <class T> template <class X>
 void SimpleObservableData<T>::subtract_from(const X& x)
 {
   if (count()) {
-    transform_linear(x-boost::lambda::_1);
+    transform_linear([x](auto const& v) -> std::decay_t<decltype(v)> { return x-v; });
     for (int i=0;i<values2_.size();++i)
       values2_[i] += -2.*values_[i]*x+x*x;
   }
@@ -736,8 +754,8 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator*=(X x)
     if(has_variance_)
       variance_ *= x*x;
 
-    transform_linear(boost::lambda::_1*x);
-    std::transform(values2_.begin(),values2_.end(),values2_.begin(),boost::lambda::_1*(x*x));
+    transform_linear([x](auto const& v) -> std::decay_t<decltype(v)> { return v*x; });
+    std::transform(values2_.begin(),values2_.end(),values2_.begin(), [xx = x*x](auto const& v) -> std::decay_t<decltype(v)> { return v*xx; });
   }
   return (*this);
 }
@@ -751,8 +769,8 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator/=(X x)
     if(has_variance_)
       variance_ /= x*x;
 
-    transform_linear(boost::lambda::_1/x);
-    std::transform(values2_.begin(),values2_.end(),values2_.begin(),boost::lambda::_1/(x*x));
+    transform_linear([x](auto const& v) -> std::decay_t<decltype(v)> { return v/x; });
+    std::transform(values2_.begin(),values2_.end(),values2_.begin(), [xx = x*x](auto const& v) -> std::decay_t<decltype(v)> { return v/xx; });
   }
   return (*this);
 }
@@ -769,8 +787,8 @@ void SimpleObservableData<T>::divide(const X& x)
     changed_ = true;
     mean_ = x/mean_;
     double f = bin_size() * bin_size();
-    std::transform(values_.begin(), values_.end(), values_.begin(), (x*f)/boost::lambda::_1);
-    std::transform(jack_.begin(), jack_.end(), jack_.begin(), x/boost::lambda::_1);
+    std::transform(values_.begin(), values_.end(), values_.begin(), [xf = x*f](auto const& v) -> std::decay_t<decltype(v)> { return xf/v; });
+    std::transform(jack_.begin(), jack_.end(), jack_.begin(), [x](auto const& v) -> std::decay_t<decltype(v)> { return x/v; });
     nonlinear_operations_ = true;
   }
 }

@@ -24,8 +24,7 @@
 #include <boost/numeric/bindings/size.hpp>
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for stev is the netlib-compatible backend.
@@ -92,13 +91,13 @@ struct stev_impl {
             WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
         static_assert(bindings::is_column_major< MatrixZ >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< VectorD >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 VectorE >::type >::type >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< VectorD >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixZ >::type >::type >::value);
         static_assert(bindings::is_mutable< VectorD >::value);
         static_assert(bindings::is_mutable< VectorE >::value);
@@ -170,7 +169,7 @@ struct stev_impl {
 //
 template< typename VectorD, typename VectorE, typename MatrixZ,
         typename Workspace >
-inline typename boost::enable_if< detail::is_workspace< Workspace >,
+inline typename std::enable_if< detail::is_workspace< Workspace >::value,
         std::ptrdiff_t >::type
 stev( const char jobz, const fortran_int_t n, VectorD& d,
         VectorE& e, MatrixZ& z, Workspace work ) {
@@ -183,7 +182,7 @@ stev( const char jobz, const fortran_int_t n, VectorD& d,
 // * Default workspace-type (optimal)
 //
 template< typename VectorD, typename VectorE, typename MatrixZ >
-inline typename boost::disable_if< detail::is_workspace< MatrixZ >,
+inline typename std::enable_if< !detail::is_workspace< MatrixZ >::value,
         std::ptrdiff_t >::type
 stev( const char jobz, const fortran_int_t n, VectorD& d,
         VectorE& e, MatrixZ& z ) {

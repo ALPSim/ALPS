@@ -21,12 +21,8 @@
 #include <alps/utilities/remove_cvr.hpp>
 #include <alps/utilities/type_wrapper.hpp>
 
-#include <boost/mpl/and.hpp>
 #include <filesystem>
-#include <boost/utility/enable_if.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/is_array.hpp>
-#include <boost/type_traits/remove_all_extents.hpp>
+#include <boost/type_traits/integral_constant.hpp>
 
 #include <mutex>
 
@@ -411,8 +407,8 @@ namespace alps {
 
         }
 
-        template <typename T> typename boost::enable_if<
-              has_complex_elements<typename alps::detail::remove_cvr<T>::type>
+        template <typename T> typename std::enable_if<
+              has_complex_elements<typename alps::detail::remove_cvr<T>::type>::value
             , archive &
         >::type operator<< (archive & ar, detail::make_pvp_proxy<T> const & proxy) {
             save(ar, proxy.path_, proxy.value_);
@@ -420,8 +416,8 @@ namespace alps {
             return ar;
         }
 
-        template <typename T> typename boost::disable_if<
-              has_complex_elements<typename alps::detail::remove_cvr<T>::type>
+        template <typename T> typename std::enable_if<
+              !has_complex_elements<typename alps::detail::remove_cvr<T>::type>::value
             , archive &
         >::type operator<< (archive & ar, detail::make_pvp_proxy<T> const & proxy) {
             save(ar, proxy.path_, proxy.value_);
@@ -434,22 +430,22 @@ namespace alps {
         }
     }
 
-    template <typename T> typename boost::disable_if<typename boost::mpl::and_<
-          typename boost::is_same<typename alps::detail::remove_cvr<typename boost::remove_all_extents<T>::type>::type, char>::type
-        , typename boost::is_array<T>::type
-    >::type, hdf5::detail::make_pvp_proxy<T &> >::type make_pvp(std::string const & path, T & value) {
+    template <typename T> typename std::enable_if<!std::conjunction<
+          typename std::is_same<typename alps::detail::remove_cvr<typename std::remove_all_extents<T>::type>::type, char>::type
+        , typename std::is_array<T>::type
+    >::value, hdf5::detail::make_pvp_proxy<T &> >::type make_pvp(std::string const & path, T & value) {
         return hdf5::detail::make_pvp_proxy<T &>(path, value);
     }
-    template <typename T> typename boost::disable_if<typename boost::mpl::and_<
-          typename boost::is_same<typename alps::detail::remove_cvr<typename boost::remove_all_extents<T>::type>::type, char>::type
-        , typename boost::is_array<T>::type
-    >::type, hdf5::detail::make_pvp_proxy<T const &> >::type make_pvp(std::string const & path, T const & value) {
+    template <typename T> typename std::enable_if<!std::conjunction<
+          typename std::is_same<typename alps::detail::remove_cvr<typename std::remove_all_extents<T>::type>::type, char>::type
+        , typename std::is_array<T>::type
+    >::value, hdf5::detail::make_pvp_proxy<T const &> >::type make_pvp(std::string const & path, T const & value) {
         return hdf5::detail::make_pvp_proxy<T const &>(path, value);
     }
-    template <typename T> typename boost::enable_if<typename boost::mpl::and_<
-          typename boost::is_same<typename alps::detail::remove_cvr<typename boost::remove_all_extents<T>::type>::type, char>::type
-        , typename boost::is_array<T>::type
-    >::type, hdf5::detail::make_pvp_proxy<std::string const> >::type make_pvp(std::string const & path, T const & value) {
+    template <typename T> typename std::enable_if<std::conjunction<
+          typename std::is_same<typename alps::detail::remove_cvr<typename std::remove_all_extents<T>::type>::type, char>::type
+        , typename std::is_array<T>::type
+    >::value, hdf5::detail::make_pvp_proxy<std::string const> >::type make_pvp(std::string const & path, T const & value) {
         return hdf5::detail::make_pvp_proxy<std::string const>(path, value);
     }
 

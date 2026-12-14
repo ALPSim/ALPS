@@ -95,7 +95,7 @@ namespace detail {
             using alps::hdf5::get_extent;
             using alps::hdf5::is_vectorizable;
             using std::equal;
-            if(boost::is_scalar<typename alps::numeric::matrix<T,MemoryBlock>::value_type>::value || m.empty())
+            if(std::is_scalar<typename alps::numeric::matrix<T,MemoryBlock>::value_type>::value || m.empty())
                 return true;
             else {
                 std::vector<std::size_t> first_element_extent(get_extent(m(0,0)));
