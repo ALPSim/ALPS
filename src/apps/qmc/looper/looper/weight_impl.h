@@ -47,7 +47,7 @@ struct site_weight_helper {
   //   v0 = |Hx|/2
   //   offset = |Hx|/2
 
-  site_weight_helper() : sign(1), offset(0) { v.assign(0); }
+  site_weight_helper() : sign(1), offset(0) { v.fill(0); }
   site_weight_helper(const site_parameter& p, alps::input::looper_weight_parameters const& params) { init(p, params); }
 
   void init(const site_parameter& p, alps::input::looper_weight_parameters const& /* params */) {
@@ -120,7 +120,7 @@ struct xxz_bond_weight_helper {
   // iii) Jz >= |Jxy|  (antiferro-Ising)
   //      same as ii-2)
 
-  xxz_bond_weight_helper() : sign(1), offset(0) { v.assign(0); }
+  xxz_bond_weight_helper() : sign(1), offset(0) { v.fill(0); }
   xxz_bond_weight_helper(const site_parameter& p, alps::input::looper_weight_parameters const& params) {
     init(p, params);
   }
@@ -237,7 +237,7 @@ struct xyz_bond_weight_helper {
   // iii) Jz >= Jp - (1-2r)Jm  (antiferro-Ising)
   //      same as ii-2)
 
-  xyz_bond_weight_helper() : sign(1), offset(0) { v.assign(0); }
+  xyz_bond_weight_helper() : sign(1), offset(0) { v.fill(0); }
   xyz_bond_weight_helper(const site_parameter& p, alps::input::looper_weight_parameters const& params) {
     init(p, params);
   }
