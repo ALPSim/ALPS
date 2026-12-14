@@ -7,7 +7,9 @@
   cos(theta), uniform in phi). The local update used to give -0.1989.
 - Ising chain of 6 sites in a field, with the default update: the reference
   enumerates the 64 states. The default used to be the cluster update, which
-  ignores the field and gave the h=0 magnetization 0.
+  ignores the field and gave the h=0 magnetization 0. The same chain in the
+  opposite field has the same "Magnetization along Field"; it used to come out
+  with the opposite sign.
 - 3-state Potts models with antiferromagnetic bonds, with the default update:
   a ring of 8 sites (transfer-matrix value) and a 4x2 ladder with
   ferromagnetic legs and antiferromagnetic rungs (enumeration of the 3^8
@@ -57,6 +59,20 @@ CASES = {
             "h": "0.3",
             "THERMALIZATION": "5000",
             "SWEEPS": "1000000",
+            "SEED": "2873",
+        },
+        {"Energy": -5.28997, "Magnetization along Field": 0.58619},
+    ),
+    "Ising chain in a negative field": (
+        {
+            "LATTICE": "chain lattice",
+            "L": "6",
+            "MODEL": "Ising",
+            "T": "1.5",
+            "J": "1",
+            "h": "-0.3",
+            "THERMALIZATION": "5000",
+            "SWEEPS": "200000",
             "SEED": "2873",
         },
         {"Energy": -5.28997, "Magnetization along Field": 0.58619},
