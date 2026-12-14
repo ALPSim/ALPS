@@ -1,6 +1,7 @@
 // Copyright (C) 2026 by the ALPS collaboration
 // SPDX-License-Identifier: MIT
 #include <alps/input/ctint.hpp>
+#include <alps/input/dmft.hpp>
 #include <alps/input/hybridization.hpp>
 #include <alps/parameter_input.hpp>
 #include <gtest/gtest.h>
@@ -161,4 +162,33 @@ TEST(HybridizationInput, NegativeCountsAreRejected) {
     EXPECT_THROW(cthyb(base + "N_MATSUBARA = -1\n"), alps::params_ns::exception::value_mismatch);
     EXPECT_THROW(cthyb(base + "NUM_BINS = -1\n"), alps::params_ns::exception::value_mismatch);
 }
+// dmft's file also has the keys of the external solver. Those are not
+// reported, a misspelled key is (#286).
+TEST(DmftInput, ReportsKeysUnknownToDmftAndItsSolver) {
+    std::string const required = "BASENAME = parm; BETA = 5; MU = 0; U = 2; t = 1; N = 10; NMATSUBARA = 10; CONVERGED = 0.1; "
+                                 "SYMMETRIZATION = 1; OMEGA_LOOP = 1; SEED = 1; SWEEPS = 10; MAX_TIME = 5; ";
+    // the text format has no keys with a dot, so cthyb is a key of a file in another format
+    auto const reported = [&](std::string const & text, std::string const & cthyb = "") {
+        std::istringstream in(required + text + "\n");
+        alps::params p;
+        for (alps::Parameter const & parameter : alps::read_parameter_text(in))
+            p.supply(parameter.key(), parameter.value().c_str());
+        if (!cthyb.empty())
+            p.supply(cthyb, "4");
+        alps::input::define_dmft_parameters(p);
+        alps::input::require_parameters(p, "dmft");
+        std::ostringstream out;
+        alps::input::dmft_has_unused_parameters(p, alps::input::read_dmft_parameters(p), out);
+        return out.str();
+    };
+    std::string const heading = "The following arguments are supplied, but never referenced:\n";
+    EXPECT_EQ(reported("SOLVER = hybridization; N_MEAS = 10; MEASURE_nnt = 1; N_nn = 4"), "");
+    EXPECT_EQ(reported("SOLVER = hybridization; N_MEAS = 10; MAXIT = 3; N_MAES = 4"), heading + "MAXIT = 3\nN_MAES = 4\n");
+    std::string const segment = "SOLVER = \"/opt/alps/bin/ct-hyb-segment\"; N_MEAS = 10";
+    EXPECT_EQ(reported(segment, "cthyb.N_nn"), "");
+    EXPECT_EQ(reported(segment, "cthyb.N_mn"), heading + "cthyb.N_mn = 4\n");
+    EXPECT_EQ(reported("SOLVER = interaction; ALPHA = -0.01; N_MEAS = 10"), "");
+    EXPECT_EQ(reported("SOLVER = hirschfye; TOLERANCE = 0.001; N_MEAS = 10"), heading + "N_MEAS = 10\n");
+}
+
 }
