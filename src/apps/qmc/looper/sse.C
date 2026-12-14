@@ -107,7 +107,7 @@ loop_worker::loop_worker(alps::Parameters const& p)
     temperature(p), mcs(p) {
 
   if (temperature.annealing_steps() > mcs.thermalization())
-    boost::throw_exception(std::invalid_argument("longer annealing steps than thermalization"));
+    throw std::invalid_argument("longer annealing steps than thermalization");
 
   model.check_parameter(/* support_longitudinal_field = */ false, support_negative_sign);
 

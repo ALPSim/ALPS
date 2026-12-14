@@ -22,7 +22,6 @@
 #include <ctime>
 #include <iomanip>
 #include <boost/spirit/include/classic.hpp>
-#include <boost/throw_exception.hpp>
 
 namespace sp = boost::spirit::classic;
 
@@ -319,8 +318,8 @@ std::string XML::readFile(fs::path filename)
   std::ifstream fin(filename.string().c_str());
   std::string buffer;
   if (!fin.good())
-    boost::throw_exception(std::runtime_error(std::string(
-      "Could not open file: ") + filename.string()));
+    throw std::runtime_error(std::string(
+      "Could not open file: ") + filename.string());
   fin.unsetf(std::ios::skipws);
   copy(std::istream_iterator<char>(fin), std::istream_iterator<char>(),
        std::back_inserter(buffer));
@@ -350,16 +349,16 @@ Node XML::operator()(fs::path inFileName, bool usePlotDTD)
     // the whole file has to match: a plot file with trailing content
     // would otherwise be used as far as it parsed
     if (!parsedToEnd(plotInfo))
-      boost::throw_exception(std::runtime_error(std::string(
+      throw std::runtime_error(std::string(
         "The Plotfile does not match the DTD! Fails parsing at: ") +
-        plotInfo.stop));
+        plotInfo.stop);
   }
 
   sp::parse_info<> info =
     sp::parse(fileContent.c_str(), XMLEbnf(), sp::space_p);
   if (usePlotDTD && !parsedToEnd(info))
-    boost::throw_exception(std::runtime_error(std::string(
-      "Fails parsing file ") + inFileName.string() + " at " + info.stop));
+    throw std::runtime_error(std::string(
+      "Fails parsing file ") + inFileName.string() + " at " + info.stop);
   if (mVerbose) {
     if (info.full) {
       std::cout << "File parsed: " << inFileName.string() << " ("

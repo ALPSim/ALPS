@@ -308,7 +308,7 @@ namespace alps {
                 inline result_type const & variance() const {
                     analyze();
                     if (!variance_opt_)
-                        boost::throw_exception(std::logic_error("observable does not have variance"));
+                        throw std::logic_error("observable does not have variance");
                     return *variance_opt_;
                 };
 
@@ -319,7 +319,7 @@ namespace alps {
                 inline time_type const & tau() const {
                     analyze();
                     if (!tau_opt_)
-                        boost::throw_exception(std::logic_error("observable does not have autocorrelation information"));
+                        throw std::logic_error("observable does not have autocorrelation information");
                     return *tau_opt_;
                 }
 
@@ -330,7 +330,7 @@ namespace alps {
                     obs.fill_jack();
                     if (jack_.size() && obs.jack_.size()) {
                         if (jack_.size() != obs.jack_.size())
-                            boost::throw_exception(std::runtime_error("unequal number of bins in calculation of covariance matrix"));
+                            throw std::runtime_error("unequal number of bins in calculation of covariance matrix");
 
                         result_type unbiased_mean1_;
                         resize_same_as(unbiased_mean1_, jack_[0]);
@@ -353,7 +353,7 @@ namespace alps {
                         cov *= count_type(bin_number() - 1);
                         return cov;
                     } else {
-                        boost::throw_exception(std::runtime_error ("no binning information available for calculation of covariances"));
+                        throw std::runtime_error ("no binning information available for calculation of covariances");
                         return covariance_type();
                     }
                 }
@@ -369,7 +369,7 @@ namespace alps {
                 obs.fill_jack();
                 if (jack_.size() && obs.jack_.size()) {
                     if (jack_.size() != obs.jack_.size())
-                        boost::throw_exception(std::runtime_error("unequal number of bins in calculation of covariance matrix"));
+                        throw std::runtime_error("unequal number of bins in calculation of covariance matrix");
                     
                     result_type unbiased_mean1_;
                     resize_same_as(unbiased_mean1_, jack_[0]);
@@ -405,7 +405,7 @@ namespace alps {
                     cov *= count_type(bin_number() - 1);
                     return cov;
                 } else {
-                    boost::throw_exception(std::runtime_error ("no binning information available for calculation of covariances"));
+                    throw std::runtime_error ("no binning information available for calculation of covariances");
                     return covariance_type();
                 }
             }
@@ -718,7 +718,7 @@ namespace alps {
 
                 template <typename OP> void transform_linear(OP op, value_type const & error, boost::optional<result_type> variance_opt = boost::none) {
                     if (count() == 0)
-                        boost::throw_exception(std::runtime_error("the observable needs measurements"));
+                        throw std::runtime_error("the observable needs measurements");
                     mean_ = op(mean_);
                     error_ = error;
                     variance_opt_ = variance_opt;
@@ -729,7 +729,7 @@ namespace alps {
 
                 template <typename OP> void transform(OP op, value_type const & error, boost::optional<result_type> variance_opt = boost::none) {
                     if (count() == 0)
-                        boost::throw_exception(std::runtime_error("the observable needs measurements"));
+                        throw std::runtime_error("the observable needs measurements");
                     data_is_analyzed_ = false;
                     fill_jack();
                     cannot_rebin_ = true;
@@ -744,11 +744,11 @@ namespace alps {
 
                 template <typename X, typename OP> void transform(mcdata<X> const & rhs, OP op, value_type const & error, boost::optional<result_type> variance_opt = boost::none) {
                     if (count() == 0 || rhs.count() == 0)
-                        boost::throw_exception(std::runtime_error("both observables need measurements"));
+                        throw std::runtime_error("both observables need measurements");
                     fill_jack();
                     rhs.fill_jack();
                     if (rhs.jacknife_bins_valid_ && jacknife_bins_valid_ && rhs.jack_.size() != jack_.size())
-                        boost::throw_exception(std::runtime_error("transform: unequal number of bins"));
+                        throw std::runtime_error("transform: unequal number of bins");
                     data_is_analyzed_ = false;
                     cannot_rebin_ = true;
                     mean_ = op(mean_, rhs.mean_);
@@ -801,7 +801,7 @@ namespace alps {
                     using boost::numeric::operators::operator+;
                     using boost::numeric::operators::operator/;
                     if (cannot_rebin_)
-                        boost::throw_exception(std::runtime_error("cannot change bins after nonlinear operations"));
+                        throw std::runtime_error("cannot change bins after nonlinear operations");
                     if (values_.empty() || howmany <= 1) 
                         return;
                     uint64_t newbins = values_.size() / howmany;
@@ -825,7 +825,7 @@ namespace alps {
                     // build jackknife data structure
                     if (bin_number() && !jacknife_bins_valid_) {
                       if (cannot_rebin_)
-                          boost::throw_exception(std::runtime_error("Cannot build jackknife data structure after nonlinear operations"));
+                          throw std::runtime_error("Cannot build jackknife data structure after nonlinear operations");
                         jack_.clear();
                         jack_.resize(bin_number() + 1);
                         // Order-N initialization of jackknife data structure
@@ -857,7 +857,7 @@ namespace alps {
                     using boost::numeric::operators::operator+;
                     using boost::numeric::operators::operator-;
                     if (count() == 0)
-                        boost::throw_exception(NoMeasurementsError());
+                        throw NoMeasurementsError();
                     if (data_is_analyzed_)
                         return;
                     if (bin_number()) {
@@ -985,19 +985,19 @@ namespace alps {
         #undef ALPS_ALEA_MCDATA_IMPLEMENT_OPERATION
 
         template <typename T> inline mcdata<std::vector<T> > operator+(mcdata<std::vector<T> > arg1, mcdata<T> arg2) {
-            boost::throw_exception(std::logic_error("NOT IMPLEMENTED"));
+            throw std::logic_error("NOT IMPLEMENTED");
         }
 
         template <typename T> inline mcdata<std::vector<T> > operator+(mcdata<T> arg1, mcdata<std::vector<T> > arg2) {
-            boost::throw_exception(std::logic_error("NOT IMPLEMENTED"));
+            throw std::logic_error("NOT IMPLEMENTED");
         }
 
         template <typename T> inline mcdata<std::vector<T> > operator-(mcdata<std::vector<T> > arg1, mcdata<T> arg2) {
-            boost::throw_exception(std::logic_error("NOT IMPLEMENTED"));
+            throw std::logic_error("NOT IMPLEMENTED");
         }
 
         template <typename T> inline mcdata<std::vector<T> > operator-(mcdata<T> const & arg1, mcdata<std::vector<T> > arg2) {
-            boost::throw_exception(std::logic_error("NOT IMPLEMENTED"));
+            throw std::logic_error("NOT IMPLEMENTED");
         }
 
         template <typename T> inline mcdata<std::vector<T> > operator*(mcdata<std::vector<T> > arg1, mcdata<T> const & arg2) {

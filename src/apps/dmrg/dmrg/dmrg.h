@@ -275,7 +275,7 @@ alps::params DMRGTask<value_type>::read_parameters(const alps::Parameters& parms
   define_parameters(parameters);
   std::ostringstream errors;
   if (parameters.has_missing(errors))
-    boost::throw_exception(std::invalid_argument(errors.str()));
+    throw std::invalid_argument(errors.str());
   return parameters;
 }
 
@@ -294,7 +294,7 @@ void DMRGTask<value_type>::init()
   start_sweep = settings["START_SWEEP"].as<int>();
   start_dir = settings["START_DIR"].as<int>();
   if(start_dir != 0 && start_dir != 1){
-    boost::throw_exception(std::runtime_error("START_DIR can assume the values 0 (left-to-right) or 1 (right-to-left)"));
+    throw std::runtime_error("START_DIR can assume the values 0 (left-to-right) or 1 (right-to-left)");
   }
   start_iter = settings["START_ITER"].as<int>();
   verbose = settings["VERBOSE"].as<int>();
@@ -302,14 +302,14 @@ void DMRGTask<value_type>::init()
   checkpoint.configure(settings);
   if (checkpoint.resume()) {
     if (!checkpoint.enabled())
-      boost::throw_exception(std::invalid_argument("RESUME=1 needs checkpoints, which CHECKPOINT=0 or TEMP_DIRECTORY turn off"));
+      throw std::invalid_argument("RESUME=1 needs checkpoints, which CHECKPOINT=0 or TEMP_DIRECTORY turn off");
     if (start_sweep != 0)
-      boost::throw_exception(std::invalid_argument("RESUME and START_SWEEP cannot be used together"));
+      throw std::invalid_argument("RESUME and START_SWEEP cannot be used together");
   }
   use_vdisk = settings["SCRATCH_IN_MEMORY"].as<bool>();
   keep_checkpoint = settings["KEEP_CHECKPOINT"].as<bool>();
   if (keep_checkpoint && !checkpoint.enabled())
-    boost::throw_exception(std::invalid_argument("KEEP_CHECKPOINT=1 needs checkpoints, which CHECKPOINT=0 or TEMP_DIRECTORY turn off"));
+    throw std::invalid_argument("KEEP_CHECKPOINT=1 needs checkpoints, which CHECKPOINT=0 or TEMP_DIRECTORY turn off");
 
   // read number of states
   nwarmup = settings["NUM_WARMUP_STATES"].as<int>();
@@ -322,7 +322,7 @@ void DMRGTask<value_type>::init()
     for (tokenizer::const_iterator it = state_tokens.begin(); it !=state_tokens.end();++it)
       num_states.push_back(boost::lexical_cast<int>(*it));
     if (num_states.size() < 2*num_sweeps)
-      boost::throw_exception(std::runtime_error("Need to specify either 2*SWEEPS different values in STATES, or one MAXSTATES value"));
+      throw std::runtime_error("Need to specify either 2*SWEEPS different values in STATES, or one MAXSTATES value");
   }
   else if (settings.exists("MAXSTATES")) {
     maxstates = settings["MAXSTATES"].as<int>();
@@ -335,7 +335,7 @@ void DMRGTask<value_type>::init()
       num_states.push_back(maxstates);
   }
   else 
-    boost::throw_exception(std::runtime_error("Need to specify either 2*SWEEPS different values in STATES, or one MAXSTATES value"));
+    throw std::runtime_error("Need to specify either 2*SWEEPS different values in STATES, or one MAXSTATES value");
   if (settings.exists("TEMP_DIRECTORY"))
     temp_directory = settings["TEMP_DIRECTORY"].as<std::string>();
   seed = settings["SEED"].as<long>();
@@ -361,7 +361,7 @@ void DMRGTask<value_type>::init()
       if (parms.defined(conserved_quantumnumber_names[i]+"_total")) {
         int j = std::find(quantumnumber_names.begin(),quantumnumber_names.end(),conserved_quantumnumber_names[i])-quantumnumber_names.begin();
         if (j >= quantumnumber_names.size())
-          boost::throw_exception(std::runtime_error("Quantum number " + conserved_quantumnumber_names[i] + " is not defined in the model" ));
+          throw std::runtime_error("Quantum number " + conserved_quantumnumber_names[i] + " is not defined in the model" );
         conserved_quantumnumber[j] = true;
         // <name>_total can be an expression in the other parameters
         conserved_quantumnumber_value[j] = alps::evaluate<double>(static_cast<std::string>(parms[conserved_quantumnumber_names[i]+"_total"]),parms);
@@ -804,7 +804,7 @@ DMRGTask<value_type>::extract_mps()
   dmtk::System<value_type > &S = this->system;
   const int L = num_sites();
   if (L < 4)
-    boost::throw_exception(std::runtime_error("SAVE_MPS needs at least 4 sites"));
+    throw std::runtime_error("SAVE_MPS needs at least 4 sites");
   const int n = L/2 - 1;
 
   // dmtk sorts each site basis by quantum numbers; State::i1 keeps the ALPS index
@@ -859,7 +859,7 @@ DMRGTask<value_type>::extract_mps()
           std::size_t old_state = (side == 0 ? st.i1 : st.i2);
           std::size_t s = alps_index[site][side == 0 ? st.i2 : st.i1];
           if (old_state >= old_dim)
-            boost::throw_exception(std::runtime_error("SAVE_MPS: block transformations of the final sweep do not chain"));
+            throw std::runtime_error("SAVE_MPS: block transformations of the final sweep do not chain");
           for (std::size_t j = 0; j < it->col_range().size(); ++j) {
             std::size_t c = c0 + j;
             if (side == 0)
@@ -876,13 +876,13 @@ DMRGTask<value_type>::extract_mps()
   snprintf(file, sizeof(file), "gs_%s_%i_l.dat", "ALPS", n);
   dmtk::VectorState<value_type > gs;
   if (!S.read_file(file, [&](std::istream &in){ gs.read(in); }))
-    boost::throw_exception(std::runtime_error(std::string("SAVE_MPS: could not read ") + file));
+    throw std::runtime_error(std::string("SAVE_MPS: could not read ") + file);
   // read() rebuilds the subspaces only when a quantum number is conserved,
   // but the values are stored by subspace in either case (cf. System::read_gs)
   gs.resize(gs.qn_mask());
   std::size_t da = shapes[n-1][2], ds = alps_index[n].size(), dt = alps_index[n+1].size(), db = shapes[n+2][0];
   if (gs.b1().dim() != da || gs.b2().dim() != ds || gs.b3().dim() != dt || gs.b4().dim() != db)
-    boost::throw_exception(std::runtime_error(std::string("SAVE_MPS: ") + file + " does not match the blocks of the final sweep"));
+    throw std::runtime_error(std::string("SAVE_MPS: ") + file + " does not match the blocks of the final sweep");
   std::vector<value_type> psi(da*ds*dt*db, value_type(0));
   for (typename dmtk::VectorState<value_type>::const_iterator sp = gs.subspace_begin(); sp != gs.subspace_end(); ++sp) {
     const dmtk::StateSpace &ss = *sp;
@@ -984,7 +984,7 @@ DMRGTask<value_type>::create_site_operator(std::string const& name, alps::SiteOp
           dmtk::QN new_dqn;
           new_dqn = block.basis()[j].qn() - block.basis()[i].qn();      
           if(!first && new_dqn != dqn) 
-            boost::throw_exception(std::runtime_error("Matrix elements are inconsistent with change in quantum numbers"));
+            throw std::runtime_error("Matrix elements are inconsistent with change in quantum numbers");
           dqn = new_dqn;
           first = false;
         } 
@@ -1091,9 +1091,9 @@ DMRGTask<value_type>::refuse_quantumnumber_changes(std::size_t first, std::strin
       dqn += hami[t][o].dqn;
     for (std::size_t i = 0; i < dmtk::QN::max_index(); ++i)
       if (dqn[i] != 0)
-        boost::throw_exception(std::runtime_error("A " + kind + " changes " + dmtk::QN::qn_name(i)
+        throw std::runtime_error("A " + kind + " changes " + dmtk::QN::qn_name(i)
           + ". dmrg supports only Hamiltonians that conserve every quantum number of the site basis;"
-          + " use fulldiag or sparsediag."));
+          + " use fulldiag or sparsediag.");
   }
 }
 

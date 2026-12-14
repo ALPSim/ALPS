@@ -125,12 +125,12 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
   has_magnetic_field_ = h_normalized.get_length2()>1.e-10;
 
   if (parms.defined("beta") && parms.defined("T"))
-    boost::throw_exception(std::runtime_error("Set either T or beta, not both."));
+    throw std::runtime_error("Set either T or beta, not both.");
   if (!(beta_ > 0.) || !std::isfinite(beta_))
-    boost::throw_exception(std::runtime_error("The temperature T must be positive and finite (beta > 0)."));
+    throw std::runtime_error("The temperature T must be positive and finite (beta > 0).");
 
   if (inhomogeneous())
-    boost::throw_exception(std::runtime_error("Disordered lattices not supported by the classical Monte Carlo program.\n"));
+    throw std::runtime_error("Disordered lattices not supported by the classical Monte Carlo program.\n");
 
   std::map <int,bool> bond_type_visited;
   std::map <int,bool> site_type_visited;
@@ -145,14 +145,13 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
     use_error_limit = false; 
 
   if (has_magnetic_field_ && quantum_convention_) 
-    boost::throw_exception(
-      std::runtime_error("Cannot use quantum convention with nonzero magnetic field ."));
+    throw std::runtime_error("Cannot use quantum convention with nonzero magnetic field .");
 
 
   if (parms["UPDATE"]=="cluster" && has_magnetic_field_) 
-    {boost::throw_exception(std::runtime_error("Illegal update type " 
+    {throw std::runtime_error("Illegal update type " 
                + std::string(parms["UPDATE"]) 
-               + " with magnetic field not set to zero."));}
+               + " with magnetic field not set to zero.");}
 
   std::string J_string;
   if (parms.defined("J"))
@@ -180,7 +179,7 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
       std::string diag_string;
       // D' sets the second site type, like J' the second bond type
       if (type==1 && parms.defined("D'") && parms.defined("D1"))
-        boost::throw_exception(std::runtime_error("Set either D' or D1, not both."));
+        throw std::runtime_error("Set either D' or D1, not both.");
       if (!parms.defined(diag) && type==1 && parms.defined("D'"))
         diag="D'";
       if (!parms.defined(diag)) {
@@ -197,7 +196,7 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
       selfinteraction_[*si] = selfinteraction_[*si]*spinvalue*spinvalue;
       
       if (!selfinteraction_[*si].is_symmetric())
-         boost::throw_exception(std::runtime_error("Invalid matrix for D"));
+         throw std::runtime_error("Invalid matrix for D");
     }
   }
 
@@ -219,7 +218,7 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
       std::string J_key = "J"+boost::lexical_cast<std::string,int>(bond_type[*b]);
       // J' sets the second bond type, as in the model library's spin model
       if (bond_type[*b]==1 && parms.defined("J'") && parms.defined("J1"))
-        boost::throw_exception(std::runtime_error("Set either J' or J1, not both."));
+        throw std::runtime_error("Set either J' or J1, not both.");
       if (!parms.defined(J_key) && bond_type[*b]==1 && parms.defined("J'"))
         J_key = "J'";
       std::string J_name = parms.value_or_default(J_key,J_string);
@@ -245,8 +244,8 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
   }
 
   if (parms["UPDATE"]=="cluster" && cluster_impossible)
-    boost::throw_exception(std::runtime_error(
-      "Cluster updates are not possible for a Potts model with an antiferromagnetic coupling; use UPDATE=\"local\"."));
+    throw std::runtime_error(
+      "Cluster updates are not possible for a Potts model with an antiferromagnetic coupling; use UPDATE=\"local\".");
   if (parms["UPDATE"]=="cluster") {
     if (MAT::allow_cluster_update)
       cluster_updates_=true;
@@ -257,7 +256,7 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
                 << "reducing to a\nsingle element (these are diagonal matrices "
                 << "with always the same\nelement on the diagonal). For this "
                 << "case, give one single value\nin the parameter file.\n";
-      boost::throw_exception(std::runtime_error("wrong parameter submitted"));
+      throw std::runtime_error("wrong parameter submitted");
     }
   }
   else if (parms["UPDATE"]=="local")
@@ -266,7 +265,7 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
     // the cluster update ignores the field, so it is only a default without one
     cluster_updates_ = !has_magnetic_field_ && !cluster_impossible && !alps::is_frustrated(graph(),couplings_det);
   else
-    boost::throw_exception(std::runtime_error("Illegal update type " + std::string(parms["UPDATE"])));
+    throw std::runtime_error("Illegal update type " + std::string(parms["UPDATE"]));
 
   cluster_updates_ = cluster_updates_ && MAT::allow_cluster_update;
 

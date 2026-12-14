@@ -110,7 +110,7 @@ public:
     if (walk_range_.is_included(bin)) {
       weight_[bin2index(bin)] = w;
     } else {
-      boost::throw_exception(std::range_error("wanglandau_weight::set_weight()"));
+      throw std::range_error("wanglandau_weight::set_weight()");
     }
   }
 
@@ -197,7 +197,7 @@ public:
         range_t v = overlap(load_range, r);
         if (v.empty()) {
           std::cerr << "no overlap\n";
-          boost::throw_exception(std::runtime_error("wanglandau_weight::load_weight()"));
+          throw std::runtime_error("wanglandau_weight::load_weight()");
         }
         int count = 0;
         double diff = 0;
@@ -209,12 +209,12 @@ public:
           } else if (logg[b - r.min()] > epsilon || log(weight_[bin2index(b)]) > epsilon) {
             std::cerr << "inconsistent weight: " << b << ' ' << logg[b - r.min()] << ' '
                       << log(weight_[bin2index(b)]) << std::endl;
-            boost::throw_exception(std::runtime_error("wanglandau_weight::load_weight()"));
+            throw std::runtime_error("wanglandau_weight::load_weight()");
           }
         }
         if (count == 0) {
           std::cerr << "no count: " << count << std::endl;
-          boost::throw_exception(std::runtime_error("wanglandau_weight::load_weight()"));
+          throw std::runtime_error("wanglandau_weight::load_weight()");
         }
         diff /= count;
         // read weight into weight_
@@ -240,7 +240,7 @@ public:
     // check whether the input weight covers the whole range
     if (overlap(measure_range_, load_range) != measure_range_) {
       std::cerr << measure_range_ << ' ' << load_range << std::endl;
-      boost::throw_exception(std::runtime_error("wanglandau_weight::load_weight()"));
+      throw std::runtime_error("wanglandau_weight::load_weight()");
     }
   }
 

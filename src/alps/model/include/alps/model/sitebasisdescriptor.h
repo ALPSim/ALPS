@@ -54,8 +54,8 @@ public:
   std::size_t num_states() const
   {
     if (!valid_ && !const_cast<SiteBasisDescriptor*>(this)->evaluate())
-      boost::throw_exception(std::runtime_error("Cannot evaluate quantum"
-        " numbers in site basis " + name()));
+      throw std::runtime_error("Cannot evaluate quantum"
+        " numbers in site basis " + name());
     return num_states_;
   }
   bool set_parameters(const Parameters&, bool=false);
@@ -105,7 +105,7 @@ bool SiteBasisDescriptor<I>::valid(const std::vector<half_integer<I> >& x) const
 {
   alps::Parameters p(parms_);
   if(!valid_ && !const_cast<SiteBasisDescriptor*>(this)->evaluate())
-    boost::throw_exception(std::runtime_error("Cannot evaluate quantum numbers in site basis " +name()));
+    throw std::runtime_error("Cannot evaluate quantum numbers in site basis " +name());
   if (this->size() != x.size())
     return false;
   for (std::size_t i=0;i<this->size();++i) {
@@ -230,7 +230,7 @@ SiteBasisDescriptor<I>::SiteBasisDescriptor(const XMLTag& intag, std::istream& i
       }
     }
     if (tag.name !="/SITEBASIS")
-      boost::throw_exception(std::runtime_error("Illegal tag <" + tag.name + "> in <SITEBASIS> element"));
+      throw std::runtime_error("Illegal tag <" + tag.name + "> in <SITEBASIS> element");
   }
   parms_=read_parms_;
   init_dependencies();

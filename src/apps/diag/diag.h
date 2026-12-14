@@ -119,9 +119,9 @@ DiagMatrix<T,M>::DiagMatrix(const alps::ProcessList& where , const std::filesyst
     // not a runtime_error: MasterScheduler takes that for a missing task
     // file, skips the task and still succeeds
     if (it != fcidump_claims().end() && it->second.first != this)
-      boost::throw_exception(std::invalid_argument(
+      throw std::invalid_argument(
           "FCIDUMP: " + file + " is also the FCIDUMP of " + it->second.second +
-          "; give each task its own FCIDUMP"));
+          "; give each task its own FCIDUMP");
     fcidump_claims()[file] = std::make_pair(static_cast<const void*>(this),
                                             this->infilename.string());
     fcidump_ = file;
@@ -172,7 +172,7 @@ void DiagMatrix<T,M>::dostep()
                 << s.nelec << ", MS2=" << s.ms2 << "; checked up to " << s.checked
                 << " electrons, max |difference| " << s.worst << "\n";
     } catch (std::exception& e) {
-      boost::throw_exception(std::runtime_error("FCIDUMP: " + std::string(e.what())));
+      throw std::runtime_error("FCIDUMP: " + std::string(e.what()));
     }
   }
   build_subspaces(this->settings()["CONSERVED_QUANTUMNUMBERS"].template as<std::string>());
@@ -203,8 +203,8 @@ void DiagMatrix<T,M>::dostep()
     this->set_parameters(this->alps::scheduler::Task::parms);
     // check before the first sector is diagonalized
     if (this->save_vectors() && this->uses_translation_invariance())
-      boost::throw_exception(std::runtime_error("SAVE_EIGENVECTORS does not support momentum sectors: "
-        "set TRANSLATION_SYMMETRY=false or use an open lattice"));
+      throw std::runtime_error("SAVE_EIGENVECTORS does not support momentum sectors: "
+        "set TRANSLATION_SYMMETRY=false or use an open lattice");
     if (this->dimension()) {
       this->quantumnumbervalues_.push_back(qns);
       // every quantum number fixed in this sector, looped or set by the user

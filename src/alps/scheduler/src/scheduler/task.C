@@ -22,7 +22,6 @@
 
 #include <filesystem>
 #include <fstream>
-#include <boost/throw_exception.hpp>
 #include <fstream>
 #include <stdexcept>
 
@@ -180,7 +179,7 @@ void Task::run()
 // start an extra run on a new node
 void Task::add_process(const Process& /* p */)
 {
-  boost::throw_exception(std::runtime_error("Cannot add a process to a single process task"));
+  throw std::runtime_error("Cannot add a process to a single process task");
 }
 
 

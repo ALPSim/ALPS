@@ -61,19 +61,19 @@ WRun::WRun(const alps::ProcessList& w, const alps::Parameters& myparms,int n)
   measure_site_compressibility_=false;
   
   if(measure_green_function_)
-    boost::throw_exception(std::runtime_error(
+    throw std::runtime_error(
       "MEASURE[Green Function] is not available in the worm application: it has no "
       "working estimator for the Green's function. Remove the parameter, or use "
-      "dirloop_sse, which measures it."));
+      "dirloop_sse, which measures it.");
   if(parms.defined("MIN_NUMBER") || parms.defined("MAX_NUMBER"))
-    boost::throw_exception(std::runtime_error(
+    throw std::runtime_error(
       "MIN_NUMBER and MAX_NUMBER have no effect in the worm application: it does not "
       "restrict the particle number to a range. Remove them; to measure at one "
-      "particle number, set RESTRICT_MEASUREMENTS[N] or NUMBER_OF_PARTICLES."));
+      "particle number, set RESTRICT_MEASUREMENTS[N] or NUMBER_OF_PARTICLES.");
   if(eta<0)
-    boost::throw_exception(std::out_of_range("negative eta is illegal"));
+    throw std::out_of_range("negative eta is illegal");
   if(thermal_sweeps<0)
-    boost::throw_exception( std::out_of_range("negative thermalization is illegal"));
+    throw std::out_of_range("negative thermalization is illegal");
   
   // kinks
   if(!where.empty()) {

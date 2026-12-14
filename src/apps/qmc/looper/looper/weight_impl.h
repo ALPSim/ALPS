@@ -64,12 +64,12 @@ struct site_weight_helper {
     if (!alps::numeric::is_zero<1>(-offset+v[0]) ||
         !alps::numeric::is_zero<1>(-offset+v[0]) ||
         !alps::numeric::is_equal<1>(v[0], sign * p.hx/2))
-      boost::throw_exception(std::logic_error("site_parameter::check 1"));
+      throw std::logic_error("site_parameter::check 1");
     site_parameter pp(p.s, p.c, 2 * v[0] * sign, 0, 0);
     if (pp != p) {
       std::cerr << p.c << ' ' << p.hx << ' ' << pp.hz << std::endl;
       std::cerr << pp.c << ' ' << pp.hx << ' ' << pp.hz << std::endl;
-      boost::throw_exception(std::logic_error("site_parameter::check 2"));
+      throw std::logic_error("site_parameter::check 2");
     }
   }
 };
@@ -158,7 +158,7 @@ struct xxz_bond_weight_helper {
   }
   void init(const bond_parameter_xyz& p, alps::input::looper_weight_parameters const& params) {
     if (!alps::numeric::is_equal<>(p.jx, p.jy))
-      boost::throw_exception(std::runtime_error("not an XXZ model"));
+      throw std::runtime_error("not an XXZ model");
     init(bond_parameter_xxz(p.c, p.jx, p.jz), params);
   }
   void init(const site_parameter& p, alps::input::looper_weight_parameters const& params) {
@@ -173,12 +173,12 @@ struct xxz_bond_weight_helper {
     if (!alps::numeric::is_equal<1>(-offset+v[0]+v[2],  p.jz/4) ||
         !alps::numeric::is_equal<1>(-offset+v[1]+v[3], -p.jz/4) ||
         !alps::numeric::is_equal<1>(v[0]+v[1], -sign * p.jxy/2))
-      boost::throw_exception(std::logic_error("bond_parameter_xxz::check 1"));
+      throw std::logic_error("bond_parameter_xxz::check 1");
     bond_parameter_xxz pp(p.c, -2 * (v[0] + v[1]) * sign, 2 * (v[0] - v[1] + v[2] - v[3]));
     if (pp != p) {
       std::cerr << p.c << ' ' << p.jxy << ' ' << p.jz << std::endl;
       std::cerr << pp.c << ' ' << pp.jxy << ' ' << pp.jz << std::endl;
-      boost::throw_exception(std::logic_error("bond_parameter_xxz::check 2"));
+      throw std::logic_error("bond_parameter_xxz::check 2");
     }
   }
 };
@@ -251,7 +251,7 @@ struct xyz_bond_weight_helper {
 
   void init(const bond_parameter_xyz& p, alps::input::looper_weight_parameters const& params) {
     if ((p.jx + p.jy) * (p.jx - p.jy) < 0)
-      boost::throw_exception(std::runtime_error("(Jx+Jy) and (Jx-Jy) may not have opposite signs"));
+      throw std::runtime_error("(Jx+Jy) and (Jx-Jy) may not have opposite signs");
     sign = ((p.jx + p.jy) <= 0 ? 1 : -1);
     double jp = std::abs((p.jx + p.jy)) / 2;
     double jm = std::abs((p.jx - p.jy)) / 2;
@@ -303,14 +303,14 @@ struct xyz_bond_weight_helper {
                 << -offset+v[1]+v[3]+v[5] << '\t' << -p.jz/4 << '\t'
                 << v[0]+v[1] << '\t' << -sign * (p.jx+p.jy)/4 << '\t'
                 << v[4]+v[5] << '\t' << -sign * (p.jx-p.jy)/4 << std::endl;
-      boost::throw_exception(std::logic_error("bond_parameter_xyz::check 1"));
+      throw std::logic_error("bond_parameter_xyz::check 1");
     }
     bond_parameter_xyz pp(p.c, -2 * (v[0] + v[1] + v[4] + v[5]) * sign,
       -2 * (v[0] + v[1] - v[4] - v[5]) * sign, 2 * (v[0] - v[1] + v[2] - v[3] + v[4] - v[5]));
     if (pp != p) {
       std::cerr << p.c << ' ' << p.jx << ' ' << p.jy << ' ' << p.jz << std::endl;
       std::cerr << pp.c << ' ' << pp.jx << ' ' << pp.jy << ' ' << pp.jz << std::endl;
-      boost::throw_exception(std::logic_error("bond_parameter_xyz::check 2"));
+      throw std::logic_error("bond_parameter_xyz::check 2");
     }
   }
 };

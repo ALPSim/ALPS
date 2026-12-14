@@ -167,7 +167,7 @@ QWL_SSE_Simulation::QWL_SSE_Simulation(const ProcessList& where,const Parameters
   int g_left=norder_min;
   int g_size=norder_max-g_left+1;
   if (g_left<0)
-    boost::throw_exception(std::runtime_error("EXPANSION_ORDER_MINIMUM must not be negative"));
+    throw std::runtime_error("EXPANSION_ORDER_MINIMUM must not be negative");
   g.resize(g_size,g_left);
   histo.resize(g_size,g_left);
   histoup.resize(g_size,g_left);
@@ -175,7 +175,7 @@ QWL_SSE_Simulation::QWL_SSE_Simulation(const ProcessList& where,const Parameters
   transition_prob.resize(g_size,g_left);
   L=parms.value_or_default("CUTOFF",norder_max);
   if (L<norder_max)
-    boost::throw_exception(std::runtime_error("EXPANSION_ORDER_MAXIMUM must not exceed CUTOFF"));
+    throw std::runtime_error("EXPANSION_ORDER_MAXIMUM must not exceed CUTOFF");
   operator_string.resize(L);
   measure_magnetics=parms.value_or_default("MEASURE_MAGNETIC_PROPERTIES",1);
   if (measure_magnetics) {
@@ -605,7 +605,7 @@ void QWL_SSE_Simulation::init_tables() {
     int source_num_states = model().basis().site_basis(source_site_type).num_states();
     int target_num_states = model().basis().site_basis(target_site_type).num_states();
     if (source_num_states!=2 || target_num_states!=2) 
-      boost::throw_exception(std::runtime_error("qwl simulates only the Heisenberg model of spins 1/2: other site states, such as spin 1 or bosons, are not supported. Use loop or dirloop_sse."));
+      throw std::runtime_error("qwl simulates only the Heisenberg model of spins 1/2: other site states, such as spin 1 or bosons, are not supported. Use loop or dirloop_sse.");
     boost::multi_array<double,2> source_Szmatrix_symbolic =
       alps::get_matrix(double(),
       SiteOperator("Sz"),
@@ -657,10 +657,10 @@ void QWL_SSE_Simulation::refuse_unless_heisenberg(const boost::multi_array<doubl
       for (int k=0;k<2;++k)
         for (int l=0;l<2;++l)
           if (std::abs(h[i][j][k][l]-expected[i][j][k][l]) > 1e-12*(1.+std::abs(quarter)))
-            boost::throw_exception(std::runtime_error(
+            throw std::runtime_error(
               "qwl simulates only the Heisenberg model J S_i.S_j of spins 1/2: a bond term "
               "with another form, such as Jz different from Jxy, is not supported. Use loop "
-              "or dirloop_sse."));
+              "or dirloop_sse.");
 }
 
 
@@ -673,9 +673,9 @@ void QWL_SSE_Simulation::refuse_site_terms() {
     for (std::size_t i=0;i<h.shape()[0];++i)
       for (std::size_t j=0;j<h.shape()[1];++j)
         if (h[i][j] != 0.)
-          boost::throw_exception(std::runtime_error(
+          throw std::runtime_error(
             "qwl simulates only the Heisenberg model without site terms: a magnetic field "
-            "h, Gamma or D is not supported. Use loop or dirloop_sse."));
+            "h, Gamma or D is not supported. Use loop or dirloop_sse.");
   }
 }
 
@@ -687,9 +687,9 @@ void QWL_SSE_Simulation::refuse_no_coupling() {
   for (bond_iterator it=bonds().first; it!=bonds().second; ++it)
     if (matrix_factor[inhomogeneous_bond_type(*it)] != 0.)
       return;
-  boost::throw_exception(std::runtime_error(
+  throw std::runtime_error(
     "qwl needs at least one bond with a nonzero coupling J: this lattice has none "
-    "(J = 0, or a lattice without bonds such as a single site)."));
+    "(J = 0, or a lattice without bonds such as a single site).");
 }
 
 
@@ -720,9 +720,9 @@ void QWL_SSE_Simulation::refuse_frustration() {
           side[other] = wanted;
           todo.push_back(other);
         } else if (side[other] != wanted) {
-          boost::throw_exception(std::runtime_error(
+          throw std::runtime_error(
             "qwl cannot simulate a frustrated model (a loop of bonds with an odd number "
-            "of antiferromagnetic couplings): it has a sign problem. Use loop or dirloop_sse."));
+            "of antiferromagnetic couplings): it has a sign problem. Use loop or dirloop_sse.");
         }
       }
     }

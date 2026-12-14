@@ -19,7 +19,6 @@
 
 #include <alps/expression.h>
 #include <alps/osiris.h>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 
 namespace alps {
@@ -82,7 +81,7 @@ namespace alps {
 struct hybrid_weight_parameter {
 public:
   explicit hybrid_weight_parameter(int x = 0) : energy_(x), order_(x) {
-    if (x != 0) boost::throw_exception(std::invalid_argument("hybrid_weight_parameter"));
+    if (x != 0) throw std::invalid_argument("hybrid_weight_parameter");
   }
   hybrid_weight_parameter(double total_energy, double expansion_order) :
     energy_(total_energy), order_(expansion_order) {}

@@ -44,7 +44,7 @@ void SingleScheduler::create_task(Parameters const& p)
   destroy_task();
   theTask = proc.make_task(processes,p);
   if(theTask->cpus()>processes.size()) 
-    boost::throw_exception(std::runtime_error("Task needs more CPUs than available"));
+    throw std::runtime_error("Task needs more CPUs than available");
 }
 
 void SingleScheduler::destroy_task()

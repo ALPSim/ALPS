@@ -85,7 +85,7 @@ void MasterScheduler::set_new_jobfile(const std::filesystem::path& jobfilename)
     try {
 #endif
       if (!std::filesystem::exists(taskfiles[i].in))
-        boost::throw_exception(std::runtime_error("file does not exist"));
+        throw std::runtime_error("file does not exist");
       tasks[i]=make_task(taskfiles[i].in);
       if (tasks[i] && 
           taskstatus[i]!= TaskFinished && tasks[i]->finished_notime())  {
@@ -110,15 +110,15 @@ void MasterScheduler::parse_job_file(const std::filesystem::path& filename)
   std::ifstream infile(filename);
   XMLTag tag=parse_tag(infile,true);
   if (tag.name!="JOB")
-    boost::throw_exception(std::runtime_error("missing <JOB> element in jobfile"));
+    throw std::runtime_error("missing <JOB> element in jobfile");
   tag=parse_tag(infile);
   if (tag.name=="OUTPUT") {
     if(tag.attributes["file"]!="")
       outfilepath=alps::fs::absolute(
                std::filesystem::path(tag.attributes["file"]),filename.parent_path());
     else
-      boost::throw_exception(std::runtime_error(
-               "missing 'file' attribute in <OUTPUT> element in jobfile"));
+      throw std::runtime_error(
+               "missing 'file' attribute in <OUTPUT> element in jobfile");
     tag=parse_tag(infile);
     if (tag.name=="/OUTPUT")
       tag=parse_tag(infile);
@@ -132,27 +132,27 @@ void MasterScheduler::parse_job_file(const std::filesystem::path& filename)
     else if (tag.attributes["status"]=="finished")
       taskstatus.push_back(TaskFinished);
     else
-      boost::throw_exception(std::runtime_error(
-               "illegal status attribute in <TASK> element in jobfile"));
+      throw std::runtime_error(
+               "illegal status attribute in <TASK> element in jobfile");
     tag=parse_tag(infile);
     CheckpointFiles files;
     if (tag.name=="INPUT") {
       files.in=std::filesystem::path(tag.attributes["file"]);
       if (files.in.empty())
-        boost::throw_exception(std::runtime_error(
-               "missing 'file' attribute in <INPUT> element in jobfile"));
+        throw std::runtime_error(
+               "missing 'file' attribute in <INPUT> element in jobfile");
       tag=parse_tag(infile);
       if (tag.name=="/INPUT")
         tag=parse_tag(infile);
     }
     else
-      boost::throw_exception(std::runtime_error(
-               "missing <INPUT> element in jobfile"));
+      throw std::runtime_error(
+               "missing <INPUT> element in jobfile");
     if (tag.name=="OUTPUT") {
       files.out=std::filesystem::path(tag.attributes["file"]);
       if (files.out.empty())
-        boost::throw_exception(std::runtime_error(
-               "missing 'file' attribute in <OUTPUT> element in jobfile"));
+        throw std::runtime_error(
+               "missing 'file' attribute in <OUTPUT> element in jobfile");
       tag=parse_tag(infile);
       if (tag.name=="/OUTPUT")
         tag=parse_tag(infile);
@@ -161,13 +161,13 @@ void MasterScheduler::parse_job_file(const std::filesystem::path& filename)
       files.out=files.in;
     files.in=alps::fs::absolute(files.in,filename.parent_path());
     if (tag.name!="/TASK")
-      boost::throw_exception(std::runtime_error(
-               "missing </TASK> tag in jobfile"));
+      throw std::runtime_error(
+               "missing </TASK> tag in jobfile");
     tag = parse_tag(infile);
     taskfiles.push_back(files);
   }
   if (tag.name!="/JOB")
-    boost::throw_exception(std::runtime_error("missing </JOB> tag in jobfile"));
+    throw std::runtime_error("missing </JOB> tag in jobfile");
 }
 
 // report a task that cannot be created; the other tasks still run and
@@ -185,8 +185,8 @@ void MasterScheduler::task_failed(int i, const std::exception& err)
 void  MasterScheduler::remake_task(ProcessList& where, const int i)
 {
   if(tasks[i]==0)
-    boost::throw_exception(std::logic_error(
-               "cannot remake a simulation that does not exist"));
+    throw std::logic_error(
+               "cannot remake a simulation that does not exist");
   delete tasks[i];
   tasks[i]=0;
 #ifndef BOOST_NO_EXCEPTIONS

@@ -78,7 +78,7 @@ alps::params SparseDiagMatrix<T>::read_parameters(const alps::Parameters& parms)
   alps::params parameters = super_type::read_parameters(parms, &SparseDiagMatrix::define_parameters);
   // the Lanczos iteration limit is unsigned
   if (parameters.exists("MAX_ITERATIONS") && parameters["MAX_ITERATIONS"].template as<int>() <= 0)
-    boost::throw_exception(std::invalid_argument("parameter 'MAX_ITERATIONS' must be positive"));
+    throw std::invalid_argument("parameter 'MAX_ITERATIONS' must be positive");
   return parameters;
 }
 
@@ -162,14 +162,14 @@ void SparseDiagMatrix<T>::do_subspace()
                              std::back_inserter(eigenvectors),info,generator); 
       }
       catch (std::runtime_error& e) {
-        boost::throw_exception(std::runtime_error(std::string("the Lanczos eigenvector calculation failed: ")
-          + e.what()));
+        throw std::runtime_error(std::string("the Lanczos eigenvector calculation failed: ")
+          + e.what());
       }  
       // a vector Lanczos could not compute comes back as zeros, with its status in info
       for (int i=0;i<info.size();++i)
         if (info.error_info(i) != ietl::Info<magnitude_type>::ok)
-          boost::throw_exception(std::runtime_error("the Lanczos eigenvector calculation failed for eigenvalue "
-            + boost::lexical_cast<std::string>(i) + " of this sector"));
+          throw std::runtime_error("the Lanczos eigenvector calculation failed for eigenvalue "
+            + boost::lexical_cast<std::string>(i) + " of this sector");
     }
     else {
       vector_type v(1);

@@ -298,8 +298,8 @@ inline void site_parameter::do_fit(const boost::multi_array<double, 2>& mat) {
   s = (double)(dim-1)/2;
 
   if (!(mat.shape()[0] == mat.shape()[1] && s.get_twice() + 1 == dim))
-    boost::throw_exception(std::runtime_error("Error: fitting to site_parameter failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to site_parameter failed.  "
+      "This model is not supported by the current version of looper.");
 
   site_matrix mat_c(site_parameter(s, 1, 0, 0, 0));
   site_matrix mat_hx(site_parameter(s, 0, 1, 0, 0));
@@ -323,8 +323,8 @@ inline void site_parameter::do_fit(const boost::multi_array<double, 2>& mat) {
   // call linear least sqaure problem solver
   bool success = alps::numeric::is_zero<1>(solve_llsp(a, b, x));
   if (!success)
-    boost::throw_exception(std::runtime_error("Error: fitting to site_parameter failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to site_parameter failed.  "
+      "This model is not supported by the current version of looper.");
 
   for (int i = 0; i < n; ++i) x(i) = alps::numeric::round<1>(x(i));
   c = x(0);
@@ -348,8 +348,8 @@ inline void bond_parameter_xxz::do_fit(const boost::multi_array<double, 4>& mat)
 
   if (!(mat.shape()[0] == mat.shape()[2] && mat.shape()[1] == mat.shape()[3] &&
         s0.get_twice() + 1 == d0 && s1.get_twice() + 1 == d1))
-    boost::throw_exception(std::runtime_error("Error: fitting to bond_parameter_xxz failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to bond_parameter_xxz failed.  "
+      "This model is not supported by the current version of looper.");
 
   bond_matrix_xxz mat_c(s0, s1, bond_parameter_xxz(1, 0, 0));
   bond_matrix_xxz mat_jxy(s0, s1, bond_parameter_xxz(0, 1, 0));
@@ -372,8 +372,8 @@ inline void bond_parameter_xxz::do_fit(const boost::multi_array<double, 4>& mat)
   // call linear least squaure problem solver
   bool success = alps::numeric::is_zero<1>(solve_llsp(a, b, x));
   if (!success)
-    boost::throw_exception(std::runtime_error("Error: fitting to bond_parameter_xxz failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to bond_parameter_xxz failed.  "
+      "This model is not supported by the current version of looper.");
 
   for (int i = 0; i < n; ++i) x(i) = alps::numeric::round<1>(x(i));
   c = x(0);
@@ -392,8 +392,8 @@ inline void bond_parameter_xyz::do_fit(const boost::multi_array<double, 4>& mat)
 
   if (!(mat.shape()[0] == mat.shape()[2] && mat.shape()[1] == mat.shape()[3] &&
         s0.get_twice() + 1 == d0 && s1.get_twice() + 1 == d1))
-    boost::throw_exception(std::runtime_error("Error: fitting to bond_parameter_xyz failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to bond_parameter_xyz failed.  "
+      "This model is not supported by the current version of looper.");
 
   bond_matrix_xyz mat_c(s0, s1, bond_parameter_xyz(1, 0, 0, 0));
   bond_matrix_xyz mat_jx(s0, s1, bond_parameter_xyz(0, 1, 0, 0));
@@ -418,8 +418,8 @@ inline void bond_parameter_xyz::do_fit(const boost::multi_array<double, 4>& mat)
   // call linear least squaure problem solver
   bool success = alps::numeric::is_zero<1>(solve_llsp(a, b, x));
   if (!success)
-    boost::throw_exception(std::runtime_error("Error: fitting to bond_parameter_xyz failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to bond_parameter_xyz failed.  "
+      "This model is not supported by the current version of looper.");
 
   for (int i = 0; i < n; ++i) x(i) = alps::numeric::round<1>(x(i));
   c = x(0);

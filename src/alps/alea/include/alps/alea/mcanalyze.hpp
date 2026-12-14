@@ -302,7 +302,7 @@ typename average_type< typename TimeseriesType::value_type >::type mean(const Ti
   using boost::numeric::operators::operator/;
   using boost::numeric::operators::operator+;
 
-  if ( range_begin(timeseries) == range_end(timeseries) ) boost::throw_exception(NotEnoughMeasurementsError());
+  if ( range_begin(timeseries) == range_end(timeseries) ) throw NotEnoughMeasurementsError();
 
   return_type OUT;
   resize_same_as(OUT, *range_begin(timeseries) );
@@ -325,7 +325,7 @@ typename average_type< typename TimeseriesType::value_type >::type variance(cons
   using std::pow;
   using alps::numeric::pow;
 
-  if (alps::size(timeseries) < 2) boost::throw_exception(NotEnoughMeasurementsError());
+  if (alps::size(timeseries) < 2) throw NotEnoughMeasurementsError();
 
   return_type _mean = mean(timeseries);
   return_type OUT;
@@ -355,7 +355,7 @@ mctimeseries< typename average_type< typename TimeseriesType::value_type >::type
   average_type _variance = alps::alea::variance(timeseries);
   mctimeseries< average_type > OUT;
 
-  if (_size < 2) boost::throw_exception(NotEnoughMeasurementsError());
+  if (_size < 2) throw NotEnoughMeasurementsError();
   if (up_to < 0) up_to += _size;
 
   average_type tmp;
@@ -387,7 +387,7 @@ mctimeseries< typename average_type< typename TimeseriesType::value_type >::type
   average_type _variance = variance(timeseries);
   mctimeseries< average_type > OUT;
 
-  if (_size < 2) boost::throw_exception(NotEnoughMeasurementsError());
+  if (_size < 2) throw NotEnoughMeasurementsError();
 
   average_type tmp;
   resize_same_as(tmp, *range_begin(timeseries) );
@@ -561,7 +561,7 @@ mctimeseries< typename average_type<typename TimeseriesType::value_type>::type >
     return name## _limit(timeseries, arg[_limit|None]);  \
   } \
 \
-  boost::throw_exception(std::runtime_error("Either distance or limit must be specified!")); \
+  throw std::runtime_error("Either distance or limit must be specified!"); \
 }
 
 template <class TimeseriesType, class ArgumentPack>
@@ -599,7 +599,7 @@ mctimeseries_view<typename TimeseriesType::value_type >
     return name## _limit(timeseries, spec(arg1,arg2)[_max|None], spec(arg1,arg2)[_min|None]);  \
   } \
 \
-  boost::throw_exception(std::runtime_error("Either max, min or from, to must be specified!")); \
+  throw std::runtime_error("Either max, min or from, to must be specified!"); \
 }
 
 template <class TimeseriesType, class ArgumentPack1, class ArgumentPack2>

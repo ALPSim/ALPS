@@ -88,7 +88,7 @@ public:
     
   void operator<<(const T& x) { 
     if (alps::size(x) == 0)
-      boost::throw_exception(std::runtime_error("Cannot save a measurement of size 0."));
+      throw std::runtime_error("Cannot save a measurement of size 0.");
     b_ << x;
   }
 

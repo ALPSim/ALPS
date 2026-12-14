@@ -117,7 +117,7 @@ void WRun::initialize_hamiltonian() {
       }
       if (is_lower && !is_upper && !is_other) {
         if (found_lower)
-      boost::throw_exception(std::runtime_error("Found two lowering operators"));
+      throw std::runtime_error("Found two lowering operators");
     found_lower=true;
         std::vector<double> vec (num_states);
     for (int i=0;i<num_states-1;++i)
@@ -126,7 +126,7 @@ void WRun::initialize_hamiltonian() {
       }
       else if (is_upper && !is_lower && !is_other) {
         if (found_raise)
-      boost::throw_exception(std::runtime_error("Found two raising operators"));
+      throw std::runtime_error("Found two raising operators");
     found_raise=true;
         std::vector<double> vec (num_states);
     for (int i=0;i<num_states-1;++i)
@@ -135,7 +135,7 @@ void WRun::initialize_hamiltonian() {
       }
     }
     if (!( found_raise && found_lower))
-      boost::throw_exception(std::runtime_error("Did not find raising and lowering operators"));
+      throw std::runtime_error("Did not find raising and lowering operators");
   }
 
   // find hopping matrix elements
@@ -164,7 +164,7 @@ void WRun::initialize_hamiltonian() {
       tp = matrix_element[bt][i][j][i+1][j-1] / ( matrix_element_raise_[source_site_type][i] * matrix_element_lower_[target_site_type][j] );
       
       if(fabs(t-tp)>epsilon) 
-        boost::throw_exception(std::runtime_error("Found inconsistent hopping matrix elements."));
+        throw std::runtime_error("Found inconsistent hopping matrix elements.");
     }
       }
     }
@@ -203,7 +203,7 @@ boost::multi_array<double,4> WRun::bond_hamiltonian(const bond_descriptor& b) {
       for (int k=0;k<dim1;++k)
         for (int l=0;l<dim2;++l)
           if (bondtensor[i][j][k][l]!=0. && (i+j!=k+l ))
-            boost::throw_exception(std::runtime_error("Cannot simulate this bond term with the worm code"));
+            throw std::runtime_error("Cannot simulate this bond term with the worm code");
 
   return bondtensor;
 }   // WRun::bond_hamiltonian

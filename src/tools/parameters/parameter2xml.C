@@ -20,7 +20,6 @@
 #include <boost/date_time/posix_time/posix_time.hpp>
 #include <filesystem>
 #include <boost/lexical_cast.hpp>
-#include <boost/throw_exception.hpp>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -35,7 +34,7 @@ void convert_params(const std::string& inname, const std::string& basename,
       if (params.defined(key)) {
         if (params[key] != padd.value()) {
           std::cerr << "Error: parameter " << key << " is already defined\n";
-          boost::throw_exception(std::invalid_argument("convert_params"));
+          throw std::invalid_argument("convert_params");
         }
       } else {
         params[key] = padd.value();
@@ -61,7 +60,7 @@ void convert_params(const std::string& inname, const std::string& basename,
   std::string sim_name = list[0].value_or_default("SIMULATION_NAME", "");
   for (alps::Parameters& p : list) {
     if (p.value_or_default("SIMULATION_NAME", "") != sim_name)
-      boost::throw_exception(std::invalid_argument("inconsistent SIMULATION_NAME parameter"));
+      throw std::invalid_argument("inconsistent SIMULATION_NAME parameter");
     if (p.defined("SIMULATION_NAME")) p.erase("SIMULATION_NAME");
   }
 

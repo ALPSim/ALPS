@@ -29,7 +29,6 @@
 #include <boost/random/mersenne_twister.hpp>
 
 #include <limits>
-#include <boost/throw_exception.hpp>
 #include <boost/type_traits.hpp>
 #include <boost/generator_iterator.hpp>
 #include <boost/detail/workaround.hpp>

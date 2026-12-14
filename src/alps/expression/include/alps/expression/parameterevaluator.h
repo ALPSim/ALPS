@@ -61,7 +61,7 @@ typename ParameterEvaluator<T>::value_type ParameterEvaluator<T>::evaluate(const
   if (evaluate_helper<T>::can_evaluate_symbol(name,isarg))
     return evaluate_helper<T>::evaluate_symbol(name,isarg);
   if (parms_[name].template get<std::string>()=="Infinite recursion check" )
-    boost::throw_exception(std::runtime_error("Infinite recursion when evaluating " + name));
+    throw std::runtime_error("Infinite recursion when evaluating " + name);
   Parameters parms(parms_);
   parms[name] = "Infinite recursion check";
  typename ParameterEvaluator<T>::value_type res = alps::evaluate<value_type>(parms_[name], ParameterEvaluator<T>(parms,this->evaluate_random()), isarg);

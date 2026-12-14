@@ -68,7 +68,7 @@ public:
   static alps::params read_parameters(const Parameters& parms, void (*define_parameters)(alps::params&),
                                       bool stored = false);
 
-  void dostep() { boost::throw_exception(std::logic_error("Cannot call dostep on the base class DiagTask")); }
+  void dostep() { throw std::logic_error("Cannot call dostep on the base class DiagTask"); }
 
   void save(hdf5::archive &) const;
   void load(hdf5::archive &);
@@ -184,15 +184,15 @@ alps::params DiagTask<T,G>::read_parameters(const Parameters& parms, void (*defi
   define_parameters(parameters);
   std::ostringstream errors;
   if (parameters.has_missing(errors))
-    boost::throw_exception(std::invalid_argument(errors.str()));
+    throw std::invalid_argument(errors.str());
   // define<unsigned> would accept -1
   if (parameters.exists("NUMBER_EIGENVALUES") && parameters["NUMBER_EIGENVALUES"].template as<int>() <= 0)
-    boost::throw_exception(std::invalid_argument("parameter 'NUMBER_EIGENVALUES' must be positive"));
+    throw std::invalid_argument("parameter 'NUMBER_EIGENVALUES' must be positive");
   if (parameters.exists("EIGENVECTOR_FILES")) {
     std::string const files = parameters["EIGENVECTOR_FILES"].template as<std::string>();
     if (files != "single" && files != "sector")
-      boost::throw_exception(std::invalid_argument("parameter 'EIGENVECTOR_FILES' must be single or sector, not '"
-                                                   + files + "'"));
+      throw std::invalid_argument("parameter 'EIGENVECTOR_FILES' must be single or sector, not '"
+                                                   + files + "'");
   }
   return parameters;
 }
@@ -212,9 +212,9 @@ void DiagTask<T,G>::load(hdf5::archive & ar) {
     int major = 0;
     ar >> make_pvp("/spectrum/version/major", major);
     if (major > spectrum_version_major)
-      boost::throw_exception(std::runtime_error("the /spectrum layout of this file has version "
+      throw std::runtime_error("the /spectrum layout of this file has version "
         + boost::lexical_cast<std::string>(major) + ", newer than this ALPS can read ("
-        + boost::lexical_cast<std::string>(spectrum_version_major) + ")"));
+        + boost::lexical_cast<std::string>(spectrum_version_major) + ")");
   }
   if (ar.is_group("/spectrum/sectors")) {
       std::vector<std::string> list = ar.list_children("/spectrum/sectors");
@@ -330,12 +330,12 @@ void DiagTask<T,G>::write_sector_file(unsigned i) {
 template <class T, class G>
 void DiagTask<T,G>::save(hdf5::archive & ar) const {
   if (missing_sector_files_)
-    boost::throw_exception(std::runtime_error("the eigenvectors of some sectors of this result file are in "
+    throw std::runtime_error("the eigenvectors of some sectors of this result file are in "
       "sector files that are missing or cannot be read (see the warnings above); put them back next to "
-      "the result file"));
+      "the result file");
   if (skipped_vectors_)
-    boost::throw_exception(std::runtime_error("the eigenvectors in this result file are not of this task's "
-      "type (real or complex); rewriting the file would drop them"));
+    throw std::runtime_error("the eigenvectors in this result file are not of this task's "
+      "type (real or complex); rewriting the file would drop them");
   scheduler::Task::save(ar);
   for (unsigned i=0;i<unsaved_sector_files_.size();++i)
     if (!unsaved_sector_files_[i].empty()) {
@@ -476,8 +476,8 @@ void DiagTask<T,G>::handle_tag(std::istream& infile, const XMLTag& intag)
     infile.putback(c);
     tag=parse_tag(infile);
     if (tag.name!="/EIGENVALUES")
-      boost::throw_exception(std::runtime_error("Encountered unexpected tag " + tag.name 
-                                  + " while pasrsing <EIGENVALUES>\n"));
+      throw std::runtime_error("Encountered unexpected tag " + tag.name 
+                                  + " while pasrsing <EIGENVALUES>\n");
     mag_vector_type evals_vector(evals.size());
     std::copy(evals.begin(),evals.end(),evals_vector.begin());
     eigenvalues_.push_back(evals_vector);
@@ -495,7 +495,7 @@ void DiagTask<T,G>::handle_tag(std::istream& infile, const XMLTag& intag)
           tag = parse_tag(infile);
           tag = measurements_.rbegin()->handle_tag(infile,tag);
           if (tag.name!="/EIGENSTATE") 
-            boost::throw_exception(std::runtime_error("unexpected element " + tag.name + " inside <EIGENSTATE>"));
+            throw std::runtime_error("unexpected element " + tag.name + " inside <EIGENSTATE>");
         }
       }
       tag=parse_tag(infile);

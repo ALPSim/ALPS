@@ -24,7 +24,6 @@
 #include <boost/graph/filtered_graph.hpp>
 #include <boost/graph/undirected_dfs.hpp>
 #include <boost/graph/visitors.hpp>
-#include <boost/throw_exception.hpp>
 #include <boost/version.hpp>
 # include <boost/property_map/vector_property_map.hpp>
 #include <boost/detail/workaround.hpp>
@@ -162,8 +161,7 @@ bool set_parity(Graph& g, alps::Parameters const& p, Parity) {
     std::vector<int> t;
     rule<> r = *space_p >> *(int_p[push_back_a(t)] >> *space_p);
     if (!parse(p["BACKBONE_TYPES"].c_str(), r).full)
-      boost::throw_exception(
-        std::invalid_argument("parsing BACKBONE_TYPES failed"));
+      throw std::invalid_argument("parsing BACKBONE_TYPES failed");
     std::set<int> v(t.begin(), t.end());
     boost::filtered_graph<Graph, detail::backbone_edges<Graph> >
       fg(g, detail::backbone_edges<Graph>(g, v));

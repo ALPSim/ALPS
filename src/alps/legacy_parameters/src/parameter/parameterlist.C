@@ -16,7 +16,6 @@
 #include <alps/parameter/parameterlist.h>
 #include <alps/parameter/parameterlist_p.h>
 #include <alps/parser/parser.h>
-#include <boost/throw_exception.hpp>
 #include <algorithm>
 #include <iostream>
 #include <stdexcept>
@@ -49,7 +48,7 @@ void ParameterList::parse(std::istream& is, bool replace_env) {
     std::string err = "parameter parse error at \"";
     for (int i = 0; itr != buff.end() && i < 32; ++itr, ++i)
       err += (*itr != '\n' ? *itr : ' ');
-    boost::throw_exception(std::runtime_error(err + "\""));
+    throw std::runtime_error(err + "\"");
   }
   if (replace_env) replace_envvar();
 }

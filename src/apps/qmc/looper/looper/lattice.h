@@ -18,7 +18,6 @@
 #include <alps/parapack/integer_range.h>
 #include <boost/next_prior.hpp>  // boost::prior: the bond iterators are input iterators
 #include <boost/range/iterator_range.hpp>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 #include <utility>                 // std::pair, std::make_pair
 #include <vector>                  // std::vector
@@ -202,7 +201,7 @@ public:
   void add_vertices(const real_graph_type& rg, const real_site_descriptor& rv,
     const virtual_site_iterator& first, const virtual_site_iterator& last) {
     if (get(site_index_t(), rg, rv) != site_map_.size() - 1)
-      boost::throw_exception(std::invalid_argument("virtual_mapping<G>::add_vertices()"));
+      throw std::invalid_argument("virtual_mapping<G>::add_vertices()");
     if (site_map_.size() == 1) {
       site_map_.back() = first;
     } else {
@@ -215,7 +214,7 @@ public:
   void add_bonds(const real_graph_type& rg, const real_bond_descriptor& re,
     const virtual_bond_iterator& first, const virtual_bond_iterator& last) {
     if (get(bond_index_t(), rg, re) != bond_map_.size() - 1)
-      boost::throw_exception(std::invalid_argument("virtual_mapping<G>::add_bonds()"));
+      throw std::invalid_argument("virtual_mapping<G>::add_bonds()");
     if (bond_map_.size() == 1) {
       bond_map_.back() = first;
     } else {
@@ -227,7 +226,7 @@ public:
   void add_s2bonds(const real_graph_type& rg, const real_site_descriptor& rv,
     const virtual_bond_iterator& first, const virtual_bond_iterator& last) {
     if (get(site_index_t(), rg, rv) != s2b_map_.size() - 1)
-      boost::throw_exception(std::invalid_argument("virtual_mapping<G>::add_s2bonds()"));
+      throw std::invalid_argument("virtual_mapping<G>::add_s2bonds()");
     if (s2b_map_.size() == 1) {
       s2b_map_.back() = first;
     } else {

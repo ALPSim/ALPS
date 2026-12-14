@@ -204,7 +204,7 @@ private:
       for (k=c.begin(); k!=c.end();++k)
         std::cerr << "Have at: " << k->time() << "\n";
       std::cerr << site() << " " << time() << "\n";
-      boost::throw_exception(std::logic_error("Reached end!"));
+      throw std::logic_error("Reached end!");
     }
     assert(k!=c.end());
     iterator_=k;

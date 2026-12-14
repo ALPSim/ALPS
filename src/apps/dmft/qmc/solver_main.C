@@ -22,7 +22,6 @@
 #include <alps/cli.hpp>
 #include <alps/cli/options.hpp>
 #include <alps/utilities/vectorio.hpp>
-#include <boost/throw_exception.hpp>
 
 bool parse_options(int argc, char** argv, std::string& infile, std::string& outfile)
 {

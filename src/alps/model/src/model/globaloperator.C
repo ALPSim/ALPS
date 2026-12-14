@@ -131,7 +131,7 @@ alps::GlobalOperator::GlobalOperator(const XMLTag& intag, std::istream& is)
     tag = parse_tag(is);
     tag = read_xml(tag,is);
     if (tag.name != "/"+intag.name)
-      boost::throw_exception(std::runtime_error("Encountered illegal tag <"+tag.name+"> in element <"+intag.name+">"));
+      throw std::runtime_error("Encountered illegal tag <"+tag.name+"> in element <"+intag.name+">");
   }
 }
 

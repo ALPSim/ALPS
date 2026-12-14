@@ -5,7 +5,6 @@
 #include <alps/expression.h>
 #include <alps/numeric/double2int.hpp>
 #include <alps/utilities/vectorio.hpp>
-#include <boost/throw_exception.hpp>
 
 #include <cmath>
 #include <stdexcept>
@@ -19,7 +18,7 @@ namespace alps { namespace input {
         unsigned int non_negative_count(std::string const & name, Parameters const & p) {
             int const count = static_cast<int>(alps::evaluate(name, p));
             if (count < 0)
-                boost::throw_exception(std::invalid_argument(name + " must not be negative"));
+                throw std::invalid_argument(name + " must not be negative");
             return static_cast<unsigned int>(count);
         }
 
@@ -90,7 +89,7 @@ namespace alps { namespace input {
         }
         if (p.defined("INVERSE_TEMPERATURE_SET") || p.defined("TEMPERATURE_SET")) result.distribution = 0;
         if (result.distribution < 0 || result.distribution > 3)
-            boost::throw_exception(std::invalid_argument("illegal temperature distribution"));
+            throw std::invalid_argument("illegal temperature distribution");
         if (p.defined("INVERSE_TEMPERATURE_SET")) {
             std::vector<double> beta;
             read_vector_resize(p["INVERSE_TEMPERATURE_SET"], beta);
@@ -109,10 +108,10 @@ namespace alps { namespace input {
                 result.beta_max = 1 / evaluate("T_MIN", p);
                 result.beta_min = 1 / evaluate("T_MAX", p);
             } else {
-                boost::throw_exception(std::invalid_argument("MAX/MIN values of BETA (or T) not defined"));
+                throw std::invalid_argument("MAX/MIN values of BETA (or T) not defined");
             }
         } else {
-            boost::throw_exception(std::invalid_argument("temperature set not defined"));
+            throw std::invalid_argument("temperature set not defined");
         }
         return result;
     }
@@ -135,13 +134,12 @@ namespace alps { namespace input {
             } else if (p["OPTIMIZATION_TYPE"] == "population") {
                 result.optimization_type = exchange_parameters::population;
             } else {
-                boost::throw_exception(
-                    std::runtime_error("unknown OPIMIZATION_TYPE: " + p["OPTIMIZATION_TYPE"]));
+                throw std::runtime_error("unknown OPIMIZATION_TYPE: " + p["OPTIMIZATION_TYPE"]);
             }
             if (p.defined("NUM_CLONES") &&
                 read_parapack_num_clones(p).max() > 1)
-                boost::throw_exception(std::logic_error("temperature optimization and multipile clones"
-                                                        " are exclusive"));
+                throw std::logic_error("temperature optimization and multipile clones"
+                                                        " are exclusive");
             if (result.optimization_type == exchange_parameters::rate) {
                 result.block_sweep_factor = p.value_or_default("BLOCK_SWEEP_FACTOR", 1);
                 result.optimization_iterations =

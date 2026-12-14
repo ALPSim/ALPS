@@ -16,7 +16,6 @@
 #include "type.h"
 
 #include <boost/call_traits.hpp>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 
 // workaround for SuSE 11.4, which defines macro TIME in pyconfig.h

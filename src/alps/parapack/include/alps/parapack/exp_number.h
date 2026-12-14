@@ -16,7 +16,6 @@
 
 #include <alps/osiris/dump.h>
 #include <alps/numeric/is_zero.hpp>
-#include <boost/throw_exception.hpp>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -91,7 +90,7 @@ public:
   value_type log() const {
     if (sign_ != is_positive) {
       std::cerr << (*this) << ' ' << sign_ << ' ' << log_ << std::endl;
-      boost::throw_exception(std::range_error("exp_number::log()"));
+      throw std::range_error("exp_number::log()");
     }
     return log_;
   }
@@ -107,7 +106,7 @@ public:
   }
   self_ sqrt() const {
     if (sign_ == is_negative)
-      boost::throw_exception(std::range_error("exp_number::sqrt()"));
+      throw std::range_error("exp_number::sqrt()");
     self_ res(*this);
     res.log_ *= 0.5;
     return res;
@@ -216,7 +215,7 @@ public:
         sign_ *= rhs.sign_;
         if (alps::numeric::is_zero<1>(log_/rhs.log_)) log_ = 0;
       } else {
-        boost::throw_exception(std::range_error("exp_number::operator/=()"));
+        throw std::range_error("exp_number::operator/=()");
       }
     }
     return *this;

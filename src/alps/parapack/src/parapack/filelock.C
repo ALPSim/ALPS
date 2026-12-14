@@ -14,7 +14,6 @@
 *****************************************************************************/
 #include <alps/parapack/filelock.h>
 #include <filesystem>
-#include <boost/throw_exception.hpp>
 #include <iostream>
 #include <cstdio>
 #include <cerrno>
@@ -51,7 +50,7 @@ void filelock::set_file(std::filesystem::path const& file) {
 void filelock::lock(int wait) {
   if (is_locking_) {
     std::cerr << "Error: file \"" << file_ << "\" is already locked.\n";
-    boost::throw_exception(std::logic_error("filelock"));
+    throw std::logic_error("filelock");
   }
   for (int i = 0; wait < 0 || i < wait+1; ++i) {
     if (i != 0) {
@@ -68,14 +67,14 @@ void filelock::lock(int wait) {
   }
   if (!is_locking_) {
     std::cerr << "Error: lock for file \"" << file_ << "\" failed.\n";
-    boost::throw_exception(std::logic_error("filelock"));
+    throw std::logic_error("filelock");
   }
 }
 
 void filelock::release() {
   if (!is_locking_) {
     std::cerr << "Error: file \"" << file_ << "\" is not locked\n";
-    boost::throw_exception(std::logic_error("filelock"));
+    throw std::logic_error("filelock");
   }
   remove(lock_);
   is_locking_ = false;

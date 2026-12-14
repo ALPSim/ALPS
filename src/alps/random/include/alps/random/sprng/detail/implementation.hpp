@@ -24,7 +24,6 @@
 #include <cassert>
 #include <stdexcept>
 #include <cstdlib>
-#include <boost/throw_exception.hpp>
 #include <boost/config.hpp>
 #include <boost/parameter/macros.hpp>
 #include <alps/random/parallel/detail/seed_macros.hpp>
@@ -108,7 +107,7 @@ public:
     assert(param < max_param);
     sprng_ptr= ALPS_SPRNG_CALL(init_rng) (sprng_type, stream, num_stream, s, param);
     if (sprng_ptr==0)
-      boost::throw_exception(std::runtime_error("Failed initializing SPRNG generator"));
+      throw std::runtime_error("Failed initializing SPRNG generator");
   }
 
   ALPS_RANDOM_PARALLEL_ITERATOR_SEED_DEFAULT()

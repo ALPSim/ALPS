@@ -93,8 +93,7 @@ itime_green_function_t  alps::ImpuritySolver::solve(const itime_green_function_t
   int res=solve_it(parms);
   //std::filesystem::remove(basename+".h5");
   if (res)
-    boost::throw_exception(
-                           std::runtime_error(" solver finished with nonzero exit code"));
+    throw std::runtime_error(" solver finished with nonzero exit code");
   
   // now extract the resuls
   itime_green_function_t G = 
@@ -122,8 +121,7 @@ alps::ImpuritySolver::solve_omega(const matsubara_green_function_t& G0_omega, co
   int res=solve_it(parms);
   //std::filesystem::remove(basename+".h5");
   if (res)
-    boost::throw_exception(
-                           std::runtime_error(" solver finished with nonzero exit code"));
+    throw std::runtime_error(" solver finished with nonzero exit code");
   
   std::pair<matsubara_green_function_t, itime_green_function_t> G = 
   dynamic_cast<MatsubaraImpurityTask*>(get_task())

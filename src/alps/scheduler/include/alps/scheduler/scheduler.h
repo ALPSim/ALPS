@@ -68,7 +68,7 @@ public:
 
   ResultsType getSummary() const {
     if (!make_summary)
-      boost::throw_exception(std::runtime_error("No summary has been made"));
+      throw std::runtime_error("No summary has been made");
     return sim_results;
   }
        
