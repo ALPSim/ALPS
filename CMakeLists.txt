@@ -205,7 +205,7 @@ include(cmake/legacy/ALPSLegacyInterfaces.cmake)
 # deleting the legacy/ directory removes it without further edits.
 include(legacy/ALPSLegacy.cmake OPTIONAL)
 install(
-  FILES CHANGELOG.md CITATION.md CONTRIBUTING.md LICENSE.txt README.md
+  FILES CHANGELOG.md CONTRIBUTING.md LICENSE.txt README.md
   DESTINATION ${CMAKE_INSTALL_DATADIR}/alps
   COMPONENT libraries)
 

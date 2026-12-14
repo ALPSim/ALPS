@@ -22,4 +22,4 @@ testing guide, and [REVIEW.md](REVIEW.md) what reviewers look for.
   review. Do not invent attribution or claim independence without evidence.
 - For scientific credit, update `CITATION.cff` and `CITATIONS.yaml` per
   [the citation instructions](.github/scripts/citations/README.md).
-  `CITATION.md` is generated; do not edit it.
+  Files under `.github/scripts/citations/generated/` are generated; do not edit them.

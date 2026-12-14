@@ -225,7 +225,7 @@ class CitationTests(unittest.TestCase):
 
     def test_checked_in_document_is_current(self):
         expected = generator.markdown(self.policy, self.references, self.framework)
-        self.assertEqual((ROOT / "CITATION.md").read_text(encoding="utf-8"), expected)
+        self.assertEqual((ROOT / ".github/scripts/citations/generated/CITATION.md").read_text(encoding="utf-8"), expected)
 
     def test_checked_in_native_data_is_current(self):
         for filename, content in generator.native_outputs(ROOT, self.policy, self.references, self.framework).items():
@@ -253,8 +253,6 @@ class CitationTests(unittest.TestCase):
         # generator runs only for the explicit maintainer regeneration below.
         shutil.copytree(ROOT / ".github/scripts/citations", self.root / ".github/scripts/citations")
         shutil.copyfile(ROOT / ".github/scripts/generate_citations.py", self.root / ".github/scripts/generate_citations.py")
-        shutil.copyfile(ROOT / "CITATION.md", self.root / "CITATION.md")
-        shutil.copyfile(ROOT / "CITATION.bib", self.root / "CITATION.bib")
         project = self.root / "CMakeLists.txt"
         project.write_text(
             'cmake_minimum_required(VERSION 3.22)\nproject(citation_test LANGUAGES NONE)\nset(CMAKE_INSTALL_DATADIR share)\n'
