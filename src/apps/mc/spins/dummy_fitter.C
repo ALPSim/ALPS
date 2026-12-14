@@ -44,7 +44,7 @@ void DummyFitter::find_new_parameters()
   std::string var_par_name = variable_params.front().name;
   FitterParamList res;
   res.parms = update_parameters(var_par_name, 
-               (double)((current_params.parms)[0][var_par_name])+0.1, 
+               alps::input::read_spinmc_fit_value(current_params.parms[0],var_par_name)+0.1,
                current_params.parms);
   
   res.is_genuine = true;

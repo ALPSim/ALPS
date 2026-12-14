@@ -13,6 +13,7 @@
 #include <alps/utilities/copyright.hpp>
 #include <alps/config.h>
 #include <alps/alea.h>
+#include <alps/input/spinmc.hpp>
 #include <alps/scheduler.h>
 
 #include <filesystem>
@@ -24,7 +25,7 @@ void evaluate(const std::filesystem::path& p, const bool write_xml) {
   alps::Parameters parms=sim.get_parameters();
   alps::graph_helper<> graph(parms);
   double numsites=graph.num_sites();
-  double beta=parms.defined("beta") ? alps::evaluate<double>("beta",parms) : 1./alps::evaluate<double>("T",parms);
+  double beta=alps::input::read_spinmc_evaluate_beta(parms);
   
   alps::RealObsevaluator obse_e = m_in["beta * Energy / sqrt(N)"];
   alps::RealObsevaluator obse_e2 = m_in["(beta * Energy)^2 / N"];

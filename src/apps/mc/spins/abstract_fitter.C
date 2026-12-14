@@ -284,10 +284,10 @@ AbstractFitter::AbstractFitter(const std::string& fit_file_name)
   results_namebase = fit_file_name;
 
   // read the simulation parameter file
-  alps::Parameters fit_param = alps::read_parameter_file(fit_file_name);
+  const alps::input::spinmc_fit_parameters input =
+    alps::input::read_spinmc_fit_parameters(alps::read_parameter_file(fit_file_name));
   // handle the time limit
-  long time_limit = static_cast<boost::int64_t>
-               (fit_param.value_or_default("TIME_LIMIT",-1l));
+  long time_limit = input.time_limit;
   start_time = boost::posix_time::second_clock::local_time();
   end_time = start_time + boost::posix_time::seconds(time_limit);
 
@@ -306,14 +306,14 @@ AbstractFitter::AbstractFitter(const std::string& fit_file_name)
     tracefile.open(fname.c_str(), std::fstream::out);
                                                                                 
   // check for the observable to be fitted for
-  if (!fit_param.defined("FIT_OBSERVABLE")) {
+  if (!input.observable) {
     std::cerr << "No observable to fit defined, returning\n";
     boost::throw_exception(std::runtime_error("no observable to fit"));
   }
-  fit_obs_name = fit_param["FIT_OBSERVABLE"];
+  fit_obs_name = *input.observable;
 
   // check for variable parameters
-  variable_params = find_variable_parms(fit_param);
+  variable_params = find_variable_parms(input.variables);
 
   num_variable_params = variable_params.size();
   if (num_variable_params == 0) {
@@ -323,27 +323,27 @@ AbstractFitter::AbstractFitter(const std::string& fit_file_name)
   }
 
   // check for the target file name
-  if (!fit_param.defined("TARGET_FILE_NAME")) {
+  if (!input.target_file) {
     std::cerr << "No target file name is given, aborting\n";
     boost::throw_exception(std::runtime_error("no target file name"));
   }
 
   // read for the target file
-  read_target(fit_param["TARGET_FILE_NAME"]);
+  read_target(*input.target_file);
 
   // read the initial parameter file, store the values into the future
   // parameters list
-  if (!fit_param.defined("PARAMETER_FILE")) {
+  if (!input.parameter_file) {
     // later : produce a default init file
     std::cerr << "No initial parameter file given, aborting\n";
     boost::throw_exception(std::runtime_error("no parameter file"));
   }
-  filenamebase = fit_param["PARAMETER_FILE"];
+  filenamebase = *input.parameter_file;
   srand(time(NULL));
 
   // read the values for the stop criterion
-  max_steps = fit_param.value_or_default("MAX_STEPS",50);
-  max_avg_residuum = fit_param.value_or_default("MAX_AVG_RESIDUUM",0.0);
+  max_steps = input.max_steps;
+  max_avg_residuum = input.max_avg_residuum;
   // by default, there's no upper limit for the residuum
 }
 
@@ -679,8 +679,8 @@ std::string AbstractFitter::print_to_file(alps::ParameterList list) const
   for (int n = 1; n < list.size(); n<<=1, --bits);
 
   boost::uint32_t baseseed;
-  if (list[0].defined("BASESEED")) {
-	  baseseed = boost::lexical_cast<boost::uint32_t>(list[0]["BASESEED"]);
+  if (const auto input_seed = alps::input::read_spinmc_fit_base_seed(list[0])) {
+    baseseed = *input_seed;
   } else {
     baseseed =
       boost::posix_time::microsec_clock::local_time().time_of_day().
@@ -745,26 +745,14 @@ alps::scheduler::ResultsType AbstractFitter::get_eff_sim_res(
   alps::scheduler::ResultsType res;
   unsigned int length = sim_res.size();
   res.resize(length);
-  double fit_constant = alps::evaluate<double>
-               (param[0].value_or_default("FIT_CONSTANT",0.0));
-
-  double prefac;
-  if (param[0].defined("CONST_PREFAC") || param[0].defined("POS_PREFAC")) {
-    prefac = alps::evaluate<double>
-               (param[0].value_or_default("POS_PREFAC",0.0));
-    prefac *= prefac;
-    prefac += alps::evaluate<double>
-               (param[0].value_or_default("CONST_PREFAC",0.0));
-  } else
-    prefac = 1.0;
-
-  double c_over_t = alps::evaluate<double>
-               (param[0].value_or_default("C_OVER_T",0.0));
-  double curie_const = alps::evaluate<double>
-               (param[0].value_or_default("CURIE_CONST",0.0));
+  const alps::input::spinmc_fit_model_parameters model =
+    alps::input::read_spinmc_fit_model_parameters(param[0]);
+  double fit_constant = model.constant;
+  double prefac = model.prefactor;
+  double c_over_t = model.c_over_t;
+  double curie_const = model.curie_constant;
   curie_const *= curie_const;
-  double curie_temp = alps::evaluate<double>
-               (param[0].value_or_default("CURIE_TEMP",0.0));
+  double curie_temp = model.curie_temperature;
 
   for (int i=0; i<length; i++) {
     res[i].T = sim_res[i].T;
@@ -1047,7 +1035,7 @@ void AbstractFitter::print_results(const std::string filename) const
     print_param = param_history[sim].parms;
     double value;
     for (int i=0; i<var_par_count; i++) {
-      value = (double)print_param[0][variable_params[i].name];
+      value = alps::input::read_spinmc_fit_value(print_param[0],variable_params[i].name);
       if (value >=0.0) {
         mean_stream << "+";
         error_stream << "+";
@@ -1249,62 +1237,19 @@ bool AbstractFitter::is_done(double* seconds_left)
  * Find the variable parameters for the fitting in the set of parameters and set
  * the limitations for them.
  *
- * @param parms The fitting parameters
+ * @param variables The variable parameters of the fitting file
  */
 std::vector<FittingParam> AbstractFitter::find_variable_parms
-        (alps::Parameters parms) const
+        (const std::vector<alps::input::spinmc_fit_variable>& variables) const
 {
-  Helper<std::string> myHelper(parms["VARIABLE_PARAMETERS"],parms);
-  int size = myHelper.elemcount();
   std::vector<FittingParam> res;
-  res.resize(size);
-  for (int i=0; i<size; i++) {
-    res[i].name = myHelper.getNextString();
-    res[i].limit.validmin = false;
-    res[i].limit.validmax = false;
-  }
-  
-  // read the limits
-  Helper<double> limitHelper;
-  std::string tmp;
-  int limits_size;
-  if (parms.defined("LIMITS")) {
-    limitHelper.setString(parms["LIMITS"]);
-    limits_size = limitHelper.elemcount();
-    if ((limits_size % 3) != 0) {
-      std::cerr << parms["LIMITS"] << " is an invalid limit set.\n";
-      boost::throw_exception(std::runtime_error("Invalid parameter input"));
-    } else {
-      for (int i=0; i<limits_size; i+=3) {
-        tmp = limitHelper.getNextString();
-        // find the position of the variable parameter
-        int pos=0;
-        while ((pos<size) && (res[pos].name != tmp)) pos++;
-        if (pos==size) {
-          std::cerr << "variable parameter " << tmp << " not found.\n"
-                    << "Ignoring limits " << limitHelper.getNextElement()
-                    << " and " << limitHelper.getNextElement() << "\n";
-        } else {
-          tmp = limitHelper.getNextString();
-          if (tmp != "-") {
-            res[pos].limit.min = alps::evaluate<double>(tmp,parms);
-            res[pos].limit.validmin = true;
-          }
-          tmp = limitHelper.getNextString();
-          if (tmp != "-") {
-            res[pos].limit.max = alps::evaluate<double>(tmp,parms);
-            res[pos].limit.validmax = true;
-          }
-          if (res[pos].limit.validmax && res[pos].limit.validmin
-               && (res[pos].limit.min > res[pos].limit.max)) {
-            std::cerr << "Invalid limit value for " << res[pos].name << "!\n"
-                      << "minimum " << res[pos].limit.min
-                      << " larger than maximum " << res[pos].limit.max << "\n";
-            boost::throw_exception(std::runtime_error("Invalid limits"));
-          }
-        }
-      }
-    }
+  res.resize(variables.size());
+  for (std::size_t i=0; i<variables.size(); i++) {
+    res[i].name = variables[i].name;
+    res[i].limit.min = variables[i].min.value_or(0.);
+    res[i].limit.max = variables[i].max.value_or(0.);
+    res[i].limit.validmin = variables[i].min.has_value();
+    res[i].limit.validmax = variables[i].max.has_value();
   }
   return res;
 }

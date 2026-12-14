@@ -59,47 +59,32 @@ int SpinFactory::countElements(const std::string& str) const
 /**
  * Returns the number of elements in the string with the largest number of elements.
  */
-int SpinFactory::findDominantMatrixString(const alps::Parameters& parms) const
+int SpinFactory::findDominantMatrixString(const alps::input::spinmc_model_parameters& input) const
 {
   int count = 0;
-  /* should be done more elegantly ... */
-  if (parms.defined("J")) 
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J"]));
-  if (parms.defined("J'"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J'"]));
-  if (parms.defined("J0"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J0"]));
-  if (parms.defined("J1"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J1"]));
-  if (parms.defined("J2"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J2"]));
-  if (parms.defined("J3"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J3"]));
-  if (parms.defined("D"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D"]));
-  if (parms.defined("D'"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D'"]));
-  if (parms.defined("D0"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D0"]));
-  if (parms.defined("D1"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D1"]));
-  if (parms.defined("D2"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D2"]));
-  if (parms.defined("D3"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D3"]));
+  for (const std::string& matrix : input.matrices)
+    count = (std::max)(count, countElements(matrix));
 
   return count;
+}
+
+// produceError stops with this error instead where D or J is not given.
+static const std::string& required_text(const std::optional<std::string>& text, const std::string& name)
+{
+  if (!text)
+    throw std::runtime_error("parameter " + name + " not defined");
+  return *text;
 }
 
 /**
  * Outputs an error message and aborts the computation if an invalid number of
  * elements is provided in the input for a matrix parameter.
  */
-void SpinFactory::produceError(const alps::Parameters& parms) const
+void SpinFactory::produceError(const alps::input::spinmc_model_parameters& input) const
 {
   std::cerr << "Invalid parameters given:\n"
-            << "Cannot produce model " << parms["MODEL"] << " with strings "
-            << parms["D"] << " for D and " << parms["J"] 
+            << "Cannot produce model " << input.model << " with strings "
+            << required_text(input.anisotropy,"D") << " for D and " << required_text(input.coupling,"J")
             << " for J.\nAborting\n";
   boost::throw_exception(std::runtime_error("invalid parameters"));
   std::exit(-5);
@@ -116,17 +101,18 @@ alps::scheduler::Worker* SpinFactory::make_worker(
         const alps::ProcessList& where,
         const alps::Parameters& parms,int node) const
 {
-  int maxElemCount = findDominantMatrixString(parms);
-  if (parms["MODEL"]=="Ising")
+  const alps::input::spinmc_model_parameters input = alps::input::read_spinmc_model_parameters(parms);
+  int maxElemCount = findDominantMatrixString(input);
+  if (input.model=="Ising")
     if (maxElemCount == 1) 
       return new SpinSim<IsingMoment,MIdMatrix<double,1> >(where,parms,node);
     else {
-      produceError(parms);
+      produceError(input);
       return 0;
     }
-  else if (parms["MODEL"]=="O(4)")
+  else if (input.model=="O(4)")
     return new SpinSim<ONMoment<4>,MIdMatrix<double,4> >(where,parms,node);
-  else if (parms["MODEL"]=="Heisenberg")
+  else if (input.model=="Heisenberg")
     switch (maxElemCount) {
       case 1:
         return new SpinSim< ONMoment<3>, MIdMatrix<double,3> >(where, parms, node);
@@ -141,10 +127,10 @@ alps::scheduler::Worker* SpinFactory::make_worker(
         return new SpinSim< ONMoment<3>, SquareMatrix<double,3> >(where, parms, node);
         break;
       default:
-        produceError(parms);
+        produceError(input);
         return 0;
     }
-  else if (parms["MODEL"]=="XY")
+  else if (input.model=="XY")
     switch (maxElemCount) {
       case 1:
         return new SpinSim< XYMoment, MIdMatrix<double,2> >(where, parms, node);
@@ -159,16 +145,16 @@ alps::scheduler::Worker* SpinFactory::make_worker(
         return new SpinSim< XYMoment, SquareMatrix<double,2> >(where,parms,node);
         break;
       default:
-        produceError(parms);
+        produceError(input);
         return 0;
     }
   
-  else if (parms["MODEL"]=="Potts") {
+  else if (input.model=="Potts") {
     // the Potts field h favours color 0; with two numbers the first was silently ignored
-    if (parms.defined("h") && countElements(parms["h"]) != 1)
+    if (input.field && countElements(*input.field) != 1)
       boost::throw_exception(std::runtime_error(
-        "The Potts model takes one value for h, the field on color 0; got h=\"" + std::string(parms["h"]) + "\"."));
-    switch (int(parms["q"])) {
+        "The Potts model takes one value for h, the field on color 0; got h=\"" + *input.field + "\"."));
+    switch (input.q) {
     case 3:
       return new SpinSim< PottsMoment<3>, MIdMatrix<double,2> >(where,parms,node);
     case 4:
@@ -176,12 +162,12 @@ alps::scheduler::Worker* SpinFactory::make_worker(
     case 10:
       return new SpinSim< PottsMoment<10>, MIdMatrix<double,2> >(where,parms,node);
     default:
-      boost::throw_exception(std::runtime_error(std::string(parms["q"]) 
+      boost::throw_exception(std::runtime_error(std::to_string(input.q)
             + "-state Potts model not implemented in file factory.C"));
     }
   }
   else 
-    boost::throw_exception(std::runtime_error(std::string(parms["MODEL"])
+    boost::throw_exception(std::runtime_error(input.model
               + " model not implemented in file factory.C"));
   return 0;
 }

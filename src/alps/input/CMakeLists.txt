@@ -5,7 +5,9 @@ target_sources(alps PRIVATE
   hybridization.cpp
   looper.cpp
   parapack.cpp
-  simplemc.cpp)
+  simplemc.cpp
+  spinmc.cpp
+  spinmc_fit.cpp)
 
 target_sources(alps_headers INTERFACE
   FILE_SET input_headers TYPE HEADERS
@@ -14,7 +16,9 @@ target_sources(alps_headers INTERFACE
         include/alps/input/hybridization.hpp
         include/alps/input/looper.hpp
         include/alps/input/parapack.hpp
-        include/alps/input/simplemc.hpp)
+        include/alps/input/simplemc.hpp
+        include/alps/input/spinmc.hpp
+        include/alps/input/spinmc_fit.hpp)
 
 if(ALPS_BUILD_TESTING)
   add_subdirectory(tests)

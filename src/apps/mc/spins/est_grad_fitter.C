@@ -34,25 +34,21 @@ EstGradFitter::EstGradFitter(const std::string filename)
             << "read simulation parameters:\n" << sim_param << "\n";
 
   // read the parameters determining the fitting algorithm
-  if (sim_param.defined("CHECK_ERROR_LEVEL") 
-               && sim_param["CHECK_ERROR_LEVEL"]=="no") {
+  const alps::input::spinmc_gradient_fit_parameters input =
+    alps::input::read_spinmc_gradient_fit_parameters(sim_param);
+  if (!input.check_error_level) {
     check_error_level = false;
     tracefile << "Error level will not be checked\n";
   } else {
     check_error_level = true;
     tracefile << "Error Level will be checked\n";
   } 
-  tolerated_error_factor = sim_param.value_or_default("TOLERATED_ERROR_FACTOR",
-               0.3333333333333333);
-  erroneous_accept_count = (int)(sim_param.value_or_default(
-               "ERRONEOUS_ACCEPT_COUNT", 1));
-  erroneous_accept_ratio = (double)(sim_param.value_or_default(
-               "ERRONEOUS_ACCEPT_RATIO", 0.1));
-  error_decrement = sim_param.value_or_default("ERROR_DECREMENT",
-               0.25*tolerated_error_factor);
+  tolerated_error_factor = input.tolerated_error_factor;
+  erroneous_accept_count = input.erroneous_accept_count;
+  erroneous_accept_ratio = input.erroneous_accept_ratio;
+  error_decrement = input.error_decrement;
 
-  if (sim_param.defined("USE_LEVENBERG_MARQUART") 
-               && sim_param["USE_LEVENBERG_MARQUART"]=="yes") {
+  if (input.use_levenberg_marquart) {
     use_levenberg_marquart = true;
     tracefile << "Levenberg-Marquart algorithm will be used\n";
   } else {
@@ -60,8 +56,7 @@ EstGradFitter::EstGradFitter(const std::string filename)
     tracefile << "Levenberg-Marquart algorithm will not be used\n";
   }
 
-  if (sim_param.defined("ENFORCE_AMELIORATION") 
-               && sim_param["ENFORCE_AMELIORATION"]=="yes") {
+  if (input.enforce_amelioration) {
     enforce_amelioration = true;
     tracefile << "Amelioration will be enforced\n";
 
@@ -69,9 +64,8 @@ EstGradFitter::EstGradFitter(const std::string filename)
     enforce_amelioration = false;
     tracefile << "Amelioration will not be enforced\n";
   }
-  step_decrease_factor = sim_param.value_or_default("STEP_DECREASE_FACTOR",
-               0.316227766); // = 1/sqrt(10)
-  decrease_step_limit = sim_param.value_or_default("DECREASE_STEP_LIMIT", 4);
+  step_decrease_factor = input.step_decrease_factor;
+  decrease_step_limit = input.decrease_step_limit;
 
   alps::ParameterList init_params = alps::read_parameter_list(filenamebase);
   FitterParamList initial;
@@ -82,32 +76,31 @@ EstGradFitter::EstGradFitter(const std::string filename)
   myfp.limit.validmin = false;
   myfp.limit.validmax = false;
 
-  if (sim_param.defined("FIT_CONSTANT")) {
+  if (input.fit_constant) {
     initial.parms = update_parameters("FIT_CONSTANT",
-               sim_param["FIT_CONSTANT"], initial.parms);
+               *input.fit_constant, initial.parms);
   }
-  if (sim_param.defined("CONST_PREFAC")) {
+  if (input.const_prefactor) {
     initial.parms = update_parameters("CONST_PREFAC",
-               sim_param["CONST_PREFAC"], initial.parms);
+               *input.const_prefactor, initial.parms);
   }
-  if (sim_param.defined("POS_PREFAC")) {
+  if (input.pos_prefactor) {
     initial.parms = update_parameters("POS_PREFAC",
-               sim_param["POS_PREFAC"], initial.parms);
+               *input.pos_prefactor, initial.parms);
   }
 
-  if (sim_param.defined("C_OVER_T")) {
+  if (input.c_over_t) {
     initial.parms = update_parameters("C_OVER_T",
-               sim_param["C_OVER_T"], initial.parms);
+               *input.c_over_t, initial.parms);
   }
 
-  if (sim_param.defined("USE_CW_LAW") &&
-                (sim_param["USE_CW_LAW"]=="yes")) {
+  if (input.use_curie_term) {
     use_curie_term = true;
 
     initial.parms = update_parameters("CURIE_CONST",
-               sim_param["CURIE_CONST"], initial.parms);
+               input.curie_constant, initial.parms);
     initial.parms = update_parameters("CURIE_TEMP",
-               sim_param["CURIE_TEMP"], initial.parms);
+               input.curie_temperature, initial.parms);
   }
   // possibly more to come
 
@@ -115,7 +108,7 @@ EstGradFitter::EstGradFitter(const std::string filename)
     use_curie_term = false;
 
   // determine which model parameters are variable
-  find_variable_model_params(sim_param);
+  find_variable_model_params(input.variable_model_parameters);
 
   next_parameters.push_back(initial);
   prepare_jacobi_approx(initial.parms);
@@ -124,21 +117,11 @@ EstGradFitter::EstGradFitter(const std::string filename)
 /**
  * Determine the model parameters which are variable and must be fited.
  *
- * @param sim_param The parameters of the fitting.
+ * @param vmp The names of the variable model parameters.
  */
 void EstGradFitter::find_variable_model_params(
-               const alps::Parameters& sim_param)
+               const std::vector<std::string>& vmp)
 {
-  if (!sim_param.defined("VAR_MODEL_PARAMS"))
-    return;
-  std::string tmp_str = sim_param["VAR_MODEL_PARAMS"];
-  Helper<std::string> mh(tmp_str);
-  int count = mh.elemcount();
-  std::vector<std::string> vmp;
-  vmp.resize(count);
-  for (int i=0; i<count; i++)
-    vmp[i] = mh.getNextString();
-
   FittingParam fp;
   fp.limit.validmin = false;
   fp.limit.validmax = false;
@@ -773,9 +756,9 @@ void EstGradFitter::prepare_jacobi_approx(alps::ParameterList list)
   double old_value, new_value;
   for (int i = 0; i<num_variable_params; i++) {
     par_name = variable_params[i].name;
-    old_value = list[0][par_name];
+    old_value = alps::input::read_spinmc_fit_value(list[0],par_name);
     if (old_value != 0.0)
-      new_value = 1.05*(double)(list[0][par_name]);
+      new_value = 1.05*old_value;
     else 
       new_value = 0.001;
     tmp.parms = update_parameters(par_name, new_value, list);
@@ -864,16 +847,8 @@ void EstGradFitter::compute_gauss_newton_step()
               << " for the derivation with respect to " 
               << variable_params[i].name << ".\n";
 
-  double prefac;
-  if (current_params.parms[0].defined("CONST_PREFAC") 
-               || current_params.parms[0].defined("POS_PREFAC")) {
-    prefac = alps::evaluate<double>
-               (current_params.parms[0].value_or_default("POS_PREFAC",0.0));
-    prefac *= prefac;
-    prefac += alps::evaluate<double>
-               (current_params.parms[0].value_or_default("CONST_PREFAC",0.0));
-  } else
-    prefac = 1.0;
+  double prefac = alps::input::read_spinmc_fit_model_parameters(
+               current_params.parms[0]).prefactor;
 
   double r_here, r_there, r_delta, param_here, param_there, param_delta;
   int col;
@@ -881,8 +856,10 @@ void EstGradFitter::compute_gauss_newton_step()
   for (col=0; col<num_variable_params; col++) {
     sim_index = varPar_history_map[col];
     parm_name = variable_params[col].name;
-    param_here = (param_history[last_genuine].parms)[0][parm_name];
-    param_there = (param_history[sim_index].parms)[0][parm_name];
+    param_here = alps::input::read_spinmc_fit_value(
+               param_history[last_genuine].parms[0],parm_name);
+    param_there = alps::input::read_spinmc_fit_value(
+               param_history[sim_index].parms[0],parm_name);
     param_delta = param_there - param_here;
     if (param_delta == 0.0) {
       std::cerr << "cannot compute gradient with no difference in the "
@@ -917,7 +894,8 @@ void EstGradFitter::compute_gauss_newton_step()
 
   if ((col<variable_params.size())
                && (variable_params[col].name == "POS_PREFAC")) {
-    double g = (param_history[last_genuine].parms)[0]["POS_PREFAC"];
+    double g = alps::input::read_spinmc_fit_value(
+               param_history[last_genuine].parms[0],"POS_PREFAC");
     for (int row=0; row<result_count; row++)
       jacobian(row,col) = - 2.0*g*sim_results[last_genuine][row].mean;
     col++;
@@ -933,10 +911,13 @@ void EstGradFitter::compute_gauss_newton_step()
   double C, T, T_C;
   if ((col<variable_params.size())
                && (variable_params[col].name == "CURIE_CONST")) {
-    C = (param_history[last_genuine].parms)[0]["CURIE_CONST"];
-    T_C = (param_history[last_genuine].parms)[0]["CURIE_TEMP"];
+    C = alps::input::read_spinmc_fit_value(
+               param_history[last_genuine].parms[0],"CURIE_CONST");
+    T_C = alps::input::read_spinmc_fit_value(
+               param_history[last_genuine].parms[0],"CURIE_TEMP");
     for (int row=0; row<result_count; row++) {
-      T = (param_history[last_genuine].parms)[row]["T"];
+      T = alps::input::read_spinmc_fit_value(
+               param_history[last_genuine].parms[row],"T");
       // derivation after C ("CURIE_CONST")
       jacobian(row,col) = -2.0*C/(T-T_C);
     }
@@ -945,10 +926,13 @@ void EstGradFitter::compute_gauss_newton_step()
 
   if ((col<variable_params.size())
                && (variable_params[col].name == "CURIE_TEMP")) {
-    C = (param_history[last_genuine].parms)[0]["CURIE_CONST"];
-    T_C = (param_history[last_genuine].parms)[0]["CURIE_TEMP"];
+    C = alps::input::read_spinmc_fit_value(
+               param_history[last_genuine].parms[0],"CURIE_CONST");
+    T_C = alps::input::read_spinmc_fit_value(
+               param_history[last_genuine].parms[0],"CURIE_TEMP");
     for (int row=0; row<result_count; row++) {
-      T = (param_history[last_genuine].parms)[row]["T"];
+      T = alps::input::read_spinmc_fit_value(
+               param_history[last_genuine].parms[row],"T");
        // derivation after T_C ("CURIE_TEMP")
       jacobian(row,col) = SQUARE(C/(T-T_C));
     }
@@ -1023,7 +1007,8 @@ void EstGradFitter::do_step(alps::ParameterList& plist)
 {
   for (int i=0; i<variable_params.size(); i++) {
     std::string param_name = variable_params[i].name;
-    double new_param = (double)plist[0][param_name] - (double)last_step[i];
+    double new_param = alps::input::read_spinmc_fit_value(plist[0],param_name)
+               - (double)last_step[i];
     if ( ((variable_params[i].limit.validmax) 
                && (new_param > variable_params[i].limit.max)) ||
           ((variable_params[i].limit.validmin)
