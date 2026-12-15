@@ -1,0 +1,29 @@
+<LATTICES>
+
+  <!-- 1. The Bravais lattice: a chain with lattice constant 1 -->
+  <LATTICE name="chain" dimension="1">
+    <BASIS>
+      <VECTOR>1</VECTOR>
+    </BASIS>
+  </LATTICE>
+
+  <!-- 2. The unit cell: sites A and B, the intra-cell bond (type 0) and
+          the bond to the next cell (type 1) -->
+  <UNITCELL name="ssh" dimension="1" vertices="2">
+    <VERTEX id="1" type="0"><COORDINATE>0</COORDINATE></VERTEX>
+    <VERTEX id="2" type="1"><COORDINATE>0.5</COORDINATE></VERTEX>
+    <EDGE type="0"><SOURCE vertex="1"/><TARGET vertex="2"/></EDGE>
+    <EDGE type="1"><SOURCE vertex="2"/><TARGET vertex="1" offset="1"/></EDGE>
+  </UNITCELL>
+
+  <!-- 3. The finite lattice: L unit cells with open ends -->
+  <LATTICEGRAPH name="ssh chain">
+    <FINITELATTICE>
+      <LATTICE ref="chain"/>
+      <EXTENT dimension="1" size="L"/>
+      <BOUNDARY type="open"/>
+    </FINITELATTICE>
+    <UNITCELL ref="ssh"/>
+  </LATTICEGRAPH>
+
+</LATTICES>
