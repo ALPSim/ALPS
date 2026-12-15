@@ -24,7 +24,6 @@
 #include <alps/alea.h>
 #include <cmath>
 #include <alps/numeric/matrix.hpp>
-#include <alps/numeric/matrix/algorithms.hpp>
 
 #include <alps/config.h> // needed to set up correct bindings
 #include <filesystem>
