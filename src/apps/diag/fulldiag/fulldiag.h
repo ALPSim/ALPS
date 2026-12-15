@@ -24,7 +24,6 @@
 #include <alps/numeric/matrix.hpp>
 #include <alps/numeric/matrix/ublas_sparse_functions.hpp>
 
-#include <boost/numeric/ublas/io.hpp>
 #include <boost/algorithm/string/trim.hpp>
 
 // All eigenvalues of the Hermitian matrix m (upper triangle), in ascending
