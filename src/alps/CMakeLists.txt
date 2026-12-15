@@ -34,8 +34,6 @@ set_target_properties(alps_configuration PROPERTIES EXPORT_NAME configuration)
 target_compile_features(alps_configuration INTERFACE cxx_std_17)
 target_compile_features(alps PRIVATE c_std_11)
 target_link_libraries(alps_configuration INTERFACE Boost::headers)
-target_include_directories(alps_configuration INTERFACE
-  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/boost_numeric_bindings/include>)
 target_link_libraries(alps PUBLIC alps_headers HDF5::HDF5 Threads::Threads
                                   ${ALPS_BLAS_TARGET} ${ALPS_LAPACK_TARGET})
 if(ALPS_ENABLE_MPI)
@@ -219,22 +217,16 @@ foreach(target IN LISTS ALPS_SDK_TARGETS)
     ${header_install_args})
 endforeach()
 
+# The Boost Software License of the ALPS files that carry it.
 install(
-  DIRECTORY "${PROJECT_SOURCE_DIR}/third_party/boost_numeric_bindings/include/boost"
-  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-  COMPONENT headers
-  FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp" PATTERN "*.ipp"
-  PATTERN "resources" EXCLUDE)
+  FILES "${CMAKE_CURRENT_SOURCE_DIR}/utilities/LICENSE_1_0.txt"
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/alps/licenses/boost
+  COMPONENT headers)
 
 install(
   FILES "${PROJECT_SOURCE_DIR}/third_party/xdr/LICENSE"
   DESTINATION ${CMAKE_INSTALL_DATADIR}/alps/licenses/xdr
   COMPONENT libraries)
-
-install(
-  FILES "${PROJECT_SOURCE_DIR}/third_party/boost_numeric_bindings/LICENSE_1_0.txt"
-  DESTINATION ${CMAKE_INSTALL_DATADIR}/alps/licenses/boost_numeric_bindings
-  COMPONENT headers)
 
 install(
   DIRECTORY resources/

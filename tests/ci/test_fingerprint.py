@@ -310,7 +310,6 @@ class Workflow(unittest.TestCase):
         for area, path in (("static", "src/alps/ietl/include/ietl/lanczos.h"),
                            ("static", "python/pyalps/cpp/pyalea.cpp"),
                            ("static", "tests/integration/CMakeLists.txt"),
-                           ("static", "third_party/boost_numeric_bindings/README.md"),
                            ("packaging", "tests/cmake/test_sdk_contracts.py"),
                            ("packaging", "python/pyalps/tests/test_binding_surface.py"),
                            ("linux", ".github/scripts/run_with_timeout.py"),
