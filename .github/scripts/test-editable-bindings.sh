@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-python -m pip install build 'nanobind==2.15.0' 'scikit-build-core>=1.0' numpy scipy matplotlib lxml h5py
+python -m pip install build 'nanobind==2.15.0' 'scikit-build-core>=1.0' numpy scipy matplotlib lxml h5py 'mcp>=1.30' 'pyyaml>=6'
 if [[ "$RUNNER_OS" == Linux ]]; then python -m pip install patchelf; fi
 python -m pip install --no-build-isolation --no-deps -e python/pyalps --config-settings "build-dir=$PWD/_build/python"
 suites=(python/pyalps/tests tests/cmake)
