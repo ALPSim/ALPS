@@ -79,11 +79,9 @@ ALPS_DIR = { env = "ALPS_DIR" }
 # cibuildwheel reuses the abi3 wheel while testing each newer interpreter.
 build = ["cp310-*", "cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp315-*"]
 manylinux-x86_64-image = "manylinux_2_28"
-test-requires = ["pytest", "ninja>=1.12", "nanobind==2.15.0", "scikit-build-core>=1.0"]
-# h5py can publish wheels for a new CPython some time after its release. Until it
-# does, the script builds it from source, with a newer HDF5 than manylinux_2_28's
-# if it has to; pip still takes the wheel whenever there is one.
-before-test = "sh {project}/.github/scripts/install-h5py.sh"
+# Only the MaxEnt reference test needs h5py, and run_wheel_tests.py runs it on
+# Python 3.10-3.12 only; newer interpreters test the same abi3 wheel without it.
+test-requires = ["pytest", "h5py; python_version < '3.13'", "ninja>=1.12", "nanobind==2.15.0", "scikit-build-core>=1.0"]
 # An external watchdog can stop native code even while it holds Python's GIL.
 test-command = 'python {project}/.github/scripts/run_with_timeout.py 900 python "{project}/.github/scripts/run_wheel_tests.py"'
 
@@ -137,8 +135,6 @@ before-all = [
   "cmake --build --preset distribution -j2",
   "ccache --show-stats || true",
 ]
-# h5py finds Homebrew's HDF5 through HDF5_DIR when it is built from source.
-before-test = "python -m pip install h5py || HDF5_DIR=$(brew --prefix hdf5) python -m pip install --only-binary=:none: h5py"
 repair-wheel-command = [
   "python -m pip install wheel",
   'python -m delocate.cmd.delocate_wheel --require-archs {delocate_archs} -w {dest_dir} -v {wheel}',
