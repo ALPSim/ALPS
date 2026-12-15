@@ -1104,10 +1104,13 @@ inline summary export_general_fcidump(const alps::Parameters& parms, const std::
     nelec = n / 2;
     std::cerr << "Note: N_total not set; writing half filling, NELEC=" << nelec << ".\n";
   }
-  if (given.count("Nup") && given.count("Ndown") && given["Nup"] + given["Ndown"] != nelec) {
+  if (given.count("Nup") && given.count("Ndown") &&
+      ((given.count("N") && given["N"] != given["Nup"] + given["Ndown"]) ||
+       (given.count("Sz") && 2 * given["Sz"] != given["Nup"] - given["Ndown"]))) {
     std::ostringstream o;
-    o << "Nup_total + Ndown_total = " << given["Nup"] + given["Ndown"]
-      << " disagrees with N_total = " << nelec;
+    o << "Nup_total = " << given["Nup"] << " and Ndown_total = " << given["Ndown"] << " disagree with ";
+    if (given.count("N")) o << "N_total = " << given["N"] << (given.count("Sz") ? " and " : "");
+    if (given.count("Sz")) o << "Sz_total = " << given["Sz"];
     throw std::runtime_error(o.str());
   }
   double twice_sz = given.count("Sz") ? 2 * given["Sz"]

@@ -1,6 +1,7 @@
 <MODELS>
-<!-- Models for the spin-orbital export (alps2fcidump - -general). They use the
-     stock "alternative fermion" site basis, whose BASIS here fixes N alone. -->
+<!-- Models for the spin-orbital export (alps2fcidump - -general). They use a copy
+     of the stock "alternative fermion" site basis without Sz, so that a BASIS
+     can fix N alone. -->
 <SITEBASIS name="alternative fermion">
   <QUANTUMNUMBER name="Nup" min="0" max="1" type="fermionic"/>
   <QUANTUMNUMBER name="Ndown" min="0" max="1" type="fermionic"/>

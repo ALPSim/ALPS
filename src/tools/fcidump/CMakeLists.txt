@@ -52,6 +52,8 @@ if(ALPS_BUILD_TESTING)
       "open_spin_orbit|fixes neither N"
       "one_sided_pair_hopping|is not the conjugate of[^\n]*not Hermitian"
       "lone_nup|Nup_total is set without Ndown_total"
+      "conflicting_n|Nup_total = 2 and Ndown_total = 2 disagree with N_total = 3"
+      "conflicting_sz|Nup_total = 2 and Ndown_total = 2 disagree with Sz_total = 1"
       "overfilled|6 up and 0 down electrons do not fit on 4 sites")
     string(REPLACE "|" ";" case "${case}")
     list(GET case 0 name)
