@@ -18,9 +18,6 @@ User-facing changes and migration notes are recorded here, starting with the bui
 ### Changed
 
 - `fulldiag` and `sparsediag` with `SAVE_EIGENVECTORS=1` store the basis gzip-compressed. Readers decompress it on their own. The basis made up most of a `sparsediag` result file, which gets about 8 times smaller: 15.5 MB to 1.8 MB for the Sz = 0 sector of a 20-site spin-1/2 chain with one eigenvector. The eigenvectors hardly compress and are stored as before.
-
-### Changed
-
 - ALPS headers no longer include `boost/foreach.hpp`, `boost/static_assert.hpp`, `boost/cstdint.hpp`, `boost/noncopyable.hpp`, `boost/assert.hpp`, `boost/limits.hpp`, `boost/integer_traits.hpp` or `boost/utility.hpp`; code that uses these through an ALPS header must include them itself. The `alps::` integer types of `alps/config.h` (`alps::uint32_t` and so on) are the `<cstdint>` types, as before. `alps::Scheduler` and `alps::parapack::abstract_clone` delete their copy operations instead of deriving from `boost::noncopyable`.
 - ALPS throws its exceptions directly instead of through `boost::throw_exception`, so they no longer carry the `boost::exception` base, and ALPS headers no longer include `boost/throw_exception.hpp`; code that uses it through an ALPS header must include it itself.
 
