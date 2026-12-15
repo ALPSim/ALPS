@@ -33,6 +33,10 @@
 // sector with up to `check` electrons from the integrals and compares it with
 // ALPS's matrix, element by element; any difference is an error and no file
 // is written.
+//
+// export_general_fcidump writes models that mix or split the two spins
+// (spin-orbit coupling, Zeeman and transverse fields), with real or complex
+// couplings, over spin orbitals instead; see "Spin-orbital export" below.
 
 #ifndef ALPS_MODEL_FCIDUMP_HPP
 #define ALPS_MODEL_FCIDUMP_HPP
@@ -48,11 +52,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstddef>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -97,7 +103,8 @@ inline std::string not_fixed()
 {
   return "the model's BASIS does not fix Nup and Ndown from Nup_total and "
          "Ndown_total (it needs <CONSTRAINT quantumnumber=\"Nup\" "
-         "value=\"Nup_total\"/> and the same for Ndown)";
+         "value=\"Nup_total\"/> and the same for Ndown); a model that mixes "
+         "the spins can be written over spin orbitals with alps2fcidump --general";
 }
 
 inline std::string not_fermion(std::size_t site)
@@ -106,6 +113,25 @@ inline std::string not_fermion(std::size_t site)
          " does not use a spin-1/2 fermion basis with quantum numbers "
          "Nup and Ndown (e.g. BASIS \"fermion\"); FCIDUMP needs one "
          "spatial orbital per site";
+}
+
+// An ALPS basis state of spin-1/2 fermion sites as a determinant.
+template <class STATE>
+det state_det(const alps::basis_states_descriptor<short>& basis, const STATE& state)
+{
+  det d;
+  for (std::size_t s = 0; s < basis.size(); ++s) {
+    const alps::SiteBasisDescriptor<short>& sb = basis.get_site_basis(s);
+    std::size_t iu = alps::get_quantumnumber_index("Nup", sb);
+    std::size_t id = alps::get_quantumnumber_index("Ndown", sb);
+    if (iu == sb.size() || id == sb.size() || basis[s].size() != 4)
+      throw std::runtime_error(not_fermion(s));
+    int u = alps::to_double(alps::get_quantumnumber(basis[s][state[s]], iu));
+    int dn = alps::to_double(alps::get_quantumnumber(basis[s][state[s]], id));
+    if (u) d.push_back(2 * s);
+    if (dn) d.push_back(2 * s + 1);
+  }
+  return d;
 }
 
 struct sector {
@@ -205,18 +231,7 @@ private:
 
     sector out;
     for (std::size_t i = 0; i < states.size(); ++i) {
-      det d;
-      for (std::size_t s = 0; s < n_; ++s) {
-        const alps::SiteBasisDescriptor<short>& sb = basis.get_site_basis(s);
-        std::size_t iu = alps::get_quantumnumber_index("Nup", sb);
-        std::size_t id = alps::get_quantumnumber_index("Ndown", sb);
-        if (iu == sb.size() || id == sb.size() || basis[s].size() != 4)
-          throw std::runtime_error(not_fermion(s));
-        int u = alps::to_double(alps::get_quantumnumber(basis[s][states[i][s]], iu));
-        int dn = alps::to_double(alps::get_quantumnumber(basis[s][states[i][s]], id));
-        if (u) d.push_back(2 * s);
-        if (dn) d.push_back(2 * s + 1);
-      }
+      det d = state_det(basis, states[i]);
       int nu = 0, nd = 0;
       for (std::size_t k = 0; k < d.size(); ++k) (d[k] % 2 ? nd : nu)++;
       if (nu != nup || nd != ndown)
@@ -531,6 +546,7 @@ struct summary {
   double ecore;
   int checked;    // sectors with up to this many electrons were compared
   double worst;   // largest |difference| between ALPS's H and the integrals
+  bool complex_values;  // spin-orbital export only: some integral is complex
 };
 
 // Write the Hamiltonian described by p (LATTICE/GRAPH, MODEL, couplings,
@@ -604,6 +620,490 @@ inline summary export_fcidump(const alps::Parameters& parms, const std::string& 
   s.orbitals = n;
   s.nelec = nup + ndown;
   s.ms2 = nup - ndown;
+  s.ecore = I.ecore;
+  s.complex_values = false;
+  return s;
+}
+
+
+// ---------------------------------------------------------------------------
+// Spin-orbital export
+//
+// For a Hamiltonian that need not be spin-independent or real,
+//
+//   H = E_core + sum_{PQ} h_PQ a+_P a_Q + 1/2 sum_{PQRS} g_PQRS a+_P a+_R a_S a_Q
+//
+// over the 2n spin orbitals P = 2*site + spin (up 0, down 1), the modes of
+// det above. h is Hermitian and g complex in general. The integrals are read
+// off ALPS's complex matrix in the sectors with N = 0, 1 and 2 electrons:
+//
+//   E_core = <0|H|0>,   h_PQ = <P|H|Q> - E_core delta_PQ,
+//   W(PR,QS) = <PR|H|QS> - (E_core and h parts),   |PR> = a+_P a+_R|0>, P<R.
+//
+// The N = 2 sector fixes only the combination g_PQRS - g_PSRQ = W(PR,QS);
+// the file holds g_PQRS = g_RSPQ = -g_PSRQ = -g_RQPS = W(PR,QS)/2, which is the
+// same operator. A spin-independent interaction therefore appears in this
+// antisymmetrized form, not as (pq|rs) repeated over spins.
+//
+// The sectors are fixed by N_total alone when the BASIS can do that (e.g.
+// "alternative fermion" with Nup_total, Ndown_total and Sz_total unset), as
+// spin mixing needs. A BASIS that fixes Nup and Ndown (e.g. "fermion") is
+// used through the (Nup,Ndown) blocks of each N; ALPS refuses to build a term
+// that leaves them, so such a model has no spin mixing.
+//
+// The file is in the general-spin FCIDUMP layout of block2 (IGENERAL=1 and
+// ITGENERAL=1): NORB is the number of spin orbitals, and every nonzero g_PQRS
+// and h_PQ is listed with no permutation folding, followed by E_core. Without
+// ITGENERAL, block2 folds h as h_PQ = h_QP, which breaks a complex Hermitian
+// h. With a complex integral, every line holds "re im p q r s"; otherwise
+// "value p q r s".
+
+typedef std::complex<double> complex_type;
+typedef boost::numeric::ublas::mapped_vector_of_mapped_vector<
+    complex_type, boost::numeric::ublas::row_major> complex_sparse_matrix;
+typedef alps::hamiltonian_matrix<complex_sparse_matrix> complex_hamiltonian;
+
+struct general_sector {
+  std::vector<det> dets;
+  std::map<det, std::size_t> index;
+  // column[j][i] = <i|H|j>. ALPS's matrix holds M(j,i) = <i|H|j>:
+  // SiteOperator::matrix stores op|j> = sum_i mat[j][i] |i>, and
+  // hamiltonian_matrix adds it to row j. For a complex H, M is H*, not H.
+  std::vector<std::map<std::size_t, complex_type> > column;
+};
+
+class general_extractor {
+public:
+  explicit general_extractor(const alps::Parameters& p) : parms_(p), n_(0), by_n_(false) {}
+
+  // Choose how sectors are fixed: by N alone if the BASIS can, otherwise by
+  // Nup and Ndown. The values given for N, Sz, Nup and Ndown are kept in
+  // totals() and unset. Refuses a site basis without Nup and Ndown, a BASIS
+  // that fixes neither, and one with other constraints.
+  void check_constraints()
+  {
+    alps::Parameters p(parms_);
+    p["N_total"] = 0;
+    alps::model_helper<> m(p);
+    alps::model_helper<>::basis_descriptor_type b = m.basis();
+    alps::graph_helper<> g(p);
+    std::size_t site = 0;
+    for (alps::graph_helper<>::site_iterator it = g.sites().first; it != g.sites().second; ++it, ++site) {
+      const alps::SiteBasisDescriptor<short>& sb = b.site_basis(g.site_type(*it));
+      if (alps::get_quantumnumber_index("Nup", sb) == sb.size() ||
+          alps::get_quantumnumber_index("Ndown", sb) == sb.size())
+        throw std::runtime_error(not_fermion(site));
+    }
+    for (std::size_t k = 0; k < b.all_constraints().size(); ++k) {
+      const std::string& q = b.all_constraints()[k].first;
+      std::string value = boost::lexical_cast<std::string>(b.all_constraints()[k].second);
+      if (value != q + "_total" || !parms_.defined(value))
+        continue;
+      if (q == "N" || q == "Sz" || q == "Nup" || q == "Ndown")
+        totals_[q] = alps::evaluate<double>(static_cast<std::string>(parms_[value]),
+                                            alps::expression::ParameterEvaluator<double>(parms_));
+      parms_.erase(value);
+    }
+
+    std::set<std::string> by_n = constrained(b, sector_parameters(0, 0, true));
+    std::set<std::string> by_spin = constrained(b, sector_parameters(0, 0, false));
+    if (by_n.size() == 1 && by_n.count("N"))
+      by_n_ = true;
+    else if (by_spin.size() == 2 && by_spin.count("Nup") && by_spin.count("Ndown"))
+      by_n_ = false;
+    else {
+      std::set<std::string> other = by_n.count("N") ? by_n : by_spin;
+      other.erase("N"); other.erase("Nup"); other.erase("Ndown");
+      if (!other.empty())
+        throw std::runtime_error(
+            "the model's BASIS also constrains " + *other.begin() + " to a fixed value; "
+            "spin-orbital FCIDUMP export needs every sector of N electrons");
+      throw std::runtime_error(
+          "the model's BASIS fixes neither N from N_total nor Nup and Ndown from "
+          "Nup_total and Ndown_total (it needs <CONSTRAINT quantumnumber=\"N\" "
+          "value=\"N_total\"/>, as BASIS \"alternative fermion\" has)");
+    }
+  }
+
+  // ALPS's Hamiltonian with ne electrons. The sectors with at most two
+  // electrons are built once; a larger one is valid until the next call.
+  const general_sector& build(int ne)
+  {
+    if (ne > 2) {
+      last_ = general_sector();
+      last_ = make(ne);
+      return last_;
+    }
+    std::map<int, general_sector>::iterator it = small_.find(ne);
+    if (it == small_.end())
+      it = small_.insert(std::make_pair(ne, make(ne))).first;
+    return it->second;
+  }
+
+  std::size_t sites() const { return n_; }
+  const std::map<std::string, double>& totals() const { return totals_; }
+
+private:
+  static std::set<std::string> constrained(alps::model_helper<>::basis_descriptor_type b,
+                                           const alps::Parameters& p)
+  {
+    b.set_parameters(p);
+    std::set<std::string> q;
+    for (std::size_t k = 0; k < b.constraints().size(); ++k)
+      q.insert(b.constraints()[k].first);
+    return q;
+  }
+
+  // The sector with ne electrons: one ALPS sector if the BASIS fixes N,
+  // otherwise its (Nup,Ndown) blocks side by side.
+  general_sector make(int ne)
+  {
+    general_sector out;
+    // (Nup,Ndown) blocks; with by_n_ only the total of the one pair counts.
+    // n_ is known from the sector with no electrons, built first.
+    std::vector<std::pair<int, int> > blocks;
+    for (int nup = 0; nup <= ne; ++nup)
+      if (by_n_ ? nup == 0 : (ne == 0 || (nup <= int(n_) && ne - nup <= int(n_))))
+        blocks.push_back(std::make_pair(nup, ne - nup));
+    std::size_t sites = 0;
+    for (std::size_t k = 0; k < blocks.size(); ++k) {
+      complex_hamiltonian h(sector_parameters(blocks[k].first, blocks[k].second, by_n_));
+      const complex_hamiltonian::basis_states_type& states = h.states_vector();
+      const alps::basis_states_descriptor<short>& basis = states.basis();
+      sites = basis.size();
+      const std::size_t offset = out.dets.size();
+      for (std::size_t i = 0; i < states.size(); ++i) {
+        det d = state_det(basis, states[i]);
+        if (int(d.size()) != ne) {
+          std::ostringstream o;
+          o << "a state of the sector with " << ne << " electrons has " << d.size()
+            << "; the model's BASIS does not fix N from N_total";
+          throw std::runtime_error(o.str());
+        }
+        out.index[d] = out.dets.size();
+        out.dets.push_back(d);
+      }
+      const complex_sparse_matrix& m = h.matrix();
+      out.column.resize(out.dets.size());
+      for (complex_sparse_matrix::const_iterator1 r = m.begin1(); r != m.end1(); ++r)
+        for (complex_sparse_matrix::const_iterator2 c = r.begin(); c != r.end(); ++c)
+          if (static_cast<complex_type>(*c) != complex_type(0.))
+            out.column[offset + c.index1()][offset + c.index2()] = *c;
+    }
+    n_ = sites;
+    double expected = 1.;
+    for (int j = 0; j < ne; ++j) expected = expected * (2 * n_ - j) / (j + 1);
+    if (out.dets.size() != expected) {
+      std::ostringstream o;
+      o << "the sector with " << ne << " electrons has " << out.dets.size()
+        << " states instead of " << expected << "; the model's BASIS restricts it "
+        << "beyond " << (by_n_ ? "N_total" : "Nup_total and Ndown_total");
+      throw std::runtime_error(o.str());
+    }
+    return out;
+  }
+
+  alps::Parameters sector_parameters(int nup, int ndown, bool by_n) const
+  {
+    alps::Parameters p(parms_);
+    if (by_n) {
+      p["N_total"] = nup + ndown;
+      p["CONSERVED_QUANTUMNUMBERS"] = "N";
+    } else {
+      p["Nup_total"] = nup;
+      p["Ndown_total"] = ndown;
+      p["CONSERVED_QUANTUMNUMBERS"] = "Nup,Ndown";
+    }
+    return p;
+  }
+
+  alps::Parameters parms_;
+  std::size_t n_;
+  bool by_n_;
+  std::map<std::string, double> totals_;
+  std::map<int, general_sector> small_;
+  general_sector last_;
+};
+
+inline complex_type element(const general_sector& s, std::size_t i, std::size_t j)
+{
+  std::map<std::size_t, complex_type>::const_iterator it = s.column[j].find(i);
+  return it == s.column[j].end() ? complex_type(0.) : it->second;
+}
+
+struct general_integrals {
+  std::size_t n;   // spin orbitals
+  double ecore;
+  std::vector<complex_type> h;   // n*n
+  std::vector<complex_type> g;   // n^4, g_PQRS at ((P*n+Q)*n+R)*n+S
+  complex_type& H(std::size_t p, std::size_t q) { return h[p * n + q]; }
+  complex_type H(std::size_t p, std::size_t q) const { return h[p * n + q]; }
+  complex_type& G(std::size_t p, std::size_t q, std::size_t r, std::size_t s)
+  { return g[((p * n + q) * n + r) * n + s]; }
+  complex_type G(std::size_t p, std::size_t q, std::size_t r, std::size_t s) const
+  { return g[((p * n + q) * n + r) * n + s]; }
+};
+
+inline std::string spin_orbital(int p)
+{
+  std::ostringstream o;
+  o << p / 2 + 1 << (p % 2 ? "dn" : "up");
+  return o.str();
+}
+
+inline general_integrals extract_general(general_extractor& x, double tol)
+{
+  x.check_constraints();
+  general_integrals I;
+  const general_sector& s0 = x.build(0);
+  I.n = 2 * x.sites();
+  const std::size_t n = I.n;
+  const complex_type e0 = element(s0, 0, 0);
+  if (std::abs(e0.imag()) > tol) {
+    std::ostringstream o;
+    o << "<0|H|0> = " << e0 << " is not real; the Hamiltonian is not Hermitian";
+    throw std::runtime_error(o.str());
+  }
+  I.ecore = e0.real();
+  I.h.assign(n * n, 0.);
+  I.g.assign(n * n * n * n, 0.);
+
+  const general_sector& s1 = x.build(1);
+  for (std::size_t p = 0; p < n; ++p)
+    for (std::size_t q = 0; q < n; ++q)
+      I.H(p, q) = element(s1, s1.index.at(det(1, p)), s1.index.at(det(1, q))) -
+                  (p == q ? I.ecore : 0.);
+  for (std::size_t p = 0; p < n; ++p)
+    for (std::size_t q = 0; q <= p; ++q)
+      if (std::abs(I.H(p, q) - std::conj(I.H(q, p))) > tol) {
+        std::ostringstream o;
+        o << std::setprecision(12) << "h(" << spin_orbital(p) << "," << spin_orbital(q)
+          << ") = " << I.H(p, q) << " is not the conjugate of h(" << spin_orbital(q) << ","
+          << spin_orbital(p) << ") = " << I.H(q, p) << "; the Hamiltonian is not Hermitian";
+        throw std::runtime_error(o.str());
+      }
+
+  // |PR> = a+_P a+_R|0> with P < R is the determinant (P,R), sign +1.
+  const general_sector& s2 = x.build(2);
+  for (std::size_t p = 0; p < n; ++p)
+    for (std::size_t r = p + 1; r < n; ++r) {
+      det bra; bra.push_back(p); bra.push_back(r);
+      const std::size_t i = s2.index.at(bra);
+      for (std::size_t q = 0; q < n; ++q)
+        for (std::size_t s = q + 1; s < n; ++s) {
+          det ket; ket.push_back(q); ket.push_back(s);
+          complex_type w = element(s2, i, s2.index.at(ket));
+          if (p == q && r == s) w -= I.ecore;
+          if (r == s) w -= I.H(p, q);
+          if (p == q) w -= I.H(r, s);
+          if (p == s) w += I.H(r, q);
+          if (r == q) w += I.H(p, s);
+          I.G(p, q, r, s) = I.G(r, s, p, q) = 0.5 * w;
+          I.G(p, s, r, q) = I.G(r, q, p, s) = -0.5 * w;
+        }
+    }
+  return I;
+}
+
+// The nonzero spin-orbital integrals, listed by the orbitals they annihilate.
+struct general_terms {
+  std::size_t n;
+  double ecore;
+  std::vector<std::vector<std::pair<int, complex_type> > > one;   // Q: (P, h_PQ)
+  // Q*n+S: (P, R, g_PQRS/2)
+  std::vector<std::vector<std::pair<std::pair<int, int>, complex_type> > > two;
+
+  explicit general_terms(const general_integrals& I)
+    : n(I.n), ecore(I.ecore), one(n), two(n * n)
+  {
+    for (std::size_t q = 0; q < n; ++q)
+      for (std::size_t p = 0; p < n; ++p)
+        if (I.H(p, q) != complex_type(0.))
+          one[q].push_back(std::make_pair(int(p), I.H(p, q)));
+    for (std::size_t p = 0; p < n; ++p)
+      for (std::size_t q = 0; q < n; ++q)
+        for (std::size_t r = 0; r < n; ++r)
+          for (std::size_t s = 0; s < n; ++s)
+            if (I.G(p, q, r, s) != complex_type(0.))
+              two[q * n + s].push_back(std::make_pair(std::make_pair(int(p), int(r)),
+                                                      0.5 * I.G(p, q, r, s)));
+  }
+};
+
+// H|d> from the integrals, as {basis index: amplitude} in sector s.
+inline void apply_integrals(const general_terms& T, const det& d, const general_sector& s,
+                            std::map<std::size_t, complex_type>& out)
+{
+  if (T.ecore != 0.) out[s.index.at(d)] += T.ecore;
+  std::vector<std::pair<bool, int> > ops(2);
+  for (std::size_t a = 0; a < d.size(); ++a)
+    for (std::size_t k = 0; k < T.one[d[a]].size(); ++k) {
+      ops[0] = std::make_pair(true, T.one[d[a]][k].first);
+      ops[1] = std::make_pair(false, d[a]);
+      det e = d; int sign = 1;
+      if (apply(ops, e, sign)) out[s.index.at(e)] += double(sign) * T.one[d[a]][k].second;
+    }
+  // 1/2 g_PQRS a+_P a+_R a_S a_Q
+  ops.resize(4);
+  for (std::size_t a = 0; a < d.size(); ++a)
+    for (std::size_t b = 0; b < d.size(); ++b) {
+      if (a == b) continue;
+      const std::vector<std::pair<std::pair<int, int>, complex_type> >& t = T.two[d[a] * T.n + d[b]];
+      for (std::size_t k = 0; k < t.size(); ++k) {
+        ops[0] = std::make_pair(true, t[k].first.first);
+        ops[1] = std::make_pair(true, t[k].first.second);
+        ops[2] = std::make_pair(false, d[b]);
+        ops[3] = std::make_pair(false, d[a]);
+        det e = d; int sign = 1;
+        if (apply(ops, e, sign)) out[s.index.at(e)] += double(sign) * t[k].second;
+      }
+    }
+}
+
+// Compare ALPS's H with the integrals' H in every sector with at most
+// max_electrons electrons. Returns the largest difference.
+inline double verify(general_extractor& x, const general_integrals& I, int max_electrons, double tol)
+{
+  double worst = 0.;
+  const general_terms T(I);
+  for (int ne = 0; ne <= max_electrons; ++ne) {
+    const general_sector& s = x.build(ne);
+    for (std::size_t j = 0; j < s.dets.size(); ++j) {
+      std::map<std::size_t, complex_type> col;
+      apply_integrals(T, s.dets[j], s, col);
+      std::map<std::size_t, complex_type> alps = s.column[j];
+      for (std::map<std::size_t, complex_type>::const_iterator it = col.begin(); it != col.end(); ++it)
+        alps[it->first] -= it->second;
+      for (std::map<std::size_t, complex_type>::const_iterator it = alps.begin(); it != alps.end(); ++it) {
+        worst = std::max(worst, std::abs(it->second));
+        if (std::abs(it->second) > tol) {
+          std::ostringstream o;
+          o << "the model is not a two-body Hamiltonian: with " << ne << " electrons the "
+            << "element <" << show(s.dets[it->first]).substr(1) << "|H" << show(s.dets[j])
+            << " differs by " << it->second << " from the extracted integrals "
+            << "(e.g. a three-body term)";
+          throw std::runtime_error(o.str());
+        }
+      }
+    }
+  }
+  return worst;
+}
+
+inline bool has_complex(const general_integrals& I, double cutoff)
+{
+  for (std::size_t k = 0; k < I.h.size(); ++k)
+    if (std::abs(I.h[k].imag()) > cutoff) return true;
+  for (std::size_t k = 0; k < I.g.size(); ++k)
+    if (std::abs(I.g[k].imag()) > cutoff) return true;
+  return false;
+}
+
+inline void write_line(std::ostream& out, complex_type v, bool complex_values,
+                       std::size_t p, std::size_t q, std::size_t r, std::size_t s)
+{
+  out << std::setw(24) << v.real() + 0.;   // + 0. writes -0 as 0
+  if (complex_values)
+    out << std::setw(24) << v.imag() + 0.;
+  out << std::setw(5) << p << std::setw(5) << q << std::setw(5) << r << std::setw(5) << s << "\n";
+}
+
+// As write, in block2's general-spin layout (see "Spin-orbital export").
+inline void write(const general_integrals& I, const std::string& file, int nelec, int ms2,
+                  double cutoff, bool complex_values)
+{
+  const std::string tmp = file + ".tmp";
+  std::ofstream out(tmp.c_str());
+  if (!out)
+    throw std::runtime_error("cannot write " + file);
+  const std::size_t n = I.n;
+  out << " &FCI NORB=" << n << ",NELEC=" << nelec << ",MS2=" << ms2 << ",\n  ORBSYM=";
+  for (std::size_t p = 0; p < n; ++p) out << "1,";
+  out << "\n  ISYM=1,\n  IGENERAL=1,\n  ITGENERAL=1,\n &END\n";
+  out << std::scientific << std::setprecision(16);
+  for (std::size_t p = 0; p < n; ++p)
+    for (std::size_t q = 0; q < n; ++q)
+      for (std::size_t r = 0; r < n; ++r)
+        for (std::size_t s = 0; s < n; ++s)
+          if (std::abs(I.G(p, q, r, s)) > cutoff)
+            write_line(out, I.G(p, q, r, s), complex_values, p + 1, q + 1, r + 1, s + 1);
+  for (std::size_t p = 0; p < n; ++p)
+    for (std::size_t q = 0; q < n; ++q)
+      if (std::abs(I.H(p, q)) > cutoff)
+        write_line(out, I.H(p, q), complex_values, p + 1, q + 1, 0, 0);
+  write_line(out, I.ecore, complex_values, 0, 0, 0, 0);
+  out.close();
+  std::error_code ec;
+  if (out)
+    std::filesystem::rename(tmp, file, ec);
+  if (!out || ec) {
+    std::filesystem::remove(tmp, ec);
+    throw std::runtime_error("cannot write " + file);
+  }
+}
+
+// As export_fcidump, over spin orbitals (see "Spin-orbital export"). NELEC
+// comes from N_total, or Nup_total + Ndown_total, or half filling; MS2 from
+// Sz_total or Nup_total - Ndown_total if set (the file's H need not conserve
+// it), otherwise NELEC mod 2.
+inline summary export_general_fcidump(const alps::Parameters& parms, const std::string& file,
+                                      int check = 4, double tol = 1e-10, double cutoff = 1e-14)
+{
+  alps::Parameters p(parms);
+  if (p.defined("TOTAL_MOMENTUM"))
+    p.erase("TOTAL_MOMENTUM");
+  check = std::max(check, 2);
+  std::map<std::string, double> given;
+  const char* counts[] = {"N", "Nup", "Ndown"};
+  for (std::size_t k = 0; k < 3; ++k)
+    if (p.defined(std::string(counts[k]) + "_total"))
+      given[counts[k]] = as_int(p, std::string(counts[k]) + "_total");
+  if (p.defined("Sz_total"))
+    given["Sz"] = alps::evaluate<double>(static_cast<std::string>(p["Sz_total"]),
+                                         alps::expression::ParameterEvaluator<double>(p));
+
+  general_extractor x(p);
+  general_integrals I = extract_general(x, tol);
+  const int n = I.n;
+
+  int nelec;
+  if (given.count("N"))
+    nelec = int(given["N"]);
+  else if (given.count("Nup") && given.count("Ndown"))
+    nelec = int(given["Nup"] + given["Ndown"]);
+  else {
+    nelec = n / 2;
+    std::cerr << "Note: N_total not set; writing half filling, NELEC=" << nelec << ".\n";
+  }
+  if (given.count("Nup") && given.count("Ndown") && given["Nup"] + given["Ndown"] != nelec) {
+    std::ostringstream o;
+    o << "Nup_total + Ndown_total = " << given["Nup"] + given["Ndown"]
+      << " disagrees with N_total = " << nelec;
+    throw std::runtime_error(o.str());
+  }
+  double twice_sz = given.count("Sz") ? 2 * given["Sz"]
+                  : given.count("Nup") && given.count("Ndown") ? given["Nup"] - given["Ndown"]
+                  : nelec % 2;
+  if (twice_sz != std::floor(twice_sz) || std::fmod(nelec + twice_sz, 2.) != 0.) {
+    std::ostringstream o;
+    o << "N = " << nelec << " and Sz = " << twice_sz / 2 << " do not give whole numbers of "
+      << "up and down electrons";
+    throw std::runtime_error(o.str());
+  }
+  if (nelec < 0 || nelec > n) {
+    std::ostringstream o;
+    o << nelec << " electrons do not fit in " << n << " spin orbitals";
+    throw std::runtime_error(o.str());
+  }
+
+  summary s;
+  s.checked = std::min(check, n);
+  s.worst = verify(x, I, s.checked, tol);
+  s.complex_values = has_complex(I, cutoff);
+  write(I, file, nelec, int(twice_sz), cutoff, s.complex_values);
+  s.orbitals = n;
+  s.nelec = nelec;
+  s.ms2 = int(twice_sz);
   s.ecore = I.ecore;
   return s;
 }

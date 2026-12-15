@@ -26,6 +26,32 @@ if(ALPS_BUILD_TESTING)
   set_tests_properties(alps2fcidump_hubbard PROPERTIES
     ENVIRONMENT_MODIFICATION "${fcidump_xml}" LABELS "cli" TIMEOUT 60)
 
+  # Spin-orbital export (--general). spin_orbit: a Hubbard chain with complex
+  # spin-orbit hopping and transverse fields, in a BASIS that fixes N alone.
+  # spin_y_field: the field By S^y alone, whose h(1up,1dn) = -i By/2 pins the
+  # sign of complex couplings. hubbard_general: the restricted test's model
+  # over spin orbitals, built from its (Nup,Ndown) blocks. They run in the
+  # source directory for the test model library.
+  foreach(name IN ITEMS spin_orbit spin_y_field hubbard)
+    set(reference "${name}")
+    if(name STREQUAL "hubbard")
+      set(reference "hubbard_general")
+    endif()
+    add_test(NAME alps2fcidump_general_${name}
+      COMMAND "${CMAKE_COMMAND}" -DTOOL=$<TARGET_FILE:alps2fcidump> -DARGS=--general
+        -DINPUT=${name}.par -DREFERENCE=${fcidump_tests}/${reference}.fcidump
+        -DOUTPUT=${fcidump_work}/general_${name}.fcidump -P "${fcidump_tests}/compare.cmake"
+      WORKING_DIRECTORY "${fcidump_tests}")
+    set_tests_properties(alps2fcidump_general_${name} PROPERTIES
+      ENVIRONMENT_MODIFICATION "${fcidump_xml}" LABELS "cli" TIMEOUT 60)
+  endforeach()
+  add_test(NAME alps2fcidump_general_refuses_open_spin_orbit
+    COMMAND alps2fcidump --general open_spin_orbit.par "${fcidump_work}/refused_open_spin_orbit.fcidump"
+    WORKING_DIRECTORY "${fcidump_tests}")
+  set_tests_properties(alps2fcidump_general_refuses_open_spin_orbit PROPERTIES
+    ENVIRONMENT_MODIFICATION "${fcidump_xml}" PASS_REGULAR_EXPRESSION "fixes neither N"
+    LABELS "cli" TIMEOUT 60)
+
   # Sector parameters: N_total and Sz_total of "alternative fermion" give NELEC
   # and MS2, and TOTAL_MOMENTUM is ignored.
   foreach(case IN ITEMS
@@ -49,6 +75,7 @@ if(ALPS_BUILD_TESTING)
   foreach(case IN ITEMS
       "fixed_n|BASIS also constrains N "
       "unconstrained|does not fix Nup and Ndown"
+      "spin_orbit|does not fix Nup and Ndown[^\n]*--general"
       "lone_nup|Nup_total is set without Ndown_total"
       "conflicting_n|Nup_total = 2 and Ndown_total = 2 disagree with N_total = 3"
       "overfilled|6 up and 0 down electrons do not fit in 4 orbitals")

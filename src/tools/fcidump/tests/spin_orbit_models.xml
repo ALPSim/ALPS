@@ -1,0 +1,65 @@
+<MODELS>
+<!-- Models for the spin-orbital export (alps2fcidump - -general). They use the
+     stock "alternative fermion" site basis, whose BASIS here fixes N alone. -->
+<SITEBASIS name="alternative fermion">
+  <QUANTUMNUMBER name="Nup" min="0" max="1" type="fermionic"/>
+  <QUANTUMNUMBER name="Ndown" min="0" max="1" type="fermionic"/>
+  <QUANTUMNUMBER name="N" min="Nup+Ndown" max="Nup+Ndown"/>
+  <OPERATOR name="c_down" matrixelement="1">
+    <CHANGE quantumnumber="Ndown" change="-1"/>
+    <CHANGE quantumnumber="N" change="-1"/>
+  </OPERATOR>
+  <OPERATOR name="cdag_down" matrixelement="1">
+    <CHANGE quantumnumber="Ndown" change="1"/>
+    <CHANGE quantumnumber="N" change="1"/>
+  </OPERATOR>
+  <OPERATOR name="c_up" matrixelement="1">
+    <CHANGE quantumnumber="Nup" change="-1"/>
+    <CHANGE quantumnumber="N" change="-1"/>
+  </OPERATOR>
+  <OPERATOR name="cdag_up" matrixelement="1">
+    <CHANGE quantumnumber="Nup" change="1"/>
+    <CHANGE quantumnumber="N" change="1"/>
+  </OPERATOR>
+  <OPERATOR name="n" matrixelement="Nup+Ndown"/>
+  <OPERATOR name="n_up" matrixelement="Nup"/>
+  <OPERATOR name="n_down" matrixelement="Ndown"/>
+</SITEBASIS>
+<BASIS name="number-conserving fermion">
+  <SITEBASIS ref="alternative fermion"/>
+  <CONSTRAINT quantumnumber="N" value="N_total"/>
+</BASIS>
+<BONDOPERATOR name="fermion_hop" source="x" target="y">
+  cdag_up(x)*c_up(y)+cdag_up(y)*c_up(x)+cdag_down(x)*c_down(y)+cdag_down(y)*c_down(x)
+</BONDOPERATOR>
+<!-- A Hubbard chain with spin-orbit hopping
+       i lambda sum_<ij> (c+_{i up} c_{j dn} + c+_{i dn} c_{j up}) + h.c.
+     and fields Bx S^x + By S^y on every site. -->
+<HAMILTONIAN name="spin-orbit Hubbard">
+  <PARAMETER name="t" default="1"/>
+  <PARAMETER name="U" default="0"/>
+  <PARAMETER name="lambda" default="0"/>
+  <PARAMETER name="Bx" default="0"/>
+  <PARAMETER name="By" default="0"/>
+  <BASIS ref="number-conserving fermion"/>
+  <SITETERM site="i">
+    U*n_up(i)*n_down(i)
+    + Bx/2*(cdag_up(i)*c_down(i) + cdag_down(i)*c_up(i))
+    - I*By/2*(cdag_up(i)*c_down(i) - cdag_down(i)*c_up(i))
+  </SITETERM>
+  <BONDTERM source="i" target="j">
+    -t*fermion_hop(i,j)
+    + I*lambda*(cdag_up(i)*c_down(j) + cdag_down(i)*c_up(j))
+    - I*lambda*(cdag_down(j)*c_up(i) + cdag_up(j)*c_down(i))
+  </BONDTERM>
+</HAMILTONIAN>
+<!-- The same basis with every state: N is not fixed. -->
+<BASIS name="open fermion">
+  <SITEBASIS ref="alternative fermion"/>
+</BASIS>
+<HAMILTONIAN name="open spin-orbit">
+  <PARAMETER name="U" default="0"/>
+  <BASIS ref="open fermion"/>
+  <SITETERM site="i">U*n_up(i)*n_down(i)</SITETERM>
+</HAMILTONIAN>
+</MODELS>
