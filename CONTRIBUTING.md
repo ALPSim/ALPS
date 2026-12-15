@@ -74,7 +74,7 @@ Build and install the C++ SDK with CMake, then build the Python package against 
 - Boost ≥ 1.76 with its compiled libraries and CMake packages, HDF5 ≥ 1.10.5 (C library), and LP64 BLAS/LAPACK. Use serial HDF5 for the default MPI-disabled build; see [numerical libraries](#numerical-libraries).
 - For Python development: GIL-enabled CPython ≥ 3.10 in a writable Python environment. Pip installs NumPy, SciPy and Matplotlib with pyalps. Free-threaded Python is unsupported.
 - Eigen ≥ 3.3 for the applications, which need it for MaxEnt. Library-only builds (`ALPS_BUILD_APPLICATIONS=OFF`) can do without it; they then leave out the components copied from ALPSCore that need it, such as [ALEA v2](src/alps/aleav2/README.md).
-- Optional: MPI for `ALPS_ENABLE_MPI=ON`; an OpenMP runtime for `ALPS_ENABLE_OPENMP=ON`; a Fortran compiler for the Fortran examples.
+- Optional: MPI for `ALPS_ENABLE_MPI=ON`; an OpenMP runtime for `ALPS_ENABLE_OPENMP=ON`; NFFT3 with FFTW3, used when found, for faster CT-HYB-SEGMENT frequency measurements and the `ctaux` solver; a Fortran compiler for the Fortran examples.
 
 Use existing dependencies or your preferred package manager. Keep the compiler, architecture and native dependency stack consistent between the SDK, bindings and downstream extensions.
 
@@ -269,6 +269,7 @@ Add exported headers to the owning target's CMake `HEADERS` file set. Public `<a
 | `BUILD_SHARED_LIBS` | `ON` when unset | Shared libraries; required for Python bindings |
 | `ALPS_ENABLE_MPI` | `OFF` | Enable MPI; requires an MPI installation |
 | `ALPS_ENABLE_OPENMP` | `OFF` | Enable OpenMP, including worker scheduling |
+| `ALPS_ENABLE_NFFT` | `AUTO` | Use NFFT3 for CT-HYB-SEGMENT frequency measurements and build `ctaux`: `AUTO` when it is found, `ON` to require it, `OFF` to build without it |
 | `ALPS_BUILD_EXTENSIVE_TESTS` | `OFF` | Add expensive graph, HDF5 type-matrix and CT-AUX two-particle tests when testing is enabled |
 
 Choose a release preset for the parallel capabilities you need:

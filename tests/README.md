@@ -30,7 +30,7 @@ Presets: `dev` is the library only; `default` adds the applications; `mpi`
 enables MPI (`ctest --preset mpi -L '^mpi$'` runs the rank topologies);
 `debug` builds applications and tests with assertions on; `sanitizers` adds
 ASan and UBSan; `extensive` enables the graph, HDF5 type-matrix and CT-AUX two-particle
-tests (the last also needs applications and `ALPS_ENABLE_NFFT=ON`). Build
+tests (the last also needs applications and NFFT3). Build
 a preset before testing it. GoogleTest is a test-only dependency, found if
 installed (>= 1.14) or fetched (pinned 1.18.0; offline:
 `-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=/path`).

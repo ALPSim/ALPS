@@ -143,8 +143,16 @@ def test_sdk_exports_installed_applications(tmp_path):
     configure(tmp_path, "-DEXPECT_APPLICATIONS=ON")
     # Generator expressions resolve the selected configuration and suffix.
     paths = (tmp_path / "applications-Release.txt").read_text().splitlines()
-    assert len(paths) == 26
-    assert len(set(paths)) == 26
+    # ctaux is built only with NFFT3, which the SDK does not record, so the job
+    # that builds with it says so. A new application also needs an entry
+    # point in pyalps_cli.NATIVE_PROGRAMS, or to be left out of the bundle in
+    # python/pyalps/CMakeLists.txt.
+    expect_ctaux = os.environ.get("ALPS_TEST_EXPECT_CTAUX") == "1"
+    assert any(Path(path).stem == "ctaux" for path in paths) == expect_ctaux, \
+        "set ALPS_TEST_EXPECT_CTAUX=1 exactly when the SDK was built with NFFT3"
+    expected = 26 + expect_ctaux
+    assert len(paths) == expected
+    assert len(set(paths)) == expected
     assert all(Path(path).is_file() for path in paths)
     # Every library the applications load is a runtime target, so that
     # consumers bundling the programs (pyalps) install it with them.

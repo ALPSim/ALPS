@@ -22,9 +22,10 @@ The solver is built with the ALPS applications when Eigen 3.3 or newer is found
 (it uses `ALPS::gf`). Options:
 
 - `ALPS_ENABLE_MPI` — run on all ranks of `MPI_COMM_WORLD`.
-- `ALPS_ENABLE_NFFT` (default `OFF`) — evaluate frequency measurements with
-  [NFFT3](https://www-user.tu-chemnitz.de/~potts/nfft/) (set `NFFT3_DIR`); without
-  it they are summed directly.
+- `ALPS_ENABLE_NFFT` (default `AUTO`) — evaluate frequency measurements with
+  [NFFT3](https://www-user.tu-chemnitz.de/~potts/nfft/) when CMake finds it (set
+  `NFFT3_DIR` if it is not in a standard place); without it they are summed
+  directly. `ON` requires NFFT3, `OFF` ignores it.
 
 ## Running
 
