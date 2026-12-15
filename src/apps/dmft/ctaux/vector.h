@@ -81,7 +81,8 @@ public:
       return *this;
     }
     void clear(){
-      memset(values_, 0, sizeof(double)*size_);
+      if(size_>0) // values_ is null for an empty vector
+        memset(values_, 0, sizeof(double)*size_);
     }
     inline const double *values() const{return values_; }
     inline double *values() {return values_; }
