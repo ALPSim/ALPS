@@ -207,6 +207,15 @@ void DiagMatrix<T,M>::dostep()
         "set TRANSLATION_SYMMETRY=false or use an open lattice"));
     if (this->dimension()) {
       this->quantumnumbervalues_.push_back(qns);
+      // every quantum number fixed in this sector, looped or set by the user
+      std::vector<std::pair<std::string,double> > labels;
+      alps::Parameters const& p = this->alps::scheduler::Task::parms;
+      for (unsigned i=0;i<this->basis().all_constraints().size();++i)
+        if (this->basis().all_constraints()[i].second.can_evaluate(p))
+          // rounded to a half-integer as for the basis itself
+          labels.push_back(std::make_pair(this->basis().all_constraints()[i].first,
+            total_type(alps::evaluate<double>(this->basis().all_constraints()[i].second, p)).to_double()));
+      this->sector_labels_.push_back(labels);
       // get spectrum
       do_subspace();
     }
@@ -226,6 +235,12 @@ void DiagMatrix<T,M>::dostep()
     }
     done = (indices.size()==0 ? ik==0 : j==indices.size());
   } while (!done);
+  // the loop set the sector parameters; the user did not, so do not store
+  // the last sector's values as if they applied to the whole run
+  for (unsigned i=0;i<ranges_.size();++i)
+    this->alps::scheduler::Task::parms.erase(ranges_[i].first.second);
+  if (loop_momenta && !momenta.empty())
+    this->alps::scheduler::Task::parms.erase("TOTAL_MOMENTUM");
   this->finish();
 }
 
@@ -290,6 +305,8 @@ void DiagMatrix<T,M>::save_eigenvectors()
   this->basis_states_.push_back(basis);
   this->eigenvectors_.push_back(std::vector<value_type>());
   append_eigenvectors(this->eigenvectors_.back());
+  if (this->sector_files())
+    this->write_sector_file(this->eigenvectors_.size() - 1);
 }
 
 

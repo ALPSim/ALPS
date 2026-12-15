@@ -18,6 +18,7 @@
 
 #include <complex>
 #include <cstdlib>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -101,8 +102,23 @@ inline int dca_status(const fs::path& dir, const dca_case& c) {
   return status;
 }
 
+// The last lines of a log, for failure messages: CI keeps the test output but
+// not the run directories.
+inline std::string log_tail(const fs::path& file, std::size_t lines = 40) {
+  std::ifstream in(file);
+  std::deque<std::string> tail;
+  for (std::string line; std::getline(in, line);) {
+    tail.push_back(line);
+    if (tail.size() > lines) tail.pop_front();
+  }
+  std::string text;
+  for (const std::string& line : tail) text += line + "\n";
+  return text;
+}
+
 inline void run_dca(const fs::path& dir, const dca_case& c) {
-  ASSERT_EQ(dca_status(dir, c), 0) << "dca failed, see " << (dir / "dca.log");
+  ASSERT_EQ(dca_status(dir, c), 0) << "dca failed; the end of " << (dir / "dca.log") << ":\n"
+                                   << log_tail(dir / "dca.log");
 }
 
 // The cluster momenta of the case: sum[K][K'] is the index of K + K', minus[K]

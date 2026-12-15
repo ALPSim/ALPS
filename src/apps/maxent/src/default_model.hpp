@@ -16,7 +16,7 @@
 #pragma once
 
 #include <math.h>
-#include <alps/params.hpp>
+#include "maxent_input.hpp"
 #include <iostream>
 #include <memory>
 
@@ -40,9 +40,9 @@
 class DefaultModel 
 {
 public:
-  DefaultModel(const alps::params& p) :
-    omega_max(p["OMEGA_MAX"]),
-    omega_min( p.exists("OMEGA_MIN") ? p["OMEGA_MIN"] : -omega_max){ //we had a 0 here in the bosonic case. That's not a good idea if you're continuing symmetric functions like chi(omega)/omega. Change omega_min to zero manually if you need it.
+  DefaultModel(const alps::input::maxent_parameters& p) :
+    omega_max(p.omega_max),
+    omega_min(p.omega_min){
   }
 
   virtual ~DefaultModel(){}
@@ -76,7 +76,7 @@ class FlatDefaultModel : public DefaultModel
 public:
 
   ///construct a default model that is constant (value 1/(omega_max-omega_min) ) everywhere
-  FlatDefaultModel(const alps::params& p) : DefaultModel(p) {}
+  FlatDefaultModel(const alps::input::maxent_parameters& p) : DefaultModel(p) {}
 
   double omega(const double x) const {
     return x*(omega_max-omega_min) + omega_min;
@@ -92,6 +92,12 @@ public:
 
 };
 
+
+///a parameter that only some default models read, and those require
+inline double required(const std::optional<double>& value, const char* name) {
+  if (!value) throw alps::params_ns::exception::uninitialized_value(name, "Attempt to read uninitialized value");
+  return *value;
+}
 
 ///general class for a model function. Implements operator() which, given a frequency omega, will give back the value of the default model at that frequency.
 class Model
@@ -110,7 +116,7 @@ public:
 class Gaussian : public Model 
 {
 public:
-  Gaussian(const alps::params& p) : sigma_(static_cast<double>(p["SIGMA"])) {}
+  Gaussian(const alps::input::maxent_parameters& p) : sigma_(required(p.sigma, "SIGMA")) {}
 
   virtual double operator()(const double omega) {
     return std::exp(-omega*omega/2./sigma_/sigma_)/sqrt(2*M_PI)/sigma_;
@@ -131,11 +137,11 @@ private:
 class TwoGaussians : public Model
 {
 public:
-  TwoGaussians(const alps::params& p) : sigma1(static_cast<double>(p["SIGMA1"])),
-  sigma2(p["SIGMA2"].as<double>()),
-  shift1(p["SHIFT1"].as<double>()), //0.0
-  shift2(p["SHIFT2"].as<double>()),
-  norm1(p["NORM1"].as<double>()) {} //0.5
+  TwoGaussians(const alps::input::maxent_parameters& p) : sigma1(required(p.sigma1, "SIGMA1")),
+  sigma2(required(p.sigma2, "SIGMA2")),
+  shift1(p.shift1), //0.0
+  shift2(required(p.shift2, "SHIFT2")),
+  norm1(p.norm1) {} //0.5
 
   virtual double operator()(const double omega) {
     return norm1*std::exp(-(omega-shift1)*(omega-shift1)/2./sigma1/sigma1)/sqrt(2*M_PI)/sigma1+(1.0-norm1)*std::exp(-(omega-shift2)*(omega-shift2)/2./sigma2/sigma2)/sqrt(2*M_PI)/sigma2;
@@ -153,8 +159,8 @@ private:
 class ShiftedGaussian : public Gaussian
 {
 public:
-  ShiftedGaussian(const alps::params& p) :
-    Gaussian(p), shift_(static_cast<double>(p["SHIFT"])){}
+  ShiftedGaussian(const alps::input::maxent_parameters& p) :
+    Gaussian(p), shift_(p.shift){}
 
   double operator()(const double omega) {
     return Gaussian::operator()(omega-shift_);
@@ -172,7 +178,7 @@ protected:
 class DoubleGaussian : public ShiftedGaussian
 {
 public:
-  DoubleGaussian(const alps::params& p) :
+  DoubleGaussian(const alps::input::maxent_parameters& p) :
     ShiftedGaussian(p){}
 
   double operator()(const double omega) {
@@ -187,7 +193,7 @@ public:
 class Lorentzian : public Model
 {
 public:
-  Lorentzian(const alps::params& p): gamma_(static_cast<double>(p["GAMMA"])) {}
+  Lorentzian(const alps::input::maxent_parameters& p): gamma_(required(p.gamma, "GAMMA")) {}
 
   virtual double operator()(const double omega){
     return 1/(M_PI*gamma_) * 1.0/(1+(omega/gamma_)*(omega/gamma_));
@@ -203,8 +209,8 @@ private:
 class ShiftedLorentzian : public Lorentzian
 {
 public:
-  ShiftedLorentzian(const alps::params& p): 
-  Lorentzian(p), shift_(static_cast<double>(p["SHIFT"])) {}
+  ShiftedLorentzian(const alps::input::maxent_parameters& p):
+  Lorentzian(p), shift_(p.shift) {}
 
   double operator()(const double omega){
     return Lorentzian::operator()(omega-shift_);
@@ -223,10 +229,10 @@ protected:
 class TwoLorentzians : public Model
 {
 public:
-  TwoLorentzians(const alps::params& p) : gamma1_(static_cast<double>(p["GAMMA1"])),
-  gamma2_(static_cast<double>(p["GAMMA2"])),
-  shift1(static_cast<double>(p["SHIFT1"])), //0.0
-  shift2(static_cast<double>(p["SHIFT2"])) {}
+  TwoLorentzians(const alps::input::maxent_parameters& p) : gamma1_(required(p.gamma1, "GAMMA1")),
+  gamma2_(required(p.gamma2, "GAMMA2")),
+  shift1(p.shift1), //0.0
+  shift2(required(p.shift2, "SHIFT2")) {}
 
   virtual double operator()(const double omega) {
     return 1.0/(2*M_PI*gamma1_) * 1.0/(1+((omega-shift1)*(omega-shift1)/gamma1_/gamma1_))+1.0/(2*M_PI*gamma2_) * 1.0/(1+((omega-shift2)*(omega-shift2)/gamma2_/gamma2_));
@@ -244,7 +250,7 @@ private:
 class DoubleLorentzian : public ShiftedLorentzian
 {
 public:
-  DoubleLorentzian(const alps::params& p) :
+  DoubleLorentzian(const alps::input::maxent_parameters& p) :
     ShiftedLorentzian(p){}
 
   double operator()(const double omega) {
@@ -254,7 +260,7 @@ public:
 
 class LinearRiseExpDecay : public Model{
 public:
-  LinearRiseExpDecay(const alps::params &p): lambda_(p["LAMBDA"]){}
+  LinearRiseExpDecay(const alps::input::maxent_parameters& p): lambda_(required(p.lambda, "LAMBDA")){}
   double operator()(const double omega) {
     return lambda_*lambda_*omega*std::exp(-lambda_*omega);
   }
@@ -265,7 +271,7 @@ private:
 
 class QuadraticRiseExpDecay : public Model{
 public:
-  QuadraticRiseExpDecay(const alps::params &p): lambda_(p["LAMBDA"]){}
+  QuadraticRiseExpDecay(const alps::input::maxent_parameters& p): lambda_(required(p.lambda, "LAMBDA")){}
   double operator()(const double omega) {
     return (lambda_*lambda_*lambda_)/2.*(omega*omega)*std::exp(-lambda_*omega);
   }
@@ -277,8 +283,8 @@ private:
 class GeneralDoubleGaussian : public ShiftedGaussian
 {
 public:
-  GeneralDoubleGaussian(const alps::params& p) :
-    ShiftedGaussian(p), bnorm_(static_cast<double>(p["BOSE_NORM"])) {}
+  GeneralDoubleGaussian(const alps::input::maxent_parameters& p) :
+    ShiftedGaussian(p), bnorm_(required(p.bose_norm, "BOSE_NORM")) {}
 
   double operator()(const double omega) {
     if (omega > 0)
@@ -299,7 +305,7 @@ public:
   /// First column: frequency
   /// Second column: value of default model
   /// anything after that: ignored.
-  TabFunction(const alps::params& p, std::string const& name);
+  TabFunction(const alps::input::maxent_parameters& p);
 
   ///return value of default model. If INSIDE interval we have data in: return linearly interpolated data. Otherwise: return zero.
   double operator()(const double omega);
@@ -317,7 +323,7 @@ class GeneralDefaultModel : public DefaultModel
 {
 public:
 
-  GeneralDefaultModel(const alps::params& p, std::shared_ptr<Model> mod);
+  GeneralDefaultModel(const alps::input::maxent_parameters& p, std::shared_ptr<Model> mod);
 
   ///given a number x between 0 and 1, find the frequency omega belonging to x.
   double omega(const double x) const;
@@ -339,4 +345,4 @@ private:
 
 
 
-std::shared_ptr<DefaultModel> make_default_model(const alps::params& parms, std::string const& name);
+std::shared_ptr<DefaultModel> make_default_model(const alps::input::maxent_parameters& parms);

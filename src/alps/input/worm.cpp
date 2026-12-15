@@ -4,13 +4,18 @@
 
 #include <alps/expression.h>
 
+#include <stdexcept>
+
 namespace alps { namespace input {
 
     worm_parameters read_worm_parameters(Parameters const & p) {
+        if (p.defined("MIN_NUMBER") || p.defined("MAX_NUMBER"))
+            throw std::runtime_error(
+                "MIN_NUMBER and MAX_NUMBER have no effect in the worm application: it does not "
+                "restrict the particle number to a range. Remove them; to measure at one "
+                "particle number, set RESTRICT_MEASUREMENTS[N] or NUMBER_OF_PARTICLES.");
         worm_parameters result;
         result.adjust_parameter = static_cast<std::string>(p.value_or_default("ADJUST", "mu"));
-        result.min_number = p.value_or_default("MIN_NUMBER", 0);
-        result.max_number = p.value_or_default("MAX_NUMBER", result.min_number - 1);
         result.eta = p.value_or_default("eta", 1.);
         result.thermalization = p.required_value("THERMALIZATION");
         result.skip = p.value_or_default("SKIP", 1);

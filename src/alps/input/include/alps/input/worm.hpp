@@ -17,8 +17,6 @@ namespace alps { namespace input {
         // ADJUST, default mu: the model parameter that is adjusted to reach
         // NUMBER_OF_PARTICLES
         std::string adjust_parameter;
-        int min_number;                          // MIN_NUMBER, default 0
-        int max_number;                          // MAX_NUMBER, default MIN_NUMBER-1
         double eta;                              // eta in units of beta, default 1
         int thermalization;                      // THERMALIZATION in sweeps, required
         int skip;                                // SKIP: sweeps per measurement, default 1
@@ -31,6 +29,7 @@ namespace alps { namespace input {
         std::optional<int> number_of_particles;
     };
 
+    // Throws if MIN_NUMBER or MAX_NUMBER is set: worm does not honour them.
     ALPS_DECL worm_parameters read_worm_parameters(Parameters const & parameters);
 
     // SWEEPS, required: the sweeps after thermalization. Read only once the
