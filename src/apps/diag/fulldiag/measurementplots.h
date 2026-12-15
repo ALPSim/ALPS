@@ -13,7 +13,6 @@
 /* $Id: fulldiag.h 2686 2008-01-08 09:32:34Z honecker $ */
 
 #include <alps/plot.h>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 #include <string>
 #include <alps/scheduler/measurement_operators.h>
@@ -40,9 +39,9 @@ private:
   static void check_state(std::string const& name, std::size_t n, int j)
   {
     if (j < 0 || std::size_t(j) >= n)
-      boost::throw_exception(std::runtime_error("measurement " + name + " has "
+      throw std::runtime_error("measurement " + name + " has "
         + std::to_string(n) + " values in a sector, but eigenstate " + std::to_string(j)
-        + " was requested"));
+        + " was requested");
   }
 
   void write_one(std::string const& basename, std::string const& name,

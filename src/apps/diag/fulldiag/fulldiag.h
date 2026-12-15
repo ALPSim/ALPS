@@ -231,8 +231,8 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
 
   if (have_field_range) {
     if (parmsin.defined(field_name_uc) || parmsin.defined(field_name))
-      boost::throw_exception(std::invalid_argument("--" + field_name_uc + " or --" + field_name
-        + " cannot be combined with " + field_name_uc + "_MAX and DELTA_" + field_name_uc));
+      throw std::invalid_argument("--" + field_name_uc + " or --" + field_name
+        + " cannot be combined with " + field_name_uc + "_MAX and DELTA_" + field_name_uc);
     hmin=p.defined(field_name_uc+"_MIN") ? parameter_value(p, field_name_uc+"_MIN") : 0.;
     hmax=parameter_value(p, field_name_uc+"_MAX");
     deltaH=parameter_value(p, "DELTA_"+field_name_uc);
@@ -244,8 +244,8 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
    bool const lc = parmsin.defined(field_name);
    hmin = uc ? parameter_value(p, field_name_uc) : lc ? parameter_value(p, field_name) : field0;
    if (uc && lc && parameter_value(p, field_name) != hmin)
-     boost::throw_exception(std::invalid_argument("--" + field_name_uc + " and --" + field_name
-                                                  + " give different values"));
+     throw std::invalid_argument("--" + field_name_uc + " and --" + field_name
+                                 + " give different values");
    hmax = hmin;
    deltaH = 1;
   }
@@ -426,9 +426,9 @@ template <class T>
 void FullDiagMatrix<T>::check_field_shift() const
 {
   if (!have_Conserved && field != field0)
-    boost::throw_exception(std::invalid_argument(
+    throw std::invalid_argument(
       "Cannot evaluate at another field than the run's: the sectors are not labelled by "
-      + conserved_name + ". Add " + conserved_name + " to CONSERVED_QUANTUMNUMBERS if the model conserves it."));
+      + conserved_name + ". Add " + conserved_name + " to CONSERVED_QUANTUMNUMBERS if the model conserves it.");
 }
 
 template <class T>
