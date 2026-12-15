@@ -1,0 +1,8 @@
+LATTICE_LIBRARY="ssh_chain.xml"
+LATTICE="ssh chain"
+MODEL="spinless fermions"
+L=10
+CONSERVED_QUANTUMNUMBERS="N"
+N_total=1
+{ t0=1.0; t1=0.5; }
+{ t0=0.5; t1=1.0; }

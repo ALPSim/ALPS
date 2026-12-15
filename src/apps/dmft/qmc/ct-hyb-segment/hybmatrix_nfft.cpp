@@ -18,6 +18,25 @@
 // Internal to ALPS::cthyb_segment: keeps its classes apart from ALPS::cthyb's.
 namespace cthyb_segment {
 
+namespace {
+// The fast adjoint NFFT spreads each node over 2m+2 points of an oversampled
+// grid of n = 2 next_power_of_2(N) points (default cutoff m = 8). With few
+// Fourier modes, N <= m or n <= 2m+2, the window does not fit: NFFT 3.4 and
+// later then use the direct adjoint, NFFT 3.3 and earlier write out of bounds
+// (#544). These helpers make the same switch on every version.
+bool use_direct(const nfft_plan &plan){
+  return plan.N[0] <= plan.m || plan.n[0] <= 2*plan.m+2;
+}
+// the window at the nodes, which only the fast transform needs
+void precompute_psi(nfft_plan &plan){
+  if(!use_direct(plan) && (plan.flags & PRE_ONE_PSI)) nfft_precompute_one_psi(&plan);
+}
+void adjoint(nfft_plan &plan){
+  if(use_direct(plan)) nfft_adjoint_direct(&plan);
+  else nfft_adjoint(&plan);
+}
+}
+
 //compute the hybridization weight change when an operator pair is inserted
 void hybmatrix::measure_Gw(std::vector<double> &Gwr, std::vector<double> &Gwi , std::vector<double> &Fwr, std::vector<double> &Fwi , const std::map<double,double> &F_prefactor, double sign) const{
   static std::vector<double> cdagger_times(size()); cdagger_times.resize(size());
@@ -75,9 +94,7 @@ void hybmatrix::measure_Gw(std::vector<double> &Gwr, std::vector<double> &Gwi , 
   }
 
   /** precompute psi, the entries of the matrix B */
-  if((plan_vector[size()]).flags & PRE_ONE_PSI){ //(PRE_LIN_PSI| PRE_FG_PSI| PRE_PSI| PRE_FULL_PSI)
-    nfft_precompute_one_psi(&(plan_vector[size()]));
-  }
+  precompute_psi(plan_vector[size()]);
 
   //factorized exp factor: exp(c_times[p]*M_PI/beta)
   //                       exp(2*M_PI*n_omega_meas*c_times[p]/(2 beta))
@@ -102,7 +119,7 @@ void hybmatrix::measure_Gw(std::vector<double> &Gwr, std::vector<double> &Gwi , 
   }
 
   // approx. adjoint and show the result
-  nfft_adjoint(&(plan_vector[size()]));
+  adjoint(plan_vector[size()]);
   for(int wn=0;wn<n_omega_meas;wn++){
     Gwr[wn]+=-(plan_vector[size()]).f_hat[2*wn][0]/beta_;
     Gwi[wn]+=-(plan_vector[size()]).f_hat[2*wn][1]/beta_;
@@ -114,7 +131,7 @@ void hybmatrix::measure_Gw(std::vector<double> &Gwr, std::vector<double> &Gwi , 
       (plan_vector[size()]).f[p*size()+q][1]=coeff_f[p*size()+q].imag();
     }
   }
-  nfft_adjoint(&(plan_vector[size()]));
+  adjoint(plan_vector[size()]);
   for(int wn=0;wn<n_omega_meas;wn++){
     Fwr[wn]+=-(plan_vector[size()]).f_hat[2*wn][0]/beta_;
     Fwi[wn]+=-(plan_vector[size()]).f_hat[2*wn][1]/beta_;
@@ -156,10 +173,8 @@ void hybmatrix::measure_G2w(std::vector<std::complex<double> > &G2w, std::vector
   }
 
   // precompute psi, the entries of the matrix B
-  if(nfft_c.flags & PRE_ONE_PSI){
-    nfft_precompute_one_psi(&nfft_c      );
-    nfft_precompute_one_psi(&nfft_cdagger);
-  }
+  precompute_psi(nfft_c      );
+  precompute_psi(nfft_cdagger);
 
   for(int i=0;i<size();++i){ c_exp      [i]=std::exp(std::complex<double>(0., (c_times[i]*M_PI/beta_))); }
   for(int i=0;i<size();++i){ cdagger_exp[i]=std::exp(std::complex<double>(0., -(cdagger_times[i]*M_PI/beta_))); }
@@ -186,7 +201,7 @@ void hybmatrix::measure_G2w(std::vector<std::complex<double> > &G2w, std::vector
         nfft_cdagger.f[j][0]=coeff_G_ij[i*size()+j].real();
         nfft_cdagger.f[j][1]=coeff_G_ij[i*size()+j].imag();
       }
-      nfft_adjoint(&nfft_cdagger);
+      adjoint(nfft_cdagger);
       for(int m=0;m<n_omega_meas;++m){
         std::complex<double> prefactor=std::exp(std::complex<double>(0.,-M_PI*freq[m]));
         M_tilde_im[i*n_omega_meas+m]=std::complex<double>(nfft_cdagger.f_hat[m+n_omega_meas-N_w2/2][0], nfft_cdagger.f_hat[m+n_omega_meas-N_w2/2][1])*prefactor;
@@ -206,7 +221,7 @@ void hybmatrix::measure_G2w(std::vector<std::complex<double> > &G2w, std::vector
         nfft_c.f[i][0]=coeff_im[i*n_omega_meas+m].real();
         nfft_c.f[i][1]=coeff_im[i*n_omega_meas+m].imag();
       }
-      nfft_adjoint(&nfft_c);
+      adjoint(nfft_c);
       for(int n=0;n<n_omega_meas;++n){
         std::complex<double> prefactor=std::exp(std::complex<double>(0., M_PI*freq[n]));
         G2w[n*n_omega_meas+m]=std::complex<double>(nfft_c.f_hat[n+n_omega_meas-N_w2/2][0], nfft_c.f_hat[n+n_omega_meas-N_w2/2][1])*prefactor;
@@ -220,7 +235,7 @@ void hybmatrix::measure_G2w(std::vector<std::complex<double> > &G2w, std::vector
         nfft_cdagger.f[j][0]=coeff_F_ij[i*size()+j].real();
         nfft_cdagger.f[j][1]=coeff_F_ij[i*size()+j].imag();
       }
-      nfft_adjoint(&nfft_cdagger);
+      adjoint(nfft_cdagger);
       for(int m=0;m<n_omega_meas;++m){
         std::complex<double> prefactor=std::exp(std::complex<double>(0.,-M_PI*freq[m]));
         M_tilde_im[i*n_omega_meas+m]=std::complex<double>(nfft_cdagger.f_hat[m+n_omega_meas-N_w2/2][0], nfft_cdagger.f_hat[m+n_omega_meas-N_w2/2][1])*prefactor;
@@ -239,7 +254,7 @@ void hybmatrix::measure_G2w(std::vector<std::complex<double> > &G2w, std::vector
         nfft_c.f[i][0]=coeff_im[i*n_omega_meas+m].real();
         nfft_c.f[i][1]=coeff_im[i*n_omega_meas+m].imag();
       }
-      nfft_adjoint(&nfft_c);
+      adjoint(nfft_c);
       for(int n=0;n<n_omega_meas;++n){
         std::complex<double> prefactor=std::exp(std::complex<double>(0., M_PI*freq[n]));
         F2w[n*n_omega_meas+m]=std::complex<double>(nfft_c.f_hat[n+n_omega_meas-N_w2/2][0], nfft_c.f_hat[n+n_omega_meas-N_w2/2][1])*prefactor;

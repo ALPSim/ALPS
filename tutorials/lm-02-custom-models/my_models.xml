@@ -1,0 +1,92 @@
+<MODELS>
+
+  <!-- ===== SPIN ===== -->
+  <SITEBASIS name="my spin">
+    <PARAMETER name="local_S" default="1"/>
+    <QUANTUMNUMBER name="S"  min="local_S" max="local_S" type="half_integer"/>
+    <QUANTUMNUMBER name="Sz" min="-S"      max="S"       type="half_integer"/>
+    <OPERATOR name="Splus"  matrixelement="sqrt(S*(S+1)-Sz*(Sz+1))">
+      <CHANGE quantumnumber="Sz" change="1"/>
+    </OPERATOR>
+    <OPERATOR name="Sminus" matrixelement="sqrt(S*(S+1)-Sz*(Sz-1))">
+      <CHANGE quantumnumber="Sz" change="-1"/>
+    </OPERATOR>
+    <OPERATOR name="Sz" matrixelement="Sz"/>
+  </SITEBASIS>
+
+  <BASIS name="anisotropic spin chain">
+    <SITEBASIS ref="my spin"/>
+    <CONSTRAINT quantumnumber="Sz" value="Sz_total"/>
+  </BASIS>
+
+  <HAMILTONIAN name="anisotropic spin chain">
+    <PARAMETER name="J" default="1"/>
+    <PARAMETER name="D" default="0"/>
+    <PARAMETER name="h" default="0"/>
+    <BASIS ref="anisotropic spin chain"/>
+    <SITETERM site="i">D*Sz(i)*Sz(i) - h*Sz(i)</SITETERM>
+    <BONDTERM source="i" target="j">
+      J*(Sz(i)*Sz(j) + 0.5*(Splus(i)*Sminus(j) + Sminus(i)*Splus(j)))
+    </BONDTERM>
+  </HAMILTONIAN>
+
+
+  <!-- ===== SPINLESS FERMION ===== -->
+  <SITEBASIS name="my spinless fermion">
+    <QUANTUMNUMBER name="N" min="0" max="1" type="fermionic"/>
+    <OPERATOR name="cdag" matrixelement="1">
+      <CHANGE quantumnumber="N" change="1"/>
+    </OPERATOR>
+    <OPERATOR name="c" matrixelement="1">
+      <CHANGE quantumnumber="N" change="-1"/>
+    </OPERATOR>
+    <OPERATOR name="n" matrixelement="N"/>
+  </SITEBASIS>
+
+  <BASIS name="spinless fermion chain">
+    <SITEBASIS ref="my spinless fermion"/>
+    <CONSTRAINT quantumnumber="N" value="N_total"/>
+  </BASIS>
+
+  <HAMILTONIAN name="spinless fermion chain">
+    <PARAMETER name="t"  default="1"/>
+    <PARAMETER name="V"  default="0"/>
+    <PARAMETER name="mu" default="0"/>
+    <BASIS ref="spinless fermion chain"/>
+    <SITETERM site="i">-mu*n(i)</SITETERM>
+    <BONDTERM source="i" target="j">
+      -t*(cdag(i)*c(j) + cdag(j)*c(i)) + V*n(i)*n(j)
+    </BONDTERM>
+  </HAMILTONIAN>
+
+
+  <!-- ===== SOFT-CORE BOSON ===== -->
+  <SITEBASIS name="my boson">
+    <PARAMETER name="Nmax" default="3"/>
+    <QUANTUMNUMBER name="N" min="0" max="Nmax"/>
+    <OPERATOR name="bdag" matrixelement="sqrt(N+1)">
+      <CHANGE quantumnumber="N" change="1"/>
+    </OPERATOR>
+    <OPERATOR name="b" matrixelement="sqrt(N)">
+      <CHANGE quantumnumber="N" change="-1"/>
+    </OPERATOR>
+    <OPERATOR name="n" matrixelement="N"/>
+  </SITEBASIS>
+
+  <BASIS name="Bose-Hubbard chain">
+    <SITEBASIS ref="my boson"/>
+    <CONSTRAINT quantumnumber="N" value="N_total"/>
+  </BASIS>
+
+  <HAMILTONIAN name="Bose-Hubbard chain">
+    <PARAMETER name="t"  default="1"/>
+    <PARAMETER name="U"  default="0"/>
+    <PARAMETER name="mu" default="0"/>
+    <BASIS ref="Bose-Hubbard chain"/>
+    <SITETERM site="i">U/2*n(i)*(n(i)-1) - mu*n(i)</SITETERM>
+    <BONDTERM source="i" target="j">
+      -t*(bdag(i)*b(j) + bdag(j)*b(i))
+    </BONDTERM>
+  </HAMILTONIAN>
+
+</MODELS>
