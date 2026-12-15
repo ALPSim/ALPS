@@ -157,13 +157,18 @@ else()
   endforeach()
 endif()
 if(PYALPS_BUNDLE_APPLICATIONS)
-  install(IMPORTED_RUNTIME_ARTIFACTS ${ALPS_APPLICATION_TARGETS}
+  # Every bundled program needs an entry point (pyalps_cli.NATIVE_PROGRAMS),
+  # and entry points are fixed before CMake runs. ctaux is built only in an SDK
+  # with NFFT, which wheels do not use, so it has no entry point and is left out.
+  set(_pyalps_applications ${ALPS_APPLICATION_TARGETS})
+  list(REMOVE_ITEM _pyalps_applications ALPS::ctaux)
+  install(IMPORTED_RUNTIME_ARTIFACTS ${_pyalps_applications}
     RUNTIME_DEPENDENCY_SET pyalps_runtime RUNTIME DESTINATION pyalps/bin)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_program(PYALPS_PATCHELF patchelf REQUIRED)
     # Imported programs retain their SDK RPATH (which may name lib64 or a
     # custom libdir). Resolve our bundled runtime before wheel repair scans them.
-    foreach(application IN LISTS ALPS_APPLICATION_TARGETS)
+    foreach(application IN LISTS _pyalps_applications)
       install(CODE "execute_process(COMMAND \"${PYALPS_PATCHELF}\"
         --add-rpath \"\$ORIGIN/../lib\"
         \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/pyalps/bin/$<TARGET_FILE_NAME:${application}>\"
