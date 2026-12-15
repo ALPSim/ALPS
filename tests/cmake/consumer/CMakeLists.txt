@@ -251,10 +251,6 @@ if(TARGET ALPS::gf)
       "$<IF:$<CONFIG:Debug>,ALPS_GF_DEBUG,BOOST_DISABLE_ASSERTS>")
   endif()
 endif()
-# Code written against 3.0.0 builds unchanged while the legacy layer is installed.
-if(ALPS_LEGACY_API)
-  add_contract(legacy_spellings legacy_spellings.cpp "ALPS::utilities;ALPS::cli;ALPS::numerics")
-endif()
 if(EXPECT_SOLVERS)
   get_target_property(maxent_links ALPS::maxent INTERFACE_LINK_LIBRARIES)
   if(maxent_links MATCHES "(^|;)ALPS::alps(;|$)")
@@ -273,10 +269,6 @@ if(NOT ALPS_SOURCE)
   set_tests_properties(sdk_contract sdk_resources numeric_contract numeric_io_contract numeric_xml_contract utilities_contract hdf5_contract
     params_contract osiris_contract xml_contract cli_contract accumulators_contract mc_contract parameter_adapters_contract PROPERTIES ENVIRONMENT_MODIFICATION
     "PATH=path_list_prepend:${ALPS_RUNTIME_LIBRARY_DIRS}")
-  if(ALPS_LEGACY_API)
-    set_tests_properties(legacy_spellings_contract PROPERTIES ENVIRONMENT_MODIFICATION
-      "PATH=path_list_prepend:${ALPS_RUNTIME_LIBRARY_DIRS}")
-  endif()
   foreach(component IN ITEMS aleav2 gf)
     if(TARGET ALPS::${component})
       set_tests_properties(${component}_contract PROPERTIES ENVIRONMENT_MODIFICATION

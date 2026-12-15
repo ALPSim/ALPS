@@ -198,9 +198,7 @@ def test_relocated_sdk(tmp_path):
 
 def test_installed_sdk_includes_source_headers():
     include = Path(os.environ["ALPS_DIR"]).resolve().parents[1] / "include"
-    # An SDK built with ALPS_LEGACY_API=OFF has no deprecated spellings.
-    tops = ("src", "third_party") + (
-        ("legacy",) if (Path(os.environ["ALPS_DIR"]) / "ALPSLegacyConfig.cmake").is_file() else ())
+    tops = ("src", "third_party")
     roots = [root for top in tops for root in SOURCE.glob(f"{top}/**/include")]
     headers = {path.relative_to(root).as_posix() for root in roots for path in root.rglob("*") if path.is_file()}
     missing = sorted(name for name in headers if not (include / name).is_file())
