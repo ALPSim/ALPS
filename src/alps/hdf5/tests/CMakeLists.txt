@@ -23,6 +23,7 @@ foreach(
   hdf5_attributes
   hdf5_complex
   hdf5_copy
+  hdf5_external_link
   hdf5_real_complex_vec
   hdf5_real_complex_matrix
   hdf5_bool

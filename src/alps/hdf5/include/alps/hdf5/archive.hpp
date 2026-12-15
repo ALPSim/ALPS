@@ -164,6 +164,13 @@ namespace alps {
 
                 void create_group(std::string path) const;
 
+                /// Makes path a link to the object at target_path in the HDF5 file
+                /// target_file, replacing what path held. Readers follow the link as
+                /// if the object were here; a relative target_file is looked up next
+                /// to this archive's file first.
+                void create_external_link(std::string path, std::string const & target_file,
+                                          std::string const & target_path) const;
+
                 void delete_data(std::string path) const;
                 void delete_group(std::string path) const;
                 void delete_attribute(std::string path) const;

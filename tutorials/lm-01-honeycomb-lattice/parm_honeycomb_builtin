@@ -1,0 +1,11 @@
+LATTICE="honeycomb lattice"
+MODEL="Heisenberg"
+J=-1
+L=4
+W=4
+UPDATE="cluster"
+THERMALIZATION=5000
+SWEEPS=50000
+{T=0.5;}
+{T=1.0;}
+{T=2.0;}
