@@ -659,8 +659,16 @@ inline summary export_fcidump(const alps::Parameters& parms, const std::string& 
 // "value p q r s".
 
 typedef std::complex<double> complex_type;
-typedef boost::numeric::ublas::mapped_vector_of_mapped_vector<
-    complex_type, boost::numeric::ublas::row_major> complex_sparse_matrix;
+// Sparse storage for ALPS's Hamiltonian, with what hamiltonian_matrix uses:
+// value_type, a (rows, cols) constructor, clear() and m(i,j) += x.
+struct complex_sparse_matrix {
+  typedef complex_type value_type;
+  complex_sparse_matrix() {}
+  complex_sparse_matrix(std::size_t rows, std::size_t) : row(rows) {}
+  void clear() { for (std::size_t i = 0; i < row.size(); ++i) row[i].clear(); }
+  complex_type& operator()(std::size_t i, std::size_t j) { return row[i][j]; }
+  std::vector<std::map<std::size_t, complex_type> > row;   // row[i][j] = m(i,j)
+};
 typedef alps::hamiltonian_matrix<complex_sparse_matrix> complex_hamiltonian;
 
 struct general_sector {
@@ -696,7 +704,9 @@ public:
     }
     for (std::size_t k = 0; k < b.all_constraints().size(); ++k) {
       const std::string& q = b.all_constraints()[k].first;
-      std::string value = boost::lexical_cast<std::string>(b.all_constraints()[k].second);
+      std::ostringstream v;
+      v << b.all_constraints()[k].second;
+      const std::string value = v.str();
       if (value != q + "_total" || !parms_.defined(value))
         continue;
       if (q == "N" || q == "Sz" || q == "Nup" || q == "Ndown")
@@ -785,10 +795,11 @@ private:
       }
       const complex_sparse_matrix& m = h.matrix();
       out.column.resize(out.dets.size());
-      for (complex_sparse_matrix::const_iterator1 r = m.begin1(); r != m.end1(); ++r)
-        for (complex_sparse_matrix::const_iterator2 c = r.begin(); c != r.end(); ++c)
-          if (static_cast<complex_type>(*c) != complex_type(0.))
-            out.column[offset + c.index1()][offset + c.index2()] = *c;
+      for (std::size_t r = 0; r < m.row.size(); ++r)
+        for (std::map<std::size_t, complex_type>::const_iterator c = m.row[r].begin();
+             c != m.row[r].end(); ++c)
+          if (c->second != complex_type(0.))
+            out.column[offset + r][offset + c->first] = c->second;
     }
     n_ = sites;
     double expected = 1.;
@@ -902,6 +913,20 @@ inline general_integrals extract_general(general_extractor& x, double tol)
           I.G(p, s, r, q) = I.G(r, q, p, s) = -0.5 * w;
         }
     }
+  // With P < R and Q < S, G(P,Q,R,S) = W(PR,QS)/2 and G(Q,P,S,R) = W(QS,PR)/2.
+  for (std::size_t p = 0; p < n; ++p)
+    for (std::size_t r = p + 1; r < n; ++r)
+      for (std::size_t q = 0; q < n; ++q)
+        for (std::size_t s = q + 1; s < n; ++s)
+          if (std::abs(I.G(p, q, r, s) - std::conj(I.G(q, p, s, r))) > tol) {
+            std::ostringstream o;
+            o << std::setprecision(12) << "the two-body element <" << spin_orbital(p) << ","
+              << spin_orbital(r) << "|H|" << spin_orbital(q) << "," << spin_orbital(s) << "> = "
+              << 2. * I.G(p, q, r, s) << " is not the conjugate of <" << spin_orbital(q) << ","
+              << spin_orbital(s) << "|H|" << spin_orbital(p) << "," << spin_orbital(r) << "> = "
+              << 2. * I.G(q, p, s, r) << "; the Hamiltonian is not Hermitian";
+            throw std::runtime_error(o.str());
+          }
   return I;
 }
 
@@ -1058,6 +1083,10 @@ inline summary export_general_fcidump(const alps::Parameters& parms, const std::
   for (std::size_t k = 0; k < 3; ++k)
     if (p.defined(std::string(counts[k]) + "_total"))
       given[counts[k]] = as_int(p, std::string(counts[k]) + "_total");
+  if (given.count("Nup") != given.count("Ndown"))
+    throw std::runtime_error(given.count("Nup")
+        ? "Nup_total is set without Ndown_total; set both, or neither"
+        : "Ndown_total is set without Nup_total; set both, or neither");
   if (p.defined("Sz_total"))
     given["Sz"] = alps::evaluate<double>(static_cast<std::string>(p["Sz_total"]),
                                          alps::expression::ParameterEvaluator<double>(p));
@@ -1093,6 +1122,12 @@ inline summary export_general_fcidump(const alps::Parameters& parms, const std::
   if (nelec < 0 || nelec > n) {
     std::ostringstream o;
     o << nelec << " electrons do not fit in " << n << " spin orbitals";
+    throw std::runtime_error(o.str());
+  }
+  const double nup = (nelec + twice_sz) / 2, ndown = (nelec - twice_sz) / 2;
+  if (nup < 0 || ndown < 0 || nup > n / 2 || ndown > n / 2) {
+    std::ostringstream o;
+    o << nup << " up and " << ndown << " down electrons do not fit on " << n / 2 << " sites";
     throw std::runtime_error(o.str());
   }
 

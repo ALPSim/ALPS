@@ -32,11 +32,13 @@ if(ALPS_BUILD_TESTING)
   # sign of complex couplings. hubbard_general: the restricted test's model
   # over spin orbitals, built from its (Nup,Ndown) blocks. They run in the
   # source directory for the test model library.
-  foreach(name IN ITEMS spin_orbit spin_y_field hubbard)
-    set(reference "${name}")
-    if(name STREQUAL "hubbard")
-      set(reference "hubbard_general")
-    endif()
+  foreach(case IN ITEMS
+      "spin_orbit|spin_orbit"
+      "spin_y_field|spin_y_field"
+      "hubbard|hubbard_general")
+    string(REPLACE "|" ";" case "${case}")
+    list(GET case 0 name)
+    list(GET case 1 reference)
     add_test(NAME alps2fcidump_general_${name}
       COMMAND "${CMAKE_COMMAND}" -DTOOL=$<TARGET_FILE:alps2fcidump> -DARGS=--general
         -DINPUT=${name}.par -DREFERENCE=${fcidump_tests}/${reference}.fcidump
@@ -45,12 +47,22 @@ if(ALPS_BUILD_TESTING)
     set_tests_properties(alps2fcidump_general_${name} PROPERTIES
       ENVIRONMENT_MODIFICATION "${fcidump_xml}" LABELS "cli" TIMEOUT 60)
   endforeach()
-  add_test(NAME alps2fcidump_general_refuses_open_spin_orbit
-    COMMAND alps2fcidump --general open_spin_orbit.par "${fcidump_work}/refused_open_spin_orbit.fcidump"
-    WORKING_DIRECTORY "${fcidump_tests}")
-  set_tests_properties(alps2fcidump_general_refuses_open_spin_orbit PROPERTIES
-    ENVIRONMENT_MODIFICATION "${fcidump_xml}" PASS_REGULAR_EXPRESSION "fixes neither N"
-    LABELS "cli" TIMEOUT 60)
+  # Refusals of the spin-orbital export.
+  foreach(case IN ITEMS
+      "open_spin_orbit|fixes neither N"
+      "one_sided_pair_hopping|is not the conjugate of[^\n]*not Hermitian"
+      "lone_nup|Nup_total is set without Ndown_total"
+      "overfilled|6 up and 0 down electrons do not fit on 4 sites")
+    string(REPLACE "|" ";" case "${case}")
+    list(GET case 0 name)
+    list(GET case 1 expected)
+    add_test(NAME alps2fcidump_general_refuses_${name}
+      COMMAND alps2fcidump --general ${name}.par "${fcidump_work}/refused_general_${name}.fcidump"
+      WORKING_DIRECTORY "${fcidump_tests}")
+    set_tests_properties(alps2fcidump_general_refuses_${name} PROPERTIES
+      ENVIRONMENT_MODIFICATION "${fcidump_xml}" PASS_REGULAR_EXPRESSION "${expected}"
+      LABELS "cli" TIMEOUT 60)
+  endforeach()
 
   # Sector parameters: N_total and Sz_total of "alternative fermion" give NELEC
   # and MS2, and TOTAL_MOMENTUM is ignored.

@@ -181,8 +181,8 @@ The integrals are read off ALPS's complex matrix with N = 0, 1 and 2
 electrons. Two electrons fix only `g_PQRS - g_PSRQ`, so the file holds that
 combination split as `g_PQRS = g_RSPQ = -g_PSRQ = -g_RQPS`. This is the same
 operator, but a spin-independent interaction does not appear as `(pq|rs)`
-repeated over the spins. The check is the same as above, over N-electron
-sectors.
+repeated over the spins. A non-Hermitian one- or two-body part is refused.
+The check is the same as above, over N-electron sectors.
 
 A worked example (one 2x2 plaquette followed through the local table and the
 matrix fill), the benchmarks against QDK CASCI and exact results, and the

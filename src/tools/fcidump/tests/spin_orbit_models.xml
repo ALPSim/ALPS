@@ -62,4 +62,12 @@
   <BASIS ref="open fermion"/>
   <SITETERM site="i">U*n_up(i)*n_down(i)</SITETERM>
 </HAMILTONIAN>
+<!-- Pair hopping from j to i without its conjugate: not Hermitian. -->
+<HAMILTONIAN name="one-sided pair hopping">
+  <PARAMETER name="P" default="1"/>
+  <BASIS ref="number-conserving fermion"/>
+  <BONDTERM source="i" target="j">
+    P*cdag_up(i)*cdag_down(i)*c_down(j)*c_up(j)
+  </BONDTERM>
+</HAMILTONIAN>
 </MODELS>
