@@ -36,7 +36,10 @@ namespace alps { namespace input {
         }
 
         // Defines the parameters of ct-hyb-segment, under its names and the
-        // ones dmft translates, if they are supplied.
+        // ones dmft translates, if they are supplied. The keys that
+        // prepare_parms_for_cthyb_segment overwrites (Uprime, cthyb.J, MU_VECTOR,
+        // MU_IN_HDF5, UMATRIX_IN_HDF5, cthyb.DELTA, cthyb.DELTA_IN_HDF5,
+        // cthyb.DMFT_FRAMEWORK) are left out, so a value given for them is reported.
         void define_cthyb_segment_names(params & p) {
             std::string const description = "read by ct-hyb-segment";
             for (std::string const & option : cthyb_segment_options()) {
@@ -44,9 +47,8 @@ namespace alps { namespace input {
                 define_if_supplied<std::string>(p, "cthyb." + option, description);
             }
             for (char const * name : {
-                    "SWEEPS", "THERMALIZATION", "cthyb.SWEEPS", "cthyb.THERMALIZATION", "cthyb.J", "Uprime",
-                    "cthyb.DELTA", "cthyb.DELTA_IN_HDF5", "cthyb.DMFT_FRAMEWORK", "MU_VECTOR", "MU_IN_HDF5",
-                    "UMATRIX_IN_HDF5", "MAX_TIME", "VERBOSE", "SEED", "solver.OUTFILE_H5GF", "solver.INFILE_H5GF"})
+                    "SWEEPS", "THERMALIZATION", "cthyb.SWEEPS", "cthyb.THERMALIZATION",
+                    "MAX_TIME", "VERBOSE", "SEED", "solver.OUTFILE_H5GF", "solver.INFILE_H5GF"})
                 define_if_supplied<std::string>(p, name, description);
         }
 

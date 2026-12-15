@@ -5,6 +5,7 @@
 #include <alps/input/hybridization.hpp>
 #include <alps/parameter_input.hpp>
 #include <gtest/gtest.h>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -189,6 +190,23 @@ TEST(DmftInput, ReportsKeysUnknownToDmftAndItsSolver) {
     EXPECT_EQ(reported(segment, "cthyb.N_mn"), heading + "cthyb.N_mn = 4\n");
     EXPECT_EQ(reported("SOLVER = interaction; ALPHA = -0.01; N_MEAS = 10"), "");
     EXPECT_EQ(reported("SOLVER = hirschfye; TOLERANCE = 0.001; N_MEAS = 10"), heading + "N_MEAS = 10\n");
+}
+
+// dmft sets these keys of ct-hyb-segment itself, so a value given for them has
+// no effect and is reported.
+TEST(DmftInput, ReportsSegmentSolverKeysThatDmftReplaces) {
+    for (std::string const key : {"Uprime", "cthyb.J", "MU_VECTOR", "MU_IN_HDF5", "UMATRIX_IN_HDF5",
+                                   "cthyb.DELTA", "cthyb.DELTA_IN_HDF5", "cthyb.DMFT_FRAMEWORK"}) {
+        alps::params p;
+        for (auto const & [name, value] : std::map<std::string, std::string>{
+                {"SOLVER", "ct-hyb-segment"}, {"BASENAME", "parm"}, {"OMEGA_LOOP", "1"}, {"BETA", "5"}, {"MU", "0"},
+                {"U", "2"}, {"J", "0.2"}, {"FLAVORS", "4"}, {"t", "1"}, {"N", "10"}, {"NMATSUBARA", "10"},
+                {"CONVERGED", "0.1"}, {"SYMMETRIZATION", "1"}, {"N_MEAS", "10"}, {key, "1"}})
+            p.supply(name, value);
+        alps::input::define_dmft_parameters(p);
+        std::ostringstream out;
+        EXPECT_TRUE(alps::input::dmft_has_unused_parameters(p, alps::input::read_dmft_parameters(p), out)) << key;
+    }
 }
 
 }
