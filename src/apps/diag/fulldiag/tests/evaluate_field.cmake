@@ -1,8 +1,9 @@
 # fulldiag_evaluate --H (or --h) evaluates a versus-T run at another field by
 # shifting each level by -m (h - h_run) (#305). A run at h=0.3 evaluated at
-# 0.8 must give the energy and magnetization at h=0.8, here from a dense
-# diagonalization. Without Sz labelling the sectors, the shift is impossible
-# and must be refused, while evaluating at the run's own field still works.
+# 0.8 must give the energy (also the Energy measurement) and magnetization at
+# h=0.8, here from a dense diagonalization. Without Sz labelling the sectors,
+# the shift is impossible and must be refused, while evaluating at the run's
+# own field still works.
 file(REMOVE_RECURSE "${test_dir}")
 file(MAKE_DIRECTORY "${test_dir}")
 set(ENV{ALPS_XML_PATH} "${xml_dir}")
@@ -58,12 +59,16 @@ endforeach()
 
 set(range --T_MIN 0.5 --T_MAX 1.5 --DELTA_T 0.5)
 foreach(option --H --h)
-  file(REMOVE "${test_dir}/run.task1.plot.energy.xml" "${test_dir}/run.task1.plot.magnetization.xml")
+  file(REMOVE "${test_dir}/run.task1.plot.energy.xml" "${test_dir}/run.task1.plot.magnetization.xml"
+    "${test_dir}/run.task1.measurements.Energy.plot.xml")
   run(evaluate "${fulldiag_evaluate}" ${range} ${option} 0.8 run.task1.out.xml)
   check(run.task1.plot.energy.xml
         -0.332714:-0.332712 -0.226330:-0.226328 -0.166432:-0.166430)
   check(run.task1.plot.magnetization.xml
         0.172182:0.172184 0.134226:0.134228 0.103863:0.103865)
+  # the total energy from the stored levels, shifted to h=0.8 like the others
+  check(run.task1.measurements.Energy.plot.xml
+        -1.996277:-1.996275 -1.357977:-1.357975 -0.998589:-0.998587)
 endforeach()
 
 run(evaluate "${fulldiag_evaluate}" ${range} noqn.task1.out.xml)

@@ -477,7 +477,7 @@ typename FullDiagMatrix<T>::magnitude_type FullDiagMatrix<T>::calculate_averages
         m2 += mval * mval * w;
       }
       // now do custom measurements
-      plots.add(w,this->measurements_[i],j);
+      plots.add(w,this->measurements_[i],j,val-*it);
     }
   }
 

@@ -29,8 +29,10 @@ public:
   void reset(T xval); 
   void normalize(T z);
   
+  // energy_shift is added to the stored Energy, the level at the run's field,
+  // when the levels are evaluated at another field
   template <class ValueType>
-  void add (T w, alps::EigenvectorMeasurements<ValueType> const& meas, int j);
+  void add (T w, alps::EigenvectorMeasurements<ValueType> const& meas, int j, T energy_shift);
   
   void write(std::string const& basename) const;
 private:
@@ -82,7 +84,7 @@ void MeasurementsPlot<T>::reset(T xval)
 
 template <class T>
 template <class ValueType>
-void MeasurementsPlot<T>::add (T w, alps::EigenvectorMeasurements<ValueType> const& meas, int j)
+void MeasurementsPlot<T>::add (T w, alps::EigenvectorMeasurements<ValueType> const& meas, int j, T energy_shift)
 {
   typedef std::pair<std::string,std::vector<ValueType> > element_type;
   typedef std::pair<std::string,std::vector<std::vector<ValueType> >  > vector_element_type;
@@ -90,7 +92,7 @@ void MeasurementsPlot<T>::add (T w, alps::EigenvectorMeasurements<ValueType> con
   
   BOOST_FOREACH(element_type const& s, meas.average_values) {
     check_state(s.first, s.second.size(), j);
-    average_sum[s.first] += w * real(s.second[j]);
+    average_sum[s.first] += w * (real(s.second[j]) + (s.first == "Energy" ? energy_shift : T(0)));
   }
 
   BOOST_FOREACH(vector_element_type const& s, meas.local_values) 
