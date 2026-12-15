@@ -72,6 +72,8 @@ jobs:
         ctest --test-dir _build/ci --output-on-failure --output-junit ctest.xml --no-tests=error
         cmake --install _build/ci
     - name: Test editable bindings and installed SDK
+      env:
+        ALPS_TEST_EXPECT_CTAUX: "1" # ALPS_ENABLE_NFFT=ON above
       run: bash .github/scripts/test-editable-bindings.sh
     - name: Test installed XML tools after relocation
       env:
@@ -222,9 +224,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # No Intel job: Homebrew no longer has bottles for Intel macOS, so
+        # building Boost and HDF5 from source took it past the time limit.
         os:
         - macos-26
-        - macos-15-intel
   packaging:
     uses: ./.github/workflows/_wheels.yml
     with:
