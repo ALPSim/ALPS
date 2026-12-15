@@ -603,16 +603,19 @@ jobs:
     - name: Install native prerequisites
       run: |
         sudo apt-get update
-        sudo apt-get install -y clang-18 llvm-18 libboost-all-dev libgtest-dev libhdf5-dev libblas-dev liblapack-dev
+        sudo apt-get install -y clang-18 llvm-18 libboost-all-dev libgtest-dev libhdf5-dev libblas-dev liblapack-dev libeigen3-dev libnfft3-dev libfftw3-dev
         python -m pip install 'cmake>=3.27' ninja pytest numpy h5py
+    # The applications are configured so that ctaux (which needs NFFT) and dca
+    # can be built; only the targets named here are.
     - name: Build instrumented components and tests
       run: |
         cmake --preset sanitizers -B _build/sanitizers \
           -DCMAKE_INSTALL_PREFIX="$PWD/_build/sanitizers/install" \
-          -DCMAKE_CXX_STANDARD=17 -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DALPS_ENABLE_MPI=OFF
-        cmake --build _build/sanitizers --target runtime_correctness hdf5_memory hdf5_valgrind hdf5_multi_array hdf5_exceptions hdf5_fortran_string observableset_hdf5 testobservableset params_hdf5 params_plain_group osiris_dump_serialization mc_runner
+          -DCMAKE_CXX_STANDARD=17 -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DALPS_ENABLE_MPI=OFF \
+          -DALPS_BUILD_APPLICATIONS=ON -DALPS_ENABLE_NFFT=ON
+        cmake --build _build/sanitizers --target runtime_correctness hdf5_memory hdf5_valgrind hdf5_multi_array hdf5_exceptions hdf5_fortran_string observableset_hdf5 testobservableset params_hdf5 params_plain_group osiris_dump_serialization mc_runner gf_tensor_hdf5_test ctaux_exact_test
     - name: Run instrumented native tests
-      run: ctest --test-dir _build/sanitizers -R '^[^.]+\.(runtime_correctness|hdf5_memory|hdf5_valgrind|hdf5_multi_array|hdf5_exceptions|hdf5_fortran_string|observableset_hdf5|testobservableset|params_hdf5|params_plain_group|osiris_dump_serialization|mc_runner)\.'
+      run: ctest --test-dir _build/sanitizers -R '^[^.]+\.(runtime_correctness|hdf5_memory|hdf5_valgrind|hdf5_multi_array|hdf5_exceptions|hdf5_fortran_string|observableset_hdf5|testobservableset|params_hdf5|params_plain_group|osiris_dump_serialization|mc_runner|gf_tensor_hdf5_test|ctaux_exact_test)\.'
         --output-on-failure --output-junit ctest.xml --no-tests=error
     - name: Summarize sanitizer tests
       if: always()

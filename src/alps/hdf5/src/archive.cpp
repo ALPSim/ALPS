@@ -28,6 +28,7 @@
 #include <sstream>
 #include <iostream>
 #include <typeinfo>
+#include <stdexcept>
 
 #define ALPS_HDF5_LOCK_MUTEX std::lock_guard<std::recursive_mutex> guard(mutex_);
 
@@ -247,6 +248,7 @@ namespace alps {
 
                 archivecontext(std::string const & filename, bool write, bool replace, bool compress, bool large, bool memory)
                     : compress_(compress)
+                    , deflate_(0)
                     , write_(write || replace)
                     , replace_(!memory && replace)
                     , large_(large)
@@ -270,6 +272,7 @@ namespace alps {
                 }
                 
                 bool compress_;
+                int deflate_;
                 bool write_;
                 bool replace_;
                 bool large_;
@@ -766,6 +769,25 @@ namespace alps {
             }
         }
     
+        void archive::create_external_link(std::string path, std::string const & target_file,
+                                           std::string const & target_path) const {
+            if (context_ == NULL)
+                throw archive_closed("the archive is closed" + ALPS_STACKTRACE);
+            if ((path = complete_path(path)).find_last_of('@') != std::string::npos)
+                throw invalid_path("no link path: " + path + ALPS_STACKTRACE);
+            if (!context_->write_)
+                throw archive_error("the archive is not writeable" + ALPS_STACKTRACE);
+            ALPS_HDF5_FAKE_THREADSAFETY
+            std::string const parent = path.substr(0, path.find_last_of('/'));
+            if (!parent.empty())
+                create_group(parent);
+            // the link itself, whether or not its target can be opened
+            if (detail::check_error(H5Lexists(context_->file_id_, path.c_str(), H5P_DEFAULT)) > 0)
+                detail::check_error(H5Ldelete(context_->file_id_, path.c_str(), H5P_DEFAULT));
+            detail::check_error(H5Lcreate_external(target_file.c_str(), target_path.c_str(),
+                                                   context_->file_id_, path.c_str(), H5P_DEFAULT, H5P_DEFAULT));
+        }
+
         void archive::delete_data(std::string path) const {
             if (context_ == NULL)
                 throw archive_closed("the archive is closed" + ALPS_STACKTRACE);
@@ -802,6 +824,24 @@ namespace alps {
                     path.substr(path.find_last_of('@') + 1).c_str(), H5P_DEFAULT));
         }
     
+        bool archive::set_deflate(int level) {
+            if (context_ == NULL)
+                throw archive_closed("the archive is closed" + ALPS_STACKTRACE);
+            if (level < 0 || level > 9)
+                throw std::invalid_argument("deflate level must be 0 to 9" + ALPS_STACKTRACE);
+            ALPS_HDF5_FAKE_THREADSAFETY
+            if (level > 0 && H5Zfilter_avail(H5Z_FILTER_DEFLATE) <= 0)
+                level = 0;
+            context_->deflate_ = level;
+            return level > 0;
+        }
+
+        int archive::get_deflate() const {
+            if (context_ == NULL)
+                throw archive_closed("the archive is closed" + ALPS_STACKTRACE);
+            return context_->deflate_;
+        }
+
         void archive::set_complex(std::string path) {
             if (context_ == NULL)
                 throw archive_closed("the archive is closed" + ALPS_STACKTRACE);
@@ -1220,6 +1260,10 @@ namespace alps {
                                 }                                                                                                                                       \
                                 if (context_->compress_ && dataset_size > ALPS_HDF5_SZIP_BLOCK_SIZE * sizeof( T ))                                                      \
                                     detail::check_error(H5Pset_szip(prop_id, H5_SZIP_NN_OPTION_MASK, ALPS_HDF5_SZIP_BLOCK_SIZE));                                       \
+                                else if (context_->deflate_ > 0 && dataset_size > ALPS_HDF5_SZIP_BLOCK_SIZE * sizeof( T )) {                                            \
+                                    detail::check_error(H5Pset_shuffle(prop_id));                                                                                      \
+                                    detail::check_error(H5Pset_deflate(prop_id, static_cast<unsigned>(context_->deflate_)));                                            \
+                                }                                                                                                                                       \
                                 detail::check_error(H5Pset_attr_creation_order(prop_id, (H5P_CRT_ORDER_TRACKED | H5P_CRT_ORDER_INDEXED)));                              \
                                 detail::check_error(data_id = H5Dcreate2(                                                                                               \
                                       context_->file_id_                                                                                                                \

@@ -45,6 +45,11 @@ public:
       memcpy(values_, M.values_, memory_size_*memory_size_*sizeof(double));
     } else values_=0;
   }
+  // Deep copy; the implicit assignment copied values_, so both matrices freed it.
+  blas_matrix &operator=(blas_matrix M){
+    swap(M);
+    return *this;
+  }
   inline double &operator()(const fortran_int_t i, const fortran_int_t j){return *(values_+(i*memory_size_+j));}
   inline const double &operator()(const fortran_int_t i, const fortran_int_t j) const {return *(values_+(i*memory_size_+j));}
   //blas_matrix size
@@ -197,17 +202,6 @@ public:
     if(size1!=size2){std::cerr<<"size1 has to be size2. aborting. "<<std::endl; abort();}
     resize(size1);
   }
-  void resize_nocopy(fortran_int_t new_size){
-    if(new_size<=memory_size_){
-      size_=new_size;
-      return;
-    }
-    if(size_!=0)
-      delete[] values_;
-    values_=new double[new_size*new_size];
-    size_=new_size;
-    memory_size_=new_size;
-  }
   void resize(fortran_int_t new_size){
     if(new_size==size_) return;
     if(new_size<(fortran_int_t)(size_)){ //down is easy
@@ -244,18 +238,6 @@ public:
       }
     }
     return Msum;
-  }
-  double max() const{
-    double *rowmax=new double[size_];
-    fortran_int_t rowmax_index, max_index, inc=1;
-    if(size_<1) return 0;
-    for(int i=0;i<size_;++i){
-      rowmax_index=idamax_(&size_, values_+i*memory_size_,&inc);
-      rowmax[i]=*(values_+i*memory_size_+rowmax_index-1); //fortran convention: start counting from one
-    }
-    max_index=idamax_(&size_, rowmax ,&inc);
-    delete [] rowmax;
-    return std::abs(rowmax[max_index-1]);
   }
   void swap(blas_matrix &M2){
     std::swap(size_, M2.size_);
