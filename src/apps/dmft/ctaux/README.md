@@ -67,9 +67,9 @@ it builds against the ALPSCore libraries in ALPS and the cluster library of
 
 ## Building
 
-`ctaux` is built with the ALPS applications when `ALPS_ENABLE_NFFT` is on and
-CMake finds NFFT3 (it measures G(K, iωn) with nonequispaced FFTs), and when
-`dca` is built (which needs Eigen). With `ALPS_ENABLE_NFFT` off, it is not
+`ctaux` is built with the ALPS applications when CMake finds NFFT3 (it measures
+G(K, iωn) with nonequispaced FFTs), and when `dca` is built (which needs Eigen).
+`ALPS_ENABLE_NFFT=ON` makes a missing NFFT3 an error; with `OFF`, `ctaux` is not
 built. It needs BLAS and LAPACK and runs with or without MPI.
 
 ## Running

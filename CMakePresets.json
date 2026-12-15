@@ -60,7 +60,8 @@
       "displayName": "Redistributable SDK and applications",
       "cacheVariables": {
         "ALPS_BUILD_APPLICATIONS": "ON",
-        "ALPS_BUILD_TESTING": "OFF"
+        "ALPS_BUILD_TESTING": "OFF",
+        "ALPS_ENABLE_NFFT": "OFF"
       },
       "inherits": "default"
     },
