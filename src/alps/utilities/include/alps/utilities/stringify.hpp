@@ -18,11 +18,4 @@
 
 #define ALPS_STRINGIFY_HELPER(arg) #arg
 
-// Deprecated ALPS 2.x names, present only with the legacy layer (ALPS_LEGACY_API).
-#if defined(__has_include)
-#  if __has_include(<alps/legacy/ngs_stringify.hpp>)
-#    include <alps/legacy/ngs_stringify.hpp>
-#  endif
-#endif
-
 #endif
