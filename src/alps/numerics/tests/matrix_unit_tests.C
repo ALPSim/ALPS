@@ -807,6 +807,76 @@ TYPED_TEST(Matrix, gemm_test)
         }
 }
 
+// The BLAS and Eigen code paths read the storage through its leading dimension,
+// which is larger than the number of rows after a reserve().
+namespace {
+// Imaginary parts for the complex types, so that a transpose that conjugates
+// gives a different result.
+template <typename T> void add_imaginary_parts(matrix<T>&) {}
+template <typename R> void add_imaginary_parts(matrix<std::complex<R> >& m)
+{
+    for(unsigned int i=0; i<num_rows(m); ++i)
+        for(unsigned int j=0; j<num_cols(m); ++j)
+            m(i,j) += std::complex<R>(R(0), R(1) + R(i) - R(2*j));
+}
+}
+
+TYPED_TEST(Matrix, reserved_storage_test)
+{
+    using T = TypeParam;
+    matrix<T> a(3,4), b(4,2), d(3,4);
+    fill_matrix_with_numbers(a);
+    fill_matrix_with_numbers(b);
+    add_imaginary_parts(a);
+    add_imaginary_parts(b);
+    fill_matrix_with_numbers(d, T(7));
+    const matrix<T> a0(a), b0(b);
+    a.reserve(8,9);
+    b.reserve(11,5);
+    d.reserve(6,6);
+    ASSERT_EQ(a, a0);
+
+    matrix<T> c(3,2);
+    c.reserve(5,7);
+    gemm(a,b,c);
+    matrix<T> ct(4,4);
+    ct.reserve(9,9);
+    gemm(transpose(a),a,ct);
+    alps::numeric::vector<T> x(4), y(3);
+    for(unsigned int k=0; k<4; ++k)
+        x[k] = T(k+1);
+    gemv(a,x,y);
+    for(unsigned int i=0; i<3; ++i)
+    {
+        T yi(0);
+        for(unsigned int k=0; k<4; ++k)
+            yi += a0(i,k) * x[k];
+        EXPECT_EQ(y[i], yi);
+        for(unsigned int j=0; j<2; ++j)
+        {
+            T result(0);
+            for(unsigned int k=0; k<4; ++k)
+                result += a0(i,k) * b0(k,j);
+            EXPECT_EQ(c(i,j), result);
+        }
+    }
+    for(unsigned int i=0; i<4; ++i)
+        for(unsigned int j=0; j<4; ++j)
+        {
+            T result(0);
+            for(unsigned int k=0; k<3; ++k)
+                result += a0(k,i) * a0(k,j);
+            EXPECT_EQ(ct(i,j), result);
+        }
+
+    const matrix<T> d0(d);
+    d += a;
+    d *= T(2);
+    for(unsigned int i=0; i<3; ++i)
+        for(unsigned int j=0; j<4; ++j)
+            EXPECT_EQ(d(i,j), T(2) * (d0(i,j) + a0(i,j)));
+}
+
 TYPED_TEST(Matrix, conjugate_test)
 {
     using T = TypeParam;

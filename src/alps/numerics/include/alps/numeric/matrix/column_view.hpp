@@ -21,7 +21,7 @@
 #include <alps/numeric/matrix/operators/op_assign.hpp>
 #include <alps/numeric/matrix/operators/op_assign_vector.hpp>
 #include <alps/numeric/matrix/detail/print_vector.hpp>
-#include <alps/numeric/matrix/detail/column_view_adaptor.hpp>
+#include <alps/numeric/matrix/eigen_map.hpp>
 #include <alps/numeric/matrix/vector.hpp>
 #include <type_traits>
 

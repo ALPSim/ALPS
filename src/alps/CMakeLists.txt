@@ -122,18 +122,15 @@ target_sources(alps_configuration INTERFACE
         "${PROJECT_BINARY_DIR}/generated/include/alps/version.h"
         "${PROJECT_BINARY_DIR}/generated/include/alps/export.h")
 
-# Some components copied from ALPSCore need Eigen, which the rest of ALPS does
-# not. They are built only when Eigen 3.3 or newer is found. The lookup names no
+# ALPS uses Eigen 3.3 or newer for its linear algebra. The lookup names no
 # version: Eigen 5's version file rejects a "3.3" request, and Eigen 3's rejects
 # a range reaching past 3.x. ALPSConfig.cmake repeats it for consumers.
 set_property(GLOBAL PROPERTY ALPS_EIGEN_COMPONENT_NAMES aleav2 gf)
-find_package(Eigen3 CONFIG QUIET)
-if(Eigen3_FOUND AND NOT Eigen3_VERSION VERSION_LESS 3.3)
-  set(ALPS_HAVE_EIGEN TRUE)
-else()
-  set(ALPS_HAVE_EIGEN FALSE)
-  message(STATUS "Eigen 3.3 or newer not found: ALPS::aleav2 and ALPS::gf are not built")
+find_package(Eigen3 CONFIG REQUIRED)
+if(Eigen3_VERSION VERSION_LESS 3.3)
+  message(FATAL_ERROR "ALPS requires Eigen 3.3 or newer (found ${Eigen3_VERSION})")
 endif()
+set(ALPS_HAVE_EIGEN TRUE)
 
 # Install a component copied from ALPSCore with its own export, ALPS<Name>Targets,
 # so that only consumers asking for it need Eigen, and with ALPSCore's notices.

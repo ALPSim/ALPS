@@ -25,10 +25,9 @@
 #include <alps/osiris/dump.h>
 #include <alps/osiris/std/vector.h>
 
-#include <alps/config.h> // needed to set up correct bindings
-#include <boost/numeric/bindings/ublas.hpp>
-#include <boost/numeric/bindings/blas.hpp>
+#include <boost/numeric/ublas/matrix.hpp>
 #include <boost/numeric/ublas/io.hpp>
+#include <Eigen/Core>
 
 #include <stack>
 #include <queue>
@@ -77,7 +76,7 @@ void update_from_zero(dense_matrix & Green, dense_matrix & Green0, std::vector<i
 template<class RNG> 
 void update_single_spin(RNG & rng, dense_matrix & Green_up, dense_matrix & Green_down, std::vector<int> & spins, double lambda, int &sign) 
 {
-  fortran_int_t N(spins.size());
+  int N(spins.size());
   
   // choose random site
   int site = (unsigned int)(N*rng());
@@ -107,9 +106,11 @@ void update_single_spin(RNG & rng, dense_matrix & Green_up, dense_matrix & Green
       uj_up[i]=Green_up  (site, i);
       uj_dn[i]=Green_down(site, i);
     }
-    fortran_int_t one=1;
-    FORTRAN_ID(dger)(&N,&N,&alpha_up,vi_up,&one,uj_up,&one,&(Green_up  (0,0)),&N);
-    FORTRAN_ID(dger)(&N,&N,&alpha_dn,vi_dn,&one,uj_dn,&one,&(Green_down(0,0)),&N);
+    // rank-1 updates G += alpha * v * u^T on the column-major storage
+    Eigen::Map<Eigen::MatrixXd>(&(Green_up  (0,0)),N,N).noalias()
+      += alpha_up*Eigen::Map<Eigen::VectorXd>(vi_up,N)*Eigen::Map<Eigen::VectorXd>(uj_up,N).transpose();
+    Eigen::Map<Eigen::MatrixXd>(&(Green_down(0,0)),N,N).noalias()
+      += alpha_dn*Eigen::Map<Eigen::VectorXd>(vi_dn,N)*Eigen::Map<Eigen::VectorXd>(uj_dn,N).transpose();
     // update spin
     spins[site] = -spins[site];
     delete[] vi_up;

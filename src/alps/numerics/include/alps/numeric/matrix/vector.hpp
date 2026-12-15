@@ -18,11 +18,10 @@
 #define ALPS_VECTOR_HPP
 
 #include <type_traits>
-#include <alps/numeric/matrix/detail/vector_adaptor.hpp>
+#include <alps/numeric/matrix/eigen_map.hpp>
 #include <alps/numeric/matrix/matrix_traits.hpp>
 
 #include <alps/numeric/matrix/detail/blasmacros.hpp>
-#include <boost/numeric/bindings/blas/level1/dot.hpp>
 #include <ostream>
 #include <vector>
 #include <algorithm>

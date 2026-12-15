@@ -14,9 +14,7 @@
 
 #include <cassert>
 
-#include <alps/config.h> // needed to set up correct bindings
-#include <boost/numeric/bindings/lapack/driver/syev.hpp>
-#include <boost/numeric/bindings/lapack/driver/heev.hpp>
+#include <alps/numeric/lapack.hpp>
 
 #include "../diag.h"
 #include "measurementplots.h"
@@ -27,26 +25,17 @@
 #include <alps/numeric/matrix/ublas_sparse_functions.hpp>
 
 #include <boost/numeric/ublas/io.hpp>
-#include <boost/numeric/bindings/ublas.hpp>
-#include <boost/numeric/bindings/upper.hpp>
-#include <boost/numeric/bindings/lower.hpp>
 #include <boost/algorithm/string/trim.hpp>
 
-template <class T> 
-struct pick_real_complex 
+// All eigenvalues of the Hermitian matrix m (upper triangle), in ascending
+// order in w; with jobz = 'V' the columns of m become the eigenvectors.
+template <class Matrix, class Vector>
+void diagonalize_hermitian(const char jobz, Matrix& m, Vector& w)
 {
-  template <class Matrix, class Vector>
-  static int heev (const char jobz, Matrix const& m, Vector& v)
-   { return boost::numeric::bindings::lapack::syev(jobz,m,v);}
-};
-
-template <class T>
-struct pick_real_complex<std::complex<T> > 
-{
-  template <class Matrix, class Vector>
-  static int heev (const char jobz, Matrix const& m, Vector& v)
-   { return boost::numeric::bindings::lapack::heev(jobz,m,v);}
-};
+  namespace lapack = alps::numeric::lapack;
+  lapack::eigh(jobz, 'U', lapack::to_int(num_rows(m)), &m(0,0),
+               lapack::to_int(m.stride2()), &w[0]);
+}
 
 template <class T>
 class FullDiagMatrix : public DiagMatrix<T,alps::numeric::matrix<T> >
@@ -550,7 +539,7 @@ void FullDiagMatrix<T>::do_subspace()
   this->build();
   if (this->dimension()) {
     mag_vector_type eigenvalues(this->dimension());
-    pick_real_complex<T>::heev(this->calc_vectors() ? 'V' : 'N',boost::numeric::bindings::upper(this->matrix()),eigenvalues);
+    diagonalize_hermitian(this->calc_vectors() ? 'V' : 'N',this->matrix(),eigenvalues);
     this->perform_measurements();
     copy(eigenvalues.begin(),eigenvalues.end(),std::back_inserter(this->measurements_.rbegin()->average_values["Energy"]));
     this->eigenvalues_.push_back(eigenvalues);

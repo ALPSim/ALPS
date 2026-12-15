@@ -16,9 +16,9 @@
 
 #include <utility> // Boost.Math 1.76 includes this inside a namespace.
 #include <boost/math/constants/constants.hpp>
-#include <alps/config.h> // needed to set up correct bindings
-#include <boost/numeric/bindings/ublas.hpp>
-#include <boost/numeric/bindings/lapack/driver/gesv.hpp>
+#include <boost/numeric/ublas/matrix.hpp>
+#include <Eigen/LU>
+#include <stdexcept>
 
 #include "fouriertransform.h"
 #include <valarray>
@@ -97,11 +97,12 @@ void generate_spline_matrix(dense_matrix & spline_matrix, double dt) {
   A(Np1-1, Np1-2) = 1*dt/6.;
   A(Np1-1, Np1-1) = 2*dt/6.;
   
-  // solve A*spline_matrix=I
-  // gesv solves A*X=B, input for B is I, output (=solution X) is spline_matrix
-  spline_matrix = boost::numeric::ublas::identity_matrix<double>(Np1);   
-  boost::numeric::ublas::vector<fortran_int_t> ipivot(A.size1());
-  boost::numeric::bindings::lapack::gesv(A, ipivot,spline_matrix);
+  // solve A*spline_matrix=I; both matrices are stored column by column
+  Eigen::PartialPivLU<Eigen::MatrixXd> lu(Eigen::Map<Eigen::MatrixXd>(&A(0,0), Np1, Np1));
+  if (lu.matrixLU().diagonal().cwiseAbs().minCoeff() == 0.)
+    throw std::runtime_error("FourierTransformer: the spline matrix is singular");
+  spline_matrix.resize(Np1, Np1, false);
+  Eigen::Map<Eigen::MatrixXd>(&spline_matrix(0,0), Np1, Np1) = lu.inverse();
 }
 
 

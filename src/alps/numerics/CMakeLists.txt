@@ -2,7 +2,7 @@ add_library(alps_numerics INTERFACE)
 add_library(ALPS::numerics ALIAS alps_numerics)
 set_target_properties(alps_numerics PROPERTIES EXPORT_NAME numerics)
 target_link_libraries(alps_numerics INTERFACE ALPS::configuration ALPS::containers ALPS::utilities
-  ${ALPS_BLAS_TARGET} ${ALPS_LAPACK_TARGET})
+  Eigen3::Eigen ${ALPS_BLAS_TARGET} ${ALPS_LAPACK_TARGET})
 # Numerics source ownership.
 target_sources(alps_numerics INTERFACE
   FILE_SET numerics_headers TYPE HEADERS
@@ -38,21 +38,20 @@ target_sources(alps_numerics INTERFACE
     include/alps/numeric/is_zero.hpp
     include/alps/numeric/isinf.hpp
     include/alps/numeric/isnan.hpp
+    include/alps/numeric/lapack.hpp
+    include/alps/numeric/lapack_declarations.hpp
     include/alps/numeric/matrix.hpp
     include/alps/numeric/matrix/column_view.hpp
     include/alps/numeric/matrix/conj.hpp
     include/alps/numeric/matrix/detail/auto_deduce_multiply_return_type.hpp
     include/alps/numeric/matrix/detail/auto_deduce_plus_return_type.hpp
     include/alps/numeric/matrix/detail/blasmacros.hpp
-    include/alps/numeric/matrix/detail/column_view_adaptor.hpp
     include/alps/numeric/matrix/detail/debug_output.hpp
-    include/alps/numeric/matrix/detail/matrix_adaptor.hpp
     include/alps/numeric/matrix/detail/print_matrix.hpp
     include/alps/numeric/matrix/detail/print_vector.hpp
-    include/alps/numeric/matrix/detail/transpose_view_adaptor.hpp
-    include/alps/numeric/matrix/detail/vector_adaptor.hpp
     include/alps/numeric/matrix/entity.hpp
     include/alps/numeric/matrix/exchange_value_type.hpp
+    include/alps/numeric/matrix/eigen_map.hpp
     include/alps/numeric/matrix/gemm.hpp
     include/alps/numeric/matrix/gemv.hpp
     include/alps/numeric/matrix/is_blas_dispatchable.hpp

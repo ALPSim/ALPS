@@ -14,7 +14,7 @@
 *****************************************************************************/
 
 #include "interaction_expansion.hpp"
-#include <boost/numeric/bindings/blas/level2/ger.hpp>
+#include <alps/numeric/matrix/eigen_map.hpp>
 
 /// @brief This function performs the InteractionExpansion update of adding one vertex to the set of vertices. If the 
 ///        Green's function for the measurement has to be tracked it calls the function that does that.
@@ -54,7 +54,7 @@ double InteractionExpansion::fastupdate_up(const int flavor, bool compute_only_w
   //compute norm of vector and mean for roundoff error check
   if(noperators > 0){
     lastrow    *= 1./lambda;
-    boost::numeric::bindings::blas::ger(1.0,lastcolumn,lastrow,M[flavor].matrix());
+    eigen_map(M[flavor].matrix()).noalias() += eigen_map(lastcolumn) * eigen_map(lastrow).transpose();
     lastcolumn *= 1./lambda;
     //std::cout<<lambda<<" "<<M[flavor]<<std::endl;
   }
@@ -107,8 +107,8 @@ double InteractionExpansion::fastupdate_down(const int operator_nr, const int fl
   if(noperators>1)
     lastcolumn *= -1./Mnn;
   resize(M[flavor].matrix(),noperators-1,noperators-1);  //lose the last row and last column, reduce size by one, but keep contents.
-  if(noperators>1)
-    boost::numeric::bindings::blas::ger(1.0,lastcolumn,lastrow,M[flavor].matrix());
+  if(noperators>1)  // lastcolumn still has the entry of the removed row
+    eigen_map(M[flavor].matrix()).noalias() += eigen_map(lastcolumn).head(noperators-1) * eigen_map(lastrow).transpose();
   return Mnn;  //the determinant ratio det D_{k-1}/det D_{k}
 }
 
