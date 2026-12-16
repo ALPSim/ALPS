@@ -18,7 +18,7 @@ import tempfile
 
 dmft = sys.argv[1]
 BASE = 'N=8\nNMATSUBARA=8\nBETA=1\nU=1\nMU=0\nH=0\nFLAVORS=2\nSITES=1\nCONVERGED=0.01\n' \
-       'SYMMETRIZATION=true\nt=0.5\nG0TAU_INPUT="missing-green-function"\n' \
+       'SYMMETRIZATION=true\nt=0.5\nN_MEAS=1\nG0TAU_INPUT="missing-green-function"\n' \
        'G0OMEGA_INPUT="missing-green-function"\n'
 
 

@@ -14,6 +14,7 @@
 
 #include "qwl_histogram.h"
 #include <boost/lexical_cast.hpp>
+#include <alps/input/qwl.hpp>
 #include <alps/scheduler/montecarlo.h>
 #include <alps/alea.h>
 #include <cstdint>
@@ -161,9 +162,10 @@ QWL_SSE_Simulation::QWL_SSE_Simulation(const ProcessList& where,const Parameters
   for (site_iterator it=sites().first;it!=sites().second;++it) 
     state[*it]=random_state();
   beta=1;
-  logf_steps_total=parms.value_or_default("NUMBER_OF_WANG_LANDAU_STEPS",16);
-  norder_min=parms.value_or_default("EXPANSION_ORDER_MINIMUM",0);
-  norder_max=parms.value_or_default("EXPANSION_ORDER_MAXIMUM",parms.value_or_default("CUTOFF",500));
+  const alps::input::qwl_parameters input=alps::input::read_qwl_parameters(parms,num_sites());
+  logf_steps_total=input.number_of_steps;
+  norder_min=input.expansion_order_minimum;
+  norder_max=input.expansion_order_maximum;
   int g_left=norder_min;
   int g_size=norder_max-g_left+1;
   if (g_left<0)
@@ -173,28 +175,26 @@ QWL_SSE_Simulation::QWL_SSE_Simulation(const ProcessList& where,const Parameters
   histoup.resize(g_size,g_left);
   nmeasurements.resize(g_size,g_left);
   transition_prob.resize(g_size,g_left);
-  L=parms.value_or_default("CUTOFF",norder_max);
+  L=input.cutoff;
   if (L<norder_max)
     boost::throw_exception(std::runtime_error("EXPANSION_ORDER_MAXIMUM must not exceed CUTOFF"));
   operator_string.resize(L);
-  measure_magnetics=parms.value_or_default("MEASURE_MAGNETIC_PROPERTIES",1);
+  measure_magnetics=input.measure_magnetic_properties;
   if (measure_magnetics) {
     uniform_structure_factor.resize(g_size,g_left);
     if (is_bipartite()) staggered_structure_factor.resize(g_size,g_left);
   }    
-  includeLfactor=parms.value_or_default("INCLUDE_COMBINATORICS_FACTORS",1);
-  use_zhou_bhatt=parms.value_or_default("USE_ZHOU_BHATT_METHOD",1.);
+  includeLfactor=input.include_combinatorics_factors;
+  use_zhou_bhatt=input.use_zhou_bhatt_method;
+  logf=log(input.initial_factor);
+  flatness_treshold=input.flatness_threshold;
   if (use_zhou_bhatt) {
     block_sweeps_total=g.size();
-    logf=log(double(parms.value_or_default("INITIAL_MODIFICATION_FACTOR",exp(1.))));
     minimum_histogram=1./logf;
-    flatness_treshold=parms.value_or_default("FLATNESS_TRESHOLD",1E10);
   }
   else {
-    block_sweeps_total=parms.value_or_default("BLOCK_SWEEPS",10000);
-    logf=log(double(parms.value_or_default("INITIAL_INCREASE_FACTOR",exp(L*log((double)num_sites())/block_sweeps_total))));
+    block_sweeps_total=input.block_sweeps;
     minimum_histogram=0.;
-    flatness_treshold=parms.value_or_default("FLATNESS_TRESHOLD",0.2);
   }
   init_tables();
   init_measurements();
@@ -271,7 +271,7 @@ void QWL_SSE_Simulation::dostep() {
     if (doing_multicanonical) {
       if (!all_done) {
         block_sweeps=0;
-        if (histo.min()>=minimum_histogram || parms.defined("SWEEPS")) {
+        if (histo.min()>=minimum_histogram || alps::input::read_qwl_sweeps(parms)) {
           store_histograms("multicanonical");
           cerr << "[" << norder_min << "-" << norder_max << "]  all done." << endl;
           all_done=1;
@@ -289,7 +289,7 @@ void QWL_SSE_Simulation::dostep() {
         store_histograms(boost::lexical_cast<string>(logf_step));
         histo.fill(0.0);  
         if (logf_step==logf_steps_total) { 
-          block_sweeps_total=parms.value_or_default("SWEEPS",block_sweeps_total);
+          block_sweeps_total=alps::input::read_qwl_sweeps(parms).value_or(block_sweeps_total);
           for (unsigned int i=g.left();i<g.right();++i)
             transition_prob[i]=exp(g[i]-g[i+1]);
           transition_prob[g.right()]=0.;
@@ -316,7 +316,7 @@ bool QWL_SSE_Simulation::is_thermalized() const {
 
 
 double QWL_SSE_Simulation::work_done() const {
-  return all_done? 1. : ( doing_multicanonical ? (histo.min()>=minimum_histogram || parms.defined("SWEEPS") ? double(block_sweeps)/double(block_sweeps_total) : 0. ) : 0.);
+  return all_done? 1. : ( doing_multicanonical ? (histo.min()>=minimum_histogram || alps::input::read_qwl_sweeps(parms) ? double(block_sweeps)/double(block_sweeps_total) : 0. ) : 0.);
 }
 
 
@@ -732,7 +732,7 @@ void QWL_SSE_Simulation::refuse_frustration() {
 
 void QWL_SSE_Simulation::init_measurements() {
   measurements << SimpleRealObservable("Offset");
-  for (int pos=parms.value_or_default("START_STORING",logf_steps_total);pos<=logf_steps_total;++pos) {
+  for (int pos=alps::input::read_qwl_start_storing(parms,logf_steps_total);pos<=logf_steps_total;++pos) {
     measurements << SimpleRealVectorObservable("Coefficients "+boost::lexical_cast<string>(pos));
     measurements << SimpleRealObservable("Total Sweeps "+boost::lexical_cast<string>(pos));
   }
@@ -799,7 +799,7 @@ void QWL_SSE_Simulation::store_histograms(string pos) {
     }
   }
   else {
-    int posmin=parms.value_or_default("START_STORING",logf_steps_total);
+    int posmin=alps::input::read_qwl_start_storing(parms,logf_steps_total);
     if (posmin>logf_steps_total)
       posmin=logf_steps_total;
     if (atoi(pos.c_str())>=posmin) {
