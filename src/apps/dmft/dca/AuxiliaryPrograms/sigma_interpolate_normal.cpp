@@ -23,11 +23,14 @@ void define_parameters_commandline(alps::params &p){
   p.define<std::string>("path", "/Sigma","hdf5 path to self energy");
   p.define<std::string>("g0", "hdf5 path to the G0 obtained with the interpolated self-energy");
 }
-void define_dca_parameters(alps::params &p);
-void define_selfconsistency_parameters(alps::params &p);
-void define_parameters_pfile(alps::params &p){
-  define_selfconsistency_parameters(p);
-  define_dca_parameters(p);
+alps::input::dca_cluster_parameters read_pfile(const std::string &file){
+  alps::params p(file);
+  alps::input::define_dca_selfconsistency_parameters(p);
+  alps::input::define_dca_cluster_parameters(p);
+  // this tool works in the normal state, whatever the file says
+  p["sc.NAMBU"]=false;
+  p["dca.CO_SELFCONSISTENCY"]=false;
+  return alps::input::read_dca_cluster_parameters(p);
 }
 
 void run(int argc, char **argv){
@@ -38,26 +41,24 @@ void run(int argc, char **argv){
   }
 
   //parse parameters: open old and new parameter file
-  alps::params parms_old(p["pfile_old"].as<std::string>());
-  alps::params parms_new(p["pfile_new"].as<std::string>());
-  define_parameters_pfile(parms_old);
-  define_parameters_pfile(parms_new);
+  const alps::input::dca_cluster_parameters parms_old=read_pfile(p["pfile_old"].as<std::string>());
+  const alps::input::dca_cluster_parameters parms_new=read_pfile(p["pfile_new"].as<std::string>());
   // the Green's functions here have 2 flavors (2x2 in Nambu space) (#471)
-  for (const alps::params* parms : {&parms_old, &parms_new})
-    if (int((*parms)["FLAVORS"]) != 2)
-      throw std::invalid_argument("FLAVORS = " + std::to_string(int((*parms)["FLAVORS"]))
+  for (const alps::input::dca_cluster_parameters* parms : {&parms_old, &parms_new})
+    if (parms->flavors != 2)
+      throw std::invalid_argument("FLAVORS = " + std::to_string(parms->flavors)
                                   + ": the self-energy interpolation works for FLAVORS = 2.");
   
   //general error check
-  double beta_old=parms_old["BETA"];
-  double mu_old=parms_old["MU"];
-  double nsites_old=parms_old["dca.SITES"];
-  int nfreq_old = parms_old["NMATSUBARA"];
+  double beta_old=parms_old.beta;
+  double mu_old=parms_old.mu;
+  double nsites_old=parms_old.sites;
+  int nfreq_old = parms_old.n_matsubara;
   
-  double beta_new=parms_new["BETA"];
-  double mu_new=parms_new["MU"];
-  int nfreq_new=parms_new["NMATSUBARA"];
-  double nsites_new=parms_new["dca.SITES"];
+  double beta_new=parms_new.beta;
+  double mu_new=parms_new.mu;
+  int nfreq_new=parms_new.n_matsubara;
+  double nsites_new=parms_new.sites;
   
   std::cout<<"main parameters: "<<std::endl;
   std::cout<<"new beta: "<<beta_new<<"(old: "<<beta_old<<")"<<std::endl;
@@ -83,8 +84,8 @@ void run(int argc, char **argv){
   }
   
   //interpolate cluster geometry in k-space
-  std::string cluster_name_new=parms_new["dca.LATTICE"];
-  std::string cluster_name_old=parms_old["dca.LATTICE"];
+  std::string cluster_name_new=parms_new.lattice;
+  std::string cluster_name_old=parms_old.lattice;
   if(cluster_name_new != cluster_name_old){
     throw std::invalid_argument("you are trying to interpolate different clusters. Please reimplement using gftools");
   }
