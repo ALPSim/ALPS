@@ -80,11 +80,26 @@ if(Python_Interpreter_FOUND)
       set_tests_properties(qmc_exact_${application} PROPERTIES TIMEOUT 120 LABELS "cli;qmc")
     endif()
   endforeach()
+  foreach(application dirloop_sse worm)
+    if(TARGET ${application} AND TARGET parameter2xml)
+      add_test(NAME qmc_estimators_${application}
+        COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_qmc_estimators.py" ${application}
+          "$<TARGET_FILE:${application}>" "$<TARGET_FILE:parameter2xml>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
+      set_tests_properties(qmc_estimators_${application} PROPERTIES TIMEOUT 120 LABELS "cli;qmc")
+    endif()
+  endforeach()
   if(TARGET dirloop_sse)
     add_test(NAME dirloop_sse_cutoff_growth
       COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dirloop_sse_cutoff.py"
         "$<TARGET_FILE:dirloop_sse>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
     set_tests_properties(dirloop_sse_cutoff_growth PROPERTIES TIMEOUT 120 LABELS "cli")
+  endif()
+  if(TARGET qwl AND TARGET qwl_evaluate AND TARGET parameter2xml)
+    add_test(NAME qwl_supported_models
+      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_qwl_supported_models.py"
+        "$<TARGET_FILE:qwl>" "$<TARGET_FILE:qwl_evaluate>" "$<TARGET_FILE:parameter2xml>"
+        "${PROJECT_SOURCE_DIR}/src/alps/resources")
+    set_tests_properties(qwl_supported_models PROPERTIES TIMEOUT 120 LABELS "cli")
   endif()
   if(TARGET qwl AND TARGET qwl_evaluate AND ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE)
     add_test(NAME scheduler_qwl_runs_mpi

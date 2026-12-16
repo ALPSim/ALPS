@@ -29,6 +29,11 @@ struct temporary_file {
         (alps::temp_directory_path() / "alps-portability-").string());
     ~temporary_file() { std::error_code ec; std::filesystem::remove(path, ec); }
 };
+// A function object rather than decltype(&std::fclose), whose nonnull
+// attribute GCC warns it must drop from the template argument.
+struct file_closer {
+    void operator()(std::FILE* file) const { std::fclose(file); }
+};
 }
 
 TEST(Portability, RuntimeAndWireContracts) {
@@ -62,8 +67,7 @@ TEST(Portability, RuntimeAndWireContracts) {
     alps::sleep(20000000);
     ASSERT_TRUE((std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(5))) << "portable sleep must wait";
 
-    std::unique_ptr<std::FILE, decltype(&std::fclose)> file(
-        std::fopen(first.path.c_str(), "w+b"), &std::fclose);
+    std::unique_ptr<std::FILE, file_closer> file(std::fopen(first.path.c_str(), "w+b"));
     ASSERT_TRUE((bool(file))) << "open XDR fixture";
     XDR stream;
     xdrstdio_create(&stream, file.get(), XDR_ENCODE);

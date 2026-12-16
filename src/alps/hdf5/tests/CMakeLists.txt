@@ -23,6 +23,7 @@ foreach(
   hdf5_attributes
   hdf5_complex
   hdf5_copy
+  hdf5_external_link
   hdf5_real_complex_vec
   hdf5_real_complex_matrix
   hdf5_bool
@@ -46,7 +47,8 @@ foreach(
   hdf5_open_intmode
   hdf5_open_strmode
   hdf5_fortran_string
-  hdf5_vecvecdbl)
+  hdf5_vecvecdbl
+  hdf5_deflate)
   add_executable(${name} ${name}.cpp)
 
   target_link_libraries(${name} PRIVATE ALPS::hdf5)

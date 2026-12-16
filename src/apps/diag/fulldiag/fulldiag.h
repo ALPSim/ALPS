@@ -527,7 +527,11 @@ std::vector<T> FullDiagMatrix<T>::calculate(operator_matrix_type const& m) const
 template <class T>
 void FullDiagMatrix<T>::append_eigenvectors(std::vector<value_type>& v) const
 {
-  for (unsigned i=0;i<num_cols(this->matrix());++i)
+  // the columns hold the eigenvectors in order of increasing energy;
+  // save the lowest NUMBER_EIGENVALUES of them, or all
+  unsigned const n = this->number_eigenvalues(num_cols(this->matrix()));
+  v.reserve(v.size() + std::size_t(n) * num_rows(this->matrix()));
+  for (unsigned i=0;i<n;++i)
     for (unsigned j=0;j<num_rows(this->matrix());++j)
       v.push_back(this->matrix()(j,i));
 }

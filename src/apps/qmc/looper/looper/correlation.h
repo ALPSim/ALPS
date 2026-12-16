@@ -15,6 +15,8 @@
 #include "measurement.h"
 #include <alps/input/looper.hpp>
 #include <boost/optional.hpp>
+#include <boost/throw_exception.hpp>
+#include <stdexcept>
 
 // workaround for SuSE 11.4, which defines macro TIME in pyconfig.h
 #ifdef TIME
@@ -42,8 +44,7 @@ struct correlation {
               const typename lattice_t::real_graph_type,
               coordinate_type>::type coordinate_map_t;
 
-    bool measure_correlation, measure_green_function,
-      measure_structure_factor, bipartite, improved;
+    bool measure_correlation, measure_structure_factor, bipartite, improved;
     real_site_map_t real_site;
     gauge_map_t gauge;
     coordinate_map_t coordinate;
@@ -52,29 +53,29 @@ struct correlation {
     std::vector<std::string> distance_label, momenta_label;
 
     // working vector
-    std::valarray<double> ucorr, scorr, gucorr, gscorr, gfunc, sfac;
+    std::valarray<double> ucorr, scorr, gucorr, gscorr, sfac;
 
     void initialize(alps::Parameters const& params, lattice_t const& lat,
       bool /* is_signed */, bool use_improved_estimator) {
       alps::input::looper_correlation_parameters const measure =
         alps::input::read_looper_correlation_parameters(params);
+      // loop has no estimator for the Green's function; refuse instead of
+      // running without it (#420)
+      if (measure.measure_green_function)
+        boost::throw_exception(std::runtime_error(
+          "MEASURE[Green Function] is not available in the loop application: it has no "
+          "estimator for the Green's function. Remove the parameter, or use "
+          "dirloop_sse, which measures it."));
       measure_correlation = measure.measure_correlations;
-      measure_green_function = measure.measure_green_function;
       measure_structure_factor = measure.measure_structure_factor;
       bipartite = is_bipartite(lat);
       improved = use_improved_estimator;
 
-      if (measure_green_function && !improved) {
-        std::cout << "WARNING: Green funciton measurement is disabled\n";
-        measure_green_function = false;
-      }
-
-      if (measure_correlation || measure_green_function ||
-          measure_structure_factor) {
+      if (measure_correlation || measure_structure_factor) {
         real_site = alps::get_or_default(real_site_t(), lat.vg(), 0);
       }
 
-      if (measure_correlation || measure_green_function) {
+      if (measure_correlation) {
         gauge = alps::get_or_default(gauge_t(), lat.vg(), 0);
         if (std::optional<int> const site = alps::input::read_looper_initial_site(params))
           origin = *site;
@@ -90,7 +91,6 @@ struct correlation {
         if (improved) {
           gucorr.resize(distance_label.size());
           gscorr.resize(distance_label.size());
-          gfunc.resize(distance_label.size());
         }
       }
 
@@ -102,20 +102,16 @@ struct correlation {
     }
     template<typename M>
     void init_observables(M& m, bool is_signed) {
-      if (measure_correlation || measure_green_function) {
-        if (measure_correlation) {
-          add_vector_obs(m, "Spin Correlations", distance_label, is_signed);
+      if (measure_correlation) {
+        add_vector_obs(m, "Spin Correlations", distance_label, is_signed);
+        if (bipartite)
+          add_vector_obs(m, "Staggered Spin Correlations", distance_label, is_signed);
+        if (improved) {
+          add_vector_obs(m, "Generalized Spin Correlations", distance_label, is_signed);
           if (bipartite)
-            add_vector_obs(m, "Staggered Spin Correlations", distance_label, is_signed);
-          if (improved) {
-            add_vector_obs(m, "Generalized Spin Correlations", distance_label, is_signed);
-            if (bipartite)
-              add_vector_obs(m, "Generalized Staggered Spin Correlations", distance_label,
-                             is_signed);
-          }
+            add_vector_obs(m, "Generalized Staggered Spin Correlations", distance_label,
+                           is_signed);
         }
-        if (measure_green_function)
-          add_vector_obs(m, "Green's Function", distance_label, is_signed);
       }
       if (measure_structure_factor) {
         add_vector_obs(m, "Spin Structure Factor", momenta_label, is_signed);
@@ -139,12 +135,11 @@ struct correlation {
                               std::vector<int> const& /* spins_c */,
                               std::vector<FRAGMENT> const& fragments,
                               collector const& /* coll */) {
-      if ((measure_correlation || measure_green_function) && improved) {
+      if (measure_correlation && improved) {
         ucorr = 0;
         scorr = 0;
         gucorr = 0;
         gscorr = 0;
-        gfunc = 0;
         if (origin) {
           typename virtual_site_iterator<lattice_t>::type si0, si0_end;
           for (boost::tie(si0, si0_end) = sites(lat, origin.get());

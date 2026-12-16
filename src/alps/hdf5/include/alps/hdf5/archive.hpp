@@ -165,11 +165,29 @@ namespace alps {
 
                 void create_group(std::string path) const;
 
+                /// Makes path a link to the object at target_path in the HDF5 file
+                /// target_file, replacing what path held. Readers follow the link as
+                /// if the object were here; a relative target_file is looked up next
+                /// to this archive's file first.
+                void create_external_link(std::string path, std::string const & target_file,
+                                          std::string const & target_path) const;
+
                 void delete_data(std::string path) const;
                 void delete_group(std::string path) const;
                 void delete_attribute(std::string path) const;
 
                 void set_complex(std::string path);
+
+                /// Compresses the numeric datasets created from now on in this
+                /// file, by every archive open on it, with gzip (deflate) at this
+                /// level, 1 to 9, after HDF5's shuffle filter; 0 stops it. Every
+                /// HDF5 reader decodes them. Datasets of fewer than 32 elements,
+                /// and all datasets of a file opened with mode "c" (szip), are
+                /// not affected. Returns false, and compresses nothing, if this
+                /// HDF5 library has no gzip filter.
+                bool set_deflate(int level);
+                /// The level set_deflate set, 0 if none.
+                int get_deflate() const;
 
 /* TODO: implement
                 void move_data(std::string current_path, std::string new_path) const;
