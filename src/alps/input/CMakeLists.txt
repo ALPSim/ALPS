@@ -5,7 +5,11 @@ target_sources(alps PRIVATE
   ctaux.cpp
   ctint.cpp
   dca.cpp
+  dmft.cpp
+  dmft_ctint.cpp
+  hirschfye.cpp
   hybridization.cpp
+  impurity.cpp
   looper.cpp
   parapack.cpp
   simplemc.cpp)
@@ -17,7 +21,11 @@ target_sources(alps_headers INTERFACE
         include/alps/input/ctaux.hpp
         include/alps/input/ctint.hpp
         include/alps/input/dca.hpp
+        include/alps/input/dmft.hpp
+        include/alps/input/dmft_ctint.hpp
+        include/alps/input/hirschfye.hpp
         include/alps/input/hybridization.hpp
+        include/alps/input/impurity.hpp
         include/alps/input/looper.hpp
         include/alps/input/parapack.hpp
         include/alps/input/simplemc.hpp)
