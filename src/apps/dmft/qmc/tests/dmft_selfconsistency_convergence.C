@@ -18,8 +18,6 @@
 #include "selfconsistency.h"
 #include "types.h"
 
-#include <alps/parameter.h>
-
 #include <cmath>
 #include <complex>
 #include <filesystem>
@@ -49,7 +47,7 @@ double shift(int k) { return 0.1 * std::pow(0.5, k); }
 class MatsubaraSolver : public MatsubaraImpuritySolver {
 public:
   explicit MatsubaraSolver(int nan_iteration = 0) : nan_iteration_(nan_iteration) {}
-  result_type solve_omega(const matsubara_green_function_t& G0, const alps::Parameters&) {
+  result_type solve_omega(const matsubara_green_function_t& G0, const alps::input::dmft_parameters&) {
     ++calls_;
     matsubara_green_function_t G(G0);
     for (unsigned f = 0; f < G.nflavor(); ++f)
@@ -69,8 +67,8 @@ class MatsubaraHilbert : public FrequencySpaceHilbertTransformer {
 public:
   matsubara_green_function_t operator()(const matsubara_green_function_t& G, matsubara_green_function_t&,
                                         const double, const double, const double) const { return G; }
-  matsubara_green_function_t initial_G0(const alps::Parameters& p) const {
-    const double beta = p["BETA"];
+  matsubara_green_function_t initial_G0(const alps::input::dmft_parameters& p) const {
+    const double beta = p.beta;
     matsubara_green_function_t G0(n_matsubara, 2);
     for (unsigned f = 0; f < 2; ++f)
       for (unsigned w = 0; w < n_matsubara; ++w)
@@ -82,7 +80,7 @@ public:
 class TauSolver : public ImpuritySolver {
 public:
   explicit TauSolver(int nan_iteration = 0) : nan_iteration_(nan_iteration) {}
-  result_type solve(const itime_green_function_t& G0, const alps::Parameters&) {
+  result_type solve(const itime_green_function_t& G0, const alps::input::dmft_parameters&) {
     ++calls_;
     itime_green_function_t G(G0);
     for (unsigned f = 0; f < G.nflavor(); ++f)
@@ -97,7 +95,7 @@ private:
 class TauHilbert : public HilbertTransformer {
 public:
   itime_green_function_t operator()(const itime_green_function_t& G, double, double, double) const { return G; }
-  itime_green_function_t initial_G0(const alps::Parameters&) const {
+  itime_green_function_t initial_G0(const alps::input::dmft_parameters&) const {
     itime_green_function_t G0(n_tau + 1, 2);
     for (unsigned f = 0; f < 2; ++f)
       for (unsigned t = 0; t <= n_tau; ++t)
@@ -106,20 +104,23 @@ public:
   }
 };
 
-alps::Parameters parameters(int max_it, double converged) {
-  alps::Parameters p;
-  p["BETA"] = 5.;
-  p["MU"] = 0.;
-  p["H"] = 0.;
-  p["U"] = 0.;
-  p["N"] = n_tau;
-  p["NMATSUBARA"] = n_matsubara;
-  p["FLAVORS"] = 2;
-  p["SITES"] = 1;
-  p["SYMMETRIZATION"] = 0;
-  p["MAX_IT"] = max_it;
-  p["CONVERGED"] = converged;
-  p["BASENAME"] = "run";
+alps::input::dmft_parameters parameters(int max_it, double converged) {
+  alps::input::dmft_parameters p{};
+  p.beta = 5.;
+  p.mu = 0.;
+  p.U = 0.;
+  p.n_tau = n_tau;
+  p.n_matsubara = n_matsubara;
+  p.flavors = 2;
+  p.sites = 1;
+  p.eps.resize(2);
+  p.epssq.resize(2);
+  p.max_it = max_it;
+  p.relax_rate = 1.;
+  p.converged = converged;
+  p.basename = "run";
+  p.g0_tau_output = "G0tau_output";
+  p.g0_omega_output = "G0omega_output";
   return p;
 }
 
@@ -135,7 +136,7 @@ protected:
 };
 
 std::string matsubara_loop(int max_it, double converged, int nan_iteration = 0) {
-  alps::Parameters p = parameters(max_it, converged);
+  alps::input::dmft_parameters p = parameters(max_it, converged);
   MatsubaraSolver solver(nan_iteration);
   MatsubaraHilbert hilbert;
   testing::internal::CaptureStdout();
@@ -149,7 +150,7 @@ std::string matsubara_loop(int max_it, double converged, int nan_iteration = 0) 
 }
 
 std::string tau_loop(bool F_loop, int max_it, double converged, int nan_iteration = 0) {
-  alps::Parameters p = parameters(max_it, converged);
+  alps::input::dmft_parameters p = parameters(max_it, converged);
   TauSolver solver(nan_iteration);
   TauHilbert hilbert;
   testing::internal::CaptureStdout();

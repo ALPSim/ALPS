@@ -4,7 +4,7 @@
 
 #include "gtest/gtest.h"
 #include "cluster_transform.h"
-#include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 #include<iostream>
 
 class DoubleUnitCellTransformTest : public ::testing::Test{
@@ -21,34 +21,32 @@ protected:
     mu_stag_init_=0.;
     mu_stag_=0.;
 
-    alps::params p;
+    alps::input::dca_cluster_parameters p;
     set_common_parameters(p);
     CT_=new DoubleCellClusterTransformer(p);
     srand48(0);
   }
-  void set_common_parameters(alps::params &p){
-    p["dca.L"] = 20;
-    p["dca.LATTICE"] = "Betts2D-8A";
-    p["dca.SITES"] = n_sites_;
-    p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
-    p["MU"] = mu_;
-    p["t"] = 1.;
-    p["U"] = 3.1415;
-    p["V"] = 1.2;
-    p["tprime"] = 0.;
-    p["BETA"] = beta_;
-    p["FLAVORS"] = 2;
-    p["NMATSUBARA"] = n_freq_;
-    p["N"] = n_tau_;
-    p["dca.AFM_SELFCONSISTENCY"]=true;
-    p["dca.CO_SELFCONSISTENCY"]=false;
-    p["dca.G0_OMEGA_INPUT"]="/tmp/none";
-    p["dca.G0_OMEGA_OUTPUT"]="/tmp/none";
-    p["dca.INITIAL_G0"]="FREE";
-    p["dca.H_INIT"]=h_init_;
-    p["dca.H"]=h_;
-    p["dca.MU_STAG_INIT"]=mu_stag_init_;
-    p["dca.MU_STAG"]=mu_stag_;
+  void set_common_parameters(alps::input::dca_cluster_parameters &p){
+    p.L = 20;
+    p.lattice = "Betts2D-8A";
+    p.sites = n_sites_;
+    p.lattice_library = DCA_CLUSTER_LIBRARY;
+    p.mu = mu_;
+    p.t = 1.;
+    p.U = 3.1415;
+    p.V = 1.2;
+    p.tprime = 0.;
+    p.beta = beta_;
+    p.flavors = 2;
+    p.n_matsubara = n_freq_;
+    p.afm_selfconsistency=true;
+    p.co_selfconsistency=false;
+    p.g0_omega_input="/tmp/none";
+    p.initial_g0="FREE";
+    p.h_init=h_init_;
+    p.h=h_;
+    p.mu_stag_init=mu_stag_init_;
+    p.mu_stag=mu_stag_;
   }
   int L_;
   DoubleCellClusterTransformer *CT_;
@@ -133,9 +131,9 @@ TEST(TwoByTwo, Scale){
 }
 
 TEST_F(DoubleUnitCellTransformTest, CompareIsolatedClusterSolutionToNormalStateForH0){
-  alps::params p;
+  alps::input::dca_cluster_parameters p;
   set_common_parameters(p);
-  p["dca.H_INIT"]=0;
+  p.h_init=0;
   DoubleCellClusterTransformer CT1(p);
   NormalStateClusterTransformer CT2(p);
 
@@ -159,9 +157,9 @@ TEST_F(DoubleUnitCellTransformTest, CompareIsolatedClusterSolutionToNormalStateF
   }
 }
 TEST_F(DoubleUnitCellTransformTest, CompareNonintClusterSolutionToNormalStateForH0){
-  alps::params p;
+  alps::input::dca_cluster_parameters p;
   set_common_parameters(p);
-  p["dca.H_INIT"]=0;
+  p.h_init=0;
   DoubleCellClusterTransformer CT1(p);
   NormalStateClusterTransformer CT2(p);
 
@@ -196,23 +194,20 @@ TEST(DoubleCellFramework, RefusesClustersThatAreNotBipartite){
                       cluster{"Betts2D-1A", 1, false}, cluster{"Betts2D-9A", 9, false}, cluster{"Betts2D-10A", 10, false},
                       cluster{"Betts2D-13A", 13, false}}) {
       SCOPED_TRACE(std::string(framework) + " " + c.name);
-      alps::params p;
-      define_dca_parameters(p);
-      p["dca.L"] = 4;
-      p["dca.LATTICE"] = c.name;
-      p["dca.SITES"] = c.sites;
-      p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
-      p["MU"] = 0.;
-      p["t"] = 1.;
-      p["U"] = 0.;
-      p["tprime"] = 0.;
-      p["BETA"] = 5.;
-      p["FLAVORS"] = 2;
-      p["NMATSUBARA"] = 8;
-      p["N"] = 10;
-      p[framework] = true;
-      p["dca.G0_OMEGA_INPUT"] = "none";
-      p["dca.G0_OMEGA_OUTPUT"] = "none";
+      alps::input::dca_cluster_parameters p;
+      p.L = 4;
+      p.lattice = c.name;
+      p.sites = c.sites;
+      p.lattice_library = DCA_CLUSTER_LIBRARY;
+      p.mu = 0.;
+      p.t = 1.;
+      p.U = 0.;
+      p.tprime = 0.;
+      p.beta = 5.;
+      p.flavors = 2;
+      p.n_matsubara = 8;
+      (std::string(framework) == "dca.AFM_SELFCONSISTENCY" ? p.afm_selfconsistency : p.co_selfconsistency) = true;
+      p.g0_omega_input = "none";
       if (c.bipartite) {
         EXPECT_NO_THROW(DoubleCellClusterTransformer T(p));
       } else {
@@ -233,26 +228,22 @@ TEST(DoubleCellFramework, RefusesClustersThatAreNotBipartite){
 // charge-order runs were not symmetrized over the cluster's point group
 // (#453). It now averages over the classes of momentum pairs in a block.
 namespace {
-alps::params double_cell_parameters(const char* lattice, int sites, const char* framework, double h) {
-  alps::params p;
-  define_dca_parameters(p);
-  p["dca.L"] = 8;
-  p["dca.LATTICE"] = lattice;
-  p["dca.SITES"] = sites;
-  p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
-  p["MU"] = 0.3;
-  p["t"] = 1.;
-  p["tprime"] = -0.2;
-  p["U"] = 0.;
-  p["BETA"] = 5.;
-  p["FLAVORS"] = 2;
-  p["NMATSUBARA"] = 6;
-  p["N"] = 10;
-  if (framework) p[framework] = true;
-  if (framework && std::string(framework) == "dca.AFM_SELFCONSISTENCY") p["dca.H"] = h;
-  if (framework && std::string(framework) == "dca.CO_SELFCONSISTENCY") p["dca.MU_STAG"] = h;
-  p["dca.G0_OMEGA_INPUT"] = "none";
-  p["dca.G0_OMEGA_OUTPUT"] = "none";
+alps::input::dca_cluster_parameters double_cell_parameters(const char* lattice, int sites, const char* framework, double h) {
+  alps::input::dca_cluster_parameters p;
+  p.L = 8;
+  p.lattice = lattice;
+  p.sites = sites;
+  p.lattice_library = DCA_CLUSTER_LIBRARY;
+  p.mu = 0.3;
+  p.t = 1.;
+  p.tprime = -0.2;
+  p.U = 0.;
+  p.beta = 5.;
+  p.flavors = 2;
+  p.n_matsubara = 6;
+  if (framework && std::string(framework) == "dca.AFM_SELFCONSISTENCY") { p.afm_selfconsistency = true; p.h = h; }
+  if (framework && std::string(framework) == "dca.CO_SELFCONSISTENCY") { p.co_selfconsistency = true; p.mu_stag = h; }
+  p.g0_omega_input = "none";
   return p;
 }
 std::complex<double> noise() { return std::complex<double>(drand48() - 0.5, drand48() - 0.5); }

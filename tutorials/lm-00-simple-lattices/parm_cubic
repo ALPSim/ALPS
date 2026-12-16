@@ -1,0 +1,11 @@
+MODEL="spin"
+local_S=1/2
+J=1
+L=2
+W=2
+H=3
+CONSERVED_QUANTUMNUMBERS="Sz"
+Sz_total=0
+NUMBER_EIGENVALUES=1
+{ LATTICE_LIBRARY="simple_lattices.xml"; LATTICE="my cubic lattice"; }
+{ LATTICE="simple cubic lattice"; }

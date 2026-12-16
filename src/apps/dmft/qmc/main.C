@@ -26,6 +26,10 @@
 
 #include <alps/parameter.h>
 #include <alps/parameter_input.hpp>
+#include <alps/input/dmft.hpp>
+#include <alps/input/dmft_ctint.hpp>
+#include <alps/input/hirschfye.hpp>
+#include <alps/ngs/make_parameters_from_deprecated.hpp>
 #include <alps/utilities/copyright.hpp>
 #include <alps/utilities/citations.hpp>
 #include <alps/cli.hpp>
@@ -35,6 +39,8 @@
 #include <cassert>
 #include <stdio.h>
 #include <filesystem>
+#include <string>
+#include <utility>
 
 #include "interaction_expansion/interaction_expansion.hpp"
 
@@ -42,6 +48,25 @@ namespace {
 /// The external solvers that take the hybridization function Delta instead of G0.
 bool reads_hybridization_function(const std::string& program) {
   return program == "hybridization" || program == "ct-hyb-segment";
+}
+
+/// Warns of parameters that neither dmft nor the solver knows.
+void report_unused(const alps::params& defined, const alps::input::dmft_parameters& input) {
+  if (!alps::cli_is_master())
+    return;
+  std::cout << std::flush;
+  alps::input::dmft_has_unused_parameters(defined, input, std::cerr);
+}
+
+/// Adds the moments of the band structure to the parameters passed on to the solver.
+void store_moments(alps::Parameters& parms, const alps::input::dmft_parameters& input) {
+  for (int f=0; f<input.flavors; ++f) {
+    const std::string eps = "EPS_"+std::to_string(f), epssq = "EPSSQ_"+std::to_string(f);
+    if (!parms.defined(eps))
+      parms[eps] = *input.eps[f];
+    if (!parms.defined(epssq))
+      parms[epssq] = *input.epssq[f];
+  }
 }
 }
 
@@ -84,41 +109,33 @@ int main(int argc, char** argv)
     if (!p.parent_path().empty())
       std::filesystem::current_path(p.parent_path());
     // all files are now relative to the input's directory
-    const std::string input = p.filename().string();
+    const std::string input_file = p.filename().string();
     // results go to BASENAME.h5, which is the input itself for parm.h5
     if (p.extension() == ".h5")
       p.replace_extension();
     parms["BASENAME"]=p.filename().string();
     const std::string basename = static_cast<std::string>(parms["BASENAME"]);
 
-    // ATOMIC made the interaction-expansion solver (the built-in one, or the
-    // interaction program as an external solver) sample the atomic limit and
-    // ignore the bath in every iteration, while the loop built the self-energy
-    // and the next bath from the bath G0 (#347). Other solvers ignored it. It
-    // is no longer supported, in either loop or with any solver.
-    if (parms.defined("ATOMIC"))
-      throw std::invalid_argument("dmft no longer supports ATOMIC. With the interaction-expansion "
-                                  "solver (SOLVER = \"Interaction Expansion\" or the interaction "
-                                  "program) it made the solver ignore the bath in every iteration "
-                                  "(#347); other solvers ignored it. Remove ATOMIC from the "
-                                  "parameter file.");
+    // parms is passed on to the solver and written back; dmft reads input.
+    alps::params defined = alps::make_parameters_from_deprecated(parms);
+    alps::input::define_dmft_parameters(defined);
+    alps::input::require_parameters(defined, "dmft");
+    alps::input::dmft_parameters input = alps::input::read_dmft_parameters(defined);
 
     //perform selfconsistency loop in...
-    if(!parms.defined("CLUSTER_LOOP")) {
+    if(!input.cluster_loop) {
       // SYMMETRIZATION averages the two spins of every Green's function, which
       // undoes any field and leaves the impurity and lattice sides inconsistent.
-      if (parms.value_or_default("SYMMETRIZATION",false)
-          && (static_cast<double>(parms.value_or_default("H",0.))!=0.
-              || static_cast<double>(parms.value_or_default("H_INIT",0.))!=0.))
+      if (input.symmetrization && (input.h!=0. || input.h_init.value_or(0.)!=0.))
         throw std::invalid_argument("SYMMETRIZATION = true requires H = 0 and H_INIT = 0: symmetrization "
                                     "averages the spins, so a field cannot act. For a magnetic field set "
                                     "SYMMETRIZATION = false.");
-      if(!parms.value_or_default("OMEGA_LOOP",false)){
+      if(!input.omega_loop){
         //...imaginary time tau
         // Hirsch-Fye and CT-INT, built in or external, read G0 in Matsubara
         // frequencies only.
-        const std::string solver = parms["SOLVER"];
-        const std::string program = std::filesystem::path(solver).filename().string();
+        const std::string solver = input.solver;
+        const std::string program = input.solver_program;
         if (solver=="Hirsch-Fye" || solver=="Interaction Expansion"
             || program=="hirschfye" || program=="interaction")
           throw std::invalid_argument("SOLVER = " + solver
@@ -130,8 +147,10 @@ int main(int argc, char** argv)
         // so it ran the Bethe lattice whatever TWODBS or DOSFILE said (#388,
         // case 3). L and tprime only act together with TWODBS. The Matsubara
         // loop has the general Hilbert transform.
-        for (const char* lattice : {"TWODBS", "DOSFILE"})
-          if (parms.defined(lattice))
+        const std::pair<const char*, bool> lattices[] = {{"TWODBS", input.twodbs.has_value()},
+                                                         {"DOSFILE", input.dosfile.has_value()}};
+        for (const auto& [lattice, given] : lattices)
+          if (given)
             throw std::invalid_argument(std::string("The imaginary-time loop (OMEGA_LOOP = 0) supports only the "
                                         "Bethe lattice (semicircular DOS), and would ignore ") + lattice
                                         + "; set OMEGA_LOOP = 1 for " + lattice + ".");
@@ -139,20 +158,23 @@ int main(int argc, char** argv)
         // transform, which exists only for the Matsubara loop: the run failed
         // after the first solver run (SemicircleHilbertTransformer::operator()).
         if (!reads_hybridization_function(program)
-            && !static_cast<bool>(parms.value_or_default("SC_WRITE_DELTA", false)))
+            && !input.sc_write_delta)
           throw std::invalid_argument("SOLVER = " + solver + " needs the Matsubara loop; set OMEGA_LOOP = 1. "
                                       "The imaginary-time loop (OMEGA_LOOP = 0) supports only solvers that read "
                                       "the hybridization function (hybridization, ct-hyb-segment, or "
                                       "SC_WRITE_DELTA = 1).");
-        SemicircleHilbertTransformer transform(parms);
+        report_unused(defined, input);
+        SemicircleHilbertTransformer transform(input);
+        store_moments(parms, input);
         std::cout<<"using external solver: "<<solver<<std::endl;
-        parms["SC_WRITE_DELTA"]=1; //we need the hybridization function for this solver
-        boost::shared_ptr<ImpuritySolver> solver_ptr(new ExternalSolver(solver));
-        F_selfconsistency_loop(parms, *solver_ptr, transform);
+        input.sc_write_delta=true; //we need the hybridization function for this solver
+        parms["SC_WRITE_DELTA"]=1;
+        boost::shared_ptr<ImpuritySolver> solver_ptr(new ExternalSolver(solver, parms));
+        F_selfconsistency_loop(input, *solver_ptr, transform);
       }
       else {
         //perform self consistency loop in Matsubara frequency omega
-        if (parms.value_or_default("ANTIFERROMAGNET",false) && parms.value_or_default("SYMMETRIZATION",false)) { 
+        if (input.antiferromagnet && input.symmetrization) { 
           std::cerr<<"ERROR: incompatible parameters: ANTIFERROMAGNET = true and SYMMETRIZATION = true"<<std::endl
                    <<"  for simulation in PM phase set: SYMMETRIZATION = true, ANTIFERROMAGNET = false."<<std::endl
                    <<"  for simulation in FM phase set: SYMMETRIZATION = false, ANTIFERROMAGNET = false."<<std::endl
@@ -166,29 +188,36 @@ int main(int argc, char** argv)
         // live as long as solver_ptr.
         alps::scheduler::BasicFactory<HirschFyeSim,HirschFyeRun> hirschfye_factory;
 
+        if (input.solver=="Interaction Expansion")
+          alps::input::define_dmft_ctint_parameters(defined);
+        else if (input.solver=="Hirsch-Fye")
+          alps::input::define_hirschfye_parameters(defined);
+        alps::input::require_parameters(defined, "dmft");
+        report_unused(defined, input);
+
         boost::shared_ptr<FrequencySpaceHilbertTransformer> transform_ptr;
-        if (parms.value_or_default("SEMICIRCLE_HILBERT",false)) {
-          transform_ptr.reset(new SemicircleFSHilbertTransformer(parms));
+        if (input.semicircle_hilbert) {
+          transform_ptr.reset(new SemicircleFSHilbertTransformer(input));
         } else {
-          transform_ptr.reset(new GeneralFSHilbertTransformer(parms));
+          transform_ptr.reset(new GeneralFSHilbertTransformer(input));
         }
+        store_moments(parms, input);
         
         // Exactly one impurity solver is selected. The CT-INT run type is
         // chosen by select_interaction_expansion (FLAVORS/SITES read as ints);
         // every other SOLVER value is handed to the external/hybridization
         // path. No solver is constructed-then-discarded.
         boost::shared_ptr<MatsubaraImpuritySolver> solver_ptr;
-        if (parms["SOLVER"]=="Interaction Expansion") {
-          const int flavors = static_cast<int>(parms.value_or_default("FLAVORS", 2));
-          const int sites   = static_cast<int>(parms.value_or_default("SITES", 1));
-          switch (select_interaction_expansion(flavors, sites)) {
+        if (input.solver=="Interaction Expansion") {
+          const int max_time = alps::input::read_dmft_ctint_parameters(defined).max_time;
+          switch (select_interaction_expansion(input.flavors, input.sites)) {
             case interaction_expansion_choice::single_site_hubbard:
               std::cout<<"using single site Hubbard solver"<<std::endl;
-              solver_ptr.reset(new alps::ImpuritySolver(interaction_expansion_factory_ss,parms,argc,argv));
+              solver_ptr.reset(new alps::ImpuritySolver(interaction_expansion_factory_ss,parms,input.basename,max_time,argc,argv));
               break;
             case interaction_expansion_choice::multiband_density:
               std::cout<<"using multiband Hubbard solver"<<std::endl;
-              solver_ptr.reset(new alps::ImpuritySolver(interaction_expansion_factory_mbd,parms,argc,argv));
+              solver_ptr.reset(new alps::ImpuritySolver(interaction_expansion_factory_mbd,parms,input.basename,max_time,argc,argv));
               break;
             case interaction_expansion_choice::unsupported:
               throw std::runtime_error("DMFT Interaction Expansion: unsupported (FLAVORS, SITES) "
@@ -196,38 +225,41 @@ int main(int argc, char** argv)
           }
           if (alps::cli_is_master()) alps::print_citations(std::cout, "interaction");
         }
-        else if (parms["SOLVER"]=="Hirsch-Fye") {
+        else if (input.solver=="Hirsch-Fye") {
           std::cout<<"solving Hirsch Fye"<<std::endl;
-          solver_ptr.reset(new alps::ImpuritySolver(hirschfye_factory,parms,argc,argv));
+          solver_ptr.reset(new alps::ImpuritySolver(hirschfye_factory,parms,input.basename,
+                                                   alps::input::read_hirschfye_parameters(defined).max_time,argc,argv));
           // Built-in solvers print no notice of their own; external solvers do.
           if (alps::cli_is_master()) alps::print_citations(std::cout, "hirschfye");
         }
-        else if (parms["SOLVER"]=="Hybridization") {
+        else if (input.solver=="Hybridization") {
           throw std::invalid_argument("The internal hybridization solver has been replaced by a standalone hybridzation solver.\nPlease use the \'hybridization\' program");
         }
         else {
-          std::string p(parms["SOLVER"]);
-          std::cout<<"using external solver: "<<p<<std::endl;
-          if(reads_hybridization_function(std::filesystem::path(p).filename().string()))
-            parms["SC_WRITE_DELTA"]=1; //we need the hybridization function for this solver
-          solver_ptr.reset(new ExternalSolver(p));
+          std::cout<<"using external solver: "<<input.solver<<std::endl;
+          if(reads_hybridization_function(input.solver_program)) {
+            input.sc_write_delta=true; //we need the hybridization function for this solver
+            parms["SC_WRITE_DELTA"]=1;
+          }
+          solver_ptr.reset(new ExternalSolver(input.solver, parms));
         }
-        selfconsistency_loop_omega(parms, *solver_ptr, *transform_ptr);
+        selfconsistency_loop_omega(input, *solver_ptr, *transform_ptr);
       }
     }
     else { //CLUSTER_LOOP
       throw std::logic_error("you should use the cluster framework for a cluster calculation.");
     }    
+    parms["H"]=input.h;
     // Rewrite the input parameter file in its own format. If it cannot be
     // rewritten (for example a read-only input file) warn instead of failing:
     // the results are intact and BASENAME.h5 is still written below.
     try {
-      alps::write_parameter_file(input, parms);
+      alps::write_parameter_file(input_file, parms);
     } catch (std::exception const& exc) {
-      std::cerr << "Warning: could not rewrite parameter file '" << input
+      std::cerr << "Warning: could not rewrite parameter file '" << input_file
                 << "': " << exc.what() << "\n";
     }
-    if (basename+".h5" != input)
+    if (basename+".h5" != input_file)
       alps::write_parameter_file(basename+".h5", parms);
 #ifndef BOOST_NO_EXCEPTIONS
   }

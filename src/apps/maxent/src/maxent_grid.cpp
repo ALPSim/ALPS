@@ -16,12 +16,12 @@
 #include<cmath>
 #include "maxent_string.hpp"
 
-grid::grid(const alps::params &p):
-nfreq_(p["NFREQ"]),
+grid::grid(const alps::input::maxent_parameters &p):
+nfreq_(p.nfreq),
 t_array_(nfreq_+1){
-  std::string p_f_grid = p["FREQUENCY_GRID"];
+  std::string p_f_grid = p.frequency_grid;
   to_lower(p_f_grid);
-   double cut = p["CUT"];
+   double cut = p.cut;
   if (p_f_grid =="lorentzian") {
     initialize_lorentzian_grid(cut);
   }
@@ -29,11 +29,11 @@ t_array_(nfreq_+1){
     initialize_half_lorentzian_grid(cut);
   }
   else if (p_f_grid=="quadratic") {
-    double s = p["SPREAD"];
+    double s = p.spread;
     initialize_quadratic_grid(s);
   }
   else if (p_f_grid=="log") {
-    double t_min = p["LOG_MIN"];
+    double t_min = p.log_min;
     initialize_logarithmic_grid(t_min);
   }
   else if (p_f_grid=="linear") {
