@@ -685,9 +685,9 @@ public:
   explicit general_extractor(const alps::Parameters& p) : parms_(p), n_(0), by_n_(false) {}
 
   // Choose how sectors are fixed: by N alone if the BASIS can, otherwise by
-  // Nup and Ndown. The values given for N, Sz, Nup and Ndown are kept in
-  // totals() and unset. Refuses a site basis without Nup and Ndown, a BASIS
-  // that fixes neither, and one with other constraints.
+  // Nup and Ndown. The parameters that fix N, Sz, Nup and Ndown are unset.
+  // Refuses a site basis without Nup and Ndown, a BASIS that fixes neither,
+  // and one with other constraints.
   void check_constraints()
   {
     alps::Parameters p(parms_);
@@ -707,12 +707,8 @@ public:
       std::ostringstream v;
       v << b.all_constraints()[k].second;
       const std::string value = v.str();
-      if (value != q + "_total" || !parms_.defined(value))
-        continue;
-      if (q == "N" || q == "Sz" || q == "Nup" || q == "Ndown")
-        totals_[q] = alps::evaluate<double>(static_cast<std::string>(parms_[value]),
-                                            alps::expression::ParameterEvaluator<double>(parms_));
-      parms_.erase(value);
+      if (value == q + "_total" && parms_.defined(value))
+        parms_.erase(value);
     }
 
     std::set<std::string> by_n = constrained(b, sector_parameters(0, 0, true));
@@ -751,7 +747,6 @@ public:
   }
 
   std::size_t sites() const { return n_; }
-  const std::map<std::string, double>& totals() const { return totals_; }
 
 private:
   static std::set<std::string> constrained(alps::model_helper<>::basis_descriptor_type b,
@@ -831,7 +826,6 @@ private:
   alps::Parameters parms_;
   std::size_t n_;
   bool by_n_;
-  std::map<std::string, double> totals_;
   std::map<int, general_sector> small_;
   general_sector last_;
 };

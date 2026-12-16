@@ -153,6 +153,10 @@ n^4/4 states for n orbitals, which dominates the export beyond about 30
 orbitals. `--check 3` still catches three-body terms; `--check 2` checks only
 the sectors the integrals are read from.
 
+A worked example (one 2x2 plaquette followed through the local table and the
+matrix fill), the benchmarks against QDK CASCI and exact results, and the
+scripts that produced them are in [`n_body_terms/`](n_body_terms/README.md).
+
 ### Spin-orbital FCIDUMP
 
 `alps2fcidump --general` writes models that the restricted file refuses
@@ -182,8 +186,7 @@ electrons. Two electrons fix only `g_PQRS - g_PSRQ`, so the file holds that
 combination split as `g_PQRS = g_RSPQ = -g_PSRQ = -g_RQPS`. This is the same
 operator, but a spin-independent interaction does not appear as `(pq|rs)`
 repeated over the spins. A non-Hermitian one- or two-body part is refused.
-The check is the same as above, over N-electron sectors.
-
-A worked example (one 2x2 plaquette followed through the local table and the
-matrix fill), the benchmarks against QDK CASCI and exact results, and the
-scripts that produced them are in [`n_body_terms/`](n_body_terms/README.md).
+The check is the same as above, over N-electron sectors, but here the sector
+with four electrons has all C(2n,4) states. For a chain of 30 sites (60 spin
+orbitals) the export takes about 13 s and 1.5 GB, almost all of it that
+sector; with `--check 3` it takes about 4 s and 0.3 GB.
