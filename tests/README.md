@@ -41,7 +41,7 @@ Python. Python suites, after the editable install in CONTRIBUTING.md:
 ```sh
 python -m pytest python/pyalps/tests -q -rs
 python -m pytest tests/cmake -q -rs                            # installed-library consumers; needs ALPS_DIR
-ALPS_XML_BUILD="$PWD/_build/default" python -m pytest tests/cli -q   # XML CLI; needs xsltproc
+ALPS_XML_BUILD="$PWD/_build/default" python -m pytest tests/cli -q   # legacy XML CLI tests; needs xsltproc
 python -m pytest tests/ci tests/packaging -q                   # workflow and release helpers; Python >= 3.11
 python -m pytest tests/tutorials -q                            # standalone numerical tutorials; numpy only
 ```
@@ -73,6 +73,12 @@ Cases in one executable may run concurrently, so use
 another case's output. Use GoogleTest assertions, not `assert()`, which Release
 builds compile out. Textual contracts use `StreamFixture`
 (`tests/support`) and compare inside the test, not by diffing printed output.
+
+A test that runs an application gets the program's path as a compile
+definition, `"$<TARGET_FILE:...>"`, as the `dca` tests do. The Python and
+`cmake -P` tests that check C++ programs, in `tests/cli` (the pytest files and
+the `check_*.py` scripts CTest runs) and `src/apps/maxent/tests`, are legacy:
+they are being converted to GoogleTest and are not a pattern for new tests.
 
 MPI tests use `alps_add_mpi_gtest` and run as complete rank topologies; every
 rank must reach the same collectives even after a non-fatal assertion failure.
