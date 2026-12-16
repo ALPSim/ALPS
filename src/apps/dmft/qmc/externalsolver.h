@@ -23,6 +23,7 @@
 /// @sa ExternalSolver
 
 #include "solver.h"
+#include <alps/parameter.h>
 #include <filesystem>
 
 /// @brief An impurity solver calling an external executable to solve the 
@@ -41,23 +42,27 @@ class ExternalSolver
 {
 public:
     /// @param executable the path to the executable
-    ExternalSolver(const std::filesystem::path& executable) ;
+    /// @param parms the parameters passed on to the executable
+    ExternalSolver(const std::filesystem::path& executable, const alps::Parameters& parms) ;
   
     ImpuritySolver::result_type solve(
               const itime_green_function_t& G0
-            , const alps::Parameters& parms);
+            , const alps::input::dmft_parameters& parms);
     
     MatsubaraImpuritySolver::result_type solve_omega(
               const matsubara_green_function_t& G0_omega
-            , const alps::Parameters& parms );
+            , const alps::input::dmft_parameters& parms );
     private:
     /// adapt the parameters to a solver that reads the hybridization function
-    void prepare_parms(alps::Parameters& p, alps::hdf5::archive& solver_input) const;
+    void prepare_parms(alps::Parameters& p, const alps::input::dmft_parameters& input,
+                       const std::string& infile, alps::hdf5::archive& solver_input) const;
     /// call the executable
     void call(std::string const& infile, std::string const& outfile);
       
     ///path to the solver executable
     std::filesystem::path exe_;
+    ///parameters passed on to the executable
+    alps::Parameters parms_;
 };
 
 
