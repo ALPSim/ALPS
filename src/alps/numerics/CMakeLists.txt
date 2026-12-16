@@ -93,7 +93,8 @@ target_sources(alps_numerics INTERFACE
     include/alps/numeric/update_minmax.hpp
     include/alps/numeric/valarray_functions.hpp
     include/alps/numeric/vector_functions.hpp
-    include/alps/numeric/vector_valarray_conversion.hpp)
+    include/alps/numeric/vector_valarray_conversion.hpp
+    include/alps/type_traits/covariance_type.hpp)
 
 if(ALPS_BUILD_TESTING)
   add_subdirectory(tests)

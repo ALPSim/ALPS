@@ -14,6 +14,7 @@
 #ifndef IETL_GMRES_H
 #define IETL_GMRES_H
  
+#include <Eigen/Core>
 #include <vector>
 #include <iostream>
  
@@ -49,7 +50,7 @@ namespace ietl
         }
         
         template<class T>
-        std::vector<T> Update(boost::numeric::ublas::matrix<T> const & H, std::vector<T> const & S, std::size_t k)
+        std::vector<T> Update(Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> const & H, std::vector<T> const & S, std::size_t k)
         {
             std::vector<T> y(S.begin(), S.begin()+k);
             for (int i = k-1; i >= 0; --i) {
@@ -95,7 +96,7 @@ namespace ietl
             
             v[0] = r / s[0];
             
-            boost::numeric::ublas::matrix<typename Vector::value_type> H(max_iter+1, max_iter+1);
+            Eigen::Matrix<typename Vector::value_type, Eigen::Dynamic, Eigen::Dynamic> H(max_iter+1, max_iter+1);
             std::size_t i = 0;
             
             for ( ; i < max_iter-1; ++i)
