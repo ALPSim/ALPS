@@ -23,9 +23,9 @@
 #include "fouriertransform.h"
 #include <valarray>
 #include <boost/numeric/ublas/io.hpp>
-#include <alps/parameter.h>
 
 #include <math.h>
+#include <stdexcept>
 
 typedef boost::numeric::ublas::matrix<double,boost::numeric::ublas::column_major> dense_matrix;
 
@@ -201,42 +201,51 @@ void FourierTransformer::append_tail(matsubara_green_function_t& G_omega,
   }
 }
 
-void FourierTransformer::generate_transformer(const alps::Parameters &parms,
+namespace {
+double require(const std::optional<double> &value, const std::string &name)
+{
+  if (!value)
+    throw std::runtime_error("parameter "+name+" not defined");
+  return *value;
+}
+}
+
+void FourierTransformer::generate_transformer(const alps::input::impurity_parameters &parms,
                                               boost::shared_ptr<FourierTransformer> &fourier_ptr)
 {
-  int n_flavors = parms.value_or_default("FLAVORS", 2); 
-  if (static_cast<int>(parms.value_or_default("SITES", 1))!=1) 
+  int n_flavors = parms.flavors; 
+  if (parms.sites!=1) 
     throw std::logic_error("ERROR: FourierTransformer::generate_transformer : SITES!=1, for cluster fourier transforms please use the cluster version of this framework");
-  double h = static_cast<double>(parms.value_or_default("H",0.));
+  double h = parms.h;
   std::cout << "using general fourier transformer" << "\n";
   std::vector<double> eps(n_flavors);
   std::vector<double> epssq(n_flavors);
   for (int f=0; f<n_flavors; ++f) {
-    eps[f] = parms.value_or_default("EPS_"+boost::lexical_cast<std::string>(f),0.0);
-    epssq[f] = parms.value_or_default("EPSSQ_"+boost::lexical_cast<std::string>(f),1.0);
+    eps[f] = parms.eps[f].value_or(0.0);
+    epssq[f] = parms.epssq[f].value_or(1.0);
   }
-  fourier_ptr.reset(new SimpleG0FourierTransformer((double)parms["BETA"], (double)parms["MU"], h,
+  fourier_ptr.reset(new SimpleG0FourierTransformer(parms.beta, require(parms.mu, "MU"), h,
                                                    n_flavors, eps, epssq));
 }
 
 
 
 
-void FourierTransformer::generate_transformer_U(const alps::Parameters &parms,
+void FourierTransformer::generate_transformer_U(const alps::input::impurity_parameters &parms,
                                                 boost::shared_ptr<FourierTransformer> &fourier_ptr,
                                                 const std::vector<double> &densities)
 {
-  int n_flavors = parms.value_or_default("FLAVORS", 2); 
-  if (static_cast<int>(parms.value_or_default("SITES", 1))!=1) 
+  int n_flavors = parms.flavors; 
+  if (parms.sites!=1) 
     throw std::logic_error("ERROR: FourierTransformer::generate_transformer_U : SITES!=1, for cluster fourier transforms please use the cluster version of this framework");
-  double U = parms["U"];
+  double U = require(parms.U, "U");
   std::cout << "using general fourier transformer" << "\n";
   std::vector<std::vector<double> > eps(n_flavors,std::vector<double>(1));
   std::vector<std::vector<double> >epssq(n_flavors,std::vector<double>(1));
   for (int f=0; f<n_flavors; ++f) {
-    eps[f][0] = parms.value_or_default("EPS_"+boost::lexical_cast<std::string>(f),0.0);
-    epssq[f][0] = parms.value_or_default("EPSSQ_"+boost::lexical_cast<std::string>(f),1.0);
+    eps[f][0] = parms.eps[f].value_or(0.0);
+    epssq[f][0] = parms.epssq[f].value_or(1.0);
   }
-  fourier_ptr.reset(new GFourierTransformer((double)parms["BETA"], (double)parms["MU"]+U/2., U, 
+  fourier_ptr.reset(new GFourierTransformer(parms.beta, require(parms.mu, "MU")+U/2., U, 
                                             n_flavors, 1, densities, eps, epssq));
 }

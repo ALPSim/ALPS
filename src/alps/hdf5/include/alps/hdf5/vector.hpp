@@ -67,6 +67,8 @@ namespace alps {
             template<typename T, typename A> struct set_extent<std::vector<T, A> > {
                 static void apply(std::vector<T, A> & value, std::vector<std::size_t> const & extent) {
                     using alps::hdf5::set_extent;
+                    if (is_continuous<T>::value)
+                        check_contiguous_rank<T>(extent, 1);
                     value.resize(extent[0]);
                     if (extent.size() > 1)
                         for(typename std::vector<T, A>::iterator it = value.begin(); it != value.end(); ++it)

@@ -24,6 +24,7 @@
 #include <cassert>
 #include <cmath>
 #include <string.h>
+#include <alps/input/dmft_ctint.hpp>
 #include <alps/numeric/matrix.hpp>
 #include "types.h"
 #include "green_function.h"
@@ -221,6 +222,8 @@ class InteractionExpansionRun: public alps::scheduler::MCRun
 public:
 
   InteractionExpansionRun(const alps::ProcessList &, const alps::Parameters &parms, int);
+  InteractionExpansionRun(const alps::ProcessList &, const alps::Parameters &parms, int,
+                          const alps::input::dmft_ctint_parameters &input);
   ~InteractionExpansionRun() {}
   bool is_thermalized() const {return true;} //thermalization is done in the constructor. It's not a big deal here.
   void dostep();
@@ -234,7 +237,7 @@ protected:
   
   /*functions*/
   /*io & initialization*/
-  void initialize_simulation(const alps::Parameters&); // called by constructor
+  void initialize_simulation(); // called by constructor
   // in file io.cpp
   void read_bare_green(std::ifstream &G0_omega, std::ifstream &G0_tau);
   void print(std::ostream &os);
