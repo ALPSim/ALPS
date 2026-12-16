@@ -170,7 +170,6 @@ private:
                                     
   // measurements
   void make_meas();
-  void measure_green();
   inline void measure() {
     if(--measurements_done==0) {
       measurements_done=skip_measurements;
@@ -237,8 +236,6 @@ private:
   std::vector<wormhead_type> worm_head;
   std::valarray<double> stat;
   int32_t steps; // steps already done
-  int min_number;
-  int max_number;
   double eta;
   int32_t thermal_sweeps;
   int skip_measurements;
@@ -271,8 +268,8 @@ private:
   { return kinks[i].empty() ?  initial_state_[i] : kinks[i].rbegin()->state(); }
   kinkvector_type kinks;
   std::vector<state_type> initial_state_;
-  std::valarray<double> green;
   std::vector<int> chain_number;
+  std::vector<double> chain_size; // number of sites of each chain
     
   alps::property_map<alps::bond_type_t,graph_type,int>::type bond_type;
   alps::property_map<alps::boundary_crossing_t,graph_type,alps::boundary_crossing>::type boundary_crossing;

@@ -50,9 +50,33 @@ endif()
 if(PYALPS_BUNDLE_APPLICATIONS)
   list(APPEND _alps_components applications)
 endif()
-find_package(ALPS ${PYALPS_VERSION_CORE} EXACT REQUIRED CONFIG COMPONENTS ${_alps_components})
+# CT-HYB-SEGMENT needs Eigen, so an SDK may have been built without it.
+set(_alps_optional_components "")
+if(PYALPS_BUILD_SOLVERS)
+  list(APPEND _alps_optional_components cthyb_segment)
+endif()
+# The CT-HYB-SEGMENT module links the shared ALPS::gf, which is not one of the
+# core runtime libraries, so the wheel has to bundle it as well. The libraries
+# the bundled applications load come with them (ALPS_APPLICATION_COMPONENTS).
+if(PYALPS_BUILD_SOLVERS)
+  list(APPEND _alps_optional_components gf)
+endif()
+find_package(ALPS ${PYALPS_VERSION_CORE} EXACT REQUIRED CONFIG COMPONENTS ${_alps_components}
+  OPTIONAL_COMPONENTS ${_alps_optional_components})
+if(ALPS_gf_FOUND)
+  list(APPEND ALPS_RUNTIME_TARGETS ALPS::gf)
+endif()
 if(NOT ALPS_VERSION VERSION_EQUAL PYALPS_VERSION_CORE)
   message(FATAL_ERROR "pyalps ${PYALPS_VERSION_CORE} requires a matching ALPS SDK; found ${ALPS_VERSION}")
+endif()
+# An SDK that does not set ALPS_APPLICATION_COMPONENTS does not list the
+# libraries its applications load among its runtime targets. If it has an
+# application that loads one (dca and ct-hyb-segment load ALPS::gf), the
+# package would lack it.
+if(PYALPS_BUNDLE_APPLICATIONS AND NOT DEFINED ALPS_APPLICATION_COMPONENTS
+   AND (TARGET ALPS::dca OR TARGET ALPS::ct-hyb-segment))
+  message(FATAL_ERROR "This ALPS SDK does not list the libraries its applications load. "
+                      "Rebuild and reinstall the SDK from this source tree.")
 endif()
 get_target_property(_alps_library_type ALPS::alps TYPE)
 if(NOT _alps_library_type STREQUAL "SHARED_LIBRARY")
@@ -106,6 +130,9 @@ if(PYALPS_BUILD_SOLVERS)
   pyalps_add_module(maxent_c cpp/maxent_c.cpp ALPS::maxent)
   pyalps_add_module(cthyb cpp/cthyb.cpp ALPS::cthyb)
   pyalps_add_module(ctint cpp/ctint.cpp ALPS::ctint)
+  if(ALPS_cthyb_segment_FOUND)
+    pyalps_add_module(cthyb_segment cpp/cthyb_segment.cpp ALPS::cthyb_segment)
+  endif()
 endif()
 
 # A package-specific name avoids DLL/SONAME collisions with other nanobind users.
@@ -115,25 +142,33 @@ install(TARGETS ${_pyalps_nanobind_runtime} RUNTIME_DEPENDENCY_SET pyalps_runtim
   LIBRARY DESTINATION pyalps/lib RUNTIME DESTINATION pyalps/bin)
 
 # Required libraries are bundled whether or not command-line programs are wanted.
+# With the applications, ALPS_RUNTIME_TARGETS includes the libraries they link.
+set(_pyalps_runtime_targets ${ALPS_RUNTIME_TARGETS})
+list(REMOVE_DUPLICATES _pyalps_runtime_targets)
 if(WIN32)
   # An unused import library need not appear in an extension's PE imports.
   # Install every component and include its dependencies in the DLL scan.
-  install(IMPORTED_RUNTIME_ARTIFACTS ${ALPS_RUNTIME_TARGETS}
+  install(IMPORTED_RUNTIME_ARTIFACTS ${_pyalps_runtime_targets}
     RUNTIME_DEPENDENCY_SET pyalps_runtime RUNTIME DESTINATION pyalps/bin)
 else()
-  foreach(runtime IN LISTS ALPS_RUNTIME_TARGETS)
+  foreach(runtime IN LISTS _pyalps_runtime_targets)
     install(FILES "$<TARGET_FILE:${runtime}>" DESTINATION pyalps/lib
       RENAME "$<TARGET_SONAME_FILE_NAME:${runtime}>")
   endforeach()
 endif()
 if(PYALPS_BUNDLE_APPLICATIONS)
-  install(IMPORTED_RUNTIME_ARTIFACTS ${ALPS_APPLICATION_TARGETS}
+  # Every bundled program needs an entry point (pyalps_cli.NATIVE_PROGRAMS),
+  # and entry points are fixed before CMake runs. ctaux is built only in an SDK
+  # with NFFT, which wheels do not use, so it has no entry point and is left out.
+  set(_pyalps_applications ${ALPS_APPLICATION_TARGETS})
+  list(REMOVE_ITEM _pyalps_applications ALPS::ctaux)
+  install(IMPORTED_RUNTIME_ARTIFACTS ${_pyalps_applications}
     RUNTIME_DEPENDENCY_SET pyalps_runtime RUNTIME DESTINATION pyalps/bin)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_program(PYALPS_PATCHELF patchelf REQUIRED)
     # Imported programs retain their SDK RPATH (which may name lib64 or a
     # custom libdir). Resolve our bundled runtime before wheel repair scans them.
-    foreach(application IN LISTS ALPS_APPLICATION_TARGETS)
+    foreach(application IN LISTS _pyalps_applications)
       install(CODE "execute_process(COMMAND \"${PYALPS_PATCHELF}\"
         --add-rpath \"\$ORIGIN/../lib\"
         \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/pyalps/bin/$<TARGET_FILE_NAME:${application}>\"

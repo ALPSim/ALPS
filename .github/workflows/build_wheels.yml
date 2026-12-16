@@ -10,6 +10,10 @@ permissions:
   contents: read
 jobs:
   validate:
+    # A called workflow gets no more than this; Compatibility pulls CI images from ghcr.io.
+    permissions:
+      contents: read
+      packages: read
     uses: ./.github/workflows/compatibility.yml
   publish:
     needs:

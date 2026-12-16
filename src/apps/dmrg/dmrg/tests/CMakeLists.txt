@@ -5,6 +5,11 @@ target_include_directories(dmrg_temporary_files PRIVATE "${CMAKE_CURRENT_SOURCE_
 target_link_libraries(dmrg_temporary_files PRIVATE ALPS::utilities)
 alps_add_gtest(dmrg_temporary_files COMPONENT dmrg LABELS utilities compatibility)
 
+add_executable(dmrg_checkpoint_files dmrg_checkpoint_files.cpp)
+target_include_directories(dmrg_checkpoint_files PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(dmrg_checkpoint_files PRIVATE ALPS::alps)
+alps_add_gtest(dmrg_checkpoint_files COMPONENT dmrg)
+
 add_executable(dmrg_signals dmrg_signals.cpp)
 target_include_directories(dmrg_signals PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(dmrg_signals PRIVATE ALPS::alps)
@@ -37,6 +42,24 @@ if(TARGET dmrg AND TARGET parameter2xml)
       "-Dtest_dir=${CMAKE_CURRENT_BINARY_DIR}/dmrg-nsite"
       -P "${CMAKE_CURRENT_SOURCE_DIR}/dmrg_nsite_terms.cmake")
   set_tests_properties(dmrg_nsite_terms PROPERTIES LABELS "dmrg" TIMEOUT 120)
+
+  add_test(NAME dmrg_measure_local
+    COMMAND ${CMAKE_COMMAND}
+      "-Ddmrg=$<TARGET_FILE:dmrg>"
+      "-Dparameter2xml=$<TARGET_FILE:parameter2xml>"
+      "-Dxml_dir=${PROJECT_SOURCE_DIR}/src/alps/resources"
+      "-Dtest_dir=${CMAKE_CURRENT_BINARY_DIR}/dmrg-measure-local"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/dmrg_measure_local.cmake")
+  set_tests_properties(dmrg_measure_local PROPERTIES LABELS "dmrg" TIMEOUT 120)
+
+  add_test(NAME dmrg_quantum_number_changes
+    COMMAND ${CMAKE_COMMAND}
+      "-Ddmrg=$<TARGET_FILE:dmrg>"
+      "-Dparameter2xml=$<TARGET_FILE:parameter2xml>"
+      "-Dxml_dir=${PROJECT_SOURCE_DIR}/src/alps/resources"
+      "-Dtest_dir=${CMAKE_CURRENT_BINARY_DIR}/dmrg-quantum-number-changes"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/dmrg_quantum_number_changes.cmake")
+  set_tests_properties(dmrg_quantum_number_changes PROPERTIES LABELS "dmrg" TIMEOUT 120)
 endif()
 
 add_executable(dmrg_parameters dmrg_parameters.cpp)
@@ -60,4 +83,14 @@ if(TARGET dmrg)
       -P "${CMAKE_CURRENT_SOURCE_DIR}/same_seed.cmake")
   set_tests_properties(dmrg.same_seed PROPERTIES LABELS "dmrg"
     TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
+
+  if(ALPS_ENABLE_OPENMP)
+    add_test(NAME dmrg.openmp_threads
+      COMMAND "${CMAKE_COMMAND}" "-DAPP=$<TARGET_FILE:dmrg>"
+        "-DXML_PATH=${PROJECT_SOURCE_DIR}/src/alps/resources"
+        "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/openmp_threads"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/openmp_threads.cmake")
+    set_tests_properties(dmrg.openmp_threads PROPERTIES LABELS "dmrg"
+      TIMEOUT 120 PROCESSORS 4)
+  endif()
 endif()

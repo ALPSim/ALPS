@@ -23,6 +23,7 @@
 #include <cassert>
 #include <cmath>
 #include <string.h>
+#include <alps/input/dmft_ctint.hpp>
 #include <alps/numeric/matrix.hpp>
 #include "types.h"
 #include "green_function.h"
@@ -220,6 +221,8 @@ class InteractionExpansionRun: public alps::scheduler::MCRun
 public:
 
   InteractionExpansionRun(const alps::ProcessList &, const alps::Parameters &parms, int);
+  InteractionExpansionRun(const alps::ProcessList &, const alps::Parameters &parms, int,
+                          const alps::input::dmft_ctint_parameters &input);
   ~InteractionExpansionRun() {}
   bool is_thermalized() const {return true;} //thermalization is done in the constructor. It's not a big deal here.
   void dostep();
@@ -233,7 +236,7 @@ protected:
   
   /*functions*/
   /*io & initialization*/
-  void initialize_simulation(const alps::Parameters&); // called by constructor
+  void initialize_simulation(); // called by constructor
   // in file io.cpp
   void read_bare_green(std::ifstream &G0_omega, std::ifstream &G0_tau);
   void print(std::ostream &os);
@@ -322,7 +325,11 @@ protected:
   simple_hist **vertex_histograms;
   unsigned int vertex_histogram_size;
   
-  unsigned long step;        
+  unsigned long step;
+  // updates after thermalization at order MAX_ORDER, and all of them, since
+  // the last measurement: the series is cut at MAX_ORDER (#389)
+  unsigned long steps_at_max_order;
+  unsigned long steps_since_measurement;        
   time_t start_time;
   clock_t update_time;
   clock_t measurement_time;

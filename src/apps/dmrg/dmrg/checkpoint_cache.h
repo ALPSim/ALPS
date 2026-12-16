@@ -12,6 +12,7 @@
 #include <alps/parameter.h>
 #include <alps/params.hpp>
 #include <alps/scheduler/signal.hpp>
+#include <boost/throw_exception.hpp>
 #include <filesystem>
 #include <algorithm>
 #include <cerrno>
@@ -24,6 +25,7 @@
 #include <iostream>
 #include <map>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -31,13 +33,16 @@
 #include <sys/file.h>
 #include <unistd.h>
 
+namespace dmtk { extern FileList tmp_files; } // defined in dmtk/system.h
+
 namespace dmrg_checkpoint {
 
 namespace fs = std::filesystem;
 
-const char* const meta_magic = "ALPS DMRG checkpoint 1";
-// reruns that may fail to commit anything after resuming before the
-// checkpoint is taken to be what makes them fail
+// Version 2: BMatrix files no longer hold the unused hash members.
+const char* const meta_magic = "ALPS DMRG checkpoint 2";
+// resumed runs that may fail before completing their first iteration
+// before the checkpoint is taken to be what makes them fail
 const int max_resume_attempts = 2;
 
 // Last committed iteration of a regular sweep, the state of the Lanczos
@@ -47,12 +52,16 @@ struct Position { int sweep; int dir; int iter; long random_state; long seed; };
 typedef std::map<std::string, std::vector<double> > Series;
 
 // Everything that makes a checkpoint invalid for another run. Parameters that
-// only affect where or how results are written are left out, and so is SEED:
+// only affect where or how results are written are left out, and so is the
+// sweep schedule (SWEEPS and the states kept), so that a run kept with
+// KEEP_CHECKPOINT can be continued with more sweeps or states. So is SEED:
 // parameter2xml and pyalps.writeInputFiles choose a new one on each call. A
 // resumed run continues with the generator state of the run it resumes.
 inline std::string fingerprint(const alps::Parameters& parms, const std::string& hamiltonian, const char* version)
 {
-  static const char* const ignored[] = {"CHECKPOINT", "TEMP_DIRECTORY", "VERBOSE", "SAVE_MPS", "SEED"};
+  static const char* const ignored[] = {"CHECKPOINT", "TEMP_DIRECTORY", "VERBOSE", "SAVE_MPS", "SEED",
+                                         "SCRATCH_IN_MEMORY", "RESUME", "KEEP_CHECKPOINT",
+                                         "SWEEPS", "STATES", "MAXSTATES", "NUMSTATES"};
   std::vector<std::pair<std::string, std::string> > values;
   for (alps::Parameters::const_iterator it = parms.begin(); it != parms.end(); ++it) {
     if (std::find(std::begin(ignored), std::end(ignored), it->key()) != std::end(ignored))
@@ -158,6 +167,202 @@ inline bool read_meta(const fs::path& entry, std::string& fingerprint)
   return true;
 }
 
+// Flush a file (or directory) to disk; ofstream gives no access to its descriptor.
+inline bool sync_path(const fs::path& path)
+{
+  int fd = ::open(path.c_str(), O_RDONLY);
+  if (fd < 0) return false;
+  bool ok = ::fsync(fd) == 0;
+  ::close(fd);
+  return ok;
+}
+
+// Replace path by contents so that a crash leaves either the old or the new file.
+inline void write_atomically(const fs::path& path, const std::string& contents)
+{
+  fs::path tmp = path;
+  tmp += ".tmp";
+  {
+    std::ofstream out(tmp.string().c_str(), std::ios::out | std::ios::binary | std::ios::trunc);
+    out << contents;
+    out.close();
+    if (!out || !sync_path(tmp))
+      boost::throw_exception(std::runtime_error("could not write " + tmp.string()));
+  }
+  fs::rename(tmp, path);
+  sync_path(path.parent_path()); // not supported on every filesystem
+}
+
+// The files of a checkpoint entry, attached to a dmtk::FileList. Files keep
+// their own names in the entry directory so that a rerun can find them.
+// Writes go to <name>.new.<generation> and replace the committed files only
+// in commit(), so a run killed at any point leaves the last committed state
+// intact.
+class Files : public dmtk::FileStore {
+public:
+  Files() {}
+  Files(const Files&) = delete;
+  Files& operator=(const Files&) = delete;
+  ~Files() { close(); }
+
+  // Use the entry dir and return the caller's part of its last progress
+  // record, empty if nothing was committed. Staged files of a commit whose
+  // record was written are promoted, all others discarded. Throws if a
+  // committed file is missing or has the wrong size: DMTK only prints an
+  // error for a file it cannot read and goes on with an empty block.
+  std::string open(const fs::path& dir)
+  {
+    close();
+    dir_ = fs::absolute(dir);
+    generation_ = 0;
+    committed_.clear();
+    std::string record;
+    const fs::path progress = dir_ / "progress";
+    if (fs::exists(progress)) {
+      std::ifstream in(progress.string().c_str(), std::ios::in | std::ios::binary);
+      std::string magic, word;
+      std::size_t count = 0;
+      std::getline(in, magic);
+      if (magic != progress_magic() || !(in >> word >> generation_) || word != "generation"
+          || !(in >> word >> count) || word != "staged")
+        boost::throw_exception(std::runtime_error("unreadable progress record " + progress.string()));
+      for (std::size_t i = 0; i < count; ++i) {
+        std::string name;
+        in >> name;
+        fs::path staged = dir_ / (name + suffix(generation_));
+        if (fs::exists(staged))
+          fs::rename(staged, dir_ / name);
+      }
+      if (!in || !(in >> word >> count) || word != "files")
+        boost::throw_exception(std::runtime_error("unreadable progress record " + progress.string()));
+      for (std::size_t i = 0; i < count; ++i) {
+        std::string name;
+        std::uintmax_t size;
+        if (!(in >> name >> size))
+          boost::throw_exception(std::runtime_error("unreadable progress record " + progress.string()));
+        std::error_code error;
+        std::uintmax_t actual = fs::file_size(dir_ / name, error);
+        if (error)
+          boost::throw_exception(std::runtime_error("checkpoint file " + name + " is missing"));
+        if (actual != size)
+          boost::throw_exception(std::runtime_error("checkpoint file " + name + " has "
+            + std::to_string(actual) + " bytes instead of " + std::to_string(size)));
+        committed_[name] = size;
+      }
+      in.ignore(1);
+      std::ostringstream rest;
+      rest << in.rdbuf();
+      record = rest.str();
+      ++generation_;
+    }
+    for (fs::directory_iterator it(dir_), end; it != end; ++it)
+      if (it->path().filename().string().find(".new.") != std::string::npos)
+        fs::remove(it->path());
+    return record;
+  }
+
+  // Until list.cleanup() or close().
+  void attach(dmtk::FileList& list)
+  {
+    list.attach(this);
+    list_ = &list;
+  }
+
+  // Reads see this run's uncommitted writes.
+  const char* get_read_filename(const char* input) override
+  {
+    auto staged = staged_.find(input);
+    if (staged != staged_.end()) return staged->second.c_str();
+    auto entry = paths_.emplace(input, (dir_ / input).string());
+    return entry.first->second.c_str();
+  }
+
+  const char* get_write_filename(const char* input) override
+  {
+    auto staged = staged_.find(input);
+    if (staged != staged_.end()) return staged->second.c_str();
+    auto entry = staged_.emplace(input, (dir_ / (input + suffix(generation_))).string());
+    return entry.first->second.c_str();
+  }
+
+  void write_failed(const char* input) override { failed_writes_.push_back(input); }
+
+  // Make all staged files and the caller's record the state a rerun resumes from.
+  void commit(const std::string& record)
+  {
+    if (!failed_writes_.empty())
+      boost::throw_exception(std::runtime_error("could not write checkpoint file " + failed_writes_.front()
+        + " in " + dir_.string() + " (disk full or over quota?)"));
+    std::ostringstream out;
+    out << progress_magic() << "\ngeneration " << generation_ << "\nstaged " << staged_.size() << "\n";
+    std::map<std::string, std::uintmax_t> committed = committed_;
+    for (const auto& entry : staged_) {
+      std::error_code error;
+      committed[entry.first] = fs::file_size(entry.second, error);
+      if (error || !sync_path(entry.second))
+        boost::throw_exception(std::runtime_error("could not write checkpoint file " + entry.second));
+      out << entry.first << "\n";
+    }
+    out << "files " << committed.size() << "\n";
+    for (const auto& entry : committed)
+      out << entry.first << " " << entry.second << "\n";
+    out << record;
+    write_atomically(dir_ / "progress", out.str());
+    for (const auto& entry : staged_)
+      fs::rename(entry.second, dir_ / entry.first);
+    staged_.clear();
+    committed_.swap(committed);
+    ++generation_;
+  }
+
+  // Generation of the last commit, or of the first one if there was none.
+  unsigned long last_generation() const { return generation_ == 0 ? 0 : generation_ - 1; }
+
+  // Names of the files of the last commit.
+  std::vector<std::string> committed_files() const
+  {
+    std::vector<std::string> names;
+    for (const auto& entry : committed_) names.push_back(entry.first);
+    return names;
+  }
+
+  // The entry outlives the run; only uncommitted writes go.
+  void cleanup() noexcept override
+  {
+    for (const auto& entry : staged_) {
+      std::error_code error;
+      fs::remove(entry.second, error);
+      if (error)
+        std::cerr << "ALPS DMRG could not remove temporary file " << entry.second
+                  << ": " << error.message() << std::endl;
+    }
+    paths_.clear();
+    staged_.clear();
+    failed_writes_.clear();
+    list_ = nullptr;
+  }
+
+  // Detach from the FileList, which then calls cleanup().
+  void close() noexcept
+  {
+    if (list_) list_->cleanup();
+    else cleanup();
+  }
+
+private:
+  static const char* progress_magic() { return "ALPS DMRG progress 1"; }
+  static std::string suffix(unsigned long generation) { return ".new." + std::to_string(generation); }
+
+  std::map<std::string, std::string> paths_;
+  std::map<std::string, std::string> staged_;
+  // name and size of every file the last commit left in the entry
+  std::map<std::string, std::uintmax_t> committed_;
+  std::vector<std::string> failed_writes_;
+  fs::path dir_;
+  unsigned long generation_ = 0;
+  dmtk::FileList* list_ = nullptr;
+};
+
 // The ALPS handlers of SIGUSR1 and SIGUSR2 are one-shot: a second signal
 // would kill the run. While checkpoints are kept, a handler that is not
 // one-shot passes each of them on to the ALPS one.
@@ -175,24 +380,40 @@ extern "C" inline void forward_user_signal(int signal)
   if (handler) handler(signal);
 }
 
+// A checkpoint that RESUME asks for cannot be resumed, or one that RESUME
+// does not ask for is in the way. Fails the run instead of starting over.
+struct Refusal : std::runtime_error {
+  explicit Refusal(const std::string& what) : std::runtime_error(what) {}
+};
+
 class Cache {
 public:
   Cache() {}
   Cache(const Cache&) = delete;
   Cache& operator=(const Cache&) = delete;
-  ~Cache() { release(); }
+  ~Cache() { files_.close(); release(); }
 
-  void configure(const alps::params& settings) { enabled_ = settings["CHECKPOINT"].as<bool>(); }
+  void configure(const alps::params& settings)
+  {
+    enabled_ = settings["CHECKPOINT"].as<bool>();
+    resume_ = settings["RESUME"].as<bool>();
+  }
 
   bool enabled() const { return enabled_; }
+  // RESUME=1: the run must resume from the task's checkpoint.
+  bool resume() const { return resume_; }
   bool active() const { return active_; }
   const fs::path& directory() const { return entry_; }
   // Progress record of the last commit, empty if none.
   const std::string& record() const { return record_; }
+  // Names of the files of the last commit.
+  std::vector<std::string> committed_files() const { return files_.committed_files(); }
 
-  // Take the checkpoint of the task in task_file and point dmtk::tmp_files at
-  // it. False if the run has to go on without checkpoints; a checkpoint
-  // problem never fails a run.
+  // Take the checkpoint of the task in task_file and attach its files to
+  // dmtk::tmp_files. False if the run has to go on without checkpoints. Throws
+  // Refusal if RESUME=1 and the checkpoint cannot be resumed, or if RESUME=0
+  // and the task has a checkpoint: a checkpoint is only resumed or removed on
+  // request.
   bool open(const std::string& fingerprint, const fs::path& task_file)
   {
     fingerprint_ = fingerprint;
@@ -218,30 +439,55 @@ public:
         std::cerr << "ALPS DMRG: cannot lock " << (entry_ / "lock").string() << " (" << std::strerror(errno)
                   << "); do not run this task twice at the same time." << std::endl;
       }
+      const bool has_progress = fs::exists(entry_ / "progress");
+      if (!resume_ && has_progress)
+        throw Refusal(entry_.string() + " holds a checkpoint of an earlier run of this task. "
+                      "Set RESUME=1 to resume from it, or delete the directory to start over.");
       std::string written_by;
       bool readable = read_meta(entry_, written_by);
-      if (!readable || written_by != fingerprint_) {
-        if (fs::exists(entry_ / "meta"))
-          std::cout << "ALPS DMRG: discarding checkpoint " << entry_.string() << ": "
-                    << (readable ? "it belongs to other parameters" : "unreadable or from another version") << std::endl;
-        clear_entry();
-      }
-      write_meta();
-      try {
-        record_ = dmtk::tmp_files.open_entry(entry_.c_str());
-        if (!record_.empty() && !count_attempt()) {
-          std::cout << "ALPS DMRG: discarding checkpoint " << entry_.string() << ": the last "
-                    << max_resume_attempts << " runs that resumed from it failed before the next checkpoint" << std::endl;
-          clear_entry();
-          write_meta();
-          record_ = dmtk::tmp_files.open_entry(entry_.c_str());
+      if (resume_ && !has_progress)
+        std::cout << "ALPS DMRG: RESUME=1, but this task has no checkpoint in " << entry_.string()
+                  << "; it starts from the beginning." << std::endl;
+      if (resume_ && has_progress) {
+        const std::string start_over = "; delete the directory and set RESUME=0 to start over.";
+        if (!readable)
+          throw Refusal("RESUME=1, but the checkpoint in " + entry_.string()
+                        + " is unreadable or from another version" + start_over);
+        if (written_by != fingerprint_)
+          throw Refusal("RESUME=1, but the checkpoint in " + entry_.string()
+                        + " belongs to other parameters" + start_over);
+        std::string problem;
+        try {
+          record_ = files_.open(entry_);
+          if (record_.empty())
+            problem = "it holds no completed iteration";
+          else if (!count_attempt())
+            problem = "the last " + std::to_string(max_resume_attempts)
+                      + " runs that resumed from it failed before completing an iteration";
+        } catch (const std::exception& e) {
+          problem = std::string("it is damaged (") + e.what() + ")";
         }
-      } catch (const std::exception& e) {
-        std::cout << "ALPS DMRG: discarding checkpoint " << entry_.string() << ": " << e.what() << std::endl;
-        clear_entry();
+        if (!problem.empty())
+          throw Refusal("RESUME=1, but the checkpoint in " + entry_.string() + " cannot be resumed: "
+                        + problem + start_over);
+      } else {
+        // no progress record, so nothing to resume or to lose: a run that
+        // died before its first commit, or one of other parameters
+        if (!readable || written_by != fingerprint_)
+          clear_entry();
         write_meta();
-        record_ = dmtk::tmp_files.open_entry(entry_.c_str());
+        record_ = files_.open(entry_);
       }
+      files_.attach(dmtk::tmp_files);
+    } catch (const Refusal& e) {
+      std::cerr << "ALPS DMRG: " << e.what() << std::endl;
+      dmtk::tmp_files.cleanup();
+      release();
+      // remove only what this run created: a directory with nothing but the lock
+      std::error_code error;
+      if (fs::is_directory(entry_, error) && !fs::exists(entry_ / "meta", error))
+        fs::remove_all(entry_, error);
+      throw;
     } catch (const std::exception& e) {
       std::cerr << "ALPS DMRG: cannot use checkpoint directory " << entry_.string() << " (" << e.what()
                 << "); this run continues without checkpoints." << std::endl;
@@ -260,7 +506,7 @@ public:
   {
     ++commits_;
     simulate_failure(true);
-    dmtk::tmp_files.commit(record);
+    files_.commit(record);
     record_ = record;
     simulate_failure(false);
     simulate_signals();
@@ -269,13 +515,56 @@ public:
     typedef alps::scheduler::SignalHandler Signals;
     for (Signals::SignalInfo signal = Signals()(); signal != Signals::NOSIGNAL; signal = Signals()())
       if (signal == Signals::TERMINATE)
-        throw std::runtime_error("DMRG run interrupted by a signal");
+        terminate_ = true;
+    if (terminate_)
+      throw std::runtime_error("DMRG run interrupted by a signal");
   }
 
-  void succeeded()
+  // Called after every DMRG iteration. A resumed run that completes one no
+  // longer counts against the retry limit, which is meant for a checkpoint
+  // that makes the run fail before it gets anywhere, not for a run that is
+  // killed later (by a time limit or the out-of-memory killer, say).
+  void iteration_done()
+  {
+    if (!active_) return;
+    ++iterations_;
+    simulate_iteration();
+    if (progressed_) return;
+    progressed_ = true;
+    std::error_code error;
+    fs::remove(entry_ / "attempts", error);
+  }
+
+  // With SCRATCH_IN_MEMORY the files are only written to the checkpoint when
+  // asked: true if SIGTERM, SIGINT, SIGQUIT, SIGUSR1 or SIGUSR2 arrived since
+  // the last call. A termination request makes the next commit() end the run.
+  bool checkpoint_requested()
+  {
+    ++polls_;
+    simulate_request();
+    typedef alps::scheduler::SignalHandler Signals;
+    bool requested = false;
+    for (Signals::SignalInfo signal = Signals()(); signal != Signals::NOSIGNAL; signal = Signals()()) {
+      if (signal == Signals::TERMINATE)
+        terminate_ = true;
+      if (signal == Signals::TERMINATE || signal == Signals::USER1 || signal == Signals::USER2)
+        requested = true;
+    }
+    return requested;
+  }
+
+  // The checkpoint is removed, or with keep (KEEP_CHECKPOINT) kept for a
+  // continuation if it holds a commit.
+  void succeeded(bool keep = false)
   {
     if (!active_) return;
     active_ = false;
+    if (keep && !record_.empty()) {
+      release();
+      std::cout << "ALPS DMRG: checkpoint kept in " << entry_.string() << ". To continue the sweeps, "
+                   "rerun with RESUME=1 and a larger SWEEPS; delete the directory when it is no longer needed." << std::endl;
+      return;
+    }
     std::error_code error;
     fs::remove_all(entry_, error);
     if (error)
@@ -298,7 +587,7 @@ public:
       return;
     }
     std::cerr << "DMRG run failed. Checkpoint kept in " << entry_.string() << " (" << note << ").\n"
-              << "Rerunning this job with the same parameters resumes from it; "
+              << "Rerunning this job with the same parameters and RESUME=1 resumes from it; "
                  "delete the directory to start over." << std::endl;
   }
 
@@ -353,7 +642,7 @@ private:
   bool count_attempt()
   {
     const fs::path file = entry_ / "attempts";
-    const unsigned long generation = dmtk::tmp_files.last_generation();
+    const unsigned long generation = files_.last_generation();
     unsigned long seen = 0;
     int count = 0;
     std::ifstream in(file.string().c_str());
@@ -362,7 +651,7 @@ private:
     in.close();
     if (count >= max_resume_attempts)
       return false;
-    dmtk::detail::write_atomically(file, std::to_string(generation) + " " + std::to_string(count + 1) + "\n");
+    write_atomically(file, std::to_string(generation) + " " + std::to_string(count + 1) + "\n");
     return true;
   }
 
@@ -379,7 +668,7 @@ private:
 
   void write_meta()
   {
-    dmtk::detail::write_atomically(entry_ / "meta", std::string(meta_magic) + "\nfingerprint\n" + fingerprint_);
+    write_atomically(entry_ / "meta", std::string(meta_magic) + "\nfingerprint\n" + fingerprint_);
   }
 
   void release()
@@ -424,8 +713,37 @@ private:
     std::raise(SIGUSR1);
   }
 
+  // ALPS_DMRG_CHECKPOINT_TEST=memory-<signal>:<n> raises SIGTERM (term) or
+  // SIGUSR1 (usr1) at the n-th checkpoint_requested() call.
+  void simulate_request() const
+  {
+    const char* test = std::getenv("ALPS_DMRG_CHECKPOINT_TEST");
+    if (!test) return;
+    std::string spec(test);
+    std::string::size_type colon = spec.find(':');
+    if (colon == std::string::npos || std::atoi(spec.c_str() + colon + 1) != polls_) return;
+    std::string action = spec.substr(0, colon);
+    if (action == "memory-term") std::raise(SIGTERM);
+    if (action == "memory-usr1") std::raise(SIGUSR1);
+  }
+
+  // ALPS_DMRG_CHECKPOINT_TEST=kill-iter:<n> raises SIGKILL at the n-th
+  // iteration_done() call, before a first call clears the retry count.
+  void simulate_iteration() const
+  {
+    const char* test = std::getenv("ALPS_DMRG_CHECKPOINT_TEST");
+    if (test && std::strncmp(test, "kill-iter:", 10) == 0 && std::atoi(test + 10) == iterations_)
+      std::raise(SIGKILL);
+  }
+
+  Files files_;
   bool enabled_ = true;
+  bool resume_ = false;
+  bool progressed_ = false;
+  int iterations_ = 0;
   bool active_ = false;
+  bool terminate_ = false;
+  int polls_ = 0;
   fs::path entry_;
   std::string fingerprint_;
   std::string record_;

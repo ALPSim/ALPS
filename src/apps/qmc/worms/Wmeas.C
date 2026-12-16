@@ -14,6 +14,11 @@
 
 #include "WRun.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <stdexcept>
+
 void WRun::create_observables()
 {
   create_common_observables();
@@ -51,13 +56,41 @@ void WRun::create_observables()
   if (chain_kappa) {
     measurements << alps::make_observable(alps::RealVectorObservable("Chain density"), is_signed_);
     measurements << alps::make_observable(alps::RealVectorObservable("Chain density^2"), is_signed_);
+    // the chains are the rows of unit cells with equal second cell index n_2,
+    // as in the ladder or the square lattice. Rows of equal y would not do:
+    // on the triangular lattice they are not at integer y. "where" is empty
+    // while the scheduler only loads the run information.
     if (!where.empty()) {
-      for (boost::tie(it,end)=sites();it!=end;++it) 
-        if (coordinate(*it).size()>=2) {
-          chain_number[*it]=int(coordinate(*it)[1]);
-          if (coordinate(*it)[1]>=num_chains)
-            num_chains=int(coordinate(*it)[1]+1);
+      // the sites of a lattice are numbered cell by cell, in the order of
+      // cells(), with the vertices of the unit cell innermost; check it
+      // through the coordinates, which also refuses depleted lattices and GRAPHs
+      const unit_cell_type::graph_type& cell_graph = alps::graph::graph(unit_cell());
+      const std::size_t nv = boost::num_vertices(cell_graph);
+      bool cell_rows = dimension()>=2 && nv>0;
+      std::size_t s = 0;
+      cell_iterator c, cend;
+      if (cell_rows)
+        for (boost::tie(c,cend)=cells(); c!=cend && cell_rows; ++c) {
+          unit_cell_type::graph_type::vertex_iterator v, vend;
+          for (boost::tie(v,vend)=boost::vertices(cell_graph); v!=vend && cell_rows; ++v, ++s) {
+            if (s>=num_sites() || offset(*c).size()<2) { cell_rows = false; break; }
+            const vector_type x = coordinate(*c, boost::get(alps::coordinate_t(),cell_graph,*v));
+            const vector_type& y = coordinate(site(s));
+            if (x.size()!=y.size()) { cell_rows = false; break; }
+            for (std::size_t d=0; d<x.size(); ++d)
+              if (std::abs(x[d]-y[d]) > 1e-8*(1.+std::abs(x[d]))) cell_rows = false;
+            chain_number[s]=int(offset(*c)[1]);
+            num_chains=std::max(num_chains,chain_number[s]+1);
+          }
         }
+      if (!cell_rows || s!=num_sites() || num_chains==0)
+        boost::throw_exception(std::runtime_error(
+          "CHAIN_KAPPA needs a LATTICE of dimension 2 or more without depleted sites: "
+          "the chains are the rows of unit cells with equal second cell index. "
+          "Remove CHAIN_KAPPA or use such a lattice."));
+      chain_size.assign(num_chains,0.);
+      for (s=0; s<num_sites(); ++s)
+        chain_size[chain_number[s]]+=1.;
     }
   }
 }
@@ -147,10 +180,8 @@ void WRun::make_meas()
       chain_n[chain_number[i]]+=matrix_element_n[site_type(i)][s];
   }
 
-  if (!do_common_measurements(Sign,local)) {
-    green = 0.;
+  if (!do_common_measurements(Sign,local))
     return;
-  }
 
   double vol = num_sites();
 
@@ -161,17 +192,11 @@ void WRun::make_meas()
   if (dimension() > 0)
     measure_winding_numbers();
 
-  if (measure_green_function_) {
-    green /= 2.*double(skip_measurements);
-    green *= Sign;
-    measurements["Green's Function"] << green;
-    green=0.;
-  }
   if(chain_kappa) {
-    chain_n/=double(num_sites()/num_chains);
+    for (int c=0; c<num_chains; ++c)
+      chain_n[c]/=chain_size[c];
     
-    std::valarray<double> chain_n2(0., dimension());
-    chain_n2 = chain_n2*chain_n2;
+    std::valarray<double> chain_n2 = chain_n*chain_n;
 
     chain_n  *= Sign;
     chain_n2 *= Sign;
@@ -181,34 +206,6 @@ void WRun::make_meas()
   }
 
 }   // WRun::make_meas
-
-
-void WRun::measure_green()
-{
-/*
-  int delta=worm_head[1].site()-worm_head[0].site();
-  if (delta<0)
-    delta +=num_sites();
-  for (int h=0;h<(delta==0 ? 2 :1);++h) {
-    cyclic_iterator head=worm_head[1-h].kink();
-    cyclic_iterator start=head-1;
-    cyclic_iterator end=head+1;
-    site_descriptor s=worm_head[1-h].site();
-    bool do_create = (head->state() < start->state());
-
-    if ((end->time()-start->time())>=(end->time()-worm_head[h]->time())) {
-      // needs to be fixed ...
-      double statistical_weight= (onsite_energy(start->state(),s)-onsite_energy(head->state(),s));
-      double time_interval=end->time() - start->time();
-      double time_delta = worm_head[h]->time() - start->time();
-      if(time_delta==1.) 
-        time_delta=0.;
-      double P=exp(-beta*time_delta*statistical_weight)/integrated_weight(statistical_weight, beta*time_interval);
-      green[(delta!=0 || do_create) ? delta+1 : delta]+=P;    
-    }
-  }
-  */
-}   // WRun::measure_green
 
 
 void WRun::measure_winding_numbers()
@@ -256,8 +253,11 @@ void WRun::measure_winding_numbers()
      //         the vector entries are 0,1,2, respectively            
      std::valarray<double> winding_numberz(3);
      for(int i=0; i<3;++i){  winding_numberz[i]=0. ;}
-     if( fabs( winding_number[0] ) <=1 ) {
-          winding_numberz[(int)winding_number[0]+1]+=Sign ; 
+     // the winding number is an integer computed from doubles: round it,
+     // since (int) truncated 0.999... to 0
+     const long w = std::lround(winding_number[0]);
+     if( std::labs(w) <= 1 ) {
+          winding_numberz[w+1]+=Sign ; 
           measurements["Winding number histogram"]  << winding_numberz ; //*Sign; 
      }
   }

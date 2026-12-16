@@ -2,15 +2,18 @@
 """Put every open PR on the board under its author, and give each reviewer a
 copy of its card.
 
-Every open PR in the repository, or only PR number PR if that is set, is added
+Every open PR in ALPSim/ALPS and in the website repository
+(ALPSim/alpsim.github.io), or only ALPS PR number PR if that is set, is added
 to the project board (github.com/orgs/ALPSim/projects/5) if it isn't there yet,
-gets Status "Generated PRs", and gets its author as Owner unless it already has
+gets Status "PRs: owned by", and gets its author as Owner unless it already has
 an owner other than Bucket. Then, for each PR on the board:
 - its Issue field is set to the issue numbers it closes, or NA if none;
 - while it is open, every requested or past reviewer gets a draft card titled
-  "ALPS #<PR> <title>" in the last column ("PR review assignments"), under
+  "ALPS #<PR> <title>" (or "website #<PR> <title>") in "PRs: reviewed by", under
   their own Owner name strip (added to the Owner field if missing), showing the
-  PR author's icon, the same Issue value and the PR's state;
+  PR author's icon, the same Issue value and the PR's state; website reviewer
+  cards also get the orange "Website" tag (Source field), since draft cards
+  can't carry the website's Website label;
 - its Reviews field shows one light per reviewer, in name order, and each
   reviewer's card shows their own: 🟢 approved, 🔴 changes requested,
   🟡 waiting or only commented;
@@ -26,7 +29,9 @@ import os
 import subprocess
 
 ORG, PROJECT = "ALPSim", 5
-OWNER, REPO = "ALPSim", "ALPS"
+OWNER = "ALPSim"
+# Repository name -> the name that starts the reviewers' card titles.
+REPOS = {"ALPS": "ALPS", "alpsim.github.io": "website"}
 # Status options, by ID so renaming the columns doesn't break this.
 GENERATED = "1d217230"
 READY_FOR_REVIEW = "099ec7f0"
@@ -41,6 +46,7 @@ fragment card on ProjectV2Item {
     issue: fieldValueByName(name: "Issue") { ... on ProjectV2ItemFieldTextValue { text } }
     reviews: fieldValueByName(name: "Reviews") { ... on ProjectV2ItemFieldTextValue { text } }
     prstate: fieldValueByName(name: "PR state") { ... on ProjectV2ItemFieldTextValue { text } }
+    source: fieldValueByName(name: "Source") { ... on ProjectV2ItemFieldSingleSelectValue { optionId } }
     content {
       __typename
       ... on DraftIssue { id title body }
@@ -66,6 +72,7 @@ query($org: String!, $number: Int!, $after: String) {
       issue: field(name: "Issue") { ... on ProjectV2Field { id } }
       reviews: field(name: "Reviews") { ... on ProjectV2Field { id } }
       prstate: field(name: "PR state") { ... on ProjectV2Field { id } }
+      source: field(name: "Source") { ... on ProjectV2SingleSelectField { id options { id name } } }
       items(first: 100, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes { ...card }
@@ -102,8 +109,8 @@ LIGHTS = {"APPROVED": "🟢", "CHANGES_REQUESTED": "🔴"}
 WAITING = "🟡"
 
 
-def marker(pr, login):
-    return f"<!-- review-card {OWNER}/{REPO}#{pr} @{login} -->"
+def marker(repo, pr, login):
+    return f"<!-- review-card {OWNER}/{repo}#{pr} @{login} -->"
 
 
 def set_text(project, item, field, value):
@@ -142,7 +149,7 @@ query($owner: String!, $repo: String!, $after: String) {
   repository(owner: $owner, name: $repo) {
     pullRequests(states: OPEN, first: 100, after: $after) {
       pageInfo { hasNextPage endCursor }
-      nodes { id number }
+      nodes { id number repository { name } }
     }
   }
 }
@@ -155,21 +162,26 @@ def add_open_prs(project, items):
     The board's item list lags behind for a minute or so, so new cards are
     fetched by ID instead."""
     on_board = {(item["content"] or {}).get("id") for item in items}
-    added, after = [], None
-    while True:
-        page = graphql(OPEN_PRS, owner=OWNER, repo=REPO, after=after)["repository"]["pullRequests"]
-        for pr in page["nodes"]:
-            if pr["id"] in on_board or (PR and pr["number"] != PR):
-                continue
-            print(f"#{pr['number']} added to the board")
-            if not DRY_RUN:
-                item = graphql("""mutation($project: ID!, $pr: ID!) {
-                    addProjectV2ItemById(input: {projectId: $project, contentId: $pr}) { item { id } } }""",
-                               project=project["id"], pr=pr["id"])["addProjectV2ItemById"]["item"]["id"]
-                added.append(graphql("query($id: ID!) { node(id: $id) { ...card } }" + CARD, id=item)["node"])
-        if not page["pageInfo"]["hasNextPage"]:
-            return added
-        after = page["pageInfo"]["endCursor"]
+    added = []
+    for repo in REPOS:
+        if PR and repo != "ALPS":
+            continue
+        after = None
+        while True:
+            page = graphql(OPEN_PRS, owner=OWNER, repo=repo, after=after)["repository"]["pullRequests"]
+            for pr in page["nodes"]:
+                if pr["id"] in on_board or (PR and pr["number"] != PR):
+                    continue
+                print(f"{repo}#{pr['number']} added to the board")
+                if not DRY_RUN:
+                    item = graphql("""mutation($project: ID!, $pr: ID!) {
+                        addProjectV2ItemById(input: {projectId: $project, contentId: $pr}) { item { id } } }""",
+                                   project=project["id"], pr=pr["id"])["addProjectV2ItemById"]["item"]["id"]
+                    added.append(graphql("query($id: ID!) { node(id: $id) { ...card } }" + CARD, id=item)["node"])
+            if not page["pageInfo"]["hasNextPage"]:
+                break
+            after = page["pageInfo"]["endCursor"]
+    return added
 
 
 def add_card(project, title, body, author_id):
@@ -214,25 +226,29 @@ def main():
     seen = set()
     for item in items:
         pr = item["content"] or {}
-        if pr.get("__typename") != "PullRequest" or pr["repository"]["nameWithOwner"] != f"{OWNER}/{REPO}" \
-                or (PR and pr["number"] != PR):
+        if pr.get("__typename") != "PullRequest":
             continue
-        issue = ", ".join(f"#{i['number']}" for i in pr["closingIssuesReferences"]["nodes"]) or "NA"
-        print(f"#{pr['number']} Issue: {issue}")
+        org, repo = pr["repository"]["nameWithOwner"].split("/")
+        if org != OWNER or repo not in REPOS or (PR and (repo != "ALPS" or pr["number"] != PR)):
+            continue
+        # A bare #N is an ALPS issue; website issues say so.
+        where = "" if repo == "ALPS" else f"{REPOS[repo]} "
+        issue = ", ".join(f"{where}#{i['number']}" for i in pr["closingIssuesReferences"]["nodes"]) or "NA"
+        print(f"{repo}#{pr['number']} Issue: {issue}")
         set_text(project, item, "issue", issue)
-        seen.add(pr["number"])
+        seen.add((repo, pr["number"]))
         mine = {key: card for key, card in cards.items()
-                if key.startswith(f"<!-- review-card {OWNER}/{REPO}#{pr['number']} @")}
+                if key.startswith(f"<!-- review-card {OWNER}/{repo}#{pr['number']} @")}
         # A merged or closed PR leaves no cards in the reviewers' column.
         if pr["state"] != "OPEN":
             for key, card in mine.items():
                 remove(project, card, f"{key} (PR {pr['state'].lower()})")
             continue
 
-        # An open PR always sits in "Generated PRs", under its author's name.
+        # An open PR always sits in "PRs: owned by", under its author's name.
         author = (pr["author"] or {}).get("login")
         if (item["status"] or {}).get("optionId") != GENERATED:
-            print(f"  Status: Generated PRs")
+            print(f"  Status: PRs: owned by")
             if not DRY_RUN:
                 set_field(project, item["id"], project["status"]["id"], {"singleSelectOptionId": GENERATED})
         if author and (item["owner"] or {}).get("name") in (None, "Bucket"):
@@ -251,18 +267,30 @@ def main():
         set_text(project, item, "reviews", "".join(lights[r] for r in reviewers))
         # A reviewer removed before reviewing loses their card.
         for login in {key.rsplit("@", 1)[1][:-4] for key in mine} - set(reviewers):
-            remove(project, mine[marker(pr["number"], login)], f"{login}'s card (no longer a reviewer)")
+            remove(project, mine[marker(repo, pr["number"], login)], f"{login}'s card (no longer a reviewer)")
         # The card shows the PR author's icon, so its assignee is the author.
         author_id = (pr["author"] or {}).get("id")
         # A draft card can't show the PR's number in its header, so the title starts with it.
-        title = f"{REPO} #{pr['number']} {pr['title']}"
+        title = f"{REPOS[repo]} #{pr['number']} {pr['title']}"
         # The reviewers' cards can't show the PR's own state icon, so they spell it out.
         state = pr_state(pr)
+        # Website reviewer cards get the orange Website tag.
+        tag = None if repo == "ALPS" else next(
+            o["id"] for o in project["source"]["options"] if o["name"] == "Website")
         for login in reviewers:
-            if marker(pr["number"], login) in cards:
-                card = cards[marker(pr["number"], login)]
+            if marker(repo, pr["number"], login) in cards:
+                card = cards[marker(repo, pr["number"], login)]
+                set_text(project, card, "issue", issue)
                 set_text(project, card, "reviews", lights[login])
                 set_text(project, card, "prstate", state)
+                if (card["status"] or {}).get("optionId") != READY_FOR_REVIEW:
+                    print(f"  Status of {login}'s card")
+                    if not DRY_RUN:
+                        set_field(project, card["id"], project["status"]["id"], {"singleSelectOptionId": READY_FOR_REVIEW})
+                if tag and (card["source"] or {}).get("optionId") != tag:
+                    print(f"  Website tag on {login}'s card")
+                    if not DRY_RUN:
+                        set_field(project, card["id"], project["source"]["id"], {"singleSelectOptionId": tag})
                 if card["content"]["title"] != title:
                     print(f"  title of {login}'s card: {title}")
                     if not DRY_RUN:
@@ -274,24 +302,27 @@ def main():
             if DRY_RUN:
                 continue
             option = owner_option(project, login)
-            draft = add_card(project, title, f"{marker(pr['number'], login)}\nReview {pr['url']}", author_id)
+            draft = add_card(project, title, f"{marker(repo, pr['number'], login)}\nReview {pr['url']}", author_id)
             set_field(project, draft, project["status"]["id"], {"singleSelectOptionId": READY_FOR_REVIEW})
+            if tag:
+                set_field(project, draft, project["source"]["id"], {"singleSelectOptionId": tag})
             set_field(project, draft, project["owner"]["id"], {"singleSelectOptionId": option})
             set_field(project, draft, project["issue"]["id"], {"text": issue})
             set_field(project, draft, project["reviews"]["id"], {"text": lights[login]})
             set_field(project, draft, project["prstate"]["id"], {"text": state})
 
     # Reviewer cards whose PR was taken off the board go once it is merged or closed.
-    prefix = f"<!-- review-card {OWNER}/{REPO}#"
+    prefix = f"<!-- review-card {OWNER}/"
     for key, card in cards.items():
         if not key.startswith(prefix):
             continue
-        number = int(key[len(prefix):].split(" ", 1)[0])
-        if number in seen or (PR and number != PR):
+        repo, number = key[len(prefix):].split(" ", 1)[0].split("#")
+        number = int(number)
+        if repo not in REPOS or (repo, number) in seen or (PR and (repo != "ALPS" or number != PR)):
             continue
         pr = graphql("""query($o: String!, $r: String!, $n: Int!) {
             repository(owner: $o, name: $r) { pullRequest(number: $n) { state } } }""",
-                     o=OWNER, r=REPO, n=number)["repository"]["pullRequest"]
+                     o=OWNER, r=repo, n=number)["repository"]["pullRequest"]
         if pr["state"] != "OPEN":
             remove(project, card, f"{key} (PR {pr['state'].lower()})")
 

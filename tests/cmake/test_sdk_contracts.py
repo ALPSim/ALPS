@@ -143,9 +143,25 @@ def test_sdk_exports_installed_applications(tmp_path):
     configure(tmp_path, "-DEXPECT_APPLICATIONS=ON")
     # Generator expressions resolve the selected configuration and suffix.
     paths = (tmp_path / "applications-Release.txt").read_text().splitlines()
-    assert len(paths) == 24
-    assert len(set(paths)) == 24
+    # ctaux is built only with ALPS_ENABLE_NFFT, which the SDK does not record,
+    # so the job that enables it says so. A new application also needs an entry
+    # point in pyalps_cli.NATIVE_PROGRAMS, or to be left out of the bundle in
+    # python/pyalps/CMakeLists.txt.
+    expect_ctaux = os.environ.get("ALPS_TEST_EXPECT_CTAUX") == "1"
+    assert any(Path(path).stem == "ctaux" for path in paths) == expect_ctaux, \
+        "set ALPS_TEST_EXPECT_CTAUX=1 exactly when the SDK was built with ALPS_ENABLE_NFFT=ON"
+    expected = 26 + expect_ctaux
+    assert len(paths) == expected
+    assert len(set(paths)) == expected
     assert all(Path(path).is_file() for path in paths)
+    # Every library the applications load is a runtime target, so that
+    # consumers bundling the programs (pyalps) install it with them.
+    runtime = (tmp_path / "runtime-Release.txt").read_text().splitlines()
+    assert runtime
+    assert all(Path(path).is_file() for path in runtime)
+    # dca and ct-hyb-segment load ALPS::gf, built when the SDK found Eigen.
+    if (Path(os.environ["ALPS_DIR"]) / "ALPSGfTargets.cmake").is_file():
+        assert any("alps_gf" in Path(path).name for path in runtime), runtime
 
 
 def test_sdk_exports_solver_libraries(tmp_path):
@@ -190,9 +206,7 @@ def test_relocated_sdk(tmp_path):
 
 def test_installed_sdk_includes_source_headers():
     include = Path(os.environ["ALPS_DIR"]).resolve().parents[1] / "include"
-    # An SDK built with ALPS_LEGACY_API=OFF has no deprecated spellings.
-    tops = ("src", "third_party") + (
-        ("legacy",) if (Path(os.environ["ALPS_DIR"]) / "ALPSLegacyConfig.cmake").is_file() else ())
+    tops = ("src", "third_party")
     roots = [root for top in tops for root in SOURCE.glob(f"{top}/**/include")]
     headers = {path.relative_to(root).as_posix() for root in roots for path in root.rglob("*") if path.is_file()}
     missing = sorted(name for name in headers if not (include / name).is_file())

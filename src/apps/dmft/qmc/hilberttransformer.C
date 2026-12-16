@@ -39,7 +39,7 @@ itime_green_function_t HilbertTransformer::symmetrize(const itime_green_function
 }
 
 
-itime_green_function_t HilbertTransformer::initial_G0(const alps::Parameters& parms) const
+itime_green_function_t HilbertTransformer::initial_G0(const alps::input::dmft_parameters& parms) const
 {
   throw std::logic_error("not implemented - specify your Hilbert transformer");
 }
@@ -66,22 +66,25 @@ itime_green_function_t SemicircleHilbertTransformer::operator()(const itime_gree
 
 
 
-itime_green_function_t SemicircleHilbertTransformer::initial_G0(const alps::Parameters& parms) const
+itime_green_function_t SemicircleHilbertTransformer::initial_G0(const alps::input::dmft_parameters& parms) const
 {
   std::cout<<"SemicircleHilbertTransformer::initial_G0: ";
-  int n_time=boost::lexical_cast<int>(parms["N"]);
-  int n_flavor=parms.value_or_default("FLAVORS", 2);
+  int n_time=parms.n_tau;
+  int n_flavor=parms.flavors;
   itime_green_function_t G0_tau(n_time+1, n_flavor);
   
-  if (parms.defined("G0TAU_INPUT") && parms["G0TAU_INPUT"].length()>0) {
+  const bool g0_input = !parms.g0_tau_input.empty();
+  if (g0_input && parms.insulating)
+    throw std::invalid_argument("INSULATING and G0TAU_INPUT both set the initial G0; set only one.");
+  if (g0_input) {
     std::cout<<"reading initial G0_tau"<<std::endl;
-    std::ifstream check(parms["G0TAU_INPUT"].c_str());
+    std::ifstream check(parms.g0_tau_input.c_str());
     if(!check.is_open()) {
-      std::cerr << "ERROR: could not open inital G0 file "<<parms["G0TAU_INPUT"]<<std::endl;
+      std::cerr << "ERROR: could not open inital G0 file "<<parms.g0_tau_input<<std::endl;
       throw std::runtime_error("SemicircleHilbertTransformer::initial_G0: could not open inital G0 file");
     }
     else
-      G0_tau.read(parms["G0TAU_INPUT"].c_str());
+      G0_tau.read(parms.g0_tau_input.c_str(), parms.beta);
   }
   else {
     GeneralFSHilbertTransformer hilbert(parms,false/*ignored*/);
@@ -90,39 +93,43 @@ itime_green_function_t SemicircleHilbertTransformer::initial_G0(const alps::Para
     fourier_ptr->backward_ft(G0_tau, hilbert.initial_G0(parms));
   }
   
-  if (parms.defined("G0TAU_input"))
-    G0_tau.write((parms["G0TAU_input"]).c_str());
+  if (parms.initial_g0_tau_output)
+    G0_tau.write(parms.initial_g0_tau_output->c_str(), parms.beta);
   
   return G0_tau;
 }
 
 
 
-GeneralFSHilbertTransformer::GeneralFSHilbertTransformer(const alps::Parameters& parms, bool ignored)
- : AFM(parms.value_or_default("ANTIFERROMAGNET",false)),
+GeneralFSHilbertTransformer::GeneralFSHilbertTransformer(const alps::input::dmft_parameters& parms, bool ignored)
+ : AFM(parms.antiferromagnet),
    bandstruct(BandstructureFactory(parms))
   {}
 
-GeneralFSHilbertTransformer::GeneralFSHilbertTransformer(alps::Parameters& parms)
- : AFM(parms.value_or_default("ANTIFERROMAGNET",false)),
+GeneralFSHilbertTransformer::GeneralFSHilbertTransformer(alps::input::dmft_parameters& parms)
+ : AFM(parms.antiferromagnet),
    bandstruct(BandstructureFactory(parms,true))
 {
   bandstruct->set_parms(parms);
 }
 
 
-matsubara_green_function_t GeneralFSHilbertTransformer::initial_G0(const alps::Parameters& parms) const
+matsubara_green_function_t GeneralFSHilbertTransformer::initial_G0(const alps::input::dmft_parameters& parms) const
 {
   std::cout<<"GeneralFSHilbertTransformer::initial_G0: ";
-  unsigned int n_matsubara=boost::lexical_cast<unsigned int>(parms["NMATSUBARA"]);
-  unsigned int n_time=boost::lexical_cast<unsigned int>(parms["N"]);
-  unsigned int n_orbital=parms.value_or_default("FLAVORS", 2);
-  double beta = static_cast<double>(parms["BETA"]);
-  double mu = static_cast<double>(parms["MU"]);
-  double h = static_cast<double>(parms.value_or_default("H",0.));
+  unsigned int n_matsubara=parms.n_matsubara;
+  unsigned int n_orbital=parms.flavors;
+  double beta = parms.beta;
+  double mu = parms.mu.value();
+  double h = parms.h;
   matsubara_green_function_t G0_omega(n_matsubara, n_orbital);
 
-  if (parms.defined("INSULATING")) {
+  const bool insulating = parms.insulating;
+  const bool g0_input = !parms.g0_omega_input.empty();
+  if (insulating && g0_input)
+    throw std::invalid_argument("INSULATING and G0OMEGA_INPUT both set the initial G0; set only one.");
+
+  if (insulating) {
     std::cout<<"calculating insulating initial G0_omega"<<std::endl;
     for(unsigned int i=0; i<G0_omega.nfreq(); i++) {
       std::complex<double> iw(0.,(2*i+1)*boost::math::constants::pi<double>()/beta);
@@ -132,15 +139,15 @@ matsubara_green_function_t GeneralFSHilbertTransformer::initial_G0(const alps::P
       }
     }
   }
-  else if (parms.defined("G0OMEGA_INPUT") && parms["G0OMEGA_INPUT"].length()>0) {
+  else if (g0_input) {
     std::cout<<"reading initial G0_omega"<<std::endl;
-    std::ifstream check(parms["G0OMEGA_INPUT"].c_str());
+    std::ifstream check(parms.g0_omega_input.c_str());
     if(!check.is_open()) {
-      std::cerr << "ERROR: could not open inital G0 file "<<parms["G0OMEGA_INPUT"]<<std::endl;
+      std::cerr << "ERROR: could not open inital G0 file "<<parms.g0_omega_input<<std::endl;
       throw std::runtime_error("GeneralFSHilbertTransformer::initial_G0: could not open inital G0 file");
     }
     else
-      G0_omega.read(parms["G0OMEGA_INPUT"].c_str());
+      G0_omega.read(parms.g0_omega_input.c_str(), beta);
   }
   else {
     std::cout<<"calculating non-interacting initial G0_omega"<<std::endl;
@@ -154,8 +161,8 @@ matsubara_green_function_t GeneralFSHilbertTransformer::initial_G0(const alps::P
     G0_omega=this->operator()(G_omega, G0_omega, mu, h, beta);
   }
   
-  if (parms.defined("G0OMEGA_input"))   // it is not needed to store it by default, as it will be stored in the 1st iteration as G0_omega_1, G0_omegareal_1
-    G0_omega.write((parms["G0OMEGA_input"]).c_str());
+  if (parms.initial_g0_omega_output)   // it is not needed to store it by default, as it will be stored in the 1st iteration as G0_omega_1, G0_omegareal_1
+    G0_omega.write(parms.initial_g0_omega_output->c_str(), beta);
 
   return G0_omega;
 }
@@ -174,7 +181,9 @@ matsubara_green_function_t GeneralFSHilbertTransformer::operator()(const matsuba
       double wn=(2.*w+1)*boost::math::constants::pi<double>()/beta;
       for(spin_t f=0; f<G_omega.nflavor(); ++f){
         Sigma(0,f)=1./G0_omega(w,f)-1./G_omega(w,f);
-        std::complex<double> zeta=std::complex<double>(mu-h,wn)-Sigma(0,f);
+        // Uniform field: flavor 0 sees mu-h and flavor 1 sees mu+h, as on the
+        // impurity side and in the AFM branch below.
+        std::complex<double> zeta=std::complex<double>(mu+(f%2 ? h : -h),wn)-Sigma(0,f);
         
         G_omega_new(0,f)=bandstruct->HilbertIntegral_PM(zeta,f);
         G0_omega(w,f)=1./(1./G_omega_new(0,f)+Sigma(0,f));
@@ -212,7 +221,7 @@ matsubara_green_function_t GeneralFSHilbertTransformer::operator()(const matsuba
 
 
 
-matsubara_green_function_t SemicircleFSHilbertTransformer::initial_G0(const alps::Parameters& parms) const {
+matsubara_green_function_t SemicircleFSHilbertTransformer::initial_G0(const alps::input::dmft_parameters& parms) const {
   GeneralFSHilbertTransformer hilbert(parms,false/*ignored*/);
   /// NOTE: the initial_G0 calls the GeneralFSHilbertTransformer::operator(), which for Sigma=0 gives the G0
   /// NOTE: it WOULD NOT work with SemicircleFSHilbertTransformer::operator()
@@ -231,6 +240,16 @@ matsubara_green_function_t SemicircleFSHilbertTransformer::operator()(const mats
     for(unsigned i=0; i<G_omega.nfreq(); i++) {
       std::complex<double> iw(0.,(2*i+1)*boost::math::constants::pi<double>()/beta);
       G0_omega(i,0) =1./(iw + mu - bandstruct.second_moment(0)*G_omega(i,0));
+    }
+  }
+  else if(!AFM){
+    // Without Neel order every flavor couples to its own G; the uniform field
+    // shifts flavor 0 by -h and flavor 1 by +h.
+    for(unsigned flavor=0;flavor<G_omega.nflavor();++flavor){
+      for(unsigned i=0; i<G_omega.nfreq(); i++) {
+        std::complex<double> iw(0.,(2*i+1)*boost::math::constants::pi<double>()/beta);
+        G0_omega(i,flavor) =1./(iw + mu + (flavor%2 ? h : -h) - bandstruct.second_moment(flavor)*G_omega(i,flavor));
+      }
     }
   }
   else{

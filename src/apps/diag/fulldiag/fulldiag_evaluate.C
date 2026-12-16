@@ -19,6 +19,8 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <stdexcept>
+#include <string>
 
 namespace {
 
@@ -28,6 +30,7 @@ void print_usage(std::ostream& out, const char* pname)
       << pname << " [--T_MIN ...] [--T_MAX ...] [--DELTA_T ...] [--H_MIN ...] [--H_MAX ... ] [--DELTA_H ... ] [--versus h] [--DENSITIES ...] filenames\n"
       << "or:\n"
       << pname << " --couple mu [--T_MIN ...] [--T_MAX ...] [--DELTA_T ...] [--MU_MIN ...] [--MU_MAX ... ] [--DELTA_MU ...] [--versus mu] [--DENSITIES ...] filenames\n"
+      << "\nEach file is the .out.xml file of a fulldiag task, such as job.task1.out.xml.\n"
       << "\nOptions:\n"
       << "  -h, --help     produce help message\n"
       << "  -l, --license  print license conditions\n";
@@ -80,7 +83,10 @@ try {
   while (i<argc) {
     std::filesystem::path p(argv[i]);
     std::string name=argv[i];
-    name.erase(name.rfind(".out.xml"),8);
+    std::string const suffix=".out.xml";
+    if (name.size()<=suffix.size() || name.compare(name.size()-suffix.size(),suffix.size(),suffix)!=0)
+      throw std::invalid_argument("Expected the .out.xml file of a task, got: "+name);
+    name.erase(name.size()-suffix.size());
     alps::ProcessList nowhere;
     FullDiagMatrix<double> matrix (nowhere,p);
     matrix.evaluate(parms,name); 

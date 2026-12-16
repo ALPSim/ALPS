@@ -9,7 +9,7 @@ permissions:
   packages: read   # CI images on ghcr.io (.github/ci-images)
 jobs:
   minimum:
-    runs-on: ${{ vars.IFT_RUNNERS == 'off' && 'ubuntu-24.04' || 'ift-vm' }}
+    runs-on: ${{ (github.repository != 'ALPSim/ALPS' || vars.IFT_RUNNERS == 'off') && 'ubuntu-24.04' || 'ift-vm' }}
     # Ubuntu 22.04 with gcc-11, Python 3.10 and Boost 1.76 (/opt/boost); see .github/ci-images.
     container:
       image: ghcr.io/alpsim/alps-ci:ubuntu-22.04
@@ -50,7 +50,7 @@ jobs:
           _build/mpi/*.xml
           _build/ci/Testing/Temporary/**
   extensive:
-    runs-on: ${{ vars.IFT_RUNNERS == 'off' && 'ubuntu-24.04' || 'ift-vm' }}
+    runs-on: ${{ (github.repository != 'ALPSim/ALPS' || vars.IFT_RUNNERS == 'off') && 'ubuntu-24.04' || 'ift-vm' }}
     timeout-minutes: 90
     env:
       CMAKE_BUILD_PARALLEL_LEVEL: 8
@@ -62,16 +62,18 @@ jobs:
         persist-credentials: false
     - uses: ./.github/actions/setup-native
     - name: Install compatibility tools
-      run: sudo apt-get install -y gcc-14 g++-14 gfortran xsltproc
+      run: sudo apt-get install -y gcc-14 g++-14 gfortran xsltproc libnfft3-dev libfftw3-dev
     - name: Build and test extensive C++20 and OpenMP configuration
       run: |
         cmake --preset extensive -B _build/ci \
           -DCMAKE_INSTALL_PREFIX="$PWD/_build/ci/install" \
-          -DCMAKE_CXX_STANDARD=20 -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DALPS_ENABLE_OPENMP=ON -DALPS_ENABLE_MPI=OFF -DALPS_BUILD_APPLICATIONS=ON
+          -DCMAKE_CXX_STANDARD=20 -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DALPS_ENABLE_OPENMP=ON -DALPS_ENABLE_MPI=OFF -DALPS_BUILD_APPLICATIONS=ON -DALPS_ENABLE_NFFT=ON
         cmake --build _build/ci
         ctest --test-dir _build/ci --output-on-failure --output-junit ctest.xml --no-tests=error
         cmake --install _build/ci
     - name: Test editable bindings and installed SDK
+      env:
+        ALPS_TEST_EXPECT_CTAUX: "1" # ALPS_ENABLE_NFFT=ON above
       run: bash .github/scripts/test-editable-bindings.sh
     - name: Test installed XML tools after relocation
       env:
@@ -111,7 +113,7 @@ jobs:
           _build/mpi/*.xml
           _build/ci/Testing/Temporary/**
   cxx23:
-    runs-on: ${{ vars.IFT_RUNNERS == 'off' && 'ubuntu-24.04' || 'ift-vm' }}
+    runs-on: ${{ (github.repository != 'ALPSim/ALPS' || vars.IFT_RUNNERS == 'off') && 'ubuntu-24.04' || 'ift-vm' }}
     timeout-minutes: 90
     env:
       CC: gcc-14
@@ -142,7 +144,7 @@ jobs:
           _build/mpi/*.xml
           _build/ci/Testing/Temporary/**
   mpi-python:
-    runs-on: ${{ vars.IFT_RUNNERS == 'off' && 'ubuntu-24.04' || 'ift-vm' }}
+    runs-on: ${{ (github.repository != 'ALPSim/ALPS' || vars.IFT_RUNNERS == 'off') && 'ubuntu-24.04' || 'ift-vm' }}
     timeout-minutes: 90
     env:
       CC: clang-18
@@ -156,8 +158,10 @@ jobs:
       with:
         python: '3.14'
     - name: Install MPI and Clang
+      # clang-tools-18 has clang-scan-deps. Without it, CMake with Ninja cannot
+      # scan C++20 sources, and FindMPI's test compile fails in C++20 consumers.
       run: |
-        sudo apt-get install -y clang-18 libopenmpi-dev openmpi-bin
+        sudo apt-get install -y clang-18 clang-tools-18 libopenmpi-dev openmpi-bin
         python -m pip install mpi4py
     - name: Build MPI-enabled SDK and applications
       run: |
@@ -220,9 +224,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # No Intel job: Homebrew no longer has bottles for Intel macOS, so
+        # building Boost and HDF5 from source took it past the time limit.
         os:
         - macos-26
-        - macos-15-intel
   packaging:
     uses: ./.github/workflows/_wheels.yml
     with:
@@ -252,7 +257,7 @@ defaults:
   run:
     shell: bash
 env:
-  CMAKE_BUILD_PARALLEL_LEVEL: ${{ vars.IFT_RUNNERS == 'off' && '4' || '16' }}  # IFT runner VMs: 8 vCPUs, oversubscribed 2x; GitHub's: 4
+  CMAKE_BUILD_PARALLEL_LEVEL: ${{ (github.repository != 'ALPSim/ALPS' || vars.IFT_RUNNERS == 'off') && '4' || '16' }}  # IFT runner VMs: 8 vCPUs, oversubscribed 2x; GitHub's: 4
   CTEST_PARALLEL_LEVEL: 2
   CMAKE_GENERATOR: Ninja
   ALPS_DIR: ${{ github.workspace }}/_build/ci/install/share/alps

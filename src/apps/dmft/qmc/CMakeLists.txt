@@ -94,49 +94,13 @@ target_link_libraries(dmft PRIVATE dmft_qmc_impl interaction_expansion_impl)
 target_link_libraries(hirschfye PRIVATE dmft_qmc_impl)
 
 target_link_libraries(hybridization PRIVATE ALPS::cthyb)
+
+# Segment-picture CT-HYB solver (ALPS::cthyb_segment and ct-hyb-segment)
+add_subdirectory(ct-hyb-segment)
 target_link_libraries(interaction PRIVATE ALPS::ctint)
 
 if(ALPS_BUILD_TESTING)
-  # Regression tests for the shared DMFT QMC infrastructure.
-  add_executable(dmft_fouriertransform_offdiag_numeric dmft_fouriertransform_offdiag_numeric.C)
-  target_link_libraries(dmft_fouriertransform_offdiag_numeric PRIVATE dmft_qmc_impl)
-  alps_add_gtest(dmft_fouriertransform_offdiag_numeric COMPONENT dmft LABELS regression)
-
-  add_executable(dmft_hilberttransformer_itime_throw dmft_hilberttransformer_itime_throw.C)
-  target_link_libraries(dmft_hilberttransformer_itime_throw PRIVATE dmft_qmc_impl)
-  alps_add_gtest(dmft_hilberttransformer_itime_throw COMPONENT dmft LABELS regression)
-
-  add_executable(dmft_externalsolver_outfile_param dmft_externalsolver_outfile_param.C)
-  target_link_libraries(dmft_externalsolver_outfile_param PRIVATE dmft_qmc_impl)
-  alps_add_gtest(dmft_externalsolver_outfile_param COMPONENT dmft LABELS regression)
-
-  add_executable(dmft_hilberttransformer_afm_multiband_numeric
-                 dmft_hilberttransformer_afm_multiband_numeric.C)
-  target_link_libraries(dmft_hilberttransformer_afm_multiband_numeric PRIVATE dmft_qmc_impl)
-  alps_add_gtest(dmft_hilberttransformer_afm_multiband_numeric COMPONENT dmft LABELS regression)
-
-  add_executable(dmft_interaction_expansion_choice dmft_interaction_expansion_choice.C)
-  alps_add_gtest(dmft_interaction_expansion_choice COMPONENT dmft LABELS regression)
-
-  add_executable(dmft_ctint_sz_results dmft_ctint_sz_results.C)
-  target_link_libraries(dmft_ctint_sz_results PRIVATE ALPS::ctint)
-  alps_add_gtest(dmft_ctint_sz_results COMPONENT dmft LABELS regression)
-
-  # The serial solver stops after SWEEPS; under MPI it stops at the adapter's
-  # scheduled checks, where a rank can still be thermalizing.
-  if(NOT ALPS_ENABLE_MPI)
-    add_executable(dmft_ctint_atomic dmft_ctint_atomic.C)
-    target_link_libraries(dmft_ctint_atomic PRIVATE ALPS::ctint)
-    alps_add_gtest(dmft_ctint_atomic COMPONENT dmft LABELS regression)
-
-    add_executable(dmft_ctint_thermalization dmft_ctint_thermalization.C)
-    target_link_libraries(dmft_ctint_thermalization PRIVATE ALPS::ctint)
-    alps_add_gtest(dmft_ctint_thermalization COMPONENT dmft LABELS regression)
-  else()
-    add_executable(dmft_ctint_thermalization_mpi dmft_ctint_thermalization_mpi.C)
-    target_link_libraries(dmft_ctint_thermalization_mpi PRIVATE ALPS::ctint)
-    alps_add_mpi_gtest(dmft_ctint_thermalization_mpi COMPONENT dmft RANKS 2 LABELS regression)
-  endif()
+  add_subdirectory(tests)
 endif()
 
 alps_install_applications(dmft hirschfye hybridization interaction)

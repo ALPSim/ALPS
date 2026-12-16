@@ -30,37 +30,43 @@ std::complex<double> *c_or_cdagger::exp_iomegan_tau_;
 
 
 InteractionExpansionRun::InteractionExpansionRun(const alps::ProcessList &where, const alps::Parameters &parms, int node)
+  : InteractionExpansionRun(where,parms,node,alps::input::read_dmft_ctint_parameters(parms))
+{
+}
+
+InteractionExpansionRun::InteractionExpansionRun(const alps::ProcessList &where, const alps::Parameters &parms, int node,
+                                                 const alps::input::dmft_ctint_parameters &input)
   : alps::scheduler::MCRun(where,parms,node),
-    max_order(parms.value_or_default("MAX_ORDER",2048)),       
-    n_flavors(parms.value_or_default("FLAVORS",2)),        
-    n_site(parms.value_or_default("SITES",1)),        
-    n_matsubara((int)parms["NMATSUBARA"]),
-    n_matsubara_measurements(parms.value_or_default("NMATSUBARA_MEASUREMENTS", n_matsubara)),
-    n_tau((int)parms["N"]),
+    max_order(input.max_order),       
+    n_flavors(input.flavors),        
+    n_site(input.sites),        
+    n_matsubara(input.n_matsubara),
+    n_matsubara_measurements(input.n_matsubara_measurements),
+    n_tau(input.n_tau),
     n_tau_inv(1./n_tau),
-    n_self(parms.value_or_default("NSELF",10*n_tau)),
-    mc_steps((boost::uint64_t)parms["SWEEPS"]*(boost::uint64_t)parms.value_or_default("SWEEP_MULTIPLICATOR", 1L)),
-    therm_steps((unsigned int)parms["THERMALIZATION"]),        
-    nruns(parms.value_or_default("NRUNS", 1)),
-    max_time_in_seconds(parms.value_or_default("MAX_TIME", 86400)),        
-    beta((double)parms["BETA"]),                        
+    n_self(input.n_self),
+    mc_steps(input.sweeps),
+    therm_steps(input.thermalization),        
+    nruns(input.nruns),
+    max_time_in_seconds(input.max_time),        
+    beta(input.beta),                        
     temperature(1./beta),
-    onsite_U((double)parms["U"]),                        
-    alpha((double)parms["ALPHA"]),
-    U(parms),                         
-    recalc_period(parms.value_or_default("RECALC_PERIOD",5000)),
-    measurement_period(parms.value_or_default("MEASUREMENT_PERIOD",200)),        
-    convergence_check_period(parms.value_or_default("CONVERGENCE_CHECK_PERIOD",recalc_period)),        
-    almost_zero(parms.value_or_default("ALMOSTZERO",1.e-16)),                
-    seed(parms.value_or_default("SEED",0)),
+    onsite_U(*input.U),                        
+    alpha(input.alpha),
+    U(input),                         
+    recalc_period(input.recalc_period),
+    measurement_period(input.measurement_period),        
+    convergence_check_period(input.convergence_check_period),        
+    almost_zero(input.almost_zero),                
+    seed(input.seed),
     green_matsubara(n_matsubara, n_site, n_flavors),
     bare_green_matsubara(n_matsubara,n_site, n_flavors), 
     bare_green_itime(n_tau+1, n_site, n_flavors),
     green_itime(n_tau+1, n_site, n_flavors),
-    pert_hist(max_order)
+    pert_hist(max_order+1)
 {
   //initialize measurement method
-  if (parms.value_or_default("HISTOGRAM_MEASUREMENT", false)) 
+  if (input.histogram_measurement) 
     measurement_method=selfenergy_measurement_itime_rs;
   else 
     measurement_method=selfenergy_measurement_matsubara;
@@ -74,34 +80,19 @@ InteractionExpansionRun::InteractionExpansionRun(const alps::ProcessList &where,
   measurement_time=0;
   update_time=0;
   thermalized=therm_steps==0?true:false;
-  if(!parms.defined("ATOMIC")) {
-    std::istringstream in_omega(parms["G0(omega)"]);
-    read_freq(in_omega, bare_green_matsubara);
-    FourierTransformer::generate_transformer(parms, fourier_ptr);
-    fourier_ptr->backward_ft(bare_green_itime, bare_green_matsubara);
-  }
-  else {
-    for(spin_t flavor=0; flavor<n_flavors; ++flavor) 
-      for(site_t site1=0; site1<n_site; ++site1) 
-        for(site_t site2=0; site2<n_site; ++site2) 
-          for(itime_index_t t=0; t<=n_tau; ++t)
-            bare_green_itime(t, site1, site2, flavor)=-0.5;
-    for(spin_t flavor=0; flavor<n_flavors; ++flavor) 
-      for(site_t site1=0; site1<n_site; ++site1) 
-        for(site_t site2=0; site2<n_site; ++site2) 
-          for(unsigned int k=0; k<n_matsubara; ++k) 
-            bare_green_matsubara(k, site1, site2, flavor)=std::complex<double>(0, -beta/((2*k+1)*boost::math::constants::pi<double>()));
-    //fourier transform of -1/2
-  }
+  std::istringstream in_omega(parms["G0(omega)"]);
+  read_freq(in_omega, bare_green_matsubara);
+  FourierTransformer::generate_transformer(input, fourier_ptr);
+  fourier_ptr->backward_ft(bare_green_itime, bare_green_matsubara);
   //initialize the simulation variables
-  initialize_simulation(parms);
+  initialize_simulation();
   print(std::cout);
   vertex_histograms=new simple_hist *[n_flavors*n_flavors];
   vertex_histogram_size=100;
   for(unsigned int i=0;i<n_flavors*n_flavors;++i){
     vertex_histograms[i]=new simple_hist(vertex_histogram_size);
   }
-  c_or_cdagger::initialize_simulation(parms);
+  c_or_cdagger::initialize_simulation(input);
 
   if(n_site !=1) throw std::invalid_argument("you're trying to run this code for more than one site. Do you know what you're doing?!?");
 }
@@ -117,11 +108,16 @@ void InteractionExpansionRun::dostep()
       if(step> therm_steps)
         thermalized=true; 
       interaction_expansion_step();                
+      if(thermalized){
+        ++steps_since_measurement;
+        if(vertices.size()>=max_order)
+          ++steps_at_max_order;
+      }
       if(thermalized && step % measurement_period ==0)
         measure_observables();
       
       //increase perturbation order histogram
-      if(vertices.size()<max_order)
+      if(vertices.size()<=max_order)
         pert_hist[vertices.size()]++;
       ++step;
     }
@@ -143,7 +139,7 @@ double InteractionExpansionRun::work_done() const{
 
 
 ///do all the setup that has to be done before running the simulation.
-void InteractionExpansionRun::initialize_simulation(const alps::Parameters& parms)
+void InteractionExpansionRun::initialize_simulation()
 {
   weight=0;
   sign=1;
@@ -152,6 +148,8 @@ void InteractionExpansionRun::initialize_simulation(const alps::Parameters& parm
     M.push_back(inverse_m_matrix());
   vertices.clear();
   pert_hist.clear();
+  steps_at_max_order=0;
+  steps_since_measurement=0;
   //initialize ALPS observables
   initialize_observables();
   green_matsubara=bare_green_matsubara;
@@ -160,16 +158,16 @@ void InteractionExpansionRun::initialize_simulation(const alps::Parameters& parm
 
 
 
-void c_or_cdagger::initialize_simulation(const alps::Parameters &p)
+void c_or_cdagger::initialize_simulation(const alps::input::dmft_ctint_parameters &p)
 {
-  beta_=p["BETA"];
-  nm_=p.value_or_default("NMATSUBARA_MEASUREMENTS", p["NMATSUBARA"]);
+  beta_=p.beta;
+  nm_=p.n_matsubara_measurements;
   omegan_ = new double[nm_];
   for(unsigned int i=0;i<nm_;++i) {
     omegan_[i]=(2.*i+1.)*boost::math::constants::pi<double>()/beta_;
   }
-  if(p.defined("TAU_DISCRETIZATION_FOR_EXP")) {
-    ntau_=p["TAU_DISCRETIZATION_FOR_EXP"];
+  if(p.tau_discretization_for_exp) {
+    ntau_=p.tau_discretization_for_exp;
     use_static_exp_=true;
     exp_iomegan_tau_=new std::complex<double> [2*nm_*ntau_];
     if(exp_iomegan_tau_==0){

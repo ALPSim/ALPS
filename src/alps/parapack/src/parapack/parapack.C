@@ -21,6 +21,7 @@
 #include <alps/parapack/logger.h>
 #include <alps/parapack/queue.h>
 #include <alps/parapack/staging.h>
+#include <alps/parapack/util.h>
 #include <alps/parapack/version.h>
 
 #include <alps/config.h>
@@ -741,7 +742,7 @@ int run_sequential_mpi(int argc, char** argv) {
     if (!p.defined("DIR_NAME")) p["DIR_NAME"] = ".";
     if (!p.defined("BASE_NAME")) p["BASE_NAME"] = "task" + boost::lexical_cast<std::string>(i+1);
     if (!p.defined("SEED")) p["SEED"] = static_cast<unsigned int>(std::time(0));
-    p["WORKER_SEED"] = static_cast<unsigned int>(p["SEED"]) ^ (world.rank() << 11);
+    p["WORKER_SEED"] = alps::rank_seed(static_cast<unsigned int>(p["SEED"]), world.rank());
     p["DISORDER_SEED"] = p["SEED"];
     if (world.rank() == 0) std::cout << "[input parameters]\n" << p << std::flush;
     std::vector<alps::ObservableSet> obs;
