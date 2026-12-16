@@ -1,0 +1,9 @@
+MODEL="spin"
+local_S=1/2
+J=1
+L=4
+CONSERVED_QUANTUMNUMBERS="Sz"
+Sz_total=0
+NUMBER_EIGENVALUES=2
+{ LATTICE_LIBRARY="simple_lattices.xml"; LATTICE="my square lattice"; }
+{ LATTICE="square lattice"; }

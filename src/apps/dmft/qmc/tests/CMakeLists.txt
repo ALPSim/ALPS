@@ -20,6 +20,10 @@ add_executable(dmft_externalsolver_outfile_param dmft_externalsolver_outfile_par
 target_link_libraries(dmft_externalsolver_outfile_param PRIVATE dmft_qmc_impl)
 alps_add_gtest(dmft_externalsolver_outfile_param COMPONENT dmft LABELS regression)
 
+add_executable(dmft_reports_replaced_solver_keys dmft_reports_replaced_solver_keys.C)
+target_link_libraries(dmft_reports_replaced_solver_keys PRIVATE dmft_qmc_impl)
+alps_add_gtest(dmft_reports_replaced_solver_keys COMPONENT dmft LABELS regression)
+
 add_executable(dmft_hilberttransformer_afm_multiband_numeric
                dmft_hilberttransformer_afm_multiband_numeric.C)
 target_link_libraries(dmft_hilberttransformer_afm_multiband_numeric PRIVATE dmft_qmc_impl)

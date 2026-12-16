@@ -77,5 +77,5 @@ right. Look first for:
 
 ## What to skip
 
-`third_party/`, the generated `.github/scripts/citations/generated/`, and `legacy/` unless the pull
-request changes it.
+`third_party/` and the generated `.github/scripts/citations/generated/` unless the pull
+request changes them.

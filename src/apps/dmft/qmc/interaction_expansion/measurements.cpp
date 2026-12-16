@@ -37,9 +37,10 @@ typedef const alps::SimpleObservable<double,alps::DetailedBinning<double> > cons
 ///Call this to get the result of a InteractionExpansion simulation on all nodes. 
 std::pair<matsubara_green_function_t,itime_green_function_t> InteractionExpansionSim::get_result()
 {
+  const alps::input::dmft_ctint_parameters input = alps::input::read_dmft_ctint_parameters(p_);
   std::istringstream in_omega(parms["G0(omega)"]);
   clock_t time0=clock();
-  if(parms.defined("CHECKPOINT")){ //write checkpoint
+  if(input.checkpoint){ //write checkpoint
     alps::Parameters *p=const_cast<alps::Parameters*>(&parms); //remove G0 from parameters as our xml parser cannot handle nested tags.
     p->erase(std::string("G0(omega)"));
     alps::Parameters::iterator it=p->begin();
@@ -50,7 +51,7 @@ std::pair<matsubara_green_function_t,itime_green_function_t> InteractionExpansio
       it++;
     }
     std::cout<<"end of sim, checkpointing"<<std::endl;
-    std::string fns=parms["CHECKPOINT"];
+    std::string fns=*input.checkpoint;
     fns+=".xml";
     std::filesystem::path fn(fns);
     checkpoint(fn);
@@ -59,24 +60,24 @@ std::pair<matsubara_green_function_t,itime_green_function_t> InteractionExpansio
   std::cout<<"time for writing checkpoint was: "<<(time1-time0)/(double)CLOCKS_PER_SEC<<std::endl;
   ///end checkpoint
   std::cout<<"collecting results."<<std::endl;
-  unsigned int n_matsubara=p_["NMATSUBARA"];
-  unsigned int n_matsubara_measurements=p_.value_or_default("NMATSUBARA_MEASUREMENTS", n_matsubara);
-  unsigned int n_tau=p_["N"];
-  unsigned int n_self=p_.value_or_default("NSELF", 10*n_tau);
-  spin_t n_flavors(p_.value_or_default("FLAVORS",2));
-  unsigned int n_site(p_.value_or_default("SITES",1));
-  double beta(p_["BETA"]);
+  unsigned int n_matsubara=input.n_matsubara;
+  unsigned int n_matsubara_measurements=input.n_matsubara_measurements;
+  unsigned int n_tau=input.n_tau;
+  unsigned int n_self=input.n_self;
+  spin_t n_flavors(input.flavors);
+  unsigned int n_site(input.sites);
+  double beta(input.beta);
   itime_green_function_t green_itime_measured(n_tau+1, n_site, n_flavors);
   matsubara_green_function_t green_matsubara_measured(n_matsubara, n_site, n_flavors);
   boost::shared_ptr<FourierTransformer> fourier_ptr;
   boost::shared_ptr<FourierTransformer> fourier_ptr_g0;
-  FourierTransformer::generate_transformer(p_, fourier_ptr_g0);
+  FourierTransformer::generate_transformer(input, fourier_ptr_g0);
   //find whether our data is in imaginary time or frequency:
   bool measure_in_matsubara=true;
-  if(p_.value_or_default("HISTOGRAM_MEASUREMENT", false)) 
+  if(input.histogram_measurement) 
     measure_in_matsubara=false;
   
-  const bool compactit = parms.value_or_default("GET_COMPACTED_MEASUREMENTS", true);
+  const bool compactit = input.compacted_measurements;
   if (!compactit) 
     std::cout << "getting non-compacted measurements\n";
   alps::ObservableSet gathered_measurements=get_measurements(compactit);
@@ -101,7 +102,7 @@ std::pair<matsubara_green_function_t,itime_green_function_t> InteractionExpansio
   if(gathered_measurements.has("MaxOrderReached")){
     alps::RealObsevaluator max_order_eval=gathered_measurements["MaxOrderReached"];
     if(max_order_eval.count())
-      warn_if_max_order_reached(std::cerr, max_order_eval.mean(), static_cast<unsigned int>(p_.value_or_default("MAX_ORDER", 2048)));
+      warn_if_max_order_reached(std::cerr, max_order_eval.mean(), input.max_order);
   }
   //single particle Green function measurements
   matsubara_green_function_t bare_green_matsubara(n_matsubara, n_site, n_flavors);
@@ -129,7 +130,7 @@ std::pair<matsubara_green_function_t,itime_green_function_t> InteractionExpansio
       densities[z] /= n_site;
     }
   }
-  FourierTransformer::generate_transformer_U(p_, fourier_ptr, densities);
+  FourierTransformer::generate_transformer_U(input, fourier_ptr, densities);
   if (measure_in_matsubara) {
     fourier_ptr->append_tail(green_matsubara_measured, bare_green_matsubara, n_matsubara_measurements);
     fourier_ptr->backward_ft(green_itime_measured, green_matsubara_measured);

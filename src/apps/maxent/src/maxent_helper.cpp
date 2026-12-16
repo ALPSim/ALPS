@@ -22,10 +22,10 @@
 #include "maxent_string.hpp"
 //NOTE: size1= rows; size2=columns
 
-MaxEntHelper::MaxEntHelper(alps::params& p) :
+MaxEntHelper::MaxEntHelper(const alps::input::maxent_parameters& p) :
 MaxEntParameters(p),
-bootstrap_seed_(p["SEED"].as<std::mt19937::result_type>()),
-def_(nfreq()), text_output(p["TEXT_OUTPUT"])
+bootstrap_seed_(p.seed),
+def_(nfreq()), text_output(p.text_output)
 {
     for (int i=0; i<nfreq(); ++i)
         def_[i] = MaxEntParameters::Default().D(omega_coord(i)) * delta_omega(i);

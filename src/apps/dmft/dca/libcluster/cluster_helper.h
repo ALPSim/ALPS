@@ -16,7 +16,7 @@
 #include <set>
 #include <tuple>
 
-#include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 #include "alps/hdf5/pointer.hpp"
 
 #include <Eigen/Dense>
@@ -53,8 +53,6 @@ public:
       ar >> alps::make_pvp(path + "/values", M.data(), std::size_t(M.size()));
     }
   };
-  static void define_parameters(alps::params &p);
-  
   typedef std::set<int> site_class_type;
   typedef std::pair<int, int> pair_type;
   typedef std::set<pair_type> pair_class_type;
@@ -63,7 +61,7 @@ public:
   typedef std::pair<site_class_set_type::const_iterator, site_class_set_type::const_iterator> site_class_set_itpair_type;
   typedef std::pair<pair_class_set_type::const_iterator, pair_class_set_type::const_iterator> pair_class_set_itpair_type;
   
-  ClusterHelper(const alps::params& params);
+  ClusterHelper(const alps::input::dca_cluster_parameters& params);
   virtual ~ClusterHelper(){}
   
   inline double cluster_coordinate(int i, int j) const { return cluster_coordinates_(i,j); }
@@ -99,7 +97,7 @@ public:
   
   bool operator==(const ClusterHelper &CH) const;
 private:
-  void setup_tables(const alps::params& params);
+  void setup_tables();
   ///create a table of point group symmetries in 1d, 2d, or 3d.
   std::vector<Matrix<double>::Type > setup_point_groups() const;
   void symmetry_analysis(const Matrix<double>::Type& basis,
