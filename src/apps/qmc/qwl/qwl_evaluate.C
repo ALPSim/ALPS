@@ -12,6 +12,7 @@
 #include <alps/cli.hpp>
 #include <alps/utilities/copyright.hpp>
 #include <alps/alea.h>
+#include <alps/input/qwl.hpp>
 #include <alps/plot.h>
 #include <alps/scheduler.h>
 #include <filesystem>
@@ -35,9 +36,11 @@ void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) 
   alps::Parameters parms=sim.get_parameters();  
   alps::graph_helper<> lattice(parms);
   int Ns=num_sites(lattice.graph());
-  double T_min=new_parms.value_or_default("T_MIN", parms.value_or_default("T_MIN",0.1));
-  double T_max=new_parms.value_or_default("T_MAX", parms.value_or_default("T_MAX",10.));
-  double T_delta=new_parms.value_or_default("DELTA_T", parms.value_or_default("DELTA_T",0.1));
+  const alps::input::qwl_temperature_parameters temperatures=
+    alps::input::read_qwl_temperature_parameters(parms,new_parms);
+  double T_min=temperatures.t_min;
+  double T_max=temperatures.t_max;
+  double T_delta=temperatures.delta_t;
   alps::RealVectorObsevaluator g_=sim.get_measurements()["Coefficients"];
   std::valarray<double> g=g_.mean();
   alps::RealObsevaluator offset=sim.get_measurements()["Offset"];
@@ -121,9 +124,9 @@ void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) 
  
   // now calcuate magnetic  observables
 
-  if (bool(parms.value_or_default("MEASURE_MAGNETIC_PROPERTIES",1))) {
-    std::string final=parms.value_or_default("NUMBER_OF_WANG_LANDAU_STEPS","16");
-    alps::RealVectorObsevaluator gf_=sim.get_measurements()["Coefficients "+final];
+  const alps::input::qwl_magnetic_parameters magnetic=alps::input::read_qwl_magnetic_parameters(parms);
+  if (magnetic.measured) {
+    alps::RealVectorObsevaluator gf_=sim.get_measurements()["Coefficients "+magnetic.final_step];
     std::valarray<double> gf=gf_.mean();
     alps::RealVectorObsevaluator m2_=sim.get_measurements()["Uniform Structure Factor Coefficients"];
     std::valarray<double> m2=m2_.mean();

@@ -23,13 +23,13 @@ namespace cthyb_segment {
 //construct a hybridization function. ntime: number of time slices.
 //noffidag_orbitals: number of offdiagonal orbitals. ndiag_orbitals: number
 //of diagonal orbitals. 
-hybfun::hybfun(const alps::params &p):
-green_function<double>(p["N"].as<int>()+1, 1, p["FLAVORS"])
+hybfun::hybfun(const alps::input::ct_hyb_segment_parameters &input):
+green_function<double>(input.n_tau+1, 1, input.n_orbitals)
 {
-  beta_=p["BETA"];
+  beta_=input.beta;
 
   //read in Green's function from a file
-  read_hybridization_function(p);
+  read_hybridization_function(input);
   hybridization_function_sanity_check();
 
   extern int global_mpi_rank;
@@ -47,20 +47,15 @@ for(std::size_t i=0; i<ntime();++i)
 //this routine reads in the hybridization function, either from a text file or from an hdf5 file (for easy passing of binary data).
 //In case of text files the file format is index - hyb_1 - hyb2 - hyb3 - ... in columns that go from time=0 to time=beta. Note that
 //the hybridization function is in imaginary time and always positive between zero and \beta.
-void hybfun::read_hybridization_function(const alps::params &p){
-  if(!p.exists("cthyb.DELTA")){
-    if(p.exists("cthyb.DMFT_FRAMEWORK") && p["cthyb.DMFT_FRAMEWORK"] && p.exists("solver.INFILE_H5GF")) {
-      read_hybridization_from_h5gf(p);
-      return;
-    }
-    else {
-      throw(std::invalid_argument(std::string("Parameter DELTA missing, filename for hybridization function not specified.")));
-    }
+void hybfun::read_hybridization_function(const alps::input::ct_hyb_segment_parameters &input){
+  if(!input.delta){
+    read_hybridization_from_h5gf(input);
+    return;
   }
-  std::string fname=p["cthyb.DELTA"];
-  if(p.exists("cthyb.DELTA_IN_HDF5") && p["cthyb.DELTA_IN_HDF5"]){//attempt to read from h5 archive
+  std::string fname=*input.delta;
+  if(input.delta_in_hdf5){//attempt to read from h5 archive
     alps::hdf5::archive ar(fname, alps::hdf5::archive::READ);
-    if(p.exists("cthyb.DMFT_FRAMEWORK") && p["cthyb.DMFT_FRAMEWORK"]){//read in as green_function
+    if(input.dmft_framework){//read in as green_function
       read_hdf5(ar,"/Delta");
     }
     else if(ar.is_data("/Delta")){//plain hdf5: all flavors in one array
@@ -99,12 +94,12 @@ void hybfun::read_hybridization_function(const alps::params &p){
   }
 }
 
-void hybfun::read_hybridization_from_h5gf(const alps::params &p) {
-  double mu = p["MU"];
-  int n_tau = p["N"];
-  int n_orbitals = p["FLAVORS"];
-  int n_matsubara = p["NMATSUBARA"];
-  alps::hdf5::archive ar(p["solver.INFILE_H5GF"], alps::hdf5::archive::READ);
+void hybfun::read_hybridization_from_h5gf(const alps::input::ct_hyb_segment_parameters &input) {
+  double mu = input.mu.value();
+  int n_tau = input.n_tau;
+  int n_orbitals = input.n_orbitals;
+  int n_matsubara = input.n_matsubara;
+  alps::hdf5::archive ar(input.infile_h5gf.value(), alps::hdf5::archive::READ);
   alps::gf::omega_sigma_gf_with_tail G0_omega(alps::gf::omega_sigma_gf(alps::gf::matsubara_positive_mesh(beta_, n_matsubara), alps::gf::index_mesh(n_orbitals)));
   alps::gf::omega_sigma_gf_with_tail Delta_w(alps::gf::omega_sigma_gf(alps::gf::matsubara_positive_mesh(beta_, n_matsubara), alps::gf::index_mesh(n_orbitals)));
   alps::gf::itime_sigma_gf_with_tail Delta(alps::gf::itime_sigma_gf(alps::gf::itime_mesh(beta_, n_tau+1), alps::gf::index_mesh(n_orbitals)));

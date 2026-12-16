@@ -59,14 +59,14 @@ std::string dense(std::vector<double> const & m, unsigned n) {
   return out.str();
 }
 
-alps::Parameters parameters(unsigned flavors) {
-  alps::Parameters p;
-  p["FLAVORS"] = flavors;
-  p["SITES"] = 1;
+alps::input::dmft_parameters parameters(unsigned flavors) {
+  alps::input::dmft_parameters p{};
+  p.flavors = flavors;
+  p.sites = 1;
   return p;
 }
 
-std::string error_of(alps::Parameters const & p) {
+std::string error_of(alps::input::dmft_parameters const & p) {
   try {
     U_matrix U(p);
   } catch (std::exception const & e) {
@@ -88,12 +88,12 @@ protected:
 
 TEST_F(DmftUMatrix, dense_file_is_the_matrix_of_u_and_j) {
   write("u.dat", dense(issue_matrix, 4));
-  alps::Parameters p = parameters(4);
-  p["U_MATRIX"] = "u.dat";
+  alps::input::dmft_parameters p = parameters(4);
+  p.u_matrix = "u.dat";
   const U_matrix from_file(p);
-  alps::Parameters q = parameters(4);
-  q["U"] = 2.;
-  q["J"] = 0.25;
+  alps::input::dmft_parameters q = parameters(4);
+  q.U = 2.;
+  q.J = 0.25;
   const U_matrix from_u_and_j(q);
   for (unsigned i = 0; i < 4; ++i) {
     for (unsigned j = 0; j < 4; ++j) {
@@ -109,8 +109,8 @@ TEST_F(DmftUMatrix, dense_file_is_the_matrix_of_u_and_j) {
 
 TEST_F(DmftUMatrix, mu_shift_per_flavor) {
   write("u.dat", dense(two_band_matrix, 4));
-  alps::Parameters p = parameters(4);
-  p["U_MATRIX"] = "u.dat";
+  alps::input::dmft_parameters p = parameters(4);
+  p.u_matrix = "u.dat";
   const U_matrix U(p);
   EXPECT_EQ(U.mu_shift(0), 3.);
   EXPECT_EQ(U.mu_shift(1), 3.);
@@ -118,16 +118,16 @@ TEST_F(DmftUMatrix, mu_shift_per_flavor) {
   EXPECT_EQ(U.mu_shift(3), 2.);
   EXPECT_FALSE(U.uniform_mu_shift());
 
-  alps::Parameters q = parameters(2);
-  q["U"] = 3.;
+  alps::input::dmft_parameters q = parameters(2);
+  q.U = 3.;
   const U_matrix hubbard(q);
   EXPECT_EQ(hubbard.mu_shift(0), 1.5);
   EXPECT_EQ(hubbard.mu_shift(1), 1.5);
 }
 
 TEST_F(DmftUMatrix, refused_files_and_parameters) {
-  alps::Parameters p = parameters(4);
-  p["U_MATRIX"] = "u.dat";
+  alps::input::dmft_parameters p = parameters(4);
+  p.u_matrix = "u.dat";
 
   expect_contains(error_of(p), "U_MATRIX: cannot open the file u.dat.");
 
@@ -155,8 +155,8 @@ TEST_F(DmftUMatrix, refused_files_and_parameters) {
   expect_contains(error_of(p), "U(2,0) and U(0,2) differ");
 
   expect_contains(error_of(parameters(2)), "FLAVORS = 2 needs U, or the interaction matrix as U_MATRIX.");
-  alps::Parameters q = parameters(4);
-  q["U"] = 2.;
+  alps::input::dmft_parameters q = parameters(4);
+  q.U = 2.;
   expect_contains(error_of(q), "FLAVORS = 4 needs J, or the interaction matrix as U_MATRIX.");
 }
 
@@ -169,19 +169,21 @@ struct solver_input {
   std::vector<double> mu_vector, u_matrix;
 };
 
-solver_input prepare(std::string const & program, alps::Parameters p) {
-  p["TMPNAME"] = "solver";
-  p["SC_WRITE_DELTA"] = 1;
-  p["N"] = 10;
-  p["NMATSUBARA"] = 10;
-  p["BETA"] = 5.;
-  p["t"] = 1.;
-  p["N_MEAS"] = 10;  // read by the ct-hyb-segment preparation
-  p["MU"] = 0.5;
-  itime_green_function_t G0(11, 1, p["FLAVORS"]);
+solver_input prepare(std::string const & program, alps::input::dmft_parameters p) {
+  p.tmpname = "solver";
+  p.sc_write_delta = true;
+  p.n_tau = 10;
+  p.n_matsubara = 10;
+  p.beta = 5.;
+  p.t_band.assign(p.flavors / 2, 1.);
+  p.n_meas = 10;  // read by the ct-hyb-segment preparation
+  p.mu = 0.5;
+  alps::Parameters passed_on;
+  passed_on["MU"] = 0.5;  // replaced by dmft
+  itime_green_function_t G0(11, 1, p.flavors);
   for (unsigned f = 0; f < G0.nflavor(); ++f)
     for (unsigned i = 0; i <= 10; ++i) G0(i, f) = -0.5;
-  ExternalSolver solver(std::filesystem::current_path() / "missing" / program);
+  ExternalSolver solver(std::filesystem::current_path() / "missing" / program, passed_on);
   EXPECT_THROW(solver.solve(G0, p), std::exception);
   solver_input result;
   alps::hdf5::archive ar("solver.in.h5", "r");
@@ -191,10 +193,10 @@ solver_input prepare(std::string const & program, alps::Parameters p) {
   return result;
 }
 
-alps::Parameters with_file(std::vector<double> const & m) {
+alps::input::dmft_parameters with_file(std::vector<double> const & m) {
   write("u.dat", dense(m, 4));
-  alps::Parameters p = parameters(4);
-  p["U_MATRIX"] = "u.dat";
+  alps::input::dmft_parameters p = parameters(4);
+  p.u_matrix = "u.dat";
   return p;
 }
 }
@@ -205,9 +207,9 @@ TEST_F(DmftUMatrix, hybridization_gets_mu_per_flavor) {
   EXPECT_EQ(static_cast<double>(in.parameters["MU"]), 0.5 + 2.375);
   EXPECT_FALSE(in.parameters.defined("MU_VECTOR"));
 
-  alps::Parameters u_and_j = parameters(4);
-  u_and_j["U"] = 2.;
-  u_and_j["J"] = 0.25;
+  alps::input::dmft_parameters u_and_j = parameters(4);
+  u_and_j.U = 2.;
+  u_and_j.J = 0.25;
   EXPECT_EQ(static_cast<double>(prepare("hybridization", u_and_j).parameters["MU"]), 0.5 + 2.375);
 
   // shifts that differ: a MU per flavor
@@ -240,15 +242,15 @@ TEST_F(DmftUMatrix, retarded_interaction_shifts_mu) {
     alps::hdf5::archive ar("K.h5", "w");
     ar << alps::make_pvp("/Ret_int_K", K) << alps::make_pvp("/Ret_int_Kp", Kp);
   }
-  // ct-hyb-segment, as the solver option
-  alps::Parameters p = with_file(issue_matrix);
-  p["cthyb.RET_INT_K"] = "K.h5";
-  p["cthyb.K_IN_HDF5"] = 1;
+  // ct-hyb-segment
+  alps::input::dmft_parameters p = with_file(issue_matrix);
+  p.ret_int_k = "K.h5";
+  p.k_in_hdf5 = true;
   EXPECT_EQ(prepare("ct-hyb-segment", p).mu_vector, std::vector<double>(4, 0.5 + 2.375 - 4 * Kp0));
-  // hybridization, unprefixed, two flavors: U/2 - 2K'(0)
-  alps::Parameters q = parameters(2);
-  q["U"] = 3.;
-  q["RET_INT_K"] = "K.h5";
-  q["K_IN_HDF5"] = 1;
+  // hybridization, two flavors: U/2 - 2K'(0)
+  alps::input::dmft_parameters q = parameters(2);
+  q.U = 3.;
+  q.ret_int_k = "K.h5";
+  q.k_in_hdf5 = true;
   EXPECT_DOUBLE_EQ(static_cast<double>(prepare("hybridization", q).parameters["MU"]), 0.5 + 1.5 - 2 * Kp0);
 }

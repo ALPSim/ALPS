@@ -10,14 +10,13 @@ if(NOT TARGET ALPS::gf)
   return()
 endif()
 
-# The cluster geometry, k-space transforms and Dyson equations, the parameters
-# of the self-consistency loop and the loop itself, shared by the dca program,
-# the self-energy interpolation tools and the tests.
+# The cluster geometry, k-space transforms and Dyson equations and the
+# self-consistency loop, shared by the dca program, the self-energy
+# interpolation tools and the tests.
 add_library(alps_dca STATIC
     libcluster/cluster_graph.cpp
     libcluster/cluster_helper.cpp
     libcluster/cluster_transform.cpp
-    libselfconsistency/selfconsistency.cpp
     libselfconsistency/selfconsistency_DCA.cpp)
 target_include_directories(alps_dca PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/libcluster"
