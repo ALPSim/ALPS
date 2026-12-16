@@ -3,6 +3,7 @@
 #ifndef ALPS_INPUT_CTINT_HPP
 #define ALPS_INPUT_CTINT_HPP
 
+#include <alps/input/impurity.hpp>
 #include <alps/params.hpp>
 #include <alps/config.h>
 
@@ -39,6 +40,7 @@ namespace alps { namespace input {
         bool dmft_framework;                     // DMFT_FRAMEWORK: G0 in INFILE as dmft writes it
         unsigned int tau_discretization_for_exp; // TAU_DISCRETIZATION_FOR_EXP; 0: exp(i omega tau) on the fly
         std::string infile;                      // INFILE with G0; empty if ATOMIC and not given
+        impurity_parameters impurity;            // for the Fourier transformer and the interaction matrix; FLAVORS is 2 if not given
     };
 
     // Reads parameters on which define_ctint_parameters has been called.

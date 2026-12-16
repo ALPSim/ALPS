@@ -18,6 +18,7 @@ User-facing changes and migration notes are recorded here, starting with the bui
 ### Changed
 
 - `fulldiag` and `sparsediag` with `SAVE_EIGENVECTORS=1` store the basis gzip-compressed. Readers decompress it on their own. The basis made up most of a `sparsediag` result file, which gets about 8 times smaller: 15.5 MB to 1.8 MB for the Sz = 0 sector of a 20-site spin-1/2 chain with one eigenvector. The eigenvectors hardly compress and are stored as before.
+- `dmft` and `hirschfye` check their parameters before they start, as `hybridization` and `interaction` do: they list every missing required parameter and every value of the wrong type by name, and warn of parameters that are given but that neither they nor the solver `dmft` runs know, such as a misspelled `MAX_IT`. They stopped at the first one, with messages such as `bad lexical cast: source type value could not be interpreted as target`, and ignored a misspelled name (#286).
 
 ### Fixed
 
@@ -35,6 +36,7 @@ User-facing changes and migration notes are recorded here, starting with the bui
 - `fulldiag` with `SAVE_EIGENVECTORS=1` and `NUMBER_EIGENVALUES=n` saves the n lowest eigenvectors of each sector. It saved all of them, dim² numbers per sector: 300 MB for a 14-site spin-1/2 chain instead of a few hundred kB, all held in memory until the run ended.
 - `sparsediag` stops with an error when the Lanczos eigenvector calculation fails while the eigenvectors are needed (`SAVE_EIGENVECTORS`, `PRINT_EIGENVECTORS` or measurements). It printed a message and went on without them: no vectors were saved and the measurements of that sector were missing.
 - `fulldiag` and `sparsediag` runs that loop over the sectors of a conserved quantum number, or over momenta, no longer store the last sector's `Sz_total` (or `N_total`, `TOTAL_MOMENTUM`, ...) among the run's parameters. Readers such as `pyalps.loadEigenvectors` gave every sector that stale value next to its correct label (`Sz`).
+- `dmft` with `SOLVER="Interaction Expansion"` and `TAU_DISCRETIZATION_FOR_EXP=0` computes the exponentials of the measurement at each time, as without the parameter. It made a table of zero time slices and read past its end.
 
 ### Removed
 

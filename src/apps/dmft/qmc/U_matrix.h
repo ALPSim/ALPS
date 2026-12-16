@@ -18,10 +18,11 @@
 #ifndef U_MATRIX_H
 #define U_MATRIX_H
 #include "types.h"
-#include "alps/parameter.h"
+#include <alps/input/impurity.hpp>
 
 #include <cmath>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -35,26 +36,26 @@
 /// from U, J and U' (default U - 2J).
 class U_matrix{
 public:
-  U_matrix(const alps::Parameters &parms) :
-    ns_(parms.value_or_default("SITES", 1)),
-    nf_(parms.value_or_default("FLAVORS", 2)),
+  U_matrix(const alps::input::impurity_parameters &parms) :
+    ns_(parms.sites),
+    nf_(parms.flavors),
     val_(nf_*nf_, 0.), //default: non-interacting.
     n_nonzero_(0)
   {
-    if(parms.defined("U_MATRIX")){
-      read(parms["U_MATRIX"]);
+    if(parms.u_matrix){
+      read(*parms.u_matrix);
     } else if (nf_==1) {
       //special case: only 1 orbital
-      operator()(0,0)=static_cast<double>(require(parms, "U"));
+      operator()(0,0)=require(parms.U, "U");
     }else if (nf_==2) {
       //your ordinary two site problem
-      double U=static_cast<double>(require(parms, "U"));
+      double U=require(parms.U, "U");
       operator()(0,0)=0; operator()(1,1)=0;
       operator()(0,1)=U; operator()(1,0)=U;
     } else {
-      double U=static_cast<double>(require(parms, "U"));
-      double J=static_cast<double>(require(parms, "J"));
-      double Uprime = parms.value_or_default("U'", U-2*J);
+      double U=require(parms.U, "U");
+      double J=require(parms.J, "J");
+      double Uprime = parms.U_prime.value_or(U-2*J);
       assemble(U, Uprime, J);
     }
     for (unsigned i=0; i<nf_*nf_; ++i)
@@ -115,11 +116,11 @@ public:
   inline int n_nonzero() const{return n_nonzero_;}
 
 private:
-  alps::StringValue require(const alps::Parameters &parms, const std::string &name) const {
-    if (!parms.defined(name))
+  double require(const std::optional<double> &value, const std::string &name) const {
+    if (!value)
       throw std::invalid_argument("U_matrix: FLAVORS = " + std::to_string(nf_)
                                   + " needs " + name + ", or the interaction matrix as U_MATRIX.");
-    return parms[name];
+    return *value;
   }
 
   /// Reads the dense matrix, row by row, and checks it.
