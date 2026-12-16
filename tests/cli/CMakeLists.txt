@@ -4,18 +4,30 @@
 alps_add_test(lattice2xml)
 set_property(TEST lattice2xml PROPERTY LABELS "cli;compatibility")
 
-foreach(app sparsediag worm)
-  if(NOT TARGET ${app})
-    continue()
+# Jobs run by the scheduler of the applications (scheduler_runs.cpp).
+set(scheduler_definitions)
+set(scheduler_programs)
+foreach(program sparsediag worm spinmc qwl qwl_evaluate)
+  if(TARGET ${program})
+    string(TOUPPER ${program} name)
+    list(APPEND scheduler_definitions ${name}_EXECUTABLE="$<TARGET_FILE:${program}>")
+    list(APPEND scheduler_programs ${program})
   endif()
-  add_test(NAME scheduler_task_failure_${app}
-    COMMAND "${CMAKE_COMMAND}" "-DAPP=$<TARGET_FILE:${app}>"
-      "-DXML_PATH=${PROJECT_SOURCE_DIR}/src/alps/resources"
-      "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/scheduler_task_failure_${app}"
-      -P "${CMAKE_CURRENT_SOURCE_DIR}/scheduler_task_failure.cmake")
-  set_tests_properties(scheduler_task_failure_${app} PROPERTIES LABELS "cli;scheduler"
-    TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
 endforeach()
+if(scheduler_programs)
+  add_executable(scheduler_runs scheduler_runs.cpp)
+  target_compile_definitions(scheduler_runs PRIVATE ${scheduler_definitions})
+  add_dependencies(scheduler_runs ${scheduler_programs})
+  alps_add_gtest(scheduler_runs COMPONENT scheduler LABELS cli TIMEOUT 120)
+  if(ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE AND (TARGET spinmc OR TARGET qwl))
+    string(JOIN "|" launcher "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${MPIEXEC_PREFLAGS})
+    add_executable(scheduler_runs_mpi scheduler_runs.cpp)
+    target_compile_definitions(scheduler_runs_mpi PRIVATE ${scheduler_definitions}
+      SCHEDULER_MPIEXEC="${launcher}")
+    add_dependencies(scheduler_runs_mpi ${scheduler_programs})
+    alps_add_gtest(scheduler_runs_mpi COMPONENT scheduler LABELS cli mpi TIMEOUT 300 THREADS 3)
+  endif()
+endif()
 
 find_package(Python 3.10 QUIET COMPONENTS Interpreter)
 if(Python_Interpreter_FOUND)
@@ -31,17 +43,6 @@ if(Python_Interpreter_FOUND)
     set_tests_properties(dmft_ctint_max_order PROPERTIES TIMEOUT 240 LABELS "cli")
   endif()
   if(TARGET spinmc)
-    add_test(NAME scheduler_sweeps_spinmc
-      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_scheduler_sweeps.py"
-        "$<TARGET_FILE:spinmc>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
-    set_tests_properties(scheduler_sweeps_spinmc PROPERTIES TIMEOUT 120 LABELS "cli;scheduler")
-    if(ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE)
-      add_test(NAME scheduler_sweeps_spinmc_mpi
-        COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_scheduler_sweeps.py"
-          "$<TARGET_FILE:spinmc>" "${PROJECT_SOURCE_DIR}/src/alps/resources"
-          "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" "2" ${MPIEXEC_PREFLAGS})
-      set_tests_properties(scheduler_sweeps_spinmc_mpi PROPERTIES TIMEOUT 120 PROCESSORS 2 LABELS "cli;scheduler;mpi")
-    endif()
     add_test(NAME spinmc_exact
       COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_spinmc_exact.py"
         "$<TARGET_FILE:spinmc>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
@@ -87,12 +88,5 @@ if(Python_Interpreter_FOUND)
         "$<TARGET_FILE:qwl>" "$<TARGET_FILE:qwl_evaluate>" "$<TARGET_FILE:parameter2xml>"
         "${PROJECT_SOURCE_DIR}/src/alps/resources")
     set_tests_properties(qwl_supported_models PROPERTIES TIMEOUT 120 LABELS "cli")
-  endif()
-  if(TARGET qwl AND TARGET qwl_evaluate AND ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE)
-    add_test(NAME scheduler_qwl_runs_mpi
-      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_scheduler_qwl_runs.py"
-        "$<TARGET_FILE:qwl>" "$<TARGET_FILE:qwl_evaluate>" "${PROJECT_SOURCE_DIR}/src/alps/resources"
-        "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" "3" ${MPIEXEC_PREFLAGS})
-    set_tests_properties(scheduler_qwl_runs_mpi PROPERTIES TIMEOUT 300 PROCESSORS 3 LABELS "cli;scheduler;mpi")
   endif()
 endif()
