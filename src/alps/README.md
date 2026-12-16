@@ -14,7 +14,7 @@ Sources use `include/`, `src/` and `tests/` where applicable. Public include spe
 | `ietl/` | Iterative eigensolver headers under `include/ietl/` | `ALPS::headers` |
 | `hdf5/` | Archive API, container adapters, shared context registry and signal cleanup | `ALPS::hdf5` |
 | `params/` | ALPSCore's parameters (`<alps/params.hpp>`, `<alps/dictionary.hpp>`, `<alps/params/*.hpp>`): typed definitions, values supplied as text by INI, parameter and XML files, HDF5 groups and Python, and HDF5 checkpoints; and the adapters from parameter and XML files and to `alps::Parameters` (`<alps/ngs/make_*.hpp>`). See [its README](params/README.md) | `ALPS::params`; `adapters/` contributes to `ALPS::alps` |
-| `input/` | Parsers for the parameters each application reads itself, here the CT-INT and CT-HYB impurity solvers, parapack, `loop` and `simplemc` | `ALPS::alps` |
+| `input/` | Parsers for the parameters each application reads itself, here `dmft` and its Hirsch-Fye, CT-INT and CT-HYB impurity solvers, parapack, `loop` and `simplemc` | `ALPS::alps` |
 | `osiris/` | Dump serialization, process/communication state and XDR implementation | `ALPS::osiris` |
 | `xml/` | XML parsing, handlers, attributes and output streams | `ALPS::xml` |
 | `cli/` | Existing `mcoptions` and `parseargs` command-line grammars | `ALPS::cli` |
@@ -42,7 +42,7 @@ Subsystem tests follow their source owner. Python package tests live in `python/
 
 Utilities, HDF5, typed params, ALPSCore's accumulators and Monte Carlo simulation base, Osiris, XML and command-line parsing are separate runtime libraries. `ALPS::alps` links them transitively. The params adapters from parameter and XML files and to the older `Parameters` remain in `params/adapters/` and are compiled into `ALPS::alps`; their `<alps/ngs/make_*.hpp>` headers are exposed through the aggregate interface.
 
-`ALPS::maxent` links the foundations, Osiris and numerical providers. Its executable adds `ALPS::cli` and reads HDF5 params directly. Both use the shared `<alps/solvers.hpp>` declarations and link without `ALPS::alps`.
+`ALPS::maxent` links the foundations, Osiris and numerical providers. Its executable adds `ALPS::cli` and reads HDF5 params directly. Both use the shared `<alps/solvers.hpp>` declarations and link without `ALPS::alps`, so MaxEnt's parameter parser is in `src/apps/maxent/src/maxent_input.hpp` rather than `input/`.
 
 The remaining simulation modules contribute to `ALPS::alps` or its aggregate compile interface, `ALPS::headers`; physical ownership does not make each directory an independent library. Foundation targets declare their own dependencies without inheriting that aggregate interface. Package discovery currently checks the complete SDK dependency set.
 

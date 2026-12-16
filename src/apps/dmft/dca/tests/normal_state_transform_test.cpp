@@ -4,7 +4,7 @@
 
 #include "gtest/gtest.h"
 #include "cluster_transform.h"
-#include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 #include<iostream>
 #include<cstdio>
 #include "alps/hdf5.hpp"
@@ -19,7 +19,7 @@ protected:
     n_tau_=40;
     n_flavors_=2;
 
-    alps::params p;
+    alps::input::dca_cluster_parameters p;
     set_standard_parameters(p);
     CT_=new NormalStateClusterTransformer(p);
 
@@ -28,24 +28,22 @@ protected:
   virtual void TearDown() {
     delete CT_;
   }
-  void set_standard_parameters(alps::params &p){
-    p["dca.L"] = 20;
-    p["dca.LATTICE"] = "Betts2D-8A";
-    p["dca.SITES"] = n_sites_;
-    p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
-    p["MU"] = mu_;
-    p["t"] = 1.;
-    p["U"] = 3.14;
-    p["V"] = 1.2;
-    p["tprime"] = 0.;
-    p["BETA"] = beta_;
-    p["FLAVORS"] = 2;
-    p["NMATSUBARA"] = n_freq_;
-    p["N"] = n_tau_;
-    p["dca.AFM_SELFCONSISTENCY"]=false; //note that we need to know at this point if we're paramagnetic or not. Not sure this is the right place for it.
-    p["dca.G0_OMEGA_INPUT"]="/tmp/none";
-    p["dca.G0_OMEGA_OUTPUT"]="/tmp/none";
-    p["dca.INITIAL_G0"]="FREE";
+  void set_standard_parameters(alps::input::dca_cluster_parameters &p){
+    p.L = 20;
+    p.lattice = "Betts2D-8A";
+    p.sites = n_sites_;
+    p.lattice_library = DCA_CLUSTER_LIBRARY;
+    p.mu = mu_;
+    p.t = 1.;
+    p.U = 3.14;
+    p.V = 1.2;
+    p.tprime = 0.;
+    p.beta = beta_;
+    p.flavors = 2;
+    p.n_matsubara = n_freq_;
+    p.afm_selfconsistency=false; //note that we need to know at this point if we're paramagnetic or not. Not sure this is the right place for it.
+    p.g0_omega_input="/tmp/none";
+    p.initial_g0="FREE";
   }
   int L_;
   NormalStateClusterTransformer *CT_;
@@ -67,8 +65,8 @@ TEST_F(NormalStateTransformTest, ReadNonexistentInputFile){
 // being used with the wrong meshes; one that fits is read.
 TEST_F(NormalStateTransformTest, ReadInitialG0ChecksTheMeshes){
   const std::string file = "./NormalStateTransformTest_ReadInitialG0ChecksTheMeshes.G0.h5";
-  alps::params p; set_standard_parameters(p);
-  p["dca.G0_OMEGA_INPUT"] = file;
+  alps::input::dca_cluster_parameters p; set_standard_parameters(p);
+  p.g0_omega_input = file;
   NormalStateClusterTransformer CT(p);
   auto make_gf = [&](double beta, int n_freq, int n_flavors){
     return cluster_matsubara_kspace_gf(alps::gf::omega_k_sigma_gf(alps::gf::matsubara_positive_mesh(beta, n_freq), CT.momentum_mesh(), alps::gf::index_mesh(n_flavors)));
@@ -110,8 +108,8 @@ TEST_F(NormalStateTransformTest, ComputeIsolatedClusterSolution){
  * TEST_F(NormalStateTransformTest, IsolatedIsFreeForL1){
   cluster_matsubara_kspace_gf G0_init(alps::gf::omega_k_sigma_gf(alps::gf::matsubara_positive_mesh(beta_, n_freq_), CT_->momentum_mesh(), alps::gf::index_mesh(2)));
   CT_->compute_isolated_cluster_G0(G0_init);
-  alps::params p2; set_standard_parameters(p2);
-  p2["L"]=1;
+  alps::input::dca_cluster_parameters p2; set_standard_parameters(p2);
+  p2.L=1;
   NormalStateClusterTransformer CTL1(p2);
   cluster_matsubara_kspace_gf G0_init_freeL1(alps::gf::omega_k_sigma_gf(alps::gf::matsubara_positive_mesh(beta_, n_freq_), CT_->momentum_mesh(), alps::gf::index_mesh(2)));
   CTL1.compute_noninteracting_G0(G0_init_freeL1);

@@ -14,8 +14,8 @@ spec.loader.exec_module(generator)
 _, policy, references, framework = generator.load_catalog(root)
 # A missing initial Green function ends each path deterministically after solver
 # selection. This keeps the regression independent of Monte Carlo convergence.
-for solver, component, omega in (("Hirsch-Fye", "hirschfye", 1),
-                                  ("Interaction Expansion", "interaction", 1)):
+for solver, component, omega, own in (("Hirsch-Fye", "hirschfye", 1, "TOLERANCE=0.0001"),
+                                       ("Interaction Expansion", "interaction", 1, "ALPHA=-0.01")):
     for disabled in (False, True):
         env = os.environ.copy()
         env.pop("ALPS_NO_CITATIONS", None)
@@ -35,6 +35,9 @@ SITES=1
 CONVERGED=0.01
 SYMMETRIZATION=true
 t=0.5
+SWEEPS=1
+THERMALIZATION=0
+{own}
 G0TAU_INPUT="missing-green-function"
 G0OMEGA_INPUT="missing-green-function"
 ''')
@@ -51,7 +54,9 @@ G0OMEGA_INPUT="missing-green-function"
 # imaginary-time loop rejects them before any notice or computation.
 for solver in ("Hirsch-Fye", "Interaction Expansion", "hirschfye", "interaction"):
     with tempfile.TemporaryDirectory(prefix="alps-dmft-itime-") as cwd:
-        Path(cwd, "parameters").write_text(f'SOLVER="{solver}"\nOMEGA_LOOP=0\nN=8\nBETA=1\n')
+        Path(cwd, "parameters").write_text(
+            f'SOLVER="{solver}"\nOMEGA_LOOP=0\nN=8\nNMATSUBARA=8\nBETA=1\nMU=0\n'
+            'CONVERGED=0.01\nSYMMETRIZATION=true\nt=0.5\n')
         result = subprocess.run([sys.argv[1], "parameters"], cwd=cwd, text=True,
                                 capture_output=True, timeout=45)
     assert result.returncode != 0, result.stdout

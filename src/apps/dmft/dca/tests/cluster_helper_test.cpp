@@ -4,7 +4,7 @@
 
 #include "gtest/gtest.h"
 #include "cluster_helper.h"
-#include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 #include "alps/hdf5.hpp"
 #include <cmath>
 #include <cstdio>
@@ -19,30 +19,28 @@
 #define THREEDCLUSTERS1 "Kent3D-8A","Kent3D-8B","Kent3D-8C"
 
 //,"Kent3D-10A","Kent3D-10B","Kent3D-12A","Kent3D-12B","Kent3D-14A","Kent3D-14B","Kent3D-16C","Kent3D-16D","Kent3D-18A","Kent3D-18B","Kent3D-20A","Kent3D-20B","Kent3D-22A","Kent3D-22B","Kent3D-24C","Kent3D-24D","Kent3D-26A","Kent3D-26B","Kent3D-28A","Kent3D-28B","Kent3D-30A","Kent3D-30B","Kent3D-32A","Kent3D-32B","Kent3D-34A","Kent3D-34B","Kent3D-36A","Kent3D-36B","Kent3D-38A","Kent3D-38B","Kent3D-40A","Kent3D-40B","Kent3D-42A","Kent3D-42B","Kent3D-44A","Kent3D-44B","Kent3D-46A"
-  void set_other_parameters(alps::params &p){
-    p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
-    p["MU"] = 0.;
-    p["t"] = 1.;
-    p["tprime"] = 0.;
-    p["BETA"] = 7.;
-    p["FLAVORS"] = 2;
-    p["NMATSUBARA"] = 1024;
-    p["N"] = 1024;
-    p["dca.AFM_SELFCONSISTENCY"]=false; //note that we need to know at this point if we're paramagnetic or not. Not sure this is the right place for it.
-    p["dca.G0_OMEGA_INPUT"]="/tmp/none";
-    p["dca.G0_OMEGA_OUTPUT"]="/tmp/none";
-    p["dca.INITIAL_G0"]="FREE";
+  void set_other_parameters(alps::input::dca_cluster_parameters &p){
+    p.lattice_library = DCA_CLUSTER_LIBRARY;
+    p.mu = 0.;
+    p.t = 1.;
+    p.tprime = 0.;
+    p.beta = 7.;
+    p.flavors = 2;
+    p.n_matsubara = 1024;
+    p.afm_selfconsistency=false; //note that we need to know at this point if we're paramagnetic or not. Not sure this is the right place for it.
+    p.g0_omega_input="/tmp/none";
+    p.initial_g0="FREE";
   }
 
 class ClusterHelperTest : public ::testing::TestWithParam<const char*> {
  protected:
   virtual void SetUp() {
-    alps::params p;
+    alps::input::dca_cluster_parameters p;
     L_=20;
-    p["dca.LATTICE"] = GetParam();
-    p["dca.L"] = L_;
-    p["dca.SITES"]=extract_unit_cell_volume_from_name(GetParam());
-    p["dca.L"] = L_;
+    p.lattice = GetParam();
+    p.L = L_;
+    p.sites=extract_unit_cell_volume_from_name(GetParam());
+    p.L = L_;
     set_other_parameters(p);
     CH_=new ClusterHelper(p);
   }
@@ -64,10 +62,10 @@ class ClusterHelperTest : public ::testing::TestWithParam<const char*> {
 
 // Setting up the same cluster twice gives the same tables.
 TEST_P(ClusterHelperTest, SetupIsReproducible){
-  alps::params p2;
-  p2["dca.LATTICE"]=GetParam();
-  p2["dca.SITES"]=extract_unit_cell_volume_from_name(GetParam());
-  p2["dca.L"] = L_;
+  alps::input::dca_cluster_parameters p2;
+  p2.lattice=GetParam();
+  p2.sites=extract_unit_cell_volume_from_name(GetParam());
+  p2.L = L_;
   set_other_parameters(p2);
   ClusterHelper CH2(p2);
 
@@ -92,10 +90,10 @@ INSTANTIATE_TEST_CASE_P(ClusterNoALPSTest3D12, ClusterHelperTest,::testing::Valu
 INSTANTIATE_TEST_CASE_P(ClusterNoALPSTest3D13, ClusterHelperTest,::testing::Values(THREEDCLUSTERS13));*/
 
 TEST(ClusterHelper, Periodicity8Site){
-  alps::params p;
-  p["dca.LATTICE"]="Betts2D-8A";
-  p["dca.SITES"]=8;
-  p["dca.L"] = 20;
+  alps::input::dca_cluster_parameters p;
+  p.lattice="Betts2D-8A";
+  p.sites=8;
+  p.L = 20;
   set_other_parameters(p);
 
 
@@ -105,11 +103,11 @@ TEST(ClusterHelper, Periodicity8Site){
   EXPECT_EQ(CH.periodicity(1), 4);
 }
 TEST(ClusterHelper, Periodicity4Site){
-  alps::params p;
-  p["dca.LATTICE"]="Betts2D-4A";
-  p["dca.SITES"]=4;
-  p["dca.L"] = 20;
-  p["dca.AFM_SELFCONSISTENCY"]=false;
+  alps::input::dca_cluster_parameters p;
+  p.lattice="Betts2D-4A";
+  p.sites=4;
+  p.L = 20;
+  p.afm_selfconsistency=false;
   set_other_parameters(p);
   ClusterHelper CH(p);
 
@@ -127,10 +125,10 @@ struct periodicity_case { const char* lattice; int sites; std::vector<int> perio
 class ClusterPeriodicity : public ::testing::TestWithParam<periodicity_case> {};
 TEST_P(ClusterPeriodicity, HopsUntilTheSameSite){
   const periodicity_case& c = GetParam();
-  alps::params p;
-  p["dca.LATTICE"]=c.lattice;
-  p["dca.SITES"]=c.sites;
-  p["dca.L"]=4;
+  alps::input::dca_cluster_parameters p;
+  p.lattice=c.lattice;
+  p.sites=c.sites;
+  p.L=4;
   set_other_parameters(p);
   ClusterHelper CH(p);
   for (std::size_t i = 0; i < c.periodicity.size(); ++i)
@@ -157,10 +155,10 @@ INSTANTIATE_TEST_SUITE_P(Clusters, ClusterPeriodicity, ::testing::Values(
 // and <eps^2> wrong by 0.14 (#441).
 TEST(ClusterHelper, RefusesOddOrNonpositiveL){
   for (int L : {-4, 0, 1, 5, 9, 33}) {
-    alps::params p;
-    p["dca.LATTICE"]="Betts2D-4A";
-    p["dca.SITES"]=4;
-    p["dca.L"]=L;
+    alps::input::dca_cluster_parameters p;
+    p.lattice="Betts2D-4A";
+    p.sites=4;
+    p.L=L;
     set_other_parameters(p);
     try {
       ClusterHelper CH(p);
@@ -179,10 +177,10 @@ struct weight_case { const char* lattice; int sites; int L; };
 class ClusterIntegrationWeights : public ::testing::TestWithParam<weight_case> {};
 TEST_P(ClusterIntegrationWeights, NormalizedAndExactForTheDispersion){
   const weight_case& c = GetParam();
-  alps::params p;
-  p["dca.LATTICE"]=c.lattice;
-  p["dca.SITES"]=c.sites;
-  p["dca.L"]=c.L;
+  alps::input::dca_cluster_parameters p;
+  p.lattice=c.lattice;
+  p.sites=c.sites;
+  p.L=c.L;
   set_other_parameters(p);
   ClusterHelper CH(p);
   const int d = CH.dimension();
@@ -223,12 +221,12 @@ struct symmetry_case { const char* lattice; const char* library; int sites; int 
 class ClusterSymmetries : public ::testing::TestWithParam<symmetry_case> {};
 TEST_P(ClusterSymmetries, FullPointGroupOfASymmetricCluster){
   const symmetry_case& c = GetParam();
-  alps::params p;
-  p["dca.LATTICE"]=c.lattice;
-  p["dca.SITES"]=c.sites;
-  p["dca.L"]=2;
+  alps::input::dca_cluster_parameters p;
+  p.lattice=c.lattice;
+  p.sites=c.sites;
+  p.L=2;
   set_other_parameters(p);
-  p["dca.LATTICE_LIBRARY"]=std::string(DCA_CLUSTER_DIR) + "/" + c.library;
+  p.lattice_library=std::string(DCA_CLUSTER_DIR) + "/" + c.library;
   ClusterHelper CH(p);
   EXPECT_EQ(CH.symmetry_table_k_space().rows(), c.symmetries);
 }
@@ -252,10 +250,10 @@ INSTANTIATE_TEST_SUITE_P(Clusters, ClusterSymmetries, ::testing::Values(
 // the other graph with this graph's sizes (#447).
 TEST(ClusterHelper, DifferentClustersCompareUnequal){
   auto helper = [](const char* lattice, int sites, int L) {
-    alps::params p;
-    p["dca.LATTICE"]=lattice;
-    p["dca.SITES"]=sites;
-    p["dca.L"]=L;
+    alps::input::dca_cluster_parameters p;
+    p.lattice=lattice;
+    p.sites=sites;
+    p.L=L;
     set_other_parameters(p);
     return ClusterHelper(p);
   };
