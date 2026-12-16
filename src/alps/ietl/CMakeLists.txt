@@ -12,7 +12,7 @@ target_sources(alps_headers INTERFACE
     include/ietl/interface/blas.h
     include/ietl/interface/blitz.h
     include/ietl/interface/mtl.h
-    include/ietl/interface/ublas.h
+    include/ietl/interface/eigen.h
     include/ietl/interface/valarray.h
     include/ietl/inverse.h
     include/ietl/iteration.h

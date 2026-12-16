@@ -22,7 +22,7 @@
 #include <alps/plot.h>
 
 #include <alps/numeric/matrix.hpp>
-#include <alps/numeric/matrix/ublas_sparse_functions.hpp>
+#include <alps/numeric/matrix/eigen_map.hpp>
 
 #include <boost/algorithm/string/trim.hpp>
 
@@ -503,11 +503,10 @@ template <class T>
 std::vector<T> FullDiagMatrix<T>::calculate(operator_matrix_type const& m) const
 {
   std::vector<value_type> av;
-  for (unsigned i=0; i < num_cols(this->matrix()); ++i) {
-    alps::numeric::column_view<matrix_type const> const v(this->matrix(),i);
-    //av.push_back(scalar_product(conj(v),m*v)); // scalar_product uses conj_mult [M. Pikulski]
-    av.push_back(scalar_product(v,m*v));
-  }
+  // <v|m|v> for every eigenvector v: dot conjugates its left side
+  const auto vectors = alps::numeric::eigen_map(this->matrix());
+  for (Eigen::Index i=0; i < vectors.cols(); ++i)
+    av.push_back(vectors.col(i).dot(m*vectors.col(i)));
   return av;
 }
 

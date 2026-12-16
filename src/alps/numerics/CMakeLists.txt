@@ -75,7 +75,6 @@ target_sources(alps_numerics INTERFACE
     include/alps/numeric/matrix/strided_iterator.hpp
     include/alps/numeric/matrix/transpose.hpp
     include/alps/numeric/matrix/transpose_view.hpp
-    include/alps/numeric/matrix/ublas_sparse_functions.hpp
     include/alps/numeric/matrix/vector.hpp
     include/alps/numeric/matrix/vector_interface.hpp
     include/alps/numeric/matrix_as_vector.hpp
