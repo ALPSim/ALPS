@@ -17,6 +17,7 @@
 
 #include <utility> // Boost.Math 1.76 includes this inside a namespace.
 #include <boost/math/constants/constants.hpp>
+#include <alps/input/qmc.hpp>
 #include <alps/scheduler/montecarlo.h>
 #include <alps/scheduler/measurement_operators.h>
 #include <alps/alea.h>
@@ -34,6 +35,8 @@ public :
   typedef typename super_type::site_iterator site_iterator;
   
   QMCRun(const alps::ProcessList&,const alps::Parameters&,int,bool=false);
+private:
+  alps::input::qmc_parameters const qmc_input_;
 protected: 
   double beta; 
   bool is_signed_;
@@ -80,35 +83,31 @@ template <class G, class StateType>
 QMCRun<G,StateType>::QMCRun(const alps::ProcessList& w, const alps::Parameters& p,int n,bool issymbolic)
   : super_type(w,p,n,issymbolic )
   , alps::MeasurementOperators(p)
-  , beta(p.defined("Beta") ? alps::evaluate<double>(p["Beta"],p)
-      :  (p.defined("beta") ? alps::evaluate<double>(p["beta"],p)
-        : (p.defined("BETA") ? alps::evaluate<double>(p["BETA"],p)
-           : (p.defined("T") ? 1./alps::evaluate<double>(p["T"],p)
-              : (p.defined("TEMPERATURE") ? 1./alps::evaluate<double>(p["TEMPERATURE"],p)
-                 : 1./alps::evaluate<double>(p["temperature"],p)))))),
+  , qmc_input_(alps::input::read_qmc_parameters(p))
+  , beta(qmc_input_.beta),
     is_signed_(this->has_sign_problem()),
     is_spin_model_(false),
     is_charge_model_(false),
     measure_local_density_(false),
     measure_local_magnetization_(false),
-    measure_site_type_density_(p.value_or_default("MEASURE[Site Type Density]",false)),
+    measure_site_type_density_(qmc_input_.measure_site_type_density),
     measure_local_compressibility_(false),
     measure_site_compressibility_(false),
-    measure_correlations_(p.value_or_default("MEASURE[Correlations]",false)),
-    measure_structure_factor_(p.value_or_default("MEASURE[Structure Factor]",false)),
-    measure_green_function_(p.value_or_default("MEASURE[Green Function]",false)),
-    measure_bond_type_stiffness_(p.value_or_default("MEASURE[Bond Type Stiffness]",false)),
-    measure_CBS_order_(p.value_or_default("MEASURE[CBS Order]",false)),
+    measure_correlations_(qmc_input_.measure_correlations),
+    measure_structure_factor_(qmc_input_.measure_structure_factor),
+    measure_green_function_(qmc_input_.measure_green_function),
+    measure_bond_type_stiffness_(qmc_input_.measure_bond_type_stiffness),
+    measure_CBS_order_(qmc_input_.measure_CBS_order),
     num_site_types_(alps::maximum_vertex_type(this->graph())+1),
     num_bond_types_(alps::maximum_edge_type(this->graph())+1)
     
 {
-  if (p.defined("INITIAL_SITE"))
-    measurement_origin_=static_cast<int>(p["INITIAL_SITE"]);
-  if (p.defined("RESTRICT_MEASUREMENTS[N]"))
-    restricted_particle_number.reset(static_cast<int>(p["RESTRICT_MEASUREMENTS[N]"]));
-  if (p.defined("RESTRICT_MEASUREMENTS[Sz]"))
-    restricted_magnetization.reset(static_cast<int>(p["RESTRICT_MEASUREMENTS[Sz]"]));
+  if (qmc_input_.initial_site)
+    measurement_origin_=*qmc_input_.initial_site;
+  if (qmc_input_.restricted_particle_number)
+    restricted_particle_number.reset(*qmc_input_.restricted_particle_number);
+  if (qmc_input_.restricted_magnetization)
+    restricted_magnetization.reset(*qmc_input_.restricted_magnetization);
     
 
   if(beta<0)
@@ -239,17 +238,14 @@ void QMCRun<G,StateType>::create_common_observables()
   this->measurements << alps::make_observable(alps::RealObservable("Energy Density"),is_signed_);
 
   if (is_charge_model_) {
-    measure_local_compressibility_=this->parms.value_or_default(
-               "MEASURE[Local Compressibility]",false);
-    measure_site_compressibility_=this->parms.value_or_default(
-               "MEASURE[Site Compressibility]",false);
-    measure_local_density_=this->parms.value_or_default(
-                "MEASURE[Local Density]",false) 
-          || measure_local_compressibility_ || measure_site_compressibility_;
+    alps::input::qmc_density_parameters const input = alps::input::read_qmc_density_parameters(this->parms);
+    measure_local_compressibility_=input.measure_local_compressibility;
+    measure_site_compressibility_=input.measure_site_compressibility;
+    measure_local_density_=input.measure_local_density;
   }
 
    if (is_spin_model_) {
-     measure_local_magnetization_=this->parms.value_or_default("MEASURE[Local Magnetization]",false);
+     measure_local_magnetization_=alps::input::read_qmc_spin_parameters(this->parms).measure_local_magnetization;
   }
  
 

@@ -17,6 +17,7 @@
 
 #define P_REMOVE 0.5
 
+#include <alps/input/worm.hpp>
 #include <alps/scheduler.h>
 #include <alps/lattice.h>
 #include <alps/expression.h>
@@ -68,6 +69,8 @@ public:
   double work_done() const;
 
 private:
+
+  WRun(const alps::ProcessList&,const alps::Parameters&,int,const alps::input::worm_parameters&);
 
   //- types --------------------------------------------------
 

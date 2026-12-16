@@ -18,6 +18,8 @@
 #include <algorithm>
 #include <numeric>
 
+#include <alps/input/dirloop_sse.hpp>
+
 #include "lp_sse.h"
 #include "lattice.h"
 #include "model.h"
@@ -48,14 +50,14 @@ public:
     typedef Wprob wprob_type;
     typedef std::vector<std::vector<Wprob> > wprob_table_type;
     
-    Worm_prob(alps::Parameters const& params,
+    Worm_prob(alps::input::dirloop_sse_parameters const& input,
             lattice_type const& lattice, model_type const& model) :
         lattice(lattice),
         model(model),
         nbstates(model.nbstates())
     {
-        worm_weights = !params.value_or_default("NO_WORMWEIGHT", false);
-        wormtype = params.value_or_default("WHICH_LOOP_TYPE", "minbounce");        
+        worm_weights = input.worm_weights;
+        wormtype = input.loop_type;        
 //        force_symmetry_constraint = params.defined("FORCE_SYMMETRY_CONSTRAINT");
     }
     

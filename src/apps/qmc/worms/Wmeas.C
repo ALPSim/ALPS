@@ -105,8 +105,7 @@ int WRun::get_particle_number() {
 void WRun::adjustment() {
 
   std::cerr << "Starting adjustment\n";
-  int number_of_bosons=static_cast<int>(parms["NUMBER_OF_PARTICLES"]);
-  double correction=static_cast<double>(parms["CORRECTION"]);
+  correction=alps::input::read_worm_correction(parms);
 
   if ((corrections_upwards==0||corrections_downwards==0)&&steps%25==0) {
     // coarse adjustment

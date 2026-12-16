@@ -5,6 +5,7 @@ target_sources(alps PRIVATE
   ctaux.cpp
   ctint.cpp
   dca.cpp
+  dirloop_sse.cpp
   dmft.cpp
   dmft_ctint.cpp
   hirschfye.cpp
@@ -12,8 +13,10 @@ target_sources(alps PRIVATE
   impurity.cpp
   looper.cpp
   parapack.cpp
+  qmc.cpp
   qwl.cpp
-  simplemc.cpp)
+  simplemc.cpp
+  worm.cpp)
 
 target_sources(alps_headers INTERFACE
   FILE_SET input_headers TYPE HEADERS
@@ -22,6 +25,7 @@ target_sources(alps_headers INTERFACE
         include/alps/input/ctaux.hpp
         include/alps/input/ctint.hpp
         include/alps/input/dca.hpp
+        include/alps/input/dirloop_sse.hpp
         include/alps/input/dmft.hpp
         include/alps/input/dmft_ctint.hpp
         include/alps/input/hirschfye.hpp
@@ -29,8 +33,10 @@ target_sources(alps_headers INTERFACE
         include/alps/input/impurity.hpp
         include/alps/input/looper.hpp
         include/alps/input/parapack.hpp
+        include/alps/input/qmc.hpp
         include/alps/input/qwl.hpp
-        include/alps/input/simplemc.hpp)
+        include/alps/input/simplemc.hpp
+        include/alps/input/worm.hpp)
 
 if(ALPS_BUILD_TESTING)
   add_subdirectory(tests)

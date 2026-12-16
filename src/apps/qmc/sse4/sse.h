@@ -12,6 +12,7 @@
 #ifndef __SSE_RUN_H__
 #define __SSE_RUN_H__
 
+#include <alps/input/dirloop_sse.hpp>
 #include <alps/scheduler/montecarlo.h>
 #include <alps/scheduler/measurement_operators.h>
 #include <alps/osiris/dump.h>
@@ -35,19 +36,14 @@ public:
     SSE_run(alps::ProcessList const& w, alps::Parameters const& params,
             int n, bool issymbolic = false) :
         super_type(w, params, n, issymbolic),
+        input(alps::input::read_dirloop_sse_parameters(params)),
         lattice(params, *this),
-        model(params, *this, lattice),
-        algorithm(lattice, model, *this, params)
+        model(params, input.epsilon, *this, lattice),
+        algorithm(lattice, model, *this, input)
     {
-        nsweeps = params.defined("SWEEPS") ?
-            boost::uint64_t(params["SWEEPS"]) : (params.defined("MCS") ? 
-                boost::uint64_t(params["MCS"]) : boost::uint64_t(params["Steps"]));
-        
-        nthermalization = params.defined("THERMALIZATION") ?
-                boost::uint64_t(params["THERMALIZATION"]) : (params.defined("thermalization") ?
-                boost::uint64_t(params["thermalization"]) : nsweeps / 10);
-                
-        measurements_skip = parms.value_or_default("SKIP", 1);
+        nsweeps = input.sweeps;
+        nthermalization = input.thermalization;
+        measurements_skip = input.skip;
 
         if (is_signed())
             std::cout << "Warning: hamiltonian has a sign problem.\n";
@@ -210,6 +206,7 @@ public:
         return super_type::diagonal_matrix_element["n"];
     }
 private:
+    alps::input::dirloop_sse_parameters const input;
     lattice_type lattice;
     model_type model;
     algorithm_type algorithm;
