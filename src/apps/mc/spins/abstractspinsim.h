@@ -15,6 +15,7 @@
 #ifndef ALPS_APPLICATIONS_MC_SPIN_ABSTRACTSPINMC_H_
 #define ALPS_APPLICATIONS_MC_SPIN_ABSTRACTSPINMC_H_
 
+#include <alps/input/spinmc.hpp>
 #include <alps/scheduler.h>
 #include <alps/alea.h>
 #include <boost/property_map/vector_property_map.hpp>
@@ -62,6 +63,7 @@ public :
   virtual void do_measurements(update_info_type)=0;
 
 protected: 
+  alps::input::spinmc_parameters input_;
   double beta_;
   uint64_t sweeps_;
   TinyVector<double,MAT::dim> h_;
@@ -98,11 +100,12 @@ template<class MAT>
 AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w, 
         const alps::Parameters& myparms,int n,bool cluster_needs_ferromagnet)
   : alps::scheduler::LatticeMCRun<>(w,myparms,n),
-  beta_(parms.defined("beta") ? double(parms["beta"]) : 1./double(parms.required_value("T"))),
-  sweeps_(static_cast<uint64_t>(parms.required_value("SWEEPS"))),
-  h_(parms.defined("h") ? TinyVector<double,MAT::dim>(parms["h"],parms) : TinyVector<double,MAT::dim>(0.0)),
+  input_(alps::input::read_spinmc_parameters(parms)),
+  beta_(input_.beta),
+  sweeps_(input_.sweeps),
+  h_(input_.field ? TinyVector<double,MAT::dim>(*input_.field,parms) : TinyVector<double,MAT::dim>(0.0)),
   sweeps_done_(0),
-  thermalization_(parms.value_or_default("THERMALIZATION",sweeps_/10)),
+  thermalization_(input_.thermalization),
   thermalization_fraction_(0.),
   thermalization_sweeps_(0),
   general_case_(false),
@@ -115,17 +118,15 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
   wd_error_cached_(0.),
   ferromagnetic_(true),
   antiferromagnetic_(true),
-  quantum_convention_(parms.defined("CONVENTION") && parms["CONVENTION"]=="quantum"),
-  g_(parms.defined("g") ? alps::evaluate<double>(parms["g"],parms) : 1.),
-  print_sweeps_(parms.value_or_default("PRINT_SWEEPS",0))
+  quantum_convention_(input_.quantum_convention),
+  g_(input_.g),
+  print_sweeps_(input_.print_sweeps)
 {
   // 2009-01-27: wistaria@comp-phys.org
   // moved from the inilializaton list to avoid 'internal compiler error' in gcc 4.3.x
   h_normalized = h_*(1./std::sqrt(h_.get_length2()));
   has_magnetic_field_ = h_normalized.get_length2()>1.e-10;
 
-  if (parms.defined("beta") && parms.defined("T"))
-    boost::throw_exception(std::runtime_error("Set either T or beta, not both."));
   if (!(beta_ > 0.) || !std::isfinite(beta_))
     boost::throw_exception(std::runtime_error("The temperature T must be positive and finite (beta > 0)."));
 
@@ -135,63 +136,37 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
   std::map <int,bool> bond_type_visited;
   std::map <int,bool> site_type_visited;
 
-  if (parms.defined("ERROR_VARIABLE"))
-    if (parms.defined("ERROR_LIMIT"))
-      use_error_limit = true;
-    else {
-      use_error_limit = false;
-    }
-  else
-    use_error_limit = false; 
+  use_error_limit = input_.error_variable.has_value();
 
   if (has_magnetic_field_ && quantum_convention_) 
     boost::throw_exception(
       std::runtime_error("Cannot use quantum convention with nonzero magnetic field ."));
 
 
-  if (parms["UPDATE"]=="cluster" && has_magnetic_field_) 
-    {boost::throw_exception(std::runtime_error("Illegal update type " 
-               + std::string(parms["UPDATE"]) 
-               + " with magnetic field not set to zero."));}
+  // the run files list UPDATE, empty if it is not given
+  parms["UPDATE"] = input_.update;
 
-  std::string J_string;
-  if (parms.defined("J"))
-    J_string = parms["J"];
-  else
-    J_string = "1.0";
+  if (input_.update=="cluster" && has_magnetic_field_)
+    {boost::throw_exception(std::runtime_error("Illegal update type " 
+               + input_.update
+               + " with magnetic field not set to zero."));}
 
   for (site_iterator si = sites().first; si!=sites().second; si++) {
     int type = site_type(*si);
     if (!site_type_visited[type]) {
       // set the values for the spin factors
-      double spinvalue;
-      std::string spin = "S"+boost::lexical_cast<std::string, int>(type);
-      if (!parms.defined(spin))
-        spin="S";
-      if (!parms.defined(spin))
-        spinvalue = quantum_convention_ ? 0.5 : 1.;
-      else 
-        spinvalue = alps::evaluate<double>(parms[spin],parms);
+      alps::input::spinmc_site_parameters site_input =
+        alps::input::read_spinmc_site_parameters(parms,type);
+      double spinvalue = site_input.spin;
       spinfactor_[*si]=std::sqrt(spinvalue*(spinvalue+(quantum_convention_ ? 1. : 0.)));
 
       // set the values for the diagonal matrix terms
       site_type_visited[type]=true;
-      std::string diag="D"+boost::lexical_cast<std::string, int>(type);
-      std::string diag_string;
-      // D' sets the second site type, like J' the second bond type
-      if (type==1 && parms.defined("D'") && parms.defined("D1"))
-        boost::throw_exception(std::runtime_error("Set either D' or D1, not both."));
-      if (!parms.defined(diag) && type==1 && parms.defined("D'"))
-        diag="D'";
-      if (!parms.defined(diag)) {
-        diag="D";
-      }
-      if (!parms.defined(diag))
+      if (!site_input.anisotropy)
         selfinteraction_[*si].setMatrix(0.0);
       else {
         // parse input string to obtain values for the diagonal term 
-        diag_string = parms[diag];
-        selfinteraction_[*si].setMatrix(diag_string,parms);
+        selfinteraction_[*si].setMatrix(*site_input.anisotropy,parms);
         general_case_=true;
       }
       selfinteraction_[*si] = selfinteraction_[*si]*spinvalue*spinvalue;
@@ -216,13 +191,7 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
       bond_type[*b] = found->second;
     else {
       new_bond_type[this_bond] = num_bond_types;
-      std::string J_key = "J"+boost::lexical_cast<std::string,int>(bond_type[*b]);
-      // J' sets the second bond type, as in the model library's spin model
-      if (bond_type[*b]==1 && parms.defined("J'") && parms.defined("J1"))
-        boost::throw_exception(std::runtime_error("Set either J' or J1, not both."));
-      if (!parms.defined(J_key) && bond_type[*b]==1 && parms.defined("J'"))
-        J_key = "J'";
-      std::string J_name = parms.value_or_default(J_key,J_string);
+      std::string J_name = alps::input::read_spinmc_coupling(parms,bond_type[*b]);
       MAT this_J;
       this_J.setMatrix(J_name,parms);
       bond_type[*b] = num_bond_types;
@@ -244,10 +213,10 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
     }
   }
 
-  if (parms["UPDATE"]=="cluster" && cluster_impossible)
+  if (input_.update=="cluster" && cluster_impossible)
     boost::throw_exception(std::runtime_error(
       "Cluster updates are not possible for a Potts model with an antiferromagnetic coupling; use UPDATE=\"local\"."));
-  if (parms["UPDATE"]=="cluster") {
+  if (input_.update=="cluster") {
     if (MAT::allow_cluster_update)
       cluster_updates_=true;
     else {
@@ -260,13 +229,13 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
       boost::throw_exception(std::runtime_error("wrong parameter submitted"));
     }
   }
-  else if (parms["UPDATE"]=="local")
+  else if (input_.update=="local")
     cluster_updates_=false;
-  else if (parms["UPDATE"]=="")
+  else if (input_.update=="")
     // the cluster update ignores the field, so it is only a default without one
     cluster_updates_ = !has_magnetic_field_ && !cluster_impossible && !alps::is_frustrated(graph(),couplings_det);
   else
-    boost::throw_exception(std::runtime_error("Illegal update type " + std::string(parms["UPDATE"])));
+    boost::throw_exception(std::runtime_error("Illegal update type " + input_.update));
 
   cluster_updates_ = cluster_updates_ && MAT::allow_cluster_update;
 
@@ -323,7 +292,7 @@ double AbstractSpinSim<MAT>::work_done() const {
 #ifndef BOOST_NO_EXCEPTIONS
     try {
 #endif
-      myObs = measurements.template get<alps::RealObservable>(parms["ERROR_VARIABLE"].c_str());
+      myObs = measurements.template get<alps::RealObservable>(input_.error_variable->c_str());
 #ifndef BOOST_NO_EXCEPTIONS
     }
     catch (std::exception& e) {
@@ -335,8 +304,7 @@ double AbstractSpinSim<MAT>::work_done() const {
       return 0.;
 
     double current_error = myObs.error();
-    double error_limit = parms["ERROR_LIMIT"];
-    double tmp = error_limit/current_error;
+    double tmp = input_.error_limit/current_error;
     wd_error = wd_error_cached_ = tmp*tmp;
   }
   double good_sweeps = sweeps_done_-thermalization_sweeps_;

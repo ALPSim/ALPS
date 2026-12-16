@@ -14,6 +14,7 @@
 #ifndef ALPS_APPLICATIONS_MC_SPIN_FACTORY_H_
 #define ALPS_APPLICATIONS_MC_SPIN_FACTORY_H_
 
+#include <alps/input/spinmc.hpp>
 #include <alps/scheduler/montecarlo.h>
 #include "abstractspinsim.h"
 
@@ -31,8 +32,8 @@ public:
 
 private:
   int countElements(const std::string& str) const;
-  int findDominantMatrixString(const alps::Parameters& parms) const;
-  void produceError(const alps::Parameters& parms) const;
+  int findDominantMatrixString(const alps::input::spinmc_model_parameters& input) const;
+  void produceError(const alps::input::spinmc_model_parameters& input) const;
 };
 
 #endif
