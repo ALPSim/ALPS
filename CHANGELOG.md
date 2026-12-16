@@ -19,6 +19,7 @@ User-facing changes and migration notes are recorded here, starting with the bui
 
 - `fulldiag` and `sparsediag` with `SAVE_EIGENVECTORS=1` store the basis gzip-compressed. Readers decompress it on their own. The basis made up most of a `sparsediag` result file, which gets about 8 times smaller: 15.5 MB to 1.8 MB for the Sz = 0 sector of a 20-site spin-1/2 chain with one eigenvector. The eigenvectors hardly compress and are stored as before.
 - `dmft` and `hirschfye` check their parameters before they start, as `hybridization` and `interaction` do: they list every missing required parameter and every value of the wrong type by name, and warn of parameters that are given but that neither they nor the solver `dmft` runs know, such as a misspelled `MAX_IT`. They stopped at the first one, with messages such as `bad lexical cast: source type value could not be interpreted as target`, and ignored a misspelled name (#286).
+- The segment-picture CT-HYB solver (`ct-hyb-segment`, `alps::solvers::cthyb_segment`) defines, checks and reads its parameters through `alps/input/ct_hyb_segment.hpp`. Keys, defaults and error messages are unchanged. All parameters are read before the run starts: a missing or malformed one that only the evaluation uses, such as `cthyb.TEXT_OUTPUT`, is reported then and no longer after the run. `simulation.dat` and the `VERBOSE` output give values without the type and key, e.g. `1000` instead of `1000 (type: unsigned long int) (name='cthyb.THERMALIZATION')`.
 
 ### Fixed
 
