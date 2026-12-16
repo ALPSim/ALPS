@@ -77,6 +77,8 @@ private:
   magnitude_type groundstate_energy() const;
   /** @throws std::invalid_argument if the field differs from the run's but the sectors carry no conserved_name */
   void check_field_shift() const;
+  /** the value of conserved_name in sector i; false if the sector has none */
+  bool conserved_value(unsigned i, magnitude_type& value) const;
   void do_subspace();
   magnitude_type calculate_averages(MeasurementsPlot<magnitude_type>&) const;
   void write_xml_body(alps::oxstream&, const std::filesystem::path&,bool) const;
@@ -402,16 +404,8 @@ typename FullDiagMatrix<T>::magnitude_type FullDiagMatrix<T>::groundstate_energy
   have_Conserved=true;
   for (vit=this->eigenvalues_.begin(); vit!=this->eigenvalues_.end(); ++vit, ++i) {
     magnitude_type mval=0.;
-    if (have_Conserved) {
-      int j;
-      for (j=0;j<this->quantumnumbervalues_[i].size() && this->quantumnumbervalues_[i][j].first!=conserved_name;++j)
-        ; // search for QN
-          
-      if (j==this->quantumnumbervalues_[i].size())
-        have_Conserved=false;
-      else
-        mval=alps::expression::Expression<double>(this->quantumnumbervalues_[i][j].second).value();
-    }
+    if (have_Conserved)
+      have_Conserved = conserved_value(i, mval);
     typename mag_vector_type::const_iterator it = std::min_element(vit->begin(), vit->end());
     if(it != vit->end() && *it - mval * (field-field0) < min_val)
       min_val = *it - mval * (field-field0);
@@ -428,7 +422,31 @@ void FullDiagMatrix<T>::check_field_shift() const
   if (!have_Conserved && field != field0)
     throw std::invalid_argument(
       "Cannot evaluate at another field than the run's: the sectors are not labelled by "
-      + conserved_name + ". Add " + conserved_name + " to CONSERVED_QUANTUMNUMBERS if the model conserves it.");
+      + conserved_name + ". Add " + conserved_name + " to CONSERVED_QUANTUMNUMBERS if the model conserves it"
+      + (this->sector_labels_.empty() ? std::string("; a result file of ALPS 3.1 or earlier does not "
+         "record a fixed ") + conserved_name + "_total either, so rerun fulldiag" : std::string()) + ".");
+}
+
+// The value of conserved_name in sector i: from the sector's labels, which
+// also hold a total fixed by the user (such as Sz_total), else, in result
+// files of ALPS 3.1 or earlier, from the quantum numbers looped over.
+template <class T>
+bool FullDiagMatrix<T>::conserved_value(unsigned i, magnitude_type& value) const
+{
+  if (this->sector_labels_.size() == this->eigenvalues_.size()) {
+    for (auto const& label : this->sector_labels_[i])
+      if (label.first == conserved_name) {
+        value = label.second;
+        return true;
+      }
+    return false;
+  }
+  for (auto const& qn : this->quantumnumbervalues_[i])
+    if (qn.first == conserved_name) {
+      value = alps::expression::Expression<double>(qn.second).value();
+      return true;
+    }
+  return false;
 }
 
 template <class T>
@@ -452,16 +470,8 @@ typename FullDiagMatrix<T>::magnitude_type FullDiagMatrix<T>::calculate_averages
   for (typename std::vector<mag_vector_type>::const_iterator vit=this->eigenvalues_.begin();
        vit!=this->eigenvalues_.end();++vit,++i) {
     magnitude_type mval=0.;
-    if (have_Conserved) {
-      int j;
-      for (j=0;j<this->quantumnumbervalues_[i].size() && this->quantumnumbervalues_[i][j].first != conserved_name; ++j)
-        ; // search for QN
-          
-      if (j==this->quantumnumbervalues_[i].size())
-        have_Conserved=false;
-      else
-        mval=alps::expression::Expression<double>(this->quantumnumbervalues_[i][j].second).value();
-    }
+    if (have_Conserved)
+      have_Conserved = conserved_value(i, mval);
     
     // now compute observables
     typename mag_vector_type::const_iterator it;

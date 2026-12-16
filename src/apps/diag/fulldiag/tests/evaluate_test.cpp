@@ -146,6 +146,18 @@ TEST(FulldiagEvaluate, OtherField) {
   }
 }
 
+// With Sz_total fixed, the run has one Sz sector, labelled by its Sz, and all
+// levels shift by -Sz_total (h - h_run): the energies of that sector at h = 0.8.
+TEST(FulldiagEvaluate, OtherFieldWithFixedSzTotal) {
+  alps::testing::TemporaryDirectory tmp;
+  const fs::path& dir = tmp.path();
+  ASSERT_NO_FATAL_FAILURE(diagonalize(dir, "fixed", chain + "CONSERVED_QUANTUMNUMBERS=\"Sz\"\nSz_total=1\n"));
+  ASSERT_NO_FATAL_FAILURE(run_ok(dir, "\"" FULLDIAG_EVALUATE "\"" + range + "--H 0.8 fixed.task1.out.xml"));
+  expect_values(dir / "fixed.task1.plot.energy.xml", 0, {-0.363911803, -0.274882453, -0.232846644});
+  expect_values(dir / "fixed.task1.plot.magnetization.xml", 0, {1. / 6, 1. / 6, 1. / 6});
+  expect_values(dir / "fixed.task1.measurements.Energy.plot.xml", 0, {-2.183470818, -1.649294718, -1.397079864});
+}
+
 // Without Sz labelling the sectors the shift is impossible and is refused,
 // while evaluating at the run's own field still works.
 TEST(FulldiagEvaluate, OtherFieldNeedsSzSectors) {
