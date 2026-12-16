@@ -15,7 +15,6 @@
 #ifndef ALPS_APPLICATIONS_FITTINGSCHEDULERS_H
 #define ALPS_APPLICATIONS_FITTINGSCHEDULERS_H
 
-#include <alps/input/spinmc_fit.hpp>
 #include <alps/utilities/copyright.hpp>
 #include <alps/scheduler.h>
 #include <alps/parameter_input.hpp>
@@ -54,19 +53,20 @@ public:
     checkpoint_filename = std::filesystem::absolute(
                std::string(sim_file_name) + ".checkpoint");
 
-    const alps::input::spinmc_fit_scheduler_parameters input =
-      alps::input::read_spinmc_fit_scheduler_parameters(
-               alps::read_parameter_file(sim_file_name));
+    alps::Parameters sim_param = alps::read_parameter_file(sim_file_name);
 
-    if (input.fitter == "Dummy")
-      theFitter = new DummyFitter(sim_file_name);
-    else if (input.fitter == "EstGradient")
+    if (sim_param.defined("FITTER")) {
+      if (sim_param["FITTER"] == "Dummy")
+        theFitter = new DummyFitter(sim_file_name);
+      else if (sim_param["FITTER"] == "EstGradient")
+        theFitter = new EstGradFitter(sim_file_name);
+      else {
+        std::cerr << "Invalid parameter for the type of the fitter:\n"
+                  << sim_param["FITTER"] << " is not a valid option\n";
+        boost::throw_exception(std::runtime_error("invalid fitter specified"));
+      }
+    } else
       theFitter = new EstGradFitter(sim_file_name);
-    else {
-      std::cerr << "Invalid parameter for the type of the fitter:\n"
-                << input.fitter << " is not a valid option\n";
-      boost::throw_exception(std::runtime_error("invalid fitter specified"));
-    }
 
     namebase = theFitter->get_filenamebase();
     fit_observable = theFitter->get_fit_observable();
@@ -84,58 +84,72 @@ public:
       theFitter->initialize();
     PARENT::make_summary = true;
 
-    if (input.time_limit)
-      PARENT::time_limit = *input.time_limit;
+    if (sim_param.defined("TIME_LIMIT"))
+      PARENT::time_limit = (double)sim_param["TIME_LIMIT"];
 
     // options for the plots of the intermediary fitting results
-    make_results_plots = input.make_results_plots;
+    make_results_plots = (sim_param.defined("MAKE_RESULTS_PLOTS")
+                        && (sim_param["MAKE_RESULTS_PLOTS"] == "yes"));
     if (make_results_plots) {
       exp_results_set = theFitter->get_exp_results_plot_set();
       std::cout << "Result plot will be made.\n";
     }      
-    show_results_plots = make_results_plots && input.show_results_plots;
+    show_results_plots = (make_results_plots 
+                        && sim_param.defined("SHOW_RESULTS_PLOTS")
+                        && (sim_param["SHOW_RESULTS_PLOTS"] == "yes"));
 
-    make_residui_plots = input.make_residui_plots;
+    make_residui_plots = (sim_param.defined("MAKE_RESIDUI_PLOTS")
+                        && (sim_param["MAKE_RESIDUI_PLOTS"] == "yes"));
     if (make_residui_plots) {
       exp_error_set = theFitter->get_exp_error_plot_set();
       std::cout << "Residui plot will be made.\n";
     }
-    show_residui_plots = make_residui_plots;
+    show_residui_plots = make_residui_plots
+                        && (sim_param.defined("MAKE_RESIDUI_PLOTS")
+                        && (sim_param["MAKE_RESIDUI_PLOTS"] == "yes"));
 
-    make_percent_plots = input.make_percent_plots;
+    make_percent_plots = (sim_param.defined("MAKE_PERCENT_PLOTS")
+                        && (sim_param["MAKE_PERCENT_PLOTS"] == "yes"));
     if (make_percent_plots) {
       exp_percent_set = theFitter->get_exp_percent_plot_set();
       std::cout << "Percent plots will be made.\n";
     }
-    show_percent_plots = make_percent_plots && input.show_percent_plots;
+    show_percent_plots = make_percent_plots
+                        && (sim_param.defined("SHOW_PERCENT_PLOTS")
+                        && (sim_param["SHOW_PERCENT_PLOTS"] == "yes"));
 
     // options involving all plot types
-    if (input.make_plots) {
+    if (sim_param.defined("MAKE_PLOTS")
+               && (sim_param["MAKE_PLOTS"] == "yes")) {
       make_results_plots = true;
       make_residui_plots = true;
       make_percent_plots = true;
       std::cout << "All plot types will be made.\n";
     }
-    if (input.show_plots) {
+    if (sim_param.defined("SHOW_PLOTS")
+               && (sim_param["SHOW_PLOTS"] == "yes")) {
       show_results_plots = true;
       show_residui_plots = true;
       show_percent_plots = true;
     }
 
     // options for the file handling
-    delete_runfiles = input.delete_runfiles;
+    delete_runfiles = (sim_param.defined("DELETE_RUNFILES")
+                        && (sim_param["DELETE_RUNFILES"] == "yes"));
     if (delete_runfiles)
       std::cout << "run files will be deleted\n";
     else
       std::cout << "run files will not be deleted\n";
 
-    delete_outfiles = input.delete_outfiles;
+    delete_outfiles = (sim_param.defined("DELETE_OUTFILES") 
+                        && (sim_param["DELETE_OUTFILES"] == "yes"));
     if (delete_outfiles)
       std::cout << "output files will be deleted\n";
     else
       std::cout << "output files will not be deleted\n";
 
-    delete_infiles = input.delete_infiles;
+    delete_infiles = (sim_param.defined("DELETE_INFILES")
+                        && (sim_param["DELETE_INFILES"] == "yes"));
     if (delete_infiles)
       std::cout << "input files will be deleted\n";
     else

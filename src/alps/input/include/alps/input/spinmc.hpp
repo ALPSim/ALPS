@@ -12,8 +12,7 @@
 #include <vector>
 
 // The parameters spinmc and spinmc_evaluate read themselves. The lattice is
-// read by the lattice library, and spinmc's fitting files through
-// alps/input/spinmc_fit.hpp.
+// read by the lattice library.
 //
 // The field h and the matrices J and D stay text: one or more numbers or
 // expressions separated by spaces, which the program evaluates with the full

@@ -15,7 +15,6 @@
 #ifndef ALPS_APPLICATIONS_MC_SPIN_FITTER_H_
 #define ALPS_APPLICATIONS_MC_SPIN_FITTER_H_
 
-#include <alps/input/spinmc_fit.hpp>
 #include <alps/scheduler.h>
 #include <alps/parameter_input.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
@@ -143,8 +142,7 @@ protected:
                const alps::scheduler::ResultsType& exp_res);
 
   virtual void find_new_parameters()=0; 
-  std::vector<FittingParam> find_variable_parms(
-               const std::vector<alps::input::spinmc_fit_variable>& variables) const;
+  std::vector<FittingParam> find_variable_parms(alps::Parameters parms) const;
   alps::ParameterList update_parameters(const std::string par_name, 
                double new_value, alps::ParameterList list) const;
 
@@ -247,7 +245,7 @@ protected:
   void prepare_jacobi_approx(const alps::ParameterList list);
   void compute_gauss_newton_step();
   void do_step(alps::ParameterList& plist);
-  void find_variable_model_params(const std::vector<std::string>& vmp);
+  void find_variable_model_params( const alps::Parameters& sim_param);
 
   bool use_curie_term;
   std::vector<unsigned int> varPar_history_map;

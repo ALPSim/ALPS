@@ -14,8 +14,7 @@ target_sources(alps PRIVATE
   parapack.cpp
   qwl.cpp
   simplemc.cpp
-  spinmc.cpp
-  spinmc_fit.cpp)
+  spinmc.cpp)
 
 target_sources(alps_headers INTERFACE
   FILE_SET input_headers TYPE HEADERS
@@ -33,8 +32,7 @@ target_sources(alps_headers INTERFACE
         include/alps/input/parapack.hpp
         include/alps/input/qwl.hpp
         include/alps/input/simplemc.hpp
-        include/alps/input/spinmc.hpp
-        include/alps/input/spinmc_fit.hpp)
+        include/alps/input/spinmc.hpp)
 
 if(ALPS_BUILD_TESTING)
   add_subdirectory(tests)

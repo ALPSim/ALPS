@@ -28,13 +28,22 @@ BaseIncrFitter::BaseIncrFitter(const std::string& filename)
     : AbstractFitter(filename)
 {
   exp_results.clear();
-  const alps::input::spinmc_fit_basis_parameters input =
-    alps::input::read_spinmc_fit_basis_parameters(
-               alps::read_parameter_file(filename),num_variable_params);
-  enlarge_trigger_factor = input.enlarge_trigger_factor;
-  steps_between_baseincr = input.steps_between_increments;
-  choose_exp_results(input.average_initial_size,input.min_initial_size,
-               input.max_initial_size);
+  alps::Parameters sim_param = alps::read_parameter_file(filename);
+  enlarge_trigger_factor = sim_param.value_or_default("ENLARGE_TRIGGER_FACTOR",
+               25.0);
+  steps_between_baseincr = sim_param.value_or_default("STEPS_BETWEEN_BASEINCR",
+               10);
+
+  if (sim_param.defined("INITIAL_BASIS_SIZE")) {
+    int size = sim_param["INITIAL_BASIS_SIZE"];
+    choose_exp_results(size,size,size);
+  } else {
+    int avg = sim_param.value_or_default("AVG_INITIAL_BASE_SIZE",
+               num_variable_params+5);
+    int min = sim_param.value_or_default("MIN_INITIAL_BASE_SIZE",avg-1);
+    int max = sim_param.value_or_default("MAX_INITIAL_BASE_SIZE",avg+1);
+    choose_exp_results(avg,min,max);
+  }
 
 }
 
