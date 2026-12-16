@@ -4,31 +4,29 @@
 
 #include "gtest/gtest.h"
 #include "cluster_transform.h"
-#include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 #include<iostream>
 
 class ClusterTransformTest : public ::testing::Test{
 protected:
   virtual void SetUp() {
-    alps::params p;
+    alps::input::dca_cluster_parameters p;
     L_=20;
-    p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
-    p["dca.LATTICE"] = "Betts2D-4A";
-    p["dca.SITES"]=4;
-    p["dca.L"] = L_;
-    p["MU"] = 0.;
-    p["t"] = 1.;
-    p["U"] = 3.14159;
-    p["V"] = 1.2;
-    p["tprime"] = 0.;
-    p["BETA"] = 7.;
-    p["FLAVORS"] = 2;
-    p["NMATSUBARA"] = 1024;
-    p["N"] = 1024;
-    p["dca.AFM_SELFCONSISTENCY"]=false; //note that we need to know at this point if we're paramagnetic or not. Not sure this is the right place for it.
-    p["dca.G0_OMEGA_INPUT"]="/tmp/none";
-    p["dca.G0_OMEGA_OUTPUT"]="/tmp/none";
-    p["dca.INITIAL_G0"]="FREE";
+    p.lattice_library = DCA_CLUSTER_LIBRARY;
+    p.lattice = "Betts2D-4A";
+    p.sites=4;
+    p.L = L_;
+    p.mu = 0.;
+    p.t = 1.;
+    p.U = 3.14159;
+    p.V = 1.2;
+    p.tprime = 0.;
+    p.beta = 7.;
+    p.flavors = 2;
+    p.n_matsubara = 1024;
+    p.afm_selfconsistency=false; //note that we need to know at this point if we're paramagnetic or not. Not sure this is the right place for it.
+    p.g0_omega_input="/tmp/none";
+    p.initial_g0="FREE";
     CT_=new NormalStateClusterTransformer(p);
 
     n_freq_=20;

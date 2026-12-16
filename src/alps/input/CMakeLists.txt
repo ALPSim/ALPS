@@ -2,7 +2,9 @@
 # through these functions instead of from their task's Parameters directly.
 target_sources(alps PRIVATE
   ct_hyb_segment.cpp
+  ctaux.cpp
   ctint.cpp
+  dca.cpp
   hybridization.cpp
   looper.cpp
   parapack.cpp
@@ -12,7 +14,9 @@ target_sources(alps_headers INTERFACE
   FILE_SET input_headers TYPE HEADERS
   BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/include"
   FILES include/alps/input/ct_hyb_segment.hpp
+        include/alps/input/ctaux.hpp
         include/alps/input/ctint.hpp
+        include/alps/input/dca.hpp
         include/alps/input/hybridization.hpp
         include/alps/input/looper.hpp
         include/alps/input/parapack.hpp

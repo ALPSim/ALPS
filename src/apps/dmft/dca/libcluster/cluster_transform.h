@@ -32,8 +32,6 @@ typedef alps::gf::omega_k_sigma1_sigma2_gf_with_tail double_cell_matsubara_kspac
 typedef alps::gf::itime_k_sigma1_sigma2_gf_with_tail double_cell_itime_kspace_gf;
 
 
-void define_dca_parameters(alps::params &p);
-
 /// A table of values at cluster momentum kc plus lattice momentum kl.
 class kckl_table{
 public:
@@ -50,7 +48,7 @@ class ClusterTransformer : public ClusterHelper
 {
 public:
   ///Constructor: a cluster transformer has no internal components, everything is delegated to the ClusterHelper
-  ClusterTransformer(const alps::params& params);
+  ClusterTransformer(const alps::input::dca_cluster_parameters& params);
   ///virtual destructor
   virtual ~ClusterTransformer() {}
 
@@ -200,7 +198,7 @@ public:
   typedef cluster_itime_kspace_gf itime_gf;
 
   ///Constructor: a cluster transformer has no internal components, everything is delegated to the ClusterHelper
-  NormalStateClusterTransformer(const alps::params& params): ClusterTransformer(params){}
+  NormalStateClusterTransformer(const alps::input::dca_cluster_parameters& params): ClusterTransformer(params){}
 
   matsubara_gf make_matsubara_gf() const { return ClusterTransformer::make_matsubara_gf<matsubara_gf>(alps::gf::index_mesh(n_flavors_)); }
   itime_gf make_itime_gf(int n_tau) const { return ClusterTransformer::make_itime_gf<itime_gf>(n_tau, alps::gf::index_mesh(n_flavors_)); }
@@ -338,9 +336,9 @@ public:
   typedef double_cell_itime_kspace_gf itime_gf;
 
   ///Constructor: a cluster transformer has no internal components, everything is delegated to the ClusterHelper
-  DoubleCellClusterTransformer(const alps::params& params):
-    ClusterTransformer(params),h_init_(params["dca.H_INIT"]), h_(params["dca.H"]),
-    mu_stag_init_(params["dca.MU_STAG_INIT"]), mu_stag_(params["dca.MU_STAG"]), afm_symmetry_(params["dca.AFM_SELFCONSISTENCY"]), charge_order_symmetry_(params["dca.CO_SELFCONSISTENCY"]){
+  DoubleCellClusterTransformer(const alps::input::dca_cluster_parameters& params):
+    ClusterTransformer(params),h_init_(params.h_init), h_(params.h),
+    mu_stag_init_(params.mu_stag_init), mu_stag_(params.mu_stag), afm_symmetry_(params.afm_selfconsistency), charge_order_symmetry_(params.co_selfconsistency){
     if(afm_symmetry_ && mu_stag_!=0) throw std::invalid_argument("do not use staggered mu in AFM Self-consistency");
     if(charge_order_symmetry_ && h_!=0) throw std::invalid_argument("do not use magnetic field in CO Self-consistency");
     check_momentum_pairs();
@@ -416,7 +414,7 @@ private:
 class NambuClusterTransformer : public ClusterTransformer{
   ///Constructor: a cluster transformer has no internal components, everything is delegated to the ClusterHelper
 public:
-  NambuClusterTransformer(const alps::params& params);
+  NambuClusterTransformer(const alps::input::dca_cluster_parameters& params);
   ///virtual destructor
   virtual ~NambuClusterTransformer(){}
 
