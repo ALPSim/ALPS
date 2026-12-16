@@ -27,6 +27,7 @@ it would do.
 import json
 import os
 import subprocess
+import sys
 
 ORG, PROJECT = "ALPSim", 5
 OWNER = "ALPSim"
@@ -84,9 +85,13 @@ query($org: String!, $number: Int!, $after: String) {
 
 
 def gh(*args, body=None):
-    out = subprocess.run(["gh", *args], input=None if body is None else json.dumps(body),
-                         capture_output=True, text=True, check=True).stdout
-    return json.loads(out) if out.strip() else None
+    result = subprocess.run(["gh", *args], input=None if body is None else json.dumps(body),
+                            capture_output=True, text=True)
+    if result.returncode:
+        # The exception alone shows only the exit status; this is GitHub's reason.
+        sys.stderr.write(result.stderr)
+        raise subprocess.CalledProcessError(result.returncode, result.args, result.stdout, result.stderr)
+    return json.loads(result.stdout) if result.stdout.strip() else None
 
 
 def graphql(query, **variables):
@@ -199,10 +204,18 @@ def add_card(project, title, body, author_id):
 
 def remove(project, card, why):
     print(f"  removing {why}")
-    if not DRY_RUN:
+    if DRY_RUN:
+        return
+    try:
         graphql("""mutation($project: ID!, $item: ID!) {
             deleteProjectV2Item(input: {projectId: $project, itemId: $item}) { deletedItemId } }""",
                 project=project["id"], item=card["id"])
+    except subprocess.CalledProcessError as e:
+        # Another run removed it after this one read the board: the run for a
+        # merge or a review of one PR can overlap the one that updates every PR.
+        if "NOT_FOUND" not in e.output + e.stderr and "Could not resolve to" not in e.output + e.stderr:
+            raise
+        print("  already removed")
 
 
 def pr_state(pr):
