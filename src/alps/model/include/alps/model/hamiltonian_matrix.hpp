@@ -116,7 +116,7 @@ namespace detail {
             if (m.rows() > std::numeric_limits<StorageIndex>::max()
                 || m.cols() > std::numeric_limits<StorageIndex>::max())
               throw std::runtime_error("Hilbert space dimension "
-                + boost::lexical_cast<std::string>(m.rows()) + " exceeds the index range of the sparse matrix");
+                + std::to_string(m.rows()) + " exceeds the index range of the sparse matrix");
             start_batch();
         }
         sink_type& sink() { return sink_; }
