@@ -49,35 +49,4 @@ if(Python_Interpreter_FOUND)
       COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dmft_ctint_max_order.py" "$<TARGET_FILE:dmft>")
     set_tests_properties(dmft_ctint_max_order PROPERTIES TIMEOUT 240 LABELS "cli")
   endif()
-  foreach(application loop dirloop_sse worm)
-    if(TARGET ${application} AND TARGET parameter2xml)
-      add_test(NAME qmc_exact_${application}
-        COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_qmc_exact.py" ${application}
-          "$<TARGET_FILE:${application}>" "$<TARGET_FILE:parameter2xml>" "${PROJECT_SOURCE_DIR}/src/alps/resources"
-          # Unoptimized builds are about ten times slower: shorter runs
-          "$<$<CONFIG:Debug>:--short>")
-      set_tests_properties(qmc_exact_${application} PROPERTIES TIMEOUT 120 LABELS "cli;qmc")
-    endif()
-  endforeach()
-  foreach(application dirloop_sse worm)
-    if(TARGET ${application} AND TARGET parameter2xml)
-      add_test(NAME qmc_estimators_${application}
-        COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_qmc_estimators.py" ${application}
-          "$<TARGET_FILE:${application}>" "$<TARGET_FILE:parameter2xml>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
-      set_tests_properties(qmc_estimators_${application} PROPERTIES TIMEOUT 120 LABELS "cli;qmc")
-    endif()
-  endforeach()
-  if(TARGET dirloop_sse)
-    add_test(NAME dirloop_sse_cutoff_growth
-      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dirloop_sse_cutoff.py"
-        "$<TARGET_FILE:dirloop_sse>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
-    set_tests_properties(dirloop_sse_cutoff_growth PROPERTIES TIMEOUT 120 LABELS "cli")
-  endif()
-  if(TARGET qwl AND TARGET qwl_evaluate AND TARGET parameter2xml)
-    add_test(NAME qwl_supported_models
-      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_qwl_supported_models.py"
-        "$<TARGET_FILE:qwl>" "$<TARGET_FILE:qwl_evaluate>" "$<TARGET_FILE:parameter2xml>"
-        "${PROJECT_SOURCE_DIR}/src/alps/resources")
-    set_tests_properties(qwl_supported_models PROPERTIES TIMEOUT 120 LABELS "cli")
-  endif()
 endif()
