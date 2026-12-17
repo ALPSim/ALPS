@@ -50,6 +50,10 @@ User-facing changes and migration notes are recorded here, starting with the bui
 - `alps/lambda.hpp`, the Boost.Lambda return-type rules for `std::valarray` operands. ALPS no longer uses Boost.Lambda; write C++ lambdas instead.
 - The deprecated ALPS 3.0 include spellings and names, and the `ALPS_LEGACY_API` option that installed them (on by default in 3.1): `<alps/ngs/{cast,stacktrace,signal,stringify,short_print}.hpp>` and `<alps/ngs/detail/{remove_cvr,type_wrapper}.hpp>` (use `<alps/utilities/...>` with the same file name), `<alps/utility/...>` (use `<alps/utilities/...>`, `<alps/numeric/numeric_cast.hpp>` or `<alps/cli.hpp>`), the unused `<alps/utility/bitops.hpp>` (use C++20 `<bit>`) and `<alps/utility/generator.hpp>` (no replacement), and `alps::ngs::signal`, `alps::ngs::stacktrace()` and `ALPS_NGS_STRINGIFY` (use `alps::signal`, `alps::stacktrace()` and `ALPS_STRINGIFY`). They were deprecated in 3.1; the 3.1.0 Migration table lists each replacement. Setting `ALPS_LEGACY_API` now prints a warning. `<alps/utility/assign.hpp>` and `<alps/utility/set_zero.hpp>` stay; they belong to ALEA.
 
+### Migration
+
+- pyalps is built with nanobind 3.1.0 instead of 2.15.0, which changes nanobind's internals ABI from 21 to 22. C++ extensions that use pyalps types (`find_package(pyalps)`) must be rebuilt with nanobind 3.1.0; `find_package(pyalps)` refuses a nanobind 2 build with a message naming both versions. nanobind 3 changes a few binding APIs, such as the `NB_TRAMPOLINE` macro, which no longer takes a slot count; see [its changelog](https://nanobind.readthedocs.io/en/latest/changelog.html).
+
 ## 3.1.0 (2026-12-08)
 
 ### Added

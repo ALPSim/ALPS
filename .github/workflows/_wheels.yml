@@ -98,7 +98,7 @@ jobs:
         ALPS_DIR: ${{ github.workspace }}/_build/distribution/install/share/alps
         MACOSX_DEPLOYMENT_TARGET: ${{ matrix.plat.target }}
       run: |
-        python -m pip install build 'scikit-build-core>=1.0' 'nanobind==2.15.0' 'cmake>=3.27' ninja
+        python -m pip install build 'scikit-build-core>=1.0' 'nanobind==3.1.0' 'cmake>=3.27' ninja
         archives=(_build/release-sdist/*.tar.gz)
         test "${#archives[@]}" -eq 1
         python .github/scripts/run_with_timeout.py 900 \

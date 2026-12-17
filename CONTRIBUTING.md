@@ -140,7 +140,7 @@ The preset selects Release and installs into `_build/default/install`, without a
 For Python development, continue in your active Python environment:
 
 ```sh
-python -m pip install "scikit-build-core>=1.0" "nanobind==2.15.0" \
+python -m pip install "scikit-build-core>=1.0" "nanobind==3.1.0" \
   "patchelf>=0.14; sys_platform == 'linux'"
 CMAKE_BUILD_PARALLEL_LEVEL=2 python -m pip install --no-build-isolation -e python/pyalps \
   --config-setting "build-dir=$PWD/_build/python"
