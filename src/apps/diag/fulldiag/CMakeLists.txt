@@ -39,6 +39,15 @@ if(ALPS_BUILD_TESTING)
   set_tests_properties(fulldiag_evaluate_help fulldiag_evaluate_license
     fulldiag_evaluate_no_arguments fulldiag_evaluate_refuses_out_h5 PROPERTIES LABELS "fulldiag;cli" TIMEOUT 60
     ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
+  # fulldiag_evaluate end to end, against a dense diagonalization
+  add_executable(fulldiag_evaluate_test tests/evaluate_test.cpp)
+  target_compile_definitions(fulldiag_evaluate_test PRIVATE
+    PARAMETER2XML="$<TARGET_FILE:parameter2xml>"
+    FULLDIAG="$<TARGET_FILE:fulldiag>"
+    FULLDIAG_EVALUATE="$<TARGET_FILE:fulldiag_evaluate>"
+    CONVERT2XML="$<TARGET_FILE:convert2xml>")
+  add_dependencies(fulldiag_evaluate_test parameter2xml fulldiag fulldiag_evaluate convert2xml)
+  alps_add_gtest(fulldiag_evaluate_test COMPONENT diag LABELS fulldiag integration TIMEOUT 120)
   if(TARGET parameter2xml AND TARGET convert2xml)
     # FCIDUMP output of several tasks, and MEASURE_ENERGY=false.
     add_executable(fulldiag_runs tests/fulldiag_runs.cpp)
