@@ -11,7 +11,6 @@
 #define BOOST_NUMERIC_BINDINGS_DETAIL_ARRAY_HPP
 
 #include <new>
-#include <boost/noncopyable.hpp> 
 #include <boost/numeric/bindings/detail/adaptor.hpp>
 
 
@@ -43,7 +42,9 @@ namespace bindings {
 namespace detail {
 
 template <typename T> 
-class array : private noncopyable {
+class array {
+    array(const array&) = delete;
+    array& operator=(const array&) = delete;
 public:
     typedef std::ptrdiff_t size_type ;
 

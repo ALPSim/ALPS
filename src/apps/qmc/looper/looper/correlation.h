@@ -14,8 +14,8 @@
 
 #include "measurement.h"
 #include <alps/input/looper.hpp>
+#include <boost/range/iterator_range.hpp>
 #include <boost/optional.hpp>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 
 // workaround for SuSE 11.4, which defines macro TIME in pyconfig.h
@@ -62,10 +62,10 @@ struct correlation {
       // loop has no estimator for the Green's function; refuse instead of
       // running without it (#420)
       if (measure.measure_green_function)
-        boost::throw_exception(std::runtime_error(
+        throw std::runtime_error(
           "MEASURE[Green Function] is not available in the loop application: it has no "
           "estimator for the Green's function. Remove the parameter, or use "
-          "dirloop_sse, which measures it."));
+          "dirloop_sse, which measures it.");
       measure_correlation = measure.measure_correlations;
       measure_structure_factor = measure.measure_structure_factor;
       bipartite = is_bipartite(lat);
@@ -253,7 +253,7 @@ struct correlation {
         for (boost::tie(mit, mit_end) = momenta(lat); mit != mit_end;
              ++mit, ++k) {
           std::complex<double> val;
-          BOOST_FOREACH(typename virtual_site_descriptor<lattice_t>::type s, sites(lat.vg()))
+          for (typename virtual_site_descriptor<lattice_t>::type s : boost::make_iterator_range(sites(lat.vg())))
           {
             double phase = alps::numeric::scalar_product(momentum(*mit,lat), coordinate[real_site[s]]);
             val += (0.5-spins[s]) * std::complex<double>(std::cos(phase), std::sin(phase));

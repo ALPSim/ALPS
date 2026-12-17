@@ -18,7 +18,7 @@
 
 #include <alps/type_traits/is_sequence.hpp>
 #include <alps/type_traits/element_type.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 #include <boost/lexical_cast.hpp>
 
 namespace alps {
@@ -30,7 +30,7 @@ struct slice_index
 };
 
 template <class T>
-typename boost::enable_if<is_sequence<T>,
+typename std::enable_if<is_sequence<T>::value,
   std::pair<typename slice_index<T>::type,typename slice_index<T>::type >
 >::type
 slices (T const& x) 
@@ -39,7 +39,7 @@ slices (T const& x)
 }
 
 template <class T>
-typename boost::disable_if<is_sequence<T>,
+typename std::enable_if<!is_sequence<T>::value,
   std::pair<typename slice_index<T>::type,typename slice_index<T>::type >
 >::type
 slices (T const&) 
@@ -48,21 +48,21 @@ slices (T const&)
 }
 
 template <class ValueType>
-typename boost::enable_if<is_sequence<ValueType>, std::string>::type
+typename std::enable_if<is_sequence<ValueType>::value, std::string>::type
 slice_name(ValueType const& ,unsigned i) 
 { 
   return boost::lexical_cast<std::string,int>(i);
 }
 
 template <class ValueType>
-typename boost::disable_if<is_sequence<ValueType>, std::string>::type
+typename std::enable_if<!is_sequence<ValueType>::value, std::string>::type
 slice_name(ValueType const& ,unsigned) 
 { 
   return "";
 }
 
 template <class ValueType>
-typename boost::enable_if<is_sequence<ValueType>, 
+typename std::enable_if<is_sequence<ValueType>::value, 
   typename element_type<ValueType>::type>::type
 slice_value(ValueType const& x ,unsigned i) 
 { 
@@ -71,14 +71,14 @@ slice_value(ValueType const& x ,unsigned i)
 
 
 template <class ValueType>
-typename boost::disable_if<is_sequence<ValueType>, ValueType const&>::type
+typename std::enable_if<!is_sequence<ValueType>::value, ValueType const&>::type
 slice_value(ValueType const& x ,unsigned) 
 { 
   return x;
 }
 
 template <class ValueType>
-typename boost::enable_if<is_sequence<ValueType>, 
+typename std::enable_if<is_sequence<ValueType>::value, 
   typename element_type<ValueType>::type&>::type
 slice_value(ValueType& x,unsigned i) 
 { 
@@ -87,7 +87,7 @@ slice_value(ValueType& x,unsigned i)
 
 
 template <class ValueType>
-typename boost::disable_if<is_sequence<ValueType>, ValueType&>::type
+typename std::enable_if<!is_sequence<ValueType>::value, ValueType&>::type
 slice_value(ValueType& x ,unsigned) 
 { 
   return x;

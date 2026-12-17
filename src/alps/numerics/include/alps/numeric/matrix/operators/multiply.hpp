@@ -16,7 +16,7 @@
 #include <alps/numeric/matrix/detail/auto_deduce_multiply_return_type.hpp>
 #include <alps/numeric/matrix/entity.hpp>
 #include <alps/numeric/matrix/exchange_value_type.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 namespace alps {
 namespace numeric {
@@ -64,8 +64,8 @@ struct multiply_return_type<T1,T2,tag::scalar,tag::vector>
 template <typename T1, typename T2>
 struct multiply_return_type_helper
 : multiply_return_type<
-      typename boost::remove_const<T1>::type
-    , typename boost::remove_const<T2>::type
+      typename std::remove_const<T1>::type
+    , typename std::remove_const<T2>::type
     , typename get_entity<T1>::type
     , typename get_entity<T2>::type
 > {

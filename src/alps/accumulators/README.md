@@ -61,12 +61,13 @@ READMEs. The CMake files and this README are ALPS's own.
 
 ### Local changes
 
+ALPS replaces the Boost facilities that have a C++17 equivalent with that equivalent, such as `static_assert` for `BOOST_STATIC_ASSERT` and `std::unique_ptr` for `boost::scoped_ptr`, and throws exceptions directly instead of through `boost::throw_exception`. This changes no behavior.
+
 Two imported headers relied on their includers for some declarations. Each now
 includes what it needs, so it compiles on its own, and a comment marks the
 addition:
 
-- `alps/accumulators/convergence.hpp` includes `<boost/throw_exception.hpp>`
-  and `<stdexcept>`.
+- `alps/accumulators/convergence.hpp` includes `<stdexcept>`.
 - `alps/accumulators/feature/binning_analysis.hpp` includes
   `feature/error.hpp`, whose `error_type` it uses.
 

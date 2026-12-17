@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_LAPACK_DRIVER_STEV_HPP
 #define BOOST_NUMERIC_BINDINGS_LAPACK_DRIVER_STEV_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/detail/array.hpp>
 #include <boost/numeric/bindings/is_column_major.hpp>
@@ -24,9 +24,7 @@
 #include <boost/numeric/bindings/size.hpp>
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for stev is the netlib-compatible backend.
@@ -92,25 +90,25 @@ struct stev_impl {
             VectorD& d, VectorE& e, MatrixZ& z, detail::workspace1<
             WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixZ >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixZ >::value);
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< VectorD >::type >::type,
-                typename remove_const< typename bindings::value_type<
-                VectorE >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+                typename std::remove_const< typename bindings::value_type<
+                VectorE >::type >::type >::value);
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< VectorD >::type >::type,
-                typename remove_const< typename bindings::value_type<
-                MatrixZ >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorD >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorE >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixZ >::value) );
-        BOOST_ASSERT( bindings::size(e) >= n-1 );
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+                typename std::remove_const< typename bindings::value_type<
+                MatrixZ >::type >::type >::value);
+        static_assert(bindings::is_mutable< VectorD >::value);
+        static_assert(bindings::is_mutable< VectorE >::value);
+        static_assert(bindings::is_mutable< MatrixZ >::value);
+        assert( bindings::size(e) >= n-1 );
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_work( n ));
-        BOOST_ASSERT( bindings::size_minor(z) == 1 ||
+        assert( bindings::size_minor(z) == 1 ||
                 bindings::stride_minor(z) == 1 );
-        BOOST_ASSERT( jobz == 'N' || jobz == 'V' );
-        BOOST_ASSERT( n >= 0 );
+        assert( jobz == 'N' || jobz == 'V' );
+        assert( n >= 0 );
         return detail::stev( jobz, n, bindings::begin_value(d),
                 bindings::begin_value(e), bindings::begin_value(z),
                 bindings::stride_major(z),
@@ -171,7 +169,7 @@ struct stev_impl {
 //
 template< typename VectorD, typename VectorE, typename MatrixZ,
         typename Workspace >
-inline typename boost::enable_if< detail::is_workspace< Workspace >,
+inline typename std::enable_if< detail::is_workspace< Workspace >::value,
         std::ptrdiff_t >::type
 stev( const char jobz, const fortran_int_t n, VectorD& d,
         VectorE& e, MatrixZ& z, Workspace work ) {
@@ -184,7 +182,7 @@ stev( const char jobz, const fortran_int_t n, VectorD& d,
 // * Default workspace-type (optimal)
 //
 template< typename VectorD, typename VectorE, typename MatrixZ >
-inline typename boost::disable_if< detail::is_workspace< MatrixZ >,
+inline typename std::enable_if< !detail::is_workspace< MatrixZ >::value,
         std::ptrdiff_t >::type
 stev( const char jobz, const fortran_int_t n, VectorD& d,
         VectorE& e, MatrixZ& z ) {

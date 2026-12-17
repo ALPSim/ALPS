@@ -124,7 +124,7 @@ inline std::string read_graph_xml(std::istream& in, GRAPH& g)
 {
   XMLTag tag=parse_tag(in);
   if(tag.name!="GRAPH")
-    boost::throw_exception(std::runtime_error("did not get <GRAPH> tag\n"));
+    throw std::runtime_error("did not get <GRAPH> tag\n");
   return read_graph_xml(tag,in,g);
 }
 
@@ -184,7 +184,7 @@ inline std::string read_graph_xml(const XMLTag& intag, std::istream& p, GRAPH& g
            : boost::lexical_cast<int,std::string>(tag.attributes["id"])-1;
       if (id>=int(boost::num_vertices(g))) {
         if (fixed_nvertices)
-          boost::throw_exception(std::runtime_error("too many vertices in <GRAPH>"));
+          throw std::runtime_error("too many vertices in <GRAPH>");
         int oldsize=boost::num_vertices(g);
         for (int i=oldsize;i<=id;++i)
           vertextype[boost::add_vertex(g)]=0;
@@ -197,12 +197,12 @@ inline std::string read_graph_xml(const XMLTag& intag, std::istream& p, GRAPH& g
             read_vector_resize(parse_content(p),coord);
             tag = parse_tag(p);
             if (tag.name!="/COORDINATE")
-              boost::throw_exception(std::runtime_error("closing </COORDINATE> tag missing"));
+              throw std::runtime_error("closing </COORDINATE> tag missing");
           }
           tag=parse_tag(p);
         }
               if (tag.name!="/VERTEX")
-          boost::throw_exception(std::runtime_error("closing </VERTEX> tag missing"));
+          throw std::runtime_error("closing </VERTEX> tag missing");
       }
 
       typename boost::graph_traits<graph_type>::vertex_iterator vit = boost::vertices(g).first+id;
@@ -222,7 +222,7 @@ inline std::string read_graph_xml(const XMLTag& intag, std::istream& p, GRAPH& g
       if (tag.type!=XMLTag::SINGLE)  {
         tag = parse_tag(p);
         if (tag.name!="/EDGE")
-          boost::throw_exception(std::runtime_error("Nonempty <EDGE> tag in <GRAPH>"));
+          throw std::runtime_error("Nonempty <EDGE> tag in <GRAPH>");
       }
 
       typename boost::graph_traits<graph_type>::edge_descriptor edge =
@@ -233,13 +233,13 @@ inline std::string read_graph_xml(const XMLTag& intag, std::istream& p, GRAPH& g
     else if (tag.name=="NSITE" && nsite_groups)
       nsite_groups->push_back(read_graph_nsite_group_xml(tag,p));
     else
-      boost::throw_exception(std::runtime_error("illegal element <" + tag.name + "> in <GRAPH>"));
+      throw std::runtime_error("illegal element <" + tag.name + "> in <GRAPH>");
   }
   if (nsite_groups)
     for (std::size_t i=0;i<nsite_groups->size();++i)
       for (std::size_t j=0;j<(*nsite_groups)[i].sites.size();++j)
         if ((*nsite_groups)[i].sites[j]>=boost::num_vertices(g))
-          boost::throw_exception(std::runtime_error("<NSITE> refers to a vertex that is not in <GRAPH>"));
+          throw std::runtime_error("<NSITE> refers to a vertex that is not in <GRAPH>");
   return name;
 }
 
@@ -348,7 +348,7 @@ inline std::size_t maximum_edge_type(const G& g)
 
   std::size_t num=0;
   for (; it!=end;++it)
-    num = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (num,static_cast<std::size_t>(edge_type_map[*it]));
+    num = std::max(num,static_cast<std::size_t>(edge_type_map[*it]));
 
   return num;
 }
@@ -366,7 +366,7 @@ inline std::size_t maximum_vertex_type(const G& g)
 
   std::size_t num=0;
   for (boost::tie(it,end)=boost::vertices(g); it!=end;++it)
-    num = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (num,static_cast<std::size_t>(vertex_type_map[*it]));
+    num = std::max(num,static_cast<std::size_t>(vertex_type_map[*it]));
 
   return num;
 }

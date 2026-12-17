@@ -12,7 +12,7 @@
 #ifndef LOOPER_CLUSTER_H
 #define LOOPER_CLUSTER_H
 
-#include <boost/mpl/bool.hpp>
+#include <type_traits>
 
 namespace looper {
 
@@ -30,7 +30,7 @@ struct cluster_info {
     void end_s(int, double, int, int) const {}
   };
   template<typename F>
-  struct field_accumulator<F, boost::mpl::true_> {
+  struct field_accumulator<F, std::true_type> {
     typedef F cluster_fragment_t;
     field_accumulator(std::vector<cluster_info>& cl, std::vector<cluster_fragment_t> const& fr,
       std::vector<double> const& fd) : clusters(cl), fragments(fr), field(fd) {}
@@ -54,7 +54,7 @@ struct cluster_info {
     void site_sign(int, int) const {}
   };
   template<typename F>
-  struct sign_accumulator<F, boost::mpl::true_, boost::mpl::true_> {
+  struct sign_accumulator<F, std::true_type, std::true_type> {
     typedef F cluster_fragment_t;
     sign_accumulator(std::vector<cluster_info>& cl, std::vector<cluster_fragment_t> const& fr,
       std::vector<int> const& bs, std::vector<int> const& ss) :

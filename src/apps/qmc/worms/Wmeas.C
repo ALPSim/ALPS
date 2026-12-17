@@ -84,10 +84,10 @@ void WRun::create_observables()
           }
         }
       if (!cell_rows || s!=num_sites() || num_chains==0)
-        boost::throw_exception(std::runtime_error(
+        throw std::runtime_error(
           "CHAIN_KAPPA needs a LATTICE of dimension 2 or more without depleted sites: "
           "the chains are the rows of unit cells with equal second cell index. "
-          "Remove CHAIN_KAPPA or use such a lattice."));
+          "Remove CHAIN_KAPPA or use such a lattice.");
       chain_size.assign(num_chains,0.);
       for (s=0; s<num_sites(); ++s)
         chain_size[chain_number[s]]+=1.;

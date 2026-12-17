@@ -36,19 +36,19 @@ template<typename U, typename T>
 struct numeric_cast_helper<U, std::complex<T> > {
   static U value(const std::complex<T>& x) {
     if (numeric::is_nonzero(x.imag()))
-      boost::throw_exception(std::runtime_error("can not convert complex number into real one"));
+      throw std::runtime_error("can not convert complex number into real one");
     return x.real();
   }
 };
 
 #ifndef BOOST_NO_SFINAE
 template<typename U, typename T>
-U numeric_cast(T x, typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0)
+U numeric_cast(T x, typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0)
 {
   return numeric_cast_helper<U,T>::value(x);
 }
 template<typename U, typename T>
-U numeric_cast(const T& x, typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0)
+U numeric_cast(const T& x, typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0)
 {
   return numeric_cast_helper<U,T>::value(x);
 }
@@ -110,7 +110,7 @@ struct evaluate_helper<double>
   static double evaluate_symbol(const std::string& name,bool=false)
   {
     if (name=="Pi" || name=="PI" || name == "pi") return std::acos(-1.);
-    boost::throw_exception(std::runtime_error("can not evaluate " + name));
+    throw std::runtime_error("can not evaluate " + name);
     return 0.;
   }
 };
@@ -138,7 +138,7 @@ struct evaluate_helper<float>
   static float evaluate_symbol(const std::string& name,bool=false)
   {
     if (name=="Pi" || name=="PI" || name == "pi") return static_cast<float>(std::acos(-1.));
-    boost::throw_exception(std::runtime_error("can not evaluate " + name));
+    throw std::runtime_error("can not evaluate " + name);
     return 0.;
   }
 };
@@ -166,7 +166,7 @@ struct evaluate_helper<long double>
   static long double evaluate_symbol(const std::string& name,bool=false)
   {
     if (name=="Pi" || name=="PI" || name == "pi") return std::acos(-1.);
-    boost::throw_exception(std::runtime_error("can not evaluate " + name));
+    throw std::runtime_error("can not evaluate " + name);
     return 0.;
   }
 };
@@ -195,7 +195,7 @@ struct evaluate_helper<std::complex<U> >
   {
     if (name=="Pi" || name=="PI" || name == "pi") return std::acos(-1.);
     if (name=="I") return std::complex<U>(0.,1.);
-    boost::throw_exception(std::runtime_error("can not evaluate " + name));
+    throw std::runtime_error("can not evaluate " + name);
     return 0.;
   }
 };

@@ -14,6 +14,7 @@
 #ifndef ALPS_MATRIX_CONJ_HPP
 #define ALPS_MATRIX_CONJ_HPP
 
+#include <type_traits>
 #include <alps/numeric/conj.hpp>
 
 namespace alps {
@@ -47,11 +48,11 @@ void conj_inplace(Vector& t, tag::vector)
   * It does an element-wise conjugation.
   */
 template <typename T>
-typename boost::enable_if<
-      boost::mpl::or_<
-            boost::is_same<typename get_entity<T>::type, tag::vector>
-          , boost::is_same<typename get_entity<T>::type, tag::matrix>
-       >
+typename std::enable_if<
+      std::disjunction<
+            std::is_same<typename get_entity<T>::type, tag::vector>
+          , std::is_same<typename get_entity<T>::type, tag::matrix>
+       >::value
     , T
 >::type conj(T const& t)
 {

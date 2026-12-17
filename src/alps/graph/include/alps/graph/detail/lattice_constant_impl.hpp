@@ -15,6 +15,7 @@
 #ifndef ALPS_GRAPH_DETAIL_LATTICE_CONSTANT_IMPL_HPP
 #define ALPS_GRAPH_DETAIL_LATTICE_CONSTANT_IMPL_HPP
 
+#include <type_traits>
 #include <alps/utilities/stacktrace.hpp>
 
 #include <alps/lattice.h>
@@ -26,14 +27,14 @@
 #include <alps/graph/detail/assert_helpers.hpp>
 
 #include <boost/array.hpp>
-#include <boost/unordered_set.hpp>
+#include <cstdint>
+#include <unordered_set>
 #include <boost/functional/hash.hpp>
-#include <boost/integer_traits.hpp>
-#include <boost/algorithm/minmax.hpp>
+#include <algorithm>
+#include <cassert>
 
 #include <vector>
 #include <cstring>
-#include <algorithm>
 #include <stdexcept>
 #include <limits>
 
@@ -108,8 +109,8 @@ namespace alps {
                             hash_combine(hash, *vit);
                             ++vit;
                         }
-                        std::vector<boost::uint64_t>::const_iterator eit (parent_.edges_data_.begin() + i*parent_.edges_entry_size_);
-                        std::vector<boost::uint64_t>::const_iterator eend(eit + parent_.edges_entry_size_);
+                        std::vector<std::uint64_t>::const_iterator eit (parent_.edges_data_.begin() + i*parent_.edges_entry_size_);
+                        std::vector<std::uint64_t>::const_iterator eend(eit + parent_.edges_entry_size_);
                         while( eit != eend)
                         {
                             hash_combine(hash, *eit);
@@ -131,7 +132,7 @@ namespace alps {
                 }
 
                 template <typename SubGraph>
-                bool insert(std::vector< boost::tuple<boost::uint16_t, VertexDataType, unsigned int> > const& embedding_data, SubGraph const& S)
+                bool insert(std::vector< boost::tuple<std::uint16_t, VertexDataType, unsigned int> > const& embedding_data, SubGraph const& S)
                 {
                     // Append data for new entry and remove it again if it is already known
                     std::size_t const vsize = vertices_data_.size();
@@ -159,7 +160,7 @@ namespace alps {
 
               private:
                 template <typename SubGraph>
-                void create_entry(VertexDataType * const vertices_entry, boost::uint64_t * const edges_entry, std::vector< boost::tuple<boost::uint16_t, VertexDataType, unsigned int> > const& embedding_data, SubGraph const& S)
+                void create_entry(VertexDataType * const vertices_entry, std::uint64_t * const edges_entry, std::vector< boost::tuple<std::uint16_t, VertexDataType, unsigned int> > const& embedding_data, SubGraph const& S)
                 {
                     assert(num_vertices(S) == vertices_entry_size_);
                     // std::vector<std::size_t> index_of_subgraph_vertex_in_embedding_generic -> use buffer instead of reallocating each time
@@ -168,13 +169,13 @@ namespace alps {
                     create_edge_part(edges_entry, index_of_subgraph_vertex_in_embedding_generic_buffer_, S);
                 }
 
-                static void create_vertex_part(VertexDataType * const vertices_entry, std::vector<std::size_t> & index_of_subgraph_vertex, std::vector< boost::tuple<boost::uint16_t, VertexDataType, unsigned int> > const& embedding_data)
+                static void create_vertex_part(VertexDataType * const vertices_entry, std::vector<std::size_t> & index_of_subgraph_vertex, std::vector< boost::tuple<std::uint16_t, VertexDataType, unsigned int> > const& embedding_data)
                 {
-                    BOOST_STATIC_ASSERT(( boost::is_same<VertexDataType,boost::uint16_t>::value || boost::is_same<VertexDataType,boost::uint32_t>::value || boost::is_same<VertexDataType, boost::uint64_t>::value));
+                    static_assert(std::is_same<VertexDataType,std::uint16_t>::value || std::is_same<VertexDataType,std::uint32_t>::value || std::is_same<VertexDataType, std::uint64_t>::value);
                     index_of_subgraph_vertex.clear();
                     index_of_subgraph_vertex.resize(embedding_data.size());
                     enum { orbit_number = 0 , compressed_embedding_data = 1 , subgraph_vertex = 2 };
-                    for( typename std::vector< boost::tuple<boost::uint16_t, VertexDataType, unsigned int> >::const_iterator it = embedding_data.begin() ; it != embedding_data.end(); ++it)
+                    for( typename std::vector< boost::tuple<std::uint16_t, VertexDataType, unsigned int> >::const_iterator it = embedding_data.begin() ; it != embedding_data.end(); ++it)
                     {
                         std::size_t const pos = it - embedding_data.begin();
                         assert( get<subgraph_vertex>(*it) < index_of_subgraph_vertex.size() );
@@ -184,12 +185,12 @@ namespace alps {
                 }
 
                 template <typename SubGraph>
-                static void create_edge_part(boost::uint64_t * const edges_entry, std::vector<std::size_t> const& index_of_subgraph_vertex, SubGraph const& S)
+                static void create_edge_part(std::uint64_t * const edges_entry, std::vector<std::size_t> const& index_of_subgraph_vertex, SubGraph const& S)
                 {
                     typename boost::graph_traits<SubGraph>::edge_iterator s_ei, s_ee;
                     for( boost::tie(s_ei, s_ee) = edges(S); s_ei != s_ee; ++s_ei) {
                         std::size_t v1, v2;
-                        boost::tie(v1,v2) = boost::minmax(index_of_subgraph_vertex[source(*s_ei, S)], index_of_subgraph_vertex[target(*s_ei, S)]);
+                        boost::tie(v1,v2) = std::minmax(index_of_subgraph_vertex[source(*s_ei, S)], index_of_subgraph_vertex[target(*s_ei, S)]);
                         std::size_t index = v1 * num_vertices(S) - (v1 - 1) * v1 / 2 + v2 - v1;
                         *(edges_entry + (index >> 6)) |= 0x01 << (index & 0x3F);
                     }
@@ -198,8 +199,8 @@ namespace alps {
                 std::size_t vertices_entry_size_;
                 std::size_t edges_entry_size_;
                 std::vector<VertexDataType>  vertices_data_;
-                std::vector<boost::uint64_t> edges_data_;
-                boost::unordered_set<std::size_t, embeddings_set_entry_hash, embeddings_set_entry_equal> set_;
+                std::vector<std::uint64_t> edges_data_;
+                std::unordered_set<std::size_t, embeddings_set_entry_hash, embeddings_set_entry_equal> set_;
                 std::vector<std::size_t> index_of_subgraph_vertex_in_embedding_generic_buffer_;
             };
 
@@ -266,7 +267,7 @@ namespace alps {
                 {
                     assert(( get<alps::graph::partition>(canonical_properties(S)) == subgraph_orbit ));
                     assert(( assert_helpers::partition_has_valid_structure(subgraph_orbit, S) ));
-                    if( !( (0x01ull << (distance_to_boarder_.size() * num_label_bits(S) + num_bits_required_for(unit_cell_size_))) < static_cast<unsigned long long>(boost::integer_traits<boost::uint16_t>::const_max) ) )
+                    if( !( (0x01ull << (distance_to_boarder_.size() * num_label_bits(S) + num_bits_required_for(unit_cell_size_))) < static_cast<unsigned long long>(std::numeric_limits<std::uint16_t>::max()) ) )
                         throw std::runtime_error("Subgraph, lattice dimension or unit cell is too large. uint16_t is not large enough to store full embedding data.");
                 }
 
@@ -289,8 +290,8 @@ namespace alps {
                     // embedding_compressed contains the full embedding information for a subgraph vertex (i.e. index within unit cell, "canonical" position in all dimensions)
                     for (typename std::vector<typename boost::graph_traits<Graph>::vertex_descriptor>::const_iterator it = pinning.begin(); it != pinning.end(); ++it) {
                         unsigned int    const subgraph_vertex      = it - pinning.begin();
-                        boost::uint16_t const embedding_compressed = calc_compressed_transinv_embedding(bits_per_dim, *it, pinning, G);
-                        embedding_data_buffer_.push_back( boost::make_tuple( static_cast<boost::uint16_t>(orbit_of_[subgraph_vertex]), embedding_compressed, subgraph_vertex) );
+                        std::uint16_t const embedding_compressed = calc_compressed_transinv_embedding(bits_per_dim, *it, pinning, G);
+                        embedding_data_buffer_.push_back( boost::make_tuple( static_cast<std::uint16_t>(orbit_of_[subgraph_vertex]), embedding_compressed, subgraph_vertex) );
                     }
 
                     sort(embedding_data_buffer_.begin(), embedding_data_buffer_.end());
@@ -319,16 +320,16 @@ namespace alps {
                 }
 
                 template <typename Graph>
-                boost::uint16_t calc_compressed_transinv_embedding(
+                std::uint16_t calc_compressed_transinv_embedding(
                       unsigned int const bits_per_dim
                     , typename boost::graph_traits<Graph>::vertex_descriptor v_id
                     , std::vector<typename boost::graph_traits<Graph>::vertex_descriptor> const& pinning
                     , Graph const& G
                 ) const {
-                    assert((0x01u << (distance_to_boarder_.size() * bits_per_dim + num_bits_required_for(unit_cell_size_))) < boost::integer_traits<boost::uint16_t>::const_max && "boost::uint16_t is not large enough to store full embedding data.");
+                    assert((0x01u << (distance_to_boarder_.size() * bits_per_dim + num_bits_required_for(unit_cell_size_))) < std::numeric_limits<std::uint16_t>::max() && "std::uint16_t is not large enough to store full embedding data.");
                     get_distance_to_boarder(distance_buffer_, pinning, G);
                     // data =  bitfield looking like: unit_cell_vtx_idx|d[0]|d[1]|...
-                    boost::uint16_t data = v_id % unit_cell_size_;
+                    std::uint16_t data = v_id % unit_cell_size_;
                     for(std::size_t d = 0; d < distance_to_boarder_.size(); ++d)
                     {
                         data <<= bits_per_dim;
@@ -342,8 +343,8 @@ namespace alps {
 
                 std::vector<std::size_t>                                        orbit_of_;
                 std::vector<std::vector<boost::uint_t<8>::fast> > const         distance_to_boarder_;
-                std::vector< boost::tuple<boost::uint16_t, boost::uint16_t, unsigned int> > embedding_data_buffer_;
-                embeddings_set<boost::uint16_t>                                 matches_;
+                std::vector< boost::tuple<std::uint16_t, std::uint16_t, unsigned int> > embedding_data_buffer_;
+                embeddings_set<std::uint16_t>                                 matches_;
                 mutable std::vector<boost::uint_t<8>::fast>                     distance_buffer_;
                 std::size_t const                                               unit_cell_size_;
             };
@@ -372,7 +373,7 @@ namespace alps {
                 {
                     assert(( get<alps::graph::partition>(canonical_properties(S,breaking_vertex_)) == subgraph_orbit ));
                     assert(( assert_helpers::partition_has_valid_structure(subgraph_orbit, S) ));
-                    if( !( (0x01ull << (distance_to_boarder_.size() * num_label_bits(G) + num_bits_required_for(unit_cell_size_))) < static_cast<unsigned long long>(boost::integer_traits<boost::uint64_t>::const_max) ) )
+                    if( !( (0x01ull << (distance_to_boarder_.size() * num_label_bits(G) + num_bits_required_for(unit_cell_size_))) < static_cast<unsigned long long>(std::numeric_limits<std::uint64_t>::max()) ) )
                         throw std::runtime_error("Lattice graph, lattice dimension or unit cell is too large. uint64_t is not large enough to store full embedding data.");
                 }
 
@@ -395,8 +396,8 @@ namespace alps {
                     // embedding_compressed contains the full embedding information for a subgraph vertex (i.e. index within unit cell, position in all dimensions)
                     for (typename std::vector<typename boost::graph_traits<Graph>::vertex_descriptor>::const_iterator it = pinning.begin(); it != pinning.end(); ++it) {
                         unsigned int    const subgraph_vertex      = it - pinning.begin();
-                        boost::uint64_t const embedding_compressed = calc_compressed_embedding(bits_per_dim, *it, pinning, G);
-                        embedding_data_buffer_.push_back( boost::make_tuple( static_cast<boost::uint16_t>(orbit_of_[subgraph_vertex]), embedding_compressed, subgraph_vertex) );
+                        std::uint64_t const embedding_compressed = calc_compressed_embedding(bits_per_dim, *it, pinning, G);
+                        embedding_data_buffer_.push_back( boost::make_tuple( static_cast<std::uint16_t>(orbit_of_[subgraph_vertex]), embedding_compressed, subgraph_vertex) );
                     }
 
                     sort(embedding_data_buffer_.begin(), embedding_data_buffer_.end());
@@ -416,15 +417,15 @@ namespace alps {
                 }
 
                 template <typename Graph>
-                boost::uint64_t calc_compressed_embedding(
+                std::uint64_t calc_compressed_embedding(
                       unsigned int const bits_per_dim
                     , typename boost::graph_traits<Graph>::vertex_descriptor v_id
                     , std::vector<typename boost::graph_traits<Graph>::vertex_descriptor> const& pinning
                     , Graph const& G
                 ) const {
-                    assert((0x01u << (distance_to_boarder_.size() * bits_per_dim + num_bits_required_for(unit_cell_size_))) < boost::integer_traits<boost::uint64_t>::const_max && "boost::uint64_t is not large enough to store full embedding data.");
+                    assert((0x01u << (distance_to_boarder_.size() * bits_per_dim + num_bits_required_for(unit_cell_size_))) < std::numeric_limits<std::uint64_t>::max() && "std::uint64_t is not large enough to store full embedding data.");
                     // data =  bitfield looking like: unit_cell_vtx_idx|d[0]|d[1]|...
-                    boost::uint64_t data = v_id % unit_cell_size_;
+                    std::uint64_t data = v_id % unit_cell_size_;
                     for(std::size_t d = 0; d < distance_to_boarder_.size(); ++d)
                     {
                         data <<= bits_per_dim;
@@ -438,8 +439,8 @@ namespace alps {
 
                 std::vector<std::size_t>                                        orbit_of_;
                 std::vector<std::vector<boost::uint_t<8>::fast> > const         distance_to_boarder_;
-                std::vector< boost::tuple<boost::uint16_t, boost::uint64_t, unsigned int> > embedding_data_buffer_; // TODO: this calls for bad alignment...
-                embeddings_set<boost::uint64_t>                                 matches_;
+                std::vector< boost::tuple<std::uint16_t, std::uint64_t, unsigned int> > embedding_data_buffer_; // TODO: this calls for bad alignment...
+                embeddings_set<std::uint64_t>                                 matches_;
                 std::size_t const                                               unit_cell_size_;
                 alps::numeric::matrix<unsigned int> &                           orbit_mapping_matrix_;
                 typename boost::graph_traits<subgraph_type>::vertex_descriptor const  breaking_vertex_;
@@ -466,7 +467,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::edge_descriptor const & g_e
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::true_
+                , std::true_type
                 ) const {
                     return get(alps::edge_type_t(), S)[s_e] == get(alps::edge_type_t(), G)[g_e];
                 }
@@ -477,7 +478,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::edge_descriptor const & g_e
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::false_
+                , std::false_type
                 ) const {
                     return true;
                 }
@@ -490,7 +491,7 @@ namespace alps {
                 , Subgraph const & S
                 , Graph const & G
                 ) const {
-                    return impl(s_e,g_e,S,G,boost::mpl::bool_<has_property<alps::edge_type_t,Subgraph>::edge_property>());
+                    return impl(s_e,g_e,S,G,std::bool_constant<has_property<alps::edge_type_t,Subgraph>::edge_property>());
                 }
 
             };
@@ -528,7 +529,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::vertex_descriptor const & g_v
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::true_
+                , std::true_type
                 ) const {
                     return get(alps::vertex_type_t(), S)[s_v] == get(alps::vertex_type_t(), G)[g_v];
                 }
@@ -539,7 +540,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::vertex_descriptor const & g_v
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::false_
+                , std::false_type
                 ) const {
                     return true;
                 }
@@ -552,7 +553,7 @@ namespace alps {
                 , Subgraph const & S
                 , Graph const & G
                 ) const {
-                    return impl(s_v,g_v,S,G,boost::mpl::bool_<has_property<alps::vertex_type_t,Subgraph>::vertex_property>());
+                    return impl(s_v,g_v,S,G,std::bool_constant<has_property<alps::vertex_type_t,Subgraph>::vertex_property>());
                 }
             };
 
@@ -649,16 +650,16 @@ namespace alps {
                 , EmbeddingFoundPolicy& embedding_found_policy
             ) {
                 // Assume the vertex desciptor is an unsigned integer type (since we want to use it as an index for a vector)
-                BOOST_STATIC_ASSERT((boost::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value));
+                static_assert(std::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value);
                 assert(num_vertices(S) > 0);
                 // if larger, extend the space
                 assert(num_vertices(S) < 21);
                 assert(num_edges(S) < 21);
 
-                BOOST_STATIC_ASSERT((boost::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value));
+                static_assert(std::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value);
                 assert(num_vertices(G) > 0);
 
-                // make sure, that a distance in one direction fits in a boost::uint8_t
+                // make sure, that a distance in one direction fits in a std::uint8_t
                 assert(std::size_t(num_vertices(G)) < 256 * 256);
 
                 boost::dynamic_bitset<> visited; // (num_vertices(G));
@@ -713,16 +714,16 @@ namespace alps {
                 , typename boost::graph_traits<Subgraph>::vertex_descriptor breaking_vertex
             ) {
                 // Assume the vertex desciptor is an unsigned integer type (since we want to use it as an index for a vector)
-                BOOST_STATIC_ASSERT((boost::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value));
+                static_assert(std::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value);
                 assert(num_vertices(S) > 0);
                 // if larger, extend the space
                 assert(num_vertices(S) < 21);
                 assert(num_edges(S) < 21);
 
-                BOOST_STATIC_ASSERT((boost::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value));
+                static_assert(std::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value);
                 assert(num_vertices(G) > 0);
 
-                // make sure, that a distance in one direction fits in a boost::uint8_t
+                // make sure, that a distance in one direction fits in a std::uint8_t
                 assert(std::size_t(num_vertices(G)) < 256 * 256);
 
                 boost::dynamic_bitset<> visited; // (num_vertices(G));

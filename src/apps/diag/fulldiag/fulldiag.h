@@ -114,12 +114,12 @@ double FullDiagMatrix<T>::parameter_value(const alps::Parameters& p, const std::
 {
   std::string const text = boost::algorithm::trim_copy(std::string(p[name]));
   if (text.empty())
-    boost::throw_exception(std::invalid_argument("parameter '" + name + "' is empty"));
+    throw std::invalid_argument("parameter '" + name + "' is empty");
   try {
     return alps::evaluate<double>(text, p);
   }
   catch (std::exception& e) {
-    boost::throw_exception(std::invalid_argument("Cannot evaluate parameter '" + name + "': " + e.what()));
+    throw std::invalid_argument("Cannot evaluate parameter '" + name + "': " + e.what());
   }
   return 0.;
 }
@@ -177,7 +177,7 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
   bool const have_field_range = p.defined(field_name_uc+"_MAX") && p.defined("DELTA_"+field_name_uc);
   std::ostringstream errors;
   if (settings.has_missing(errors))
-    boost::throw_exception(std::invalid_argument(errors.str()));
+    throw std::invalid_argument(errors.str());
 
   measure_properties = settings[measure_name].as<bool>();
   bool densities = settings["DENSITIES"].as<bool>();

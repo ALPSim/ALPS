@@ -20,7 +20,6 @@
 #include <boost/date_time/posix_time/posix_time.hpp>
 #include <filesystem>
 #include <boost/lexical_cast.hpp>
-#include <boost/throw_exception.hpp>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>

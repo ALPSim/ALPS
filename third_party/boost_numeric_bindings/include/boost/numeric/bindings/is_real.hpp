@@ -9,14 +9,14 @@
 #ifndef BOOST_NUMERIC_BINDINGS_IS_REAL_HPP
 #define BOOST_NUMERIC_BINDINGS_IS_REAL_HPP
 
-#include <boost/type_traits/is_floating_point.hpp>
+#include <type_traits>
 
 namespace boost {
 namespace numeric {
 namespace bindings {
 
 template< typename T >
-struct is_real: boost::is_floating_point<T> {};
+struct is_real: std::is_floating_point<T> {};
 
 } // namespace bindings
 } // namespace numeric

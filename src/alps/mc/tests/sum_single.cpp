@@ -9,7 +9,6 @@
 
 #include <alps/testing/unique_file.hpp>
 
-#include <boost/lambda/lambda.hpp>
 
 #include "gtest/gtest.h"
 // Simulation to measure e^(-x*x)

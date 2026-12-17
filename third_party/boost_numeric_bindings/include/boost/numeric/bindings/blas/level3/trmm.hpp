@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_BLAS_LEVEL3_TRMM_HPP
 #define BOOST_NUMERIC_BINDINGS_BLAS_LEVEL3_TRMM_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/data_order.hpp>
 #include <boost/numeric/bindings/diag_tag.hpp>
@@ -25,9 +25,7 @@
 #include <boost/numeric/bindings/trans_tag.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The BLAS-backend is selected by defining a pre-processor variable,
@@ -135,7 +133,7 @@ inline void trmm( const Order order, const Side side, const UpLo uplo,
         const TransA transa, const Diag diag, const int m, const int n,
         const float alpha, const float* a, const int lda, float* b,
         const int ldb ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasStrmm( blas_option< Side >::value, blas_option< UpLo >::value,
             blas_option< TransA >::value, blas_option< Diag >::value, m, n,
             alpha, a, lda, b, ldb );
@@ -152,7 +150,7 @@ inline void trmm( const Order order, const Side side, const UpLo uplo,
         const TransA transa, const Diag diag, const int m, const int n,
         const double alpha, const double* a, const int lda, double* b,
         const int ldb ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasDtrmm( blas_option< Side >::value, blas_option< UpLo >::value,
             blas_option< TransA >::value, blas_option< Diag >::value, m, n,
             alpha, a, lda, b, ldb );
@@ -169,7 +167,7 @@ inline void trmm( const Order order, const Side side, const UpLo uplo,
         const TransA transa, const Diag diag, const int m, const int n,
         const std::complex<float> alpha, const std::complex<float>* a,
         const int lda, std::complex<float>* b, const int ldb ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasCtrmm( blas_option< Side >::value, blas_option< UpLo >::value,
             blas_option< TransA >::value, blas_option< Diag >::value, m, n,
             alpha, a, lda, b, ldb );
@@ -186,7 +184,7 @@ inline void trmm( const Order order, const Side side, const UpLo uplo,
         const TransA transa, const Diag diag, const int m, const int n,
         const std::complex<double> alpha, const std::complex<double>* a,
         const int lda, std::complex<double>* b, const int ldb ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -202,7 +200,7 @@ inline void trmm( const Order order, const Side side, const UpLo uplo,
         const TransA transa, const Diag diag, const fortran_int_t m,
         const fortran_int_t n, const float alpha, const float* a,
         const fortran_int_t lda, float* b, const fortran_int_t ldb ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_STRMM( &blas_option< Side >::value, &blas_option< UpLo >::value,
             &blas_option< TransA >::value, &blas_option< Diag >::value, &m,
             &n, &alpha, a, &lda, b, &ldb );
@@ -219,7 +217,7 @@ inline void trmm( const Order order, const Side side, const UpLo uplo,
         const TransA transa, const Diag diag, const fortran_int_t m,
         const fortran_int_t n, const double alpha, const double* a,
         const fortran_int_t lda, double* b, const fortran_int_t ldb ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_DTRMM( &blas_option< Side >::value, &blas_option< UpLo >::value,
             &blas_option< TransA >::value, &blas_option< Diag >::value, &m,
             &n, &alpha, a, &lda, b, &ldb );
@@ -237,7 +235,7 @@ inline void trmm( const Order order, const Side side, const UpLo uplo,
         const fortran_int_t n, const std::complex<float> alpha,
         const std::complex<float>* a, const fortran_int_t lda,
         std::complex<float>* b, const fortran_int_t ldb ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_CTRMM( &blas_option< Side >::value, &blas_option< UpLo >::value,
             &blas_option< TransA >::value, &blas_option< Diag >::value, &m,
             &n, &alpha, a, &lda, b, &ldb );
@@ -255,7 +253,7 @@ inline void trmm( const Order order, const Side side, const UpLo uplo,
         const fortran_int_t n, const std::complex<double> alpha,
         const std::complex<double>* a, const fortran_int_t lda,
         std::complex<double>* b, const fortran_int_t ldb ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_ZTRMM( &blas_option< Side >::value, &blas_option< UpLo >::value,
             &blas_option< TransA >::value, &blas_option< Diag >::value, &m,
             &n, &alpha, a, &lda, b, &ldb );
@@ -289,14 +287,14 @@ struct trmm_impl {
         typedef typename result_of::trans_tag< MatrixA, order >::type transa;
         typedef typename result_of::uplo_tag< MatrixA, transa >::type uplo;
         typedef typename result_of::diag_tag< MatrixA >::type diag;
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
-                MatrixB >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixB >::value) );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+                typename std::remove_const< typename bindings::value_type<
+                MatrixB >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixB >::value);
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::size_minor(b) == 1 ||
+        assert( bindings::size_minor(b) == 1 ||
                 bindings::stride_minor(b) == 1 );
         detail::trmm( order(), side, uplo(), transa(), diag(),
                 bindings::size_row(b), bindings::size_column(b), alpha,

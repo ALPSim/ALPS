@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_LAPACK_DRIVER_HEEV_HPP
 #define BOOST_NUMERIC_BINDINGS_LAPACK_DRIVER_HEEV_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/detail/array.hpp>
 #include <boost/numeric/bindings/is_column_major.hpp>
@@ -28,10 +28,7 @@
 #include <boost/numeric/bindings/traits/detail/utils.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for heev is the netlib-compatible backend.
@@ -124,7 +121,7 @@ struct heev_impl {};
 // This implementation is enabled if Value is a real type.
 //
 template< typename Value >
-struct heev_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
+struct heev_impl< Value, typename std::enable_if< is_real< Value >::value >::type > {
 
     typedef Value value_type;
     typedef typename remove_imaginary< Value >::type real_type;
@@ -139,21 +136,21 @@ struct heev_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
             detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixA >::value);
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
-                VectorW >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorW >::value) );
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+                typename std::remove_const< typename bindings::value_type<
+                VectorW >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        static_assert(bindings::is_mutable< VectorW >::value);
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_work( bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
-        BOOST_ASSERT( jobz == 'N' || jobz == 'V' );
+        assert( jobz == 'N' || jobz == 'V' );
         return detail::heev( jobz, uplo(), bindings::size_column(a),
                 bindings::begin_value(a), bindings::stride_major(a),
                 bindings::begin_value(w),
@@ -212,7 +209,7 @@ struct heev_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
 // This implementation is enabled if Value is a complex type.
 //
 template< typename Value >
-struct heev_impl< Value, typename boost::enable_if< is_complex< Value > >::type > {
+struct heev_impl< Value, typename std::enable_if< is_complex< Value >::value >::type > {
 
     typedef Value value_type;
     typedef typename remove_imaginary< Value >::type real_type;
@@ -228,19 +225,19 @@ struct heev_impl< Value, typename boost::enable_if< is_complex< Value > >::type 
             detail::workspace2< WORK, RWORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorW >::value) );
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+        static_assert(bindings::is_column_major< MatrixA >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        static_assert(bindings::is_mutable< VectorW >::value);
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_rwork( bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size(work.select(value_type())) >=
+        assert( bindings::size(work.select(value_type())) >=
                 min_size_work( bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
-        BOOST_ASSERT( jobz == 'N' || jobz == 'V' );
+        assert( jobz == 'N' || jobz == 'V' );
         return detail::heev( jobz, uplo(), bindings::size_column(a),
                 bindings::begin_value(a), bindings::stride_major(a),
                 bindings::begin_value(w),
@@ -324,7 +321,7 @@ struct heev_impl< Value, typename boost::enable_if< is_complex< Value > >::type 
 // * User-defined workspace
 //
 template< typename MatrixA, typename VectorW, typename Workspace >
-inline typename boost::enable_if< detail::is_workspace< Workspace >,
+inline typename std::enable_if< detail::is_workspace< Workspace >::value,
         std::ptrdiff_t >::type
 heev( const char jobz, MatrixA& a, VectorW& w, Workspace work ) {
     return heev_impl< typename bindings::value_type<
@@ -336,7 +333,7 @@ heev( const char jobz, MatrixA& a, VectorW& w, Workspace work ) {
 // * Default workspace-type (optimal)
 //
 template< typename MatrixA, typename VectorW >
-inline typename boost::disable_if< detail::is_workspace< VectorW >,
+inline typename std::enable_if< !detail::is_workspace< VectorW >::value,
         std::ptrdiff_t >::type
 heev( const char jobz, MatrixA& a, VectorW& w ) {
     return heev_impl< typename bindings::value_type<

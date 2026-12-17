@@ -66,7 +66,7 @@ std::pair<double,double> linear_timeseries_fit (Iterator y_begin, Iterator y_end
 
   LHS11 = count;
 
-  if ( (det = (LHS11 * LHS22 - LHS12 * LHS12) ) == 0.) boost::throw_exception(std::runtime_error("Regression Error: System is not determined!"));
+  if ( (det = (LHS11 * LHS22 - LHS12 * LHS12) ) == 0.) throw std::runtime_error("Regression Error: System is not determined!");
 
   beta1 = (LHS22 * rhs1 - LHS12 * rhs2) / det;
   beta2 = (LHS11 * rhs2 - LHS12 * rhs1) / det;

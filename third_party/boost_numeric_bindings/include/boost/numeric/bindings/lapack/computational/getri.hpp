@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_LAPACK_COMPUTATIONAL_GETRI_HPP
 #define BOOST_NUMERIC_BINDINGS_LAPACK_COMPUTATIONAL_GETRI_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/data_order.hpp>
 #include <boost/numeric/bindings/detail/array.hpp>
@@ -27,10 +27,7 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/traits/detail/utils.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for getri is selected by defining a pre-processor
@@ -114,7 +111,7 @@ template< typename Order >
 inline std::ptrdiff_t getri( Order, const fortran_int_t n, float* a,
         const fortran_int_t lda, const fortran_int_t* ipiv, float* work,
         const fortran_int_t lwork ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_SGETRI( &n, a, &lda, ipiv, work, &lwork, &info );
     return info;
@@ -129,7 +126,7 @@ template< typename Order >
 inline std::ptrdiff_t getri( Order, const fortran_int_t n, double* a,
         const fortran_int_t lda, const fortran_int_t* ipiv, double* work,
         const fortran_int_t lwork ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_DGETRI( &n, a, &lda, ipiv, work, &lwork, &info );
     return info;
@@ -145,7 +142,7 @@ inline std::ptrdiff_t getri( Order, const fortran_int_t n,
         std::complex<float>* a, const fortran_int_t lda,
         const fortran_int_t* ipiv, std::complex<float>* work,
         const fortran_int_t lwork ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_CGETRI( &n, a, &lda, ipiv, work, &lwork, &info );
     return info;
@@ -161,7 +158,7 @@ inline std::ptrdiff_t getri( Order, const fortran_int_t n,
         std::complex<double>* a, const fortran_int_t lda,
         const fortran_int_t* ipiv, std::complex<double>* work,
         const fortran_int_t lwork ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_ZGETRI( &n, a, &lda, ipiv, work, &lwork, &info );
     return info;
@@ -181,7 +178,7 @@ struct getri_impl {};
 // This implementation is enabled if Value is a real type.
 //
 template< typename Value >
-struct getri_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
+struct getri_impl< Value, typename std::enable_if< is_real< Value >::value >::type > {
 
     typedef Value value_type;
     typedef typename remove_imaginary< Value >::type real_type;
@@ -196,14 +193,14 @@ struct getri_impl< Value, typename boost::enable_if< is_real< Value > >::type > 
             detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixA >::type order;
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_ASSERT( bindings::size(ipiv) >= bindings::size_column(a) );
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        assert( bindings::size(ipiv) >= bindings::size_column(a) );
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_work( bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
         return detail::getri( order(), bindings::size_column(a),
                 bindings::begin_value(a), bindings::stride_major(a),
@@ -271,7 +268,7 @@ struct getri_impl< Value, typename boost::enable_if< is_real< Value > >::type > 
 // This implementation is enabled if Value is a complex type.
 //
 template< typename Value >
-struct getri_impl< Value, typename boost::enable_if< is_complex< Value > >::type > {
+struct getri_impl< Value, typename std::enable_if< is_complex< Value >::value >::type > {
 
     typedef Value value_type;
     typedef typename remove_imaginary< Value >::type real_type;
@@ -286,14 +283,14 @@ struct getri_impl< Value, typename boost::enable_if< is_complex< Value > >::type
             detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixA >::type order;
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_ASSERT( bindings::size(ipiv) >= bindings::size_column(a) );
-        BOOST_ASSERT( bindings::size(work.select(value_type())) >=
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        assert( bindings::size(ipiv) >= bindings::size_column(a) );
+        assert( bindings::size(work.select(value_type())) >=
                 min_size_work( bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
         return detail::getri( order(), bindings::size_column(a),
                 bindings::begin_value(a), bindings::stride_major(a),
@@ -372,7 +369,7 @@ struct getri_impl< Value, typename boost::enable_if< is_complex< Value > >::type
 // * User-defined workspace
 //
 template< typename MatrixA, typename VectorIPIV, typename Workspace >
-inline typename boost::enable_if< detail::is_workspace< Workspace >,
+inline typename std::enable_if< detail::is_workspace< Workspace >::value,
         std::ptrdiff_t >::type
 getri( MatrixA& a, const VectorIPIV& ipiv, Workspace work ) {
     return getri_impl< typename bindings::value_type<
@@ -384,7 +381,7 @@ getri( MatrixA& a, const VectorIPIV& ipiv, Workspace work ) {
 // * Default workspace-type (optimal)
 //
 template< typename MatrixA, typename VectorIPIV >
-inline typename boost::disable_if< detail::is_workspace< VectorIPIV >,
+inline typename std::enable_if< !detail::is_workspace< VectorIPIV >::value,
         std::ptrdiff_t >::type
 getri( MatrixA& a, const VectorIPIV& ipiv ) {
     return getri_impl< typename bindings::value_type<

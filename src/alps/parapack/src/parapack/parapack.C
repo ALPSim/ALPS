@@ -38,7 +38,6 @@
 #include <boost/config.hpp>
 #include <filesystem>
 #include <alps/utilities/fs/absolute.hpp>
-#include <boost/foreach.hpp>
 #include <regex>
 
 #include <ctime>
@@ -128,7 +127,7 @@ int evaluate(int argc, char **argv) {
 
     if (alps::cli_is_master() && !opt.jobfiles.empty()) print_copyright(std::cout);
 
-    BOOST_FOREACH(std::string const& file_str, opt.jobfiles) {
+    for (std::string const& file_str : opt.jobfiles) {
       std::filesystem::path file = absolute(std::filesystem::path(file_str)).lexically_normal();
       if (!exists(file)) {
         std::cerr << "Error: file not found: " << file << std::endl;
@@ -151,7 +150,7 @@ int evaluate(int argc, char **argv) {
         std::cout << "  master input file  = " << file_in.string() << std::endl
                   << "  master output file = " << file_out.string() << std::endl;
         print_taskinfo(std::cout, tasks, opt.task_range);
-        BOOST_FOREACH(task& t, tasks) {
+        for (task& t : tasks) {
           if (!opt.task_range.valid() || opt.task_range.is_included(t.task_id()+1))
             t.evaluate(opt);
         }
@@ -201,7 +200,7 @@ void print_taskinfo(std::ostream& os, std::vector<alps::task> const& tasks,
   uint32_t num_finished = 0;
   uint32_t num_completed = 0;
   uint32_t num_skipped = 0;
-  BOOST_FOREACH(alps::task const& t, tasks) {
+  for (alps::task const& t : tasks) {
     if (!task_range.valid() || task_range.is_included(t.task_id()+1)) {
       switch (t.status()) {
       case alps::task_status::NotStarted :
@@ -281,7 +280,7 @@ void load_tasks(std::filesystem::path const& file_in, std::filesystem::path cons
       alps::XMLParser parser_in(handler_in);
       parser_in.parse(file_in);
 
-      int nc = std::min BOOST_PREVENT_MACRO_SUBSTITUTION (tasks_in.size(), tasks.size());
+      int nc = std::min(tasks_in.size(), tasks.size());
       for (int i = 0; i < nc; ++i) {
         if (tasks_in[i].file_in_str() != tasks[i].file_in_str() ||
             tasks_in[i].file_out_str() != tasks[i].file_out_str()) {
@@ -418,7 +417,7 @@ int start_sgl(int argc, char** argv) {
   int num_total_threads =
     (opt.default_total_threads || opt.auto_total_threads) ? max_threads() : opt.num_total_threads;
 
-  BOOST_FOREACH(std::string const& file_str, opt.jobfiles) {
+  for (std::string const& file_str : opt.jobfiles) {
     process_helper process;
     std::filesystem::path file = absolute(std::filesystem::path(file_str)).lexically_normal();
     if (!exists(file)) {
@@ -441,7 +440,7 @@ int start_sgl(int argc, char** argv) {
     int num_finished_tasks = 0;
     int num_groups = num_total_threads / opt.threads_per_clone;
     if (num_groups < 1) {
-      boost::throw_exception(std::runtime_error("Invalid number of threads"));
+      throw std::runtime_error("Invalid number of threads");
       return 127;
     }
 #if defined(ALPS_ENABLE_OPENMP)
@@ -449,7 +448,7 @@ int start_sgl(int argc, char** argv) {
 #else
     if (opt.threads_per_clone > 1) {
       std::cerr << "OpenMP worker parallelization is not supported.  Please rebuild ALPS with -DALPS_ENABLE_OPENMP=ON.\n";
-      boost::throw_exception(std::runtime_error("OpenMP worker parallelization is not supported"));
+      throw std::runtime_error("OpenMP worker parallelization is not supported");
       return 127;
     }
 #endif
@@ -518,7 +517,7 @@ int start_sgl(int argc, char** argv) {
     load_tasks(file_in, file_out, basedir, simname, tasks, true, opt);
     if (simname != "")
       std::cout << "  simulation name = " << simname << std::endl;
-    BOOST_FOREACH(task const& t, tasks) {
+    for (task const& t : tasks) {
       if ((t.status() == task_status::NotStarted || t.status() == task_status::Suspended ||
            t.status() == task_status::Finished) &&
           (!opt.task_range.valid() || opt.task_range.is_included(t.task_id()+1))) {
@@ -751,12 +750,12 @@ int run_sequential_mpi(int argc, char** argv) {
     worker->init_observables(p, obs);
     bool thermalized = worker->is_thermalized();
     if (thermalized) {
-      BOOST_FOREACH(alps::ObservableSet& o, obs) { o.reset(true); }
+      for (alps::ObservableSet& o : obs) { o.reset(true); }
     }
     while (worker->progress() < 1.0) {
       worker->run(obs);
       if (!thermalized && worker->is_thermalized()) {
-        BOOST_FOREACH(alps::ObservableSet& o, obs) { o.reset(true); }
+        for (alps::ObservableSet& o : obs) { o.reset(true); }
         thermalized = true;
       }
     }
@@ -870,7 +869,7 @@ int start_mpi(int argc, char** argv) {
     return 127;
   }
   
-  BOOST_FOREACH(std::string const& file_str, opt.jobfiles) {
+  for (std::string const& file_str : opt.jobfiles) {
     process_helper_mpi
       process(world, world.size() * opt.threads_per_clone / num_total_threads);
     std::filesystem::path file = absolute(std::filesystem::path(file_str)).lexically_normal();
@@ -914,7 +913,7 @@ int start_mpi(int argc, char** argv) {
           std::cout << "  master input file  = " << file_in.string() << std::endl
                     << "  master output file = " << file_out.string() << std::endl;
           print_taskinfo(std::cout, tasks, opt.task_range);
-          BOOST_FOREACH(task& t, tasks) {
+          for (task& t : tasks) {
             if (!opt.task_range.valid() || opt.task_range.is_included(t.task_id()+1))
               t.evaluate(opt);
           }
@@ -970,7 +969,7 @@ int start_mpi(int argc, char** argv) {
       load_checkpoints(file_chp, basedir, suspended_queue);
       if (simname != "")
         std::cout << "  simulation name = " << simname << std::endl;
-      BOOST_FOREACH(task const& t, tasks) {
+      for (task const& t : tasks) {
         if ((t.status() == task_status::NotStarted || t.status() == task_status::Suspended ||
              t.status() == task_status::Finished) &&
             (!opt.task_range.valid() || opt.task_range.is_included(t.task_id()+1))) {
@@ -1026,7 +1025,7 @@ int start_mpi(int argc, char** argv) {
               to_halt = true;
             }
             if (to_halt) {
-              BOOST_FOREACH(task& t, tasks) t.suspend_remote_clones(proxy, opt);
+              for (task& t : tasks) t.suspend_remote_clones(proxy, opt);
               process.halt();
             }
           }
@@ -1137,7 +1136,7 @@ int start_mpi(int argc, char** argv) {
               check_queue.pop();
               if (q.type == check_type::taskinfo) {
                 std::cout << logger::header() << "checkpointing task files\n";
-                BOOST_FOREACH(task const& t, tasks) { if (t.on_memory()) t.save(opt); }
+                for (task const& t : tasks) { if (t.on_memory()) t.save(opt); }
                 save_tasks(file_out, simname, file_in_str, file_out_str, tasks);
                 print_taskinfo(std::cout, tasks, opt.task_range);
                 check_queue.push(next_taskinfo(opt.checkpoint_interval));
@@ -1203,7 +1202,7 @@ int start_mpi(int argc, char** argv) {
             if (opt.auto_evaluate) {
               std::cout << logger::header() << "starting evaluation on "
                         << alps::hostname() << std::endl;
-              BOOST_FOREACH(task& t, tasks) {
+              for (task& t : tasks) {
                 if (!opt.task_range.valid() || opt.task_range.is_included(t.task_id()+1))
                   t.evaluate(opt);
               }
@@ -1223,8 +1222,8 @@ int start_mpi(int argc, char** argv) {
 #else // ALPS_HAVE_MPI
 
 int start_mpi(int, char**) {
-  boost::throw_exception(std::runtime_error(
-    "This program has not been compiled for use with MPI"));
+  throw std::runtime_error(
+    "This program has not been compiled for use with MPI");
   return 127;
 }
 

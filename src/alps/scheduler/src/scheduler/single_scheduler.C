@@ -18,7 +18,7 @@
 #include <chrono>
 #include <thread>
 #include <alps/scheduler/scheduler.h>
-#include <boost/assert.hpp>
+#include <cassert>
 #include <alps/utilities/copyright.hpp>
 #include <alps/osiris/comm.h>
 
@@ -44,7 +44,7 @@ void SingleScheduler::create_task(Parameters const& p)
   destroy_task();
   theTask = proc.make_task(processes,p);
   if(theTask->cpus()>processes.size()) 
-    boost::throw_exception(std::runtime_error("Task needs more CPUs than available"));
+    throw std::runtime_error("Task needs more CPUs than available");
 }
 
 void SingleScheduler::destroy_task()
@@ -61,7 +61,7 @@ SingleScheduler::~SingleScheduler()
 
 int SingleScheduler::run()
 {
-  BOOST_ASSERT(theTask != 0);
+  assert(theTask != 0);
   ptime task_time(second_clock::local_time());
   std::cout << "Starting task.\n";
   

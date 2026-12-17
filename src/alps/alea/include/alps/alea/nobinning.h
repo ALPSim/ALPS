@@ -55,8 +55,8 @@ class NoBinning : public AbstractBinning<T>
   typedef typename average_type<T>::type result_type;
   typedef typename change_value_type<T,int>::type convergence_type;
 
-  BOOST_STATIC_CONSTANT(bool, has_tau=false);
-  BOOST_STATIC_CONSTANT(int, magic_id=1);
+  static const bool has_tau=false;
+  static const int magic_id=1;
 
   NoBinning(uint32_t=0, uint32_t=0);
 
@@ -71,8 +71,8 @@ class NoBinning : public AbstractBinning<T>
 
   uint32_t count() const { return  count_;}
 
-  void set_bin_size(count_type=0.) { boost::throw_exception(std::logic_error("set_bin_size not valid for NoBinning.")); }
-  void set_bin_number(count_type=0.) { boost::throw_exception(std::logic_error("set_bin_number not valid for NoBinning.")); }
+  void set_bin_size(count_type=0.) { throw std::logic_error("set_bin_size not valid for NoBinning."); }
+  void set_bin_number(count_type=0.) { throw std::logic_error("set_bin_number not valid for NoBinning."); }
 
   void output_scalar(std::ostream& out) const;
   template <class L> void output_vector(std::ostream& out, const L& l) const;
@@ -139,7 +139,7 @@ void NoBinning<T>::operator<<(const T& x)
   }
 
   if(alps::size(x)!=alps::size(sum_))
-    boost::throw_exception(std::runtime_error("Size of argument does not match in NoBinning<T>::add"));
+    throw std::runtime_error("Size of argument does not match in NoBinning<T>::add");
 
   value_type y=x*x;
   sum_+=x;
@@ -155,7 +155,7 @@ inline typename NoBinning<T>::result_type NoBinning<T>::mean() const
   if (count())
     return alps::numeric_cast<result_type>(sum_)/double(count());
   else
-    boost::throw_exception(NoMeasurementsError());
+    throw NoMeasurementsError();
   return result_type();
 }
 
@@ -165,7 +165,7 @@ inline typename NoBinning<T>::result_type NoBinning<T>::variance() const
   using std::abs;
 
   if(count()==0)
-    boost::throw_exception(NoMeasurementsError());
+    throw NoMeasurementsError();
 
   if(count_<2)
     {

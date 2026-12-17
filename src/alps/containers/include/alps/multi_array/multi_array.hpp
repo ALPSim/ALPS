@@ -16,7 +16,7 @@
 #define ALPS_MULTI_ARRAY_BASE_HPP
 
 #include <boost/multi_array.hpp>
-#include <boost/functional.hpp>
+#include <functional>
 
 namespace alps{
 
@@ -85,7 +85,7 @@ namespace alps{
 
         array_type& operator+=(const T s)
         {
-            std::transform((*this).data(),(*this).data()+(*this).num_elements(),(*this).data(),boost::bind2nd(std::plus<T>(),s));
+            std::transform((*this).data(),(*this).data()+(*this).num_elements(),(*this).data(),[&s](T const& v) { return std::plus<T>()(v, s); });
             return *this;
         }
 
@@ -98,7 +98,7 @@ namespace alps{
 
         array_type& operator-=(const T s)
         {
-            std::transform((*this).data(),(*this).data()+(*this).num_elements(),(*this).data(),boost::bind2nd(std::minus<T>(),s));
+            std::transform((*this).data(),(*this).data()+(*this).num_elements(),(*this).data(),[&s](T const& v) { return std::minus<T>()(v, s); });
             return *this;
         }
 
@@ -111,7 +111,7 @@ namespace alps{
 
         array_type& operator*=(const T s)
         {
-            std::transform((*this).data(),(*this).data()+(*this).num_elements(),(*this).data(),boost::bind2nd(std::multiplies<T>(),s));
+            std::transform((*this).data(),(*this).data()+(*this).num_elements(),(*this).data(),[&s](T const& v) { return std::multiplies<T>()(v, s); });
             return *this;
         }
 
@@ -124,7 +124,7 @@ namespace alps{
 
         array_type& operator/=(const T s)
         {
-            std::transform((*this).data(),(*this).data()+(*this).num_elements(),(*this).data(),boost::bind2nd(std::divides<T>(),s));
+            std::transform((*this).data(),(*this).data()+(*this).num_elements(),(*this).data(),[&s](T const& v) { return std::divides<T>()(v, s); });
             return *this;
         }
 

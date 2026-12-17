@@ -18,8 +18,7 @@
 #include <boost/mpl/times.hpp>
 #include <boost/mpl/greater.hpp>
 #include <boost/mpl/plus.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/static_assert.hpp>
+#include <type_traits>
 
 namespace boost {
 namespace numeric {
@@ -53,9 +52,7 @@ struct stride_impl {
 //
 template< typename T, typename AddressingIndex >
 struct stride_impl< T, AddressingIndex,
-        typename boost::enable_if<
-            mpl::equal_to< rank<T>, tag::scalar >
-        >::type > {
+        typename std::enable_if< mpl::equal_to< rank<T>, tag::scalar >::value >::type > {
 
     typedef typename mpl::int_<1> result_type;
 
@@ -75,9 +72,9 @@ struct fold_stride_size {
 
     typedef typename mpl::if_<
         mpl::or_<
-            is_same< State, std::ptrdiff_t >,
-            is_same< size_type, std::ptrdiff_t >,
-            is_same< stride_type, std::ptrdiff_t >
+            std::is_same< State, std::ptrdiff_t >,
+            std::is_same< size_type, std::ptrdiff_t >,
+            std::is_same< stride_type, std::ptrdiff_t >
         >,
         std::ptrdiff_t,
         mpl::plus<
@@ -130,12 +127,10 @@ struct apply_fold< T, std::ptrdiff_t, 0 > {
 
 template< typename T, typename AddressingIndex >
 struct stride_impl< T, AddressingIndex,
-        typename boost::enable_if<
-            mpl::and_<
+        typename std::enable_if< mpl::and_<
                  mpl::greater< rank<T>, tag::scalar >,
                  mpl::greater< AddressingIndex, rank<T> >
-           >
-        >::type > {
+           >::value >::type > {
 
     typedef mpl::range_c< int, 1, rank<T>::value+1 > index_range;
     typedef typename mpl::fold<
@@ -161,7 +156,7 @@ namespace result_of {
 
 template< typename T, typename Tag = tag::addressing_index<1> >
 struct stride {
-    BOOST_STATIC_ASSERT( (is_tag<Tag>::value) );
+    static_assert(is_tag<Tag>::value);
     typedef typename detail::stride_impl< T, Tag >::result_type type;
 };
 
@@ -184,8 +179,7 @@ stride( const T& t, Tag ) {
 
 template< typename T >
 inline typename
-boost::enable_if<
-    mpl::less< rank<T>, mpl::int_<2> >,
+std::enable_if< mpl::less< rank<T>, mpl::int_<2> >::value,
     typename result_of::stride< const T, tag::addressing_index<1> >::type
 >::type
 stride( const T& t ) {

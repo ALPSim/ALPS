@@ -37,8 +37,6 @@
 #include <boost/numeric/ublas/io.hpp>
 #include <boost/numeric/bindings/lapack/driver/geev.hpp>
 
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/construct.hpp>
 
 #include <exception>
 #include <stdexcept>

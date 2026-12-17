@@ -58,7 +58,6 @@ target_sources(alps_utilities PUBLIC
   FILES
     include/alps/cctype.h
     include/alps/factory.h
-    include/alps/lambda.hpp
     include/alps/ngs/config.hpp
     include/alps/ngs/hash.hpp
     include/alps/ngs/sleep.hpp

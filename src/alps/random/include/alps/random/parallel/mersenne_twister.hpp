@@ -93,7 +93,7 @@ void seed(
   {
    first += 2*n*num;
    if(first > last+2*n)
-      boost::throw_exception(std::invalid_argument("parallel_seed"));
+      throw std::invalid_argument("parallel_seed");
     prng.seed(first,last);
   }
 

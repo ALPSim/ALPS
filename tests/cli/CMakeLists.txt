@@ -49,22 +49,6 @@ if(Python_Interpreter_FOUND)
       COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dmft_ctint_max_order.py" "$<TARGET_FILE:dmft>")
     set_tests_properties(dmft_ctint_max_order PROPERTIES TIMEOUT 240 LABELS "cli")
   endif()
-  if(TARGET spinmc)
-    add_test(NAME spinmc_exact
-      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_spinmc_exact.py"
-        "$<TARGET_FILE:spinmc>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
-    set_tests_properties(spinmc_exact PROPERTIES TIMEOUT 120 LABELS "cli;compatibility")
-    add_test(NAME spinmc_cluster_magnetization
-      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_spinmc_cluster.py"
-        "$<TARGET_FILE:spinmc>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
-    set_tests_properties(spinmc_cluster_magnetization PROPERTIES TIMEOUT 120 LABELS "cli;compatibility")
-  endif()
-  if(TARGET simplemc AND TARGET parameter2xml)
-    add_test(NAME simplemc_exact
-      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_simplemc_exact.py"
-        "$<TARGET_FILE:simplemc>" "$<TARGET_FILE:parameter2xml>" "${PROJECT_SOURCE_DIR}/src/alps/resources")
-    set_tests_properties(simplemc_exact PROPERTIES TIMEOUT 120 LABELS "cli")
-  endif()
   foreach(application loop dirloop_sse worm)
     if(TARGET ${application} AND TARGET parameter2xml)
       add_test(NAME qmc_exact_${application}

@@ -24,7 +24,7 @@
 #include <alps/type_traits/is_sequence.hpp>
 #include <alps/type_traits/covariance_type.hpp>
 
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 
 #include <complex>
 
@@ -32,7 +32,7 @@ namespace alps { namespace numeric {
 
 template <class T>
 inline 
-typename boost::disable_if<is_sequence<T>,typename covariance_type<T>::type>::type 
+typename std::enable_if<!is_sequence<T>::value,typename covariance_type<T>::type>::type 
 outer_product(T a, T b) 
 {
   return a*b;
@@ -48,7 +48,7 @@ inline std::complex<T> outer_product(std::complex<T> const& a, std::complex<T> c
 
 template <class T>
 inline 
-typename boost::enable_if<is_sequence<T>,typename covariance_type<T>::type>::type 
+typename std::enable_if<is_sequence<T>::value,typename covariance_type<T>::type>::type 
 outer_product(T a, T b) 
 {
   typedef typename average_type<typename element_type<T>::type>::type value_type;

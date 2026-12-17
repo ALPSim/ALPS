@@ -27,28 +27,28 @@ namespace alps { namespace numeric {
 
 template<unsigned int N, class T>
 inline bool is_positive(T x,
-  typename boost::enable_if<boost::is_float<T> >::type* = 0)
+  typename std::enable_if<std::is_floating_point<T>::value >::type* = 0)
 { return is_nonzero<N>(x) && x > T(0); }
 template<unsigned int N, class T>
 inline bool is_positive(T x,
-  typename boost::enable_if<boost::is_integral<T> >::type* = 0)
+  typename std::enable_if<std::is_integral<T>::value >::type* = 0)
 { return x > T(0); }
 template<unsigned int N, class T>
 inline bool is_positive(const T& x,
-  typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0)
 { return is_nonzero<N>(x) && x > T(0); }
 
 template<class T>
 inline bool is_positive(T x,
-  typename boost::enable_if<boost::is_float<T> >::type* = 0)
+  typename std::enable_if<std::is_floating_point<T>::value >::type* = 0)
 { return is_nonzero(x) && x > T(0); }
 template<class T>
 inline bool is_positive(T x,
-  typename boost::enable_if<boost::is_integral<T> >::type* = 0)
+  typename std::enable_if<std::is_integral<T>::value >::type* = 0)
 { return x > T(0); }
 template<class T>
 inline bool is_positive(const T& x,
-  typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0)
 { return is_nonzero(x) && x > T(0); }
 
 

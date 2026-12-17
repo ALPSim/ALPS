@@ -21,7 +21,6 @@
  */
 
 #include <stdexcept>
-#include <boost/throw_exception.hpp>
 #include <alps/random/parallel/keyword.hpp>
 
 /// @file parallel/seed.hpp
@@ -94,7 +93,7 @@ namespace alps { namespace random { namespace parallel {
       )
   {
    if(first == last)
-      boost::throw_exception(std::invalid_argument("parallel_seed"));
+      throw std::invalid_argument("parallel_seed");
     prng.seed(first,last,stream_number=num, total_streams=total);
   }
 
