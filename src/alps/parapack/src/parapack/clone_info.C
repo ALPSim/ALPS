@@ -146,12 +146,12 @@ clone_info::clone_info(cid_t cid, Parameters const& params, std::string const& d
 bool clone_info::has_seed() const { return worker_seed_.size(); }
 
 seed_t clone_info::worker_seed() const {
-  if (worker_seed_.size() == 0) boost::throw_exception(std::logic_error("no seed"));
+  if (worker_seed_.size() == 0) throw std::logic_error("no seed");
   return worker_seed_[0];
 }
 
 seed_t clone_info::disorder_seed() const {
-  if (worker_seed_.size() == 0) boost::throw_exception(std::logic_error("no seed"));
+  if (worker_seed_.size() == 0) throw std::logic_error("no seed");
   return disorder_seed_;
 }
 
@@ -165,7 +165,7 @@ void clone_info::stop() {
     if (phases_.size()) {
       phases_.back().stop();
     } else {
-      boost::throw_exception(std::logic_error("empty clone_info in clone_info::stop"));
+      throw std::logic_error("empty clone_info in clone_info::stop");
     }
   }
 }

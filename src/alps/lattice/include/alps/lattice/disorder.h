@@ -127,25 +127,21 @@ public:
   template <class G, class M>
   void disorder_edges(G& g, M& m) const {
     if (!changed_edges_.empty()) 
-      boost::throw_exception(
-            std::runtime_error("Changed edges not yet implemented. Please contact troyer@comp-phys.org"));
+      throw std::runtime_error("Changed edges not yet implemented. Please contact troyer@comp-phys.org");
     if (disorder_all_edges_)
           alps::disorder_edges(g,m);
         else if(!inhomogeneous_edges_.empty())
-      boost::throw_exception(
-            std::runtime_error("Disordering special edge types not yet implemented. Please contact troyer@comp-phys.org"));
+      throw std::runtime_error("Disordering special edge types not yet implemented. Please contact troyer@comp-phys.org");
   }
 
   template <class G, class M>
   void disorder_vertices(G& g, M& m) const {
     if (!changed_vertices_.empty()) 
-      boost::throw_exception(
-            std::runtime_error("Changed vertices not yet implemented. Please contact troyer@comp-phys.org"));
+      throw std::runtime_error("Changed vertices not yet implemented. Please contact troyer@comp-phys.org");
     if (disorder_all_vertices_)
           alps::disorder_vertices(g,m);
         else if(!inhomogeneous_vertices_.empty())
-      boost::throw_exception(
-            std::runtime_error("Disordering special vertex types not yet implemented. Please contact troyer@comp-phys.org"));
+      throw std::runtime_error("Disordering special vertex types not yet implemented. Please contact troyer@comp-phys.org");
   }
   
   template <class G>

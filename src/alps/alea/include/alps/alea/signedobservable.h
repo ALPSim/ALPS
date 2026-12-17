@@ -244,7 +244,7 @@ template <class OBS, class SIGN>
 const Observable& AbstractSignedObservable<OBS,SIGN>::sign() const
 {
   if (!sign_)
-    boost::throw_exception(std::logic_error("Sign requested but not set"));
+    throw std::logic_error("Sign requested but not set");
   return *sign_;
 }
 
@@ -255,7 +255,7 @@ void AbstractSignedObservable<OBS,SIGN>::set_sign(const Observable& sign)
       sign_name_=sign.name();
   else
     if (sign_name_!=sign.name())
-      boost::throw_exception(std::logic_error("Sign observable and sign name are inconsistent"));
+      throw std::logic_error("Sign observable and sign name are inconsistent");
   sign_=&sign;
 }
 

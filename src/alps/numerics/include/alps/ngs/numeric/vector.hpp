@@ -23,7 +23,6 @@
 
 #include <boost/accumulators/numeric/functional/vector.hpp>
 #include <boost/accumulators/numeric/functional.hpp>
-#include <boost/throw_exception.hpp>
 #include <boost/lambda/lambda.hpp>
 #include <boost/lambda/bind.hpp>
 #include <boost/bind/bind.hpp>
@@ -43,7 +42,7 @@ namespace alps {
                 template<typename T>                                                                                            \
                 std::vector<T> & OP_NAME (std::vector<T> & lhs, std::vector<T> const & rhs) {                                   \
                     if(lhs.size() != rhs.size())                                                                                \
-                        boost::throw_exception(std::runtime_error("std::vectors must have the same size!" + ALPS_STACKTRACE));  \
+                        throw std::runtime_error("std::vectors must have the same size!" + ALPS_STACKTRACE);  \
                     else                                                                                                        \
                         std::transform(lhs.begin(), lhs.end(), rhs.begin(), lhs.begin(), std:: OPERATOR <T>() );                \
                     return lhs;                                                                                                 \

@@ -28,7 +28,6 @@
 #include <alps/osiris/mpdump.h>
 #include <alps/osiris/process.h>
 #include <boost/lexical_cast.hpp>
-#include <boost/throw_exception.hpp>
 #include <cstdio>
 #include <stdexcept>
 
@@ -78,18 +77,18 @@ void OMPDump::send(const Process& where,int32_t t)
 
 #ifdef ALPS_DEBUG
   if(!valid_)
-    boost::throw_exception ( std::logic_error("message not initialized in OMPDump::send"));
+    throw std::logic_error("message not initialized in OMPDump::send");
 #endif
   int info;
   if( (info = MPI_Send(buf_, buf_.size(), MPI_BYTE, where, t, MPI_COMM_WORLD))!=0)
-    boost::throw_exception( std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when sending message")));
+    throw std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when sending message"));
 }
 
 #else
 
 void OMPDump::send(const Process&,int32_t)
 {
-  boost::throw_exception( std::logic_error("message passing useless in single CPU programs" ));
+  throw std::logic_error("message passing useless in single CPU programs" );
 }
 #endif
 
@@ -99,7 +98,7 @@ void OMPDump::send(const ProcessList& where,int32_t t)
 {
 #ifdef ALPS_DEBUG
   if(!valid_)
-    boost::throw_exception( std::runtime_error( "message not initialized in osiris::OMPDump::send"));
+    throw std::runtime_error( "message not initialized in osiris::OMPDump::send");
 #endif
 
   // default action:
@@ -121,7 +120,7 @@ void OMPDump::broadcast(const alps::Process &thisprocess)
 
 #ifdef ALPS_DEBUG
   if(!valid_)
-    boost::throw_exception ( std::logic_error("message not initialized in OMPDump::send"));
+    throw std::logic_error("message not initialized in OMPDump::send");
 #endif
   int info;
   //this sucks: MPI_Probe does not work for broadcast operations, so first we
@@ -129,9 +128,9 @@ void OMPDump::broadcast(const alps::Process &thisprocess)
   //us some latency... who has a better idea?
   int cnt=buf_.size();
   if( (info = MPI_Bcast(&cnt, 1, MPI_INT, thisprocess, MPI_COMM_WORLD))!=0)
-    boost::throw_exception( std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when broadcasting message")));
+    throw std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when broadcasting message"));
   if( (info = MPI_Bcast(buf_, cnt, MPI_BYTE, thisprocess, MPI_COMM_WORLD))!=0)
-    boost::throw_exception( std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when broadcasting message")));
+    throw std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when broadcasting message"));
 }
 
 #else
@@ -158,12 +157,12 @@ void IMPDump::read_array(std::size_t n,T *p) {buf_.read(p,n);}
 
 #define ALPS_DUMP_DO_TYPE(T) \
 void OMPDump::write_simple(T) { \
-  boost::throw_exception(std::logic_error("message passing useless for single process programs")); \
+  throw std::logic_error("message passing useless for single process programs"); \
 } \
 void IMPDump::read_array(std::size_t n, T *p) {\
   IDump::read_array(n,p);}\
 void IMPDump::read_simple(T&) {\
-  boost::throw_exception(std::logic_error("message passing useless for single process programs")); \
+  throw std::logic_error("message passing useless for single process programs"); \
 } \
 void OMPDump::write_array(std::size_t n, const T *p) {\
   ODump::write_array(n,p); \
@@ -271,7 +270,7 @@ void IMPDump::receive(const Process* where,int32_t t)
   if(where)
     node=(*where);
   if((info=MPI_Probe(node,tag,MPI_COMM_WORLD,&status))!=0)
-    boost::throw_exception( std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when receiving message")));
+    throw std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when receiving message"));
 
   // set the buffer to the apropriate length
   int cnt;
@@ -281,7 +280,7 @@ void IMPDump::receive(const Process* where,int32_t t)
   // receive the message, aborts if an error occurs
   if((info=MPI_Recv(buf_,buf_.size(),MPI_BYTE,status.MPI_SOURCE, status.MPI_TAG,
            MPI_COMM_WORLD,&status))!=0)
-    boost::throw_exception( std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when receiving message")));
+    throw std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when receiving message"));
 
   // get the sender of the message
   theSender_=Process(status.MPI_SOURCE);
@@ -297,7 +296,7 @@ void IMPDump::receive(const Process* where,int32_t t)
 
 void IMPDump::receive(const Process*,int32_t)
 {
-  boost::throw_exception(std::logic_error("message passing useless for single process programs") );
+  throw std::logic_error("message passing useless for single process programs");
 }
 
 #endif
@@ -321,11 +320,11 @@ void IMPDump::broadcast(const alps::Process &sender)
   // set the buffer to the apropriate length
   int cnt;
   if((info=MPI_Bcast(&cnt,1,MPI_INT,sender,MPI_COMM_WORLD))!=0)
-    boost::throw_exception( std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when receiving message")));
+    throw std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when receiving message"));
   buf_.resize(cnt);
   // receive the message, aborts if an error occurs
   if((info=MPI_Bcast(buf_,buf_.size(),MPI_BYTE,sender,MPI_COMM_WORLD))!=0)
-    boost::throw_exception( std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when receiving message")));
+    throw std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " when receiving message"));
 
   // get the sender of the message
   theSender_=sender;
@@ -391,7 +390,7 @@ int32_t IMPDump::probe(const Process* w, int32_t t)
 
   int info;
   if((info=MPI_Iprobe(node,tag,MPI_COMM_WORLD,&flag,&status))!=0) {
-    boost::throw_exception( std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " from MPI_Iprobe")));
+    throw std::runtime_error( ("Error " + boost::lexical_cast<std::string,int>(info) + " from MPI_Iprobe"));
   }
 
   if(flag)

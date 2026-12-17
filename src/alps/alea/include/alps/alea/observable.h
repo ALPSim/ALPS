@@ -161,7 +161,7 @@ class ALPS_DECL Observable {
   {
     RecordableObservable<T>* obs = dynamic_cast<RecordableObservable<T>*>(this);
     if (obs==0)
-      boost::throw_exception(std::runtime_error("Cannot add measurement to observable " + name()));
+      throw std::runtime_error("Cannot add measurement to observable " + name());
     obs->add(x);
   }
 
@@ -170,7 +170,7 @@ class ALPS_DECL Observable {
   {
     RecordableObservable<T>* obs = dynamic_cast<RecordableObservable<T>*>(this);
     if (obs==0)
-      boost::throw_exception(std::runtime_error("Cannot add measurement to observable " + name()));
+      throw std::runtime_error("Cannot add measurement to observable " + name());
     obs->add(x,s);
   }
 private:

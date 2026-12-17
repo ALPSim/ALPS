@@ -78,7 +78,7 @@ int64_t WRun::make_worm()
         shift_kink(worm_end,worm_tail);
         break;
       default:
-        boost::throw_exception(std::logic_error("invalid update_method"));
+        throw std::logic_error("invalid update_method");
         break;
       }
 #ifdef CHECK_OFTEN
@@ -271,7 +271,7 @@ void WRun::traverse_subintervals(const time_struct& t1, const time_struct& t2, c
   } while( iTime<time_interval && (!cutoff || iWeight<cutoff) );
 
   if(!subinterval.size())
-    boost::throw_exception(std::logic_error("No subinterval found in traverse_subintervals"));
+    throw std::logic_error("No subinterval found in traverse_subintervals");
 
   subinterval_valid = true;
 }   // WRun::traverse_subintervals
@@ -467,7 +467,7 @@ void WRun::insert_jump(wormhead_type& head, wormhead_type&,int dir,int nb)
   if(time<=0 || time>1.) {
     std::cerr << "time = " << time << std::endl;
     check_spins();
-    boost::throw_exception(std::logic_error("invalid time in insert_jump"));
+    throw std::logic_error("invalid time in insert_jump");
   }
   
   double statistical_weight; 
@@ -562,7 +562,7 @@ void WRun::remove_jump(wormhead_type& head, wormhead_type& , int dir, int nb)
     std::cerr << " q = " << q << " state1 = " << int(state1) << " state2 = " << int(state2) 
               << " bond_type = " << bond_type[bond] << " id " << k1->id() << " " << k2->id() << std::endl;
     print_spins();
-    boost::throw_exception(std::logic_error("zero matrix element in remove_jump"));
+    throw std::logic_error("zero matrix element in remove_jump");
   }
   
   double time;

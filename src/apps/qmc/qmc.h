@@ -113,8 +113,7 @@ QMCRun<G,StateType>::QMCRun(const alps::ProcessList& w, const alps::Parameters& 
     
 
   if(beta<0)
-    boost::throw_exception(
-         std::out_of_range("negative inverse temperature beta is illegal"));
+    throw std::out_of_range("negative inverse temperature beta is illegal");
          
 }
 

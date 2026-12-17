@@ -167,7 +167,7 @@ void SSE::initialize_hamiltonian()
           }
       if (is_lower && !is_upper && !is_other) {
         if (found_lower)
-          boost::throw_exception(std::runtime_error("Found two lowering operators"));
+          throw std::runtime_error("Found two lowering operators");
         found_lower=true;
         std::vector<double> vec (num_states);
         for (int i=0;i<num_states-1;++i)
@@ -176,7 +176,7 @@ void SSE::initialize_hamiltonian()
       }
       else if (is_upper && !is_lower && !is_other) {
         if (found_raise)
-          boost::throw_exception(std::runtime_error("Found two raising operators"));
+          throw std::runtime_error("Found two raising operators");
         found_raise=true;
         std::vector<double> vec (num_states);
         for (int i=0;i<num_states-1;++i)
@@ -185,7 +185,7 @@ void SSE::initialize_hamiltonian()
       }
     }
     if (!( found_raise && found_lower))
-      boost::throw_exception(std::runtime_error("Did not find raising and lowering operators"));
+      throw std::runtime_error("Did not find raising and lowering operators");
   }
 }
 
@@ -225,7 +225,7 @@ boost::multi_array<double,4> SSE::bond_hamiltonian(const bond_descriptor& b)
     for (int k=0;k<dim1;++k) {
       // check that site Hamiltonian is diagonal
       if (j!=k && sitematrix1[j][k]!=0.)
-        boost::throw_exception(std::runtime_error("Offdiagonal site terms are not implemented in this SSE code"));
+        throw std::runtime_error("Offdiagonal site terms are not implemented in this SSE code");
       else
         for (int i=0;i<dim2;++i)
           bondtensor[j][i][k][i]+=sitematrix1[j][k]/num_neighbor1;
@@ -235,7 +235,7 @@ boost::multi_array<double,4> SSE::bond_hamiltonian(const bond_descriptor& b)
     for (int k=0;k<dim2;++k) {
       // check that site Hamiltonian is diagonal
       if (j!=k && sitematrix2[j][k]!=0.)
-        boost::throw_exception(std::runtime_error("Offdiagonal site terms are not implemented in this SSE code"));
+        throw std::runtime_error("Offdiagonal site terms are not implemented in this SSE code");
       else
               for (int i=0;i<dim1;++i) {
                       bondtensor[i][j][i][k]+=sitematrix2[j][k]/num_neighbor2;
@@ -269,7 +269,7 @@ void SSE::determine_bonds_offset()
       } 
     // Offset is the maximum diagonal matrix element + epsilon
        if ((!(diag)) && (epsilon==0))
-     {  boost::throw_exception(std::runtime_error("Hamiltonian looks purely off-diagonal. Please put the parameter EPSILON non zero for sse to work."));
+     {  throw std::runtime_error("Hamiltonian looks purely off-diagonal. Please put the parameter EPSILON non zero for sse to work.");
        //cout << "Hello\n"; 
      }
        else {
@@ -311,7 +311,7 @@ void SSE::determine_bonds_offset()
       { cout << "WARNING : One bond Hamiltonian seems to be zero. Please modify your model for sse to be optimal.\n";}
     else {
     if ((!(diag)) && (epsilon==0)) 
-      boost::throw_exception(std::runtime_error("Hamiltonian looks purely off-diagonal. Please put the parameter EPSILON non zero for sse to work."));
+      throw std::runtime_error("Hamiltonian looks purely off-diagonal. Please put the parameter EPSILON non zero for sse to work.");
 
     }
   
@@ -375,7 +375,7 @@ void SSE::initialize_simulation()
         norder_min=parms.value_or_default("EXPANSION_ORDER_MINIMUM",0);
         norder_max=parms.value_or_default("EXPANSION_ORDER_MAXIMUM",parms.value_or_default("CUTOFF",500));
         if (norder_min<0)
-                boost::throw_exception(std::runtime_error("EXPANSION_ORDER_MINIMUM must not be negative"));
+                throw std::runtime_error("EXPANSION_ORDER_MINIMUM must not be negative");
         cutoff_L = norder_max;
         
         operator_string.resize(cutoff_L);

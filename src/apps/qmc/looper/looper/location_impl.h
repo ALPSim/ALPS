@@ -14,7 +14,6 @@
 
 #include "location.h"
 #include <alps/osiris.h>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 
 namespace looper {
@@ -61,7 +60,7 @@ namespace looper {
 class location_bond {
 public:
   location_bond(int pos = 0, bool is_bond = true) : loc_(pos) {
-    if (!is_bond) boost::throw_exception(std::invalid_argument("location_bond"));
+    if (!is_bond) throw std::invalid_argument("location_bond");
   }
   int pos() const { return loc_; }
   static bool is_bond() { return true; }
@@ -70,7 +69,7 @@ public:
   bool operator!=(const location_bond& rhs) const { return !operator==(rhs); }
   static location_bond bond_location(int pos) { return location_bond(pos); }
   static location_bond site_location(int) {
-    boost::throw_exception(std::logic_error("location_bond"));
+    throw std::logic_error("location_bond");
     return location_bond();
   }
   void save(alps::ODump& dump) const { dump << loc_; }

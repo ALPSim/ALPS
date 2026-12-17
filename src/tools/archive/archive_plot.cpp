@@ -80,7 +80,7 @@ void check_duplicate(std::list<std::map<std::string, std::string> >& rs) {
   for (std::list<std::map<std::string, std::string> >::iterator itr = rs.begin();
        itr != rs.end(); ++itr) {
     if (old != "" && (*itr)["x"] == old)
-      boost::throw_exception(std::runtime_error("duplicated entries"));
+      throw std::runtime_error("duplicated entries");
     old = (*itr)["x"];
   }
 }

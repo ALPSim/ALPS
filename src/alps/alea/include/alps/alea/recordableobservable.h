@@ -20,7 +20,6 @@
 #define ALPS_ALEA_RECORDABLEOBSERVABLE_H
 
 #include <alps/config.h>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 
 namespace alps {
@@ -51,7 +50,7 @@ public:
     if (s==1)
       add(x);
     else
-      boost::throw_exception(std::logic_error("Called add of unsigned dobservable with a sign that is not 1"));
+      throw std::logic_error("Called add of unsigned dobservable with a sign that is not 1");
   }
  
    };

@@ -440,7 +440,7 @@ int start_sgl(int argc, char** argv) {
     int num_finished_tasks = 0;
     int num_groups = num_total_threads / opt.threads_per_clone;
     if (num_groups < 1) {
-      boost::throw_exception(std::runtime_error("Invalid number of threads"));
+      throw std::runtime_error("Invalid number of threads");
       return 127;
     }
 #if defined(ALPS_ENABLE_OPENMP)
@@ -448,7 +448,7 @@ int start_sgl(int argc, char** argv) {
 #else
     if (opt.threads_per_clone > 1) {
       std::cerr << "OpenMP worker parallelization is not supported.  Please rebuild ALPS with -DALPS_ENABLE_OPENMP=ON.\n";
-      boost::throw_exception(std::runtime_error("OpenMP worker parallelization is not supported"));
+      throw std::runtime_error("OpenMP worker parallelization is not supported");
       return 127;
     }
 #endif
@@ -1222,8 +1222,8 @@ int start_mpi(int argc, char** argv) {
 #else // ALPS_HAVE_MPI
 
 int start_mpi(int, char**) {
-  boost::throw_exception(std::runtime_error(
-    "This program has not been compiled for use with MPI"));
+  throw std::runtime_error(
+    "This program has not been compiled for use with MPI");
   return 127;
 }
 

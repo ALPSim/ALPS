@@ -138,10 +138,10 @@ class ALPS_DECL ObservableSet: public std::map<std::string,Observable*>
     {
       base_type::iterator it=base_type::find(name);
       if (it==base_type::end())
-        boost::throw_exception(std::out_of_range("No Observable found with the name: "+name));
+        throw std::out_of_range("No Observable found with the name: "+name);
       T* retval=dynamic_cast<T*>(((*it).second));
       if (retval==0)
-        boost::throw_exception(std::runtime_error("No Observable found with the right type and name: "+name));
+        throw std::runtime_error("No Observable found with the right type and name: "+name);
       return *retval;
     }
 
@@ -154,10 +154,10 @@ class ALPS_DECL ObservableSet: public std::map<std::string,Observable*>
     {
       base_type::const_iterator it=base_type::find(name);
       if (it==base_type::end())
-        boost::throw_exception(std::out_of_range("No Observable found with the name: "+name));
+        throw std::out_of_range("No Observable found with the name: "+name);
       const T* retval=dynamic_cast<const T*>(((*it).second));
       if (retval==0)
-        boost::throw_exception(std::runtime_error("No Observable found with the right type and name: "+name));
+        throw std::runtime_error("No Observable found with the right type and name: "+name);
       return *retval;
     }
 

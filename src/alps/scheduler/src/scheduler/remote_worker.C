@@ -127,7 +127,7 @@ TaskInfo RemoteWorker::get_info() const
 
 bool RemoteWorker::handle_message(const Process& ,int32_t)
 {
-  boost::throw_exception(std::logic_error("RemoteWorker should never handle a message"));
+  throw std::logic_error("RemoteWorker should never handle a message");
   return true;
 }
 

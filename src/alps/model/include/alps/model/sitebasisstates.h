@@ -76,7 +76,7 @@ site_basis<I,STATE>::site_basis(const SiteBasisDescriptor<I>& b)
  : basis_(b)
 {
   if ((I)(b.num_states())==std::numeric_limits<I>::max())
-    boost::throw_exception(std::runtime_error("Cannot build infinite set of basis states\n"));
+    throw std::runtime_error("Cannot build infinite set of basis states\n");
   std::stack<std::pair<typename SiteBasisDescriptor<I>::const_iterator,half_integer<I> > > s;
   typename SiteBasisDescriptor<I>::const_iterator it=b.begin();
   std::vector<half_integer<I> > quantumnumbers(basis_.size());
@@ -100,7 +100,7 @@ site_basis<I,STATE>::site_basis(const SiteBasisDescriptor<I>& b)
     }
   }
   if(!check_sort())
-    boost::throw_exception(std::logic_error("Site basis not sorted correctly"));
+    throw std::logic_error("Site basis not sorted correctly");
 }
 
 }

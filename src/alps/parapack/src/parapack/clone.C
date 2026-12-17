@@ -264,7 +264,7 @@ void clone::suspend() {
 
 void clone::do_halt() {
   if (info_.progress() < 1)
-    boost::throw_exception(std::logic_error("clone is not finished"));
+    throw std::logic_error("clone is not finished");
   this->save();
   worker_.reset();
 }
@@ -438,7 +438,7 @@ void clone_mpi::do_suspend() {
 void clone_mpi::do_halt() {
   if (work_.rank() == 0 && info_.progress() < 1) {
     std::cerr << "clone is not finished\n";
-    boost::throw_exception(std::logic_error("clone is not finished"));
+    throw std::logic_error("clone is not finished");
   }
   this->save();
   work_.barrier();

@@ -20,7 +20,6 @@
 #include <boost/call_traits.hpp>
 #include <boost/spirit/include/classic_actor.hpp>
 #include <boost/spirit/include/classic_core.hpp>
-#include <boost/throw_exception.hpp>
 #include <iosfwd>
 #include <limits>
 #include <stdexcept>
@@ -78,7 +77,7 @@ public:
       else
         ma_ = static_cast<value_type>(x * ma_);
     } else {
-      boost::throw_exception(std::runtime_error("integer_range: multiplier should be positive"));
+      throw std::runtime_error("integer_range: multiplier should be positive");
     }
     return *this;
   }
@@ -115,7 +114,7 @@ public:
     using unsigned_type = typename std::make_unsigned<value_type>::type;
     const unsigned_type span = static_cast<unsigned_type>(ma_) - static_cast<unsigned_type>(mi_);
     if (span >= static_cast<unsigned_type>((std::numeric_limits<value_type>::max)()))
-      boost::throw_exception(std::overflow_error("integer_range: size is not representable"));
+      throw std::overflow_error("integer_range: size is not representable");
     return static_cast<value_type>(span + 1);
   }
   bool empty() const { return mi_ > ma_; }
@@ -148,7 +147,7 @@ protected:
         | (+(anychar_p-'['-':'-']'))[assign_a(mi_str)][assign_a(ma_str)]
         >> end_p,
       space_p).full)
-      boost::throw_exception(std::runtime_error("integer_range: parse error: " + str));
+      throw std::runtime_error("integer_range: parse error: " + str);
     if (mi_str.empty() && ma_str.empty()) {
       mi_str = "1";
       ma_str = "0";
@@ -159,7 +158,7 @@ protected:
       double v = alps::evaluate(mi_str, p);
       if (v < std::numeric_limits<value_type>::min() ||
           v > std::numeric_limits<value_type>::max())
-        boost::throw_exception(std::runtime_error("integer_range: range error"));
+        throw std::runtime_error("integer_range: range error");
       mi_ = static_cast<value_type>(v);
       // Note: boost::numeric_cast<value_type>(v) does not work for intel C++ for x86_64
     }
@@ -169,7 +168,7 @@ protected:
       double v = alps::evaluate(ma_str, p);
       if (v < std::numeric_limits<value_type>::min() ||
           v > std::numeric_limits<value_type>::max())
-        boost::throw_exception(std::runtime_error("integer_range: range error"));
+        throw std::runtime_error("integer_range: range error");
       ma_ = static_cast<value_type>(v);
       // Note: boost::numeric_cast<value_type>(v) does not work for intel C++ for x86_64
     }
@@ -193,7 +192,7 @@ integer_range<T> unify(integer_range<T> const& r0, integer_range<T> const& r1) {
     return r0;
   } else {
     if (overlap(r0, r1).empty())
-      boost::throw_exception(std::range_error("no overlap"));
+      throw std::range_error("no overlap");
     integer_range<T> res = r0;
     res.include(r1);
     return res;

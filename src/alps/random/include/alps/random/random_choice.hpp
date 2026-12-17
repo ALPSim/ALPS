@@ -14,7 +14,6 @@
 #ifndef ALPS_RANDOM_CHOICE_HPP
 #define ALPS_RANDOM_CHOICE_HPP
 
-#include <boost/throw_exception.hpp>
 #include <boost/type_traits.hpp>
 #include <boost/utility/enable_if.hpp>
 #include <cmath>
@@ -55,16 +54,16 @@ inline void fill_ft2009(WVEC const& weights, std::vector<std::pair<CutoffType, I
   typename boost::enable_if<boost::is_integral<IndexType> >::type* = 0) {
   
   if (weights.size() == 0)
-    boost::throw_exception(std::invalid_argument("fill_ft2009"));
+    throw std::invalid_argument("fill_ft2009");
   std::size_t n = weights.size();
   CutoffType norm = CutoffType(0);
   for (CutoffType w : weights) {
     if (w < CutoffType(0))
-      boost::throw_exception(std::invalid_argument("fill_ft2009"));
+      throw std::invalid_argument("fill_ft2009");
     norm += w;
   }
   if (norm <= CutoffType(0))
-    boost::throw_exception(std::invalid_argument("fill_ft2009"));
+    throw std::invalid_argument("fill_ft2009");
   norm = n / norm;
 
   // Initialize arrays.  We will reorder the elements in `array', so
@@ -103,7 +102,7 @@ inline void fill_ft2009(WVEC const& weights, std::vector<std::pair<CutoffType, I
   typename boost::enable_if<boost::is_integral<CutoffType> >::type* = 0,
   typename boost::enable_if<boost::is_integral<IndexType> >::type* = 0) {
   if (weights.size() == 0)
-    boost::throw_exception(std::range_error("fill_ft2009"));
+    throw std::range_error("fill_ft2009");
   std::size_t n = weights.size();
   std::size_t m = 2;
   while (m < n) m <<= 1;
@@ -111,11 +110,11 @@ inline void fill_ft2009(WVEC const& weights, std::vector<std::pair<CutoffType, I
   double norm = 0;
   for (double w : weights) {
     if (w < 0)
-      boost::throw_exception(std::invalid_argument("fill_ft2009"));
+      throw std::invalid_argument("fill_ft2009");
     norm += w;
   }
   if (norm <= 0)
-    boost::throw_exception(std::invalid_argument("fill_ft2009"));
+    throw std::invalid_argument("fill_ft2009");
   norm = m / norm;
 
   // Initialize arrays.  We will reorder the elements in `array', so
@@ -159,16 +158,16 @@ inline void fill_walker1977(WVEC const& weights,
   typename boost::enable_if<boost::is_integral<IndexType> >::type* = 0) {
 
   if (weights.size() == 0)
-    boost::throw_exception(std::invalid_argument("fill_walker1977"));
+    throw std::invalid_argument("fill_walker1977");
   std::size_t n = weights.size();
   CutoffType norm = CutoffType(0);
   for (CutoffType w : weights) {
     if (w < CutoffType(0))
-      boost::throw_exception(std::invalid_argument("fill_walker1977"));
+      throw std::invalid_argument("fill_walker1977");
     norm += w;
   }
   if (norm <= CutoffType(0))
-    boost::throw_exception(std::invalid_argument("fill_walker1977"));
+    throw std::invalid_argument("fill_walker1977");
   norm = n / norm;
 
   // Initialize arrays.
@@ -305,15 +304,15 @@ public:
     static_assert(std::numeric_limits<IntType>::is_integer);
     static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::invalid_argument("random_choice_bsearch::init"));
+      throw std::invalid_argument("random_choice_bsearch::init");
     RealType norm = 0;
     for (RealType w : weights) {
       if (w < RealType(0))
-        boost::throw_exception(std::invalid_argument("random_choice_bsearch::init"));
+        throw std::invalid_argument("random_choice_bsearch::init");
       norm += w;
     }
     if (norm <= RealType(0))
-      boost::throw_exception(std::invalid_argument("random_choice_bsearch::init"));
+      throw std::invalid_argument("random_choice_bsearch::init");
     accum_.resize(0);
     double a = 0;
     for (RealType w : weights) {
@@ -390,15 +389,15 @@ public:
     static_assert(std::numeric_limits<IntType>::is_integer);
     static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::invalid_argument("random_choice_lsearch::init"));
+      throw std::invalid_argument("random_choice_lsearch::init");
     double norm = 0;
     for (RealType w : weights) {
       if (w < RealType(0))
-        boost::throw_exception(std::invalid_argument("random_choice_lsearch::init"));
+        throw std::invalid_argument("random_choice_lsearch::init");
       norm += w;
     }
     if (norm <= RealType(0))
-      boost::throw_exception(std::invalid_argument("random_choice_lsearch::init"));
+      throw std::invalid_argument("random_choice_lsearch::init");
     accum_.resize(0);
     double a = 0;
     for (RealType w : weights) {

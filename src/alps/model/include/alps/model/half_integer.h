@@ -20,7 +20,6 @@
 #include <boost/config.hpp>
 #include <boost/mpl/and.hpp>
 #include <boost/mpl/not.hpp>
-#include <boost/throw_exception.hpp>
 #include <boost/type.hpp>
 #include <boost/type_traits/is_float.hpp>
 #include <boost/type_traits/is_integral.hpp>
@@ -73,7 +72,7 @@ public:
   integer_type to_integer() const 
   { 
     if (get_twice()%2!=0) 
-      boost::throw_exception(std::runtime_error("Cannot convert odd half-integer to integer"));
+      throw std::runtime_error("Cannot convert odd half-integer to integer");
     return get_twice()/2;
   }
 

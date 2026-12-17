@@ -164,7 +164,7 @@ template <class T>
 inline void HistogramObservable<T>::set_range(T min, T max, T stepsize)
 {
   if (count_!=0)
-    boost::throw_exception(std::runtime_error("cannot change range of HistogramObservable after performing measurements"));
+    throw std::runtime_error("cannot change range of HistogramObservable after performing measurements");
   min_=min;
   max_=max;
   stepsize_=stepsize;

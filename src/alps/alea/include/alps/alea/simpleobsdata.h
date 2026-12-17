@@ -379,8 +379,8 @@ template <class T>
 void SimpleObservableData<T>::read_xml_scalar(std::istream& infile, const XMLTag& intag)
 {
   if (intag.name != "SCALAR_AVERAGE")
-    boost::throw_exception(std::runtime_error ("Encountered tag <" +intag.name +
- "> instead of <SCALAR_AVERAGE>"));
+    throw std::runtime_error ("Encountered tag <" +intag.name +
+ "> instead of <SCALAR_AVERAGE>");
   if (intag.type ==XMLTag::SINGLE)
     return;
 
@@ -432,7 +432,7 @@ template <class T>
 void SimpleObservableData<T>::read_xml_vector(std::istream& infile, const XMLTag& intag, label_type& label)
 {
   if (intag.name != "VECTOR_AVERAGE")
-    boost::throw_exception(std::runtime_error ("Encountered tag <" + intag.name + "> instead of <VECTOR_AVERAGE>"));
+    throw std::runtime_error ("Encountered tag <" + intag.name + "> instead of <VECTOR_AVERAGE>");
   if (intag.type == XMLTag::SINGLE)
     return;
   XMLTag tag(intag);
@@ -495,7 +495,7 @@ void SimpleObservableData<T>::read_xml_vector(std::istream& infile, const XMLTag
     tag = parse_tag(infile);
   }
   if (tag.name!="/VECTOR_AVERAGE")
-    boost::throw_exception(std::runtime_error("Encountered unknow tag <"+tag.name+"> in <VECTOR_AVERAGE>"));
+    throw std::runtime_error("Encountered unknow tag <"+tag.name+"> in <VECTOR_AVERAGE>");
 }
 
 namespace detail {
@@ -619,7 +619,7 @@ template <class X, class OP>
 void SimpleObservableData<T>::transform(const SimpleObservableData<X>& x, OP op, double factor)
 {
   if ((count()==0) || (x.count()==0))
-    boost::throw_exception(std::runtime_error("both observables need measurements"));
+    throw std::runtime_error("both observables need measurements");
 
   bool delete_bins = (bin_number() != x.bin_number() ||
                       bin_size() != x.bin_size());
@@ -627,7 +627,7 @@ void SimpleObservableData<T>::transform(const SimpleObservableData<X>& x, OP op,
   if (delete_bins) {
     std::cerr << "Bin number: " << bin_number() << " " << x.bin_number() << "\n";
     std::cerr << "Bin size:   " << bin_size() << " " << x.bin_size() << "\n";
-    boost::throw_exception(std::runtime_error("both observables need same number of measurements and bins"));
+    throw std::runtime_error("both observables need same number of measurements and bins");
   }
 
   if(!jack_valid_) fill_jack();
@@ -1014,7 +1014,7 @@ void SimpleObservableData<T>::fill_jack() const
   // build jackknife data structure
   if (bin_number() && !jack_valid_) {
     if (nonlinear_operations_)
-      boost::throw_exception(std::runtime_error("Cannot rebuild jackknife data structure after nonlinear operations"));
+      throw std::runtime_error("Cannot rebuild jackknife data structure after nonlinear operations");
     jack_.clear();
     jack_.resize(bin_number() + 1);
 
@@ -1126,7 +1126,7 @@ SimpleObservableData<T>::covariance(const SimpleObservableData<T> obs2) const
     resize_same_as(rav1, jack_[0]);
     resize_same_as(rav2, obs2.jack_[0]);
     if (jack_.size() != obs2.jack_.size())
-      boost::throw_exception(std::runtime_error("unequal number of bins in calculation of covariance matrix"));
+      throw std::runtime_error("unequal number of bins in calculation of covariance matrix");
     uint32_t k = jack_.size()-1;
 
     rav1 = 0;
@@ -1145,7 +1145,7 @@ SimpleObservableData<T>::covariance(const SimpleObservableData<T> obs2) const
     cov *= count_type(k - 1);
     return cov;
   } else {
-    boost::throw_exception(std::runtime_error ("no binning information available for calculation of covariances"));
+    throw std::runtime_error ("no binning information available for calculation of covariances");
     covariance_type dummy;
     return dummy;
   }
@@ -1162,9 +1162,9 @@ template <class T>
 void SimpleObservableData<T>::set_thermalization(uint32_t thermal)
 {
   if (nonlinear_operations_)
-    boost::throw_exception(std::runtime_error("cannot set thermalization after nonlinear operations"));
+    throw std::runtime_error("cannot set thermalization after nonlinear operations");
   if (!can_set_thermalization())
-    boost::throw_exception(std::runtime_error("cannot set thermalization"));
+    throw std::runtime_error("cannot set thermalization");
   if (binsize_) {
     discardedmeas_ = thermal ;
     discardedbins_ = (discardedmeas_ + binsize_ - 1) / binsize_;
@@ -1178,7 +1178,7 @@ template <class T>
 void SimpleObservableData<T>::collect_bins(std::size_t howmany)
 {
   if (nonlinear_operations_)
-    boost::throw_exception(std::runtime_error("cannot change bins after nonlinear operations"));
+    throw std::runtime_error("cannot change bins after nonlinear operations");
   if (values_.empty() || howmany <= 1) return;
 
   std::size_t newbins = values_.size() / howmany;
@@ -1220,7 +1220,7 @@ void SimpleObservableData<T>::set_bin_number(std::size_t binnum)
 template <class T>
 const typename SimpleObservableData<T>::result_type& SimpleObservableData<T>::mean() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   analyze();
   return mean_;
 }
@@ -1228,7 +1228,7 @@ const typename SimpleObservableData<T>::result_type& SimpleObservableData<T>::me
 template <class T>
 const typename SimpleObservableData<T>::result_type& SimpleObservableData<T>::error() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   analyze();
   return error_;
 }
@@ -1236,7 +1236,7 @@ const typename SimpleObservableData<T>::result_type& SimpleObservableData<T>::er
 template <class T>
 const typename SimpleObservableData<T>::convergence_type& SimpleObservableData<T>::converged_errors() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   analyze();
   return converged_errors_;
 }
@@ -1244,7 +1244,7 @@ const typename SimpleObservableData<T>::convergence_type& SimpleObservableData<T
 template <class T>
 const typename SimpleObservableData<T>::convergence_type& SimpleObservableData<T>::any_converged_errors() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   analyze();
   return any_converged_errors_;
 }
@@ -1252,9 +1252,9 @@ const typename SimpleObservableData<T>::convergence_type& SimpleObservableData<T
 template <class T>
 const typename SimpleObservableData<T>::result_type& SimpleObservableData<T>::variance() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   if (!has_variance_)
-    boost::throw_exception(std::logic_error("observable does not have variance"));
+    throw std::logic_error("observable does not have variance");
   analyze();
   return variance_;
 }
@@ -1263,9 +1263,9 @@ template <class T>
 inline
 const typename SimpleObservableData<T>::time_type& SimpleObservableData<T>::tau() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   if (!has_tau_)
-    boost::throw_exception(std::logic_error("observable does not have autocorrelation information"));
+    throw std::logic_error("observable does not have autocorrelation information");
   analyze();
   return tau_;
 }

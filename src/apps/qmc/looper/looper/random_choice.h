@@ -12,7 +12,6 @@
 #ifndef LOOPER_RANDOM_CHOICE_H
 #define LOOPER_RANDOM_CHOICE_H
 
-#include <boost/throw_exception.hpp>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -47,16 +46,16 @@ public:
     static_assert(std::numeric_limits<IntType>::is_integer);
     static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::invalid_argument("random_choice_walker_d::init"));
+      throw std::invalid_argument("random_choice_walker_d::init");
     IntType n = weights.size();
     RealType norm = RealType(0);
     for (RealType w : weights) {
       if (w < RealType(0))
-        boost::throw_exception(std::invalid_argument("random_choice_walker_d::init"));
+        throw std::invalid_argument("random_choice_walker_d::init");
       norm += w;
     }
     if (norm <= RealType(0))
-      boost::throw_exception(std::invalid_argument("random_choice_walker_d::init"));
+      throw std::invalid_argument("random_choice_walker_d::init");
     norm = n / norm;
 
     // Initialize arrays.  We will reorder the elements in `array', so
@@ -102,16 +101,16 @@ public:
     static_assert(std::numeric_limits<IntType>::is_integer);
     static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::invalid_argument("random_choice_walker_d::init_walker1977"));
+      throw std::invalid_argument("random_choice_walker_d::init_walker1977");
     IntType n = weights.size();
     RealType norm = RealType(0);
     for (RealType w : weights) {
       if (w < RealType(0))
-        boost::throw_exception(std::invalid_argument("random_choice_walker_d::init_walker1977"));
+        throw std::invalid_argument("random_choice_walker_d::init_walker1977");
       norm += w;
     }
     if (norm <= RealType(0))
-      boost::throw_exception(std::invalid_argument("random_choice_walker_d::init_walker1977"));
+      throw std::invalid_argument("random_choice_walker_d::init_walker1977");
     norm = n / norm;
 
     // Initialize arrays.
@@ -216,7 +215,7 @@ public:
     static_assert(!std::numeric_limits<IntType>::is_signed);
     static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::range_error("random_choice_walker_i::init"));
+      throw std::range_error("random_choice_walker_i::init");
     IntType n = 2;
     bits_ = 31;
     while (n < weights.size()) {
@@ -321,15 +320,15 @@ public:
     static_assert(std::numeric_limits<IntType>::is_integer);
     static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::invalid_argument("random_choice_bsearch::init"));
+      throw std::invalid_argument("random_choice_bsearch::init");
     RealType norm = 0;
     for (RealType w : weights) {
       if (w < RealType(0))
-        boost::throw_exception(std::invalid_argument("random_choice_bsearch::init"));
+        throw std::invalid_argument("random_choice_bsearch::init");
       norm += w;
     }
     if (norm <= RealType(0))
-      boost::throw_exception(std::invalid_argument("random_choice_bsearch::init"));
+      throw std::invalid_argument("random_choice_bsearch::init");
     accum_.resize(0);
     double a = 0;
     for (RealType w : weights) {
@@ -407,15 +406,15 @@ public:
     static_assert(std::numeric_limits<IntType>::is_integer);
     static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::invalid_argument("random_choice_lsearch::init"));
+      throw std::invalid_argument("random_choice_lsearch::init");
     double norm = 0;
     for (RealType w : weights) {
       if (w < RealType(0))
-        boost::throw_exception(std::invalid_argument("random_choice_lsearch::init"));
+        throw std::invalid_argument("random_choice_lsearch::init");
       norm += w;
     }
     if (norm <= RealType(0))
-      boost::throw_exception(std::invalid_argument("random_choice_lsearch::init"));
+      throw std::invalid_argument("random_choice_lsearch::init");
     accum_.resize(0);
     double a = 0;
     for (RealType w : weights) {

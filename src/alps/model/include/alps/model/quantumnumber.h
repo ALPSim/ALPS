@@ -56,16 +56,16 @@ public:
   value_type min() const
   {
     if (!valid_ && !evaluate())
-      boost::throw_exception(std::runtime_error("Cannot evaluate expression " +
-                                                min_string_ + "in QuantumNumberDescriptor::min()"));
+      throw std::runtime_error("Cannot evaluate expression " +
+                                                min_string_ + "in QuantumNumberDescriptor::min()");
     return min_;
   }
   
   value_type max() const
   {
     if (!valid_ && !evaluate())
-      boost::throw_exception(std::runtime_error("Cannot evaluate expression " +
-                                                max_string_  + "in QuantumNumberDescriptor::max()"));
+      throw std::runtime_error("Cannot evaluate expression " +
+                                                max_string_  + "in QuantumNumberDescriptor::max()");
     return max_;
   }
   
@@ -196,9 +196,9 @@ const QuantumNumberDescriptor<I>& QuantumNumberDescriptor<I>::operator+=(const Q
 
   Parameters p;
   if(dependency_.size()!=rhs.dependency_.size())
-    boost::throw_exception(std::runtime_error("Adding quantum numbers that do not depend on the same quantum numbers: " + name() + " + " + rhs.name()));
+    throw std::runtime_error("Adding quantum numbers that do not depend on the same quantum numbers: " + name() + " + " + rhs.name());
   for(typename std::set<QuantumNumberDescriptor<I> >::const_iterator it=dependency_.begin();it!=dependency_.end();++it) {
-    if(!rhs.depends_on(*it)) boost::throw_exception(std::runtime_error("Adding quantum numbers that do not both depend on quantum number " + it->name() + ": " + name() + " + " + rhs.name()));
+    if(!rhs.depends_on(*it)) throw std::runtime_error("Adding quantum numbers that do not both depend on quantum number " + it->name() + ": " + name() + " + " + rhs.name());
     p[it->name()]=0;
   }
 
@@ -222,7 +222,7 @@ const QuantumNumberDescriptor<I>& QuantumNumberDescriptor<I>::operator+=(const Q
       max_ += rhs.max_;
   }
   if (fermionic() != rhs.fermionic())
-    boost::throw_exception(std::runtime_error("Adding fermionic and bosonic quantum numbers: " + name() + " + " + rhs.name()));
+    throw std::runtime_error("Adding fermionic and bosonic quantum numbers: " + name() + " + " + rhs.name());
   reset_limits();
   return *this;
 }
@@ -244,10 +244,10 @@ QuantumNumberDescriptor<I>::QuantumNumberDescriptor(const XMLTag& intag, std::is
   fermionic_ = tag.attributes["type"]=="fermionic";
   min_string_=tag.attributes["min"];
   if (min_string_=="")
-    boost::throw_exception(std::runtime_error("min attribute missing in QUANTUMNUMBER element"));
+    throw std::runtime_error("min attribute missing in QUANTUMNUMBER element");
   max_string_=tag.attributes["max"];
   if (max_string_=="")
-    boost::throw_exception(std::runtime_error("max attribute missing in QUANTUMNUMBER element"));
+    throw std::runtime_error("max attribute missing in QUANTUMNUMBER element");
   reset_limits();
 }
 
@@ -304,7 +304,7 @@ bool QuantumNumberDescriptor<I>::evaluate(const Parameters& p) const
   }
   else valid_=false;
   if(valid_ && min_>max_)
-    boost::throw_exception(std::runtime_error("min > max in QUANTUMNUMBER element"));
+    throw std::runtime_error("min > max in QUANTUMNUMBER element");
   return valid_;
 }
 

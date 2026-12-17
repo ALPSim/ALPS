@@ -85,7 +85,7 @@ void Info::load(IDump& dump, int version)
         phase_ = "running";
         break;
       default:
-        boost::throw_exception(std::logic_error("unknow reason in Info::load"));
+        throw std::logic_error("unknow reason in Info::load");
     }
   }
   else
@@ -193,7 +193,7 @@ void TaskInfo::halt()
   if(!empty())
     rbegin()->halt();
   else
-    boost::throw_exception( std::logic_error("empty TaskInfo in TaskInfo::halt"));
+    throw std::logic_error("empty TaskInfo in TaskInfo::halt");
 }
 
 

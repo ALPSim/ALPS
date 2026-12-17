@@ -20,7 +20,6 @@
 
 #include <alps/numeric/special_functions.hpp>
 
-#include <boost/throw_exception.hpp>
 #include <boost/lambda/lambda.hpp>
 #include <boost/array.hpp>
 
@@ -38,7 +37,7 @@ namespace alps {
                 template<typename T, std::size_t N>                                                                         \
                 boost::array<T, N> & OP_NAME (boost::array<T, N> & lhs, boost::array<T, N> const & rhs) {                   \
                     if(lhs.size() != rhs.size())                                                                            \
-                        boost::throw_exception(std::runtime_error("arrays must have the same size!" + ALPS_STACKTRACE));    \
+                        throw std::runtime_error("arrays must have the same size!" + ALPS_STACKTRACE);    \
                     else                                                                                                    \
                         std::transform(lhs.begin(), lhs.end(), rhs.begin(), lhs.begin(), std:: OPERATOR <T>() );            \
                     return lhs;                                                                                             \

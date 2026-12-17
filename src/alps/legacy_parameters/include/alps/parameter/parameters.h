@@ -26,7 +26,6 @@
 #include <alps/osiris/dump.h>
 #include <alps/parser/parser.h>
 #include <alps/xml.h>
-#include <boost/throw_exception.hpp>
 #include <list>
 #include <map>
 #include <stdexcept>
@@ -132,7 +131,7 @@ public:
   /// accessing parameters by key (name)
   const value_type& operator[](const key_type& k) const {
     if (!defined(k))
-      boost::throw_exception(std::runtime_error("parameter " + k + " not defined"));
+      throw std::runtime_error("parameter " + k + " not defined");
     return map_.find(k)->second->value();
   }
 
@@ -162,7 +161,7 @@ public:
   /// \return if a parameter with the given name \a k exists, its value is returned, otherwise the default v
   value_type required_value(const key_type& k) const {
     if (!defined(k))
-      boost::throw_exception(std::runtime_error("parameter " + k + " not defined"));
+      throw std::runtime_error("parameter " + k + " not defined");
     return map_.find(k)->second->value();
   }
 

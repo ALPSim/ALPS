@@ -57,8 +57,8 @@ void throw_if_xyz_defined(const Parameters& p, const G& graph)
   if ((dim >= 1 && p.defined("x")) ||
       (dim >= 2 && p.defined("y")) ||
       (dim >= 3 && p.defined("z")))
-    boost::throw_exception(std::runtime_error(
-      "x, y or z is predefined as parameter and used as coordinate"));
+    throw std::runtime_error(
+      "x, y or z is predefined as parameter and used as coordinate");
 }
 
 
@@ -214,7 +214,7 @@ public:
     d_.disorder_vertices(graph(),inhomogeneous_vertex_type_map_);
     d_.disorder_edges(graph(),inhomogeneous_edge_type_map_);
     if (!this->num_vertices())
-      boost::throw_exception(std::runtime_error("Empty graph specified in parameters\n"));
+      throw std::runtime_error("Empty graph specified in parameters\n");
   }
 
 
@@ -661,7 +661,7 @@ G* graph_helper<G>::make_graph(const Parameters& parms)
   graph_type* g;
 
   if (have_lattice && have_graph)
-    boost::throw_exception(std::runtime_error("both GRAPH and LATTICE were specified"));
+    throw std::runtime_error("both GRAPH and LATTICE were specified");
   if (have_graph)
     name = static_cast<std::string>(parms["GRAPH"]);
   if (have_lattice)
@@ -696,7 +696,7 @@ G* graph_helper<G>::make_graph(const Parameters& parms)
     have_lattice_=true;
   }
   else{
-    boost::throw_exception(std::runtime_error("could not find graph/lattice specified in parameters: name was: \'"+name+"\'"));
+    throw std::runtime_error("could not find graph/lattice specified in parameters: name was: \'"+name+"\'");
     g=NULL;
   }
   return g;

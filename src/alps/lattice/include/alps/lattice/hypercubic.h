@@ -425,7 +425,7 @@ public:
     std::vector<int> dirs=translation_directions();
     std::vector<std::pair<std::complex<double>,std::vector<std::size_t> > > trans;
     if (alps::dimension(k)!=dirs.size())
-      boost::throw_exception(std::runtime_error("Incorrect number of momenta specified in hypercubic_lattice::translations"));
+      throw std::runtime_error("Incorrect number of momenta specified in hypercubic_lattice::translations");
     
     std::vector<int> theshift(dirs.size());
     offset_type off(extent_.begin(), extent_.end());
@@ -443,7 +443,7 @@ public:
       for (cell_iterator it=cells().first; it !=cells().second;++it) {
         offset_type shifted_offset=(*it).offset();
         if (!shift(shifted_offset,off).first)
-          boost::throw_exception(std::logic_error("Shifting along periodic direction leaves lattice"));
+          throw std::logic_error("Shifting along periodic direction leaves lattice");
         shifted_index.push_back(index(cell(shifted_offset)));
       }
       trans.push_back(std::make_pair(std::exp(std::complex<double>(0.,phase)),shifted_index));

@@ -16,7 +16,6 @@
 #include <alps/input/looper.hpp>
 #include <boost/range/iterator_range.hpp>
 #include <boost/optional.hpp>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 
 // workaround for SuSE 11.4, which defines macro TIME in pyconfig.h
@@ -63,10 +62,10 @@ struct correlation {
       // loop has no estimator for the Green's function; refuse instead of
       // running without it (#420)
       if (measure.measure_green_function)
-        boost::throw_exception(std::runtime_error(
+        throw std::runtime_error(
           "MEASURE[Green Function] is not available in the loop application: it has no "
           "estimator for the Green's function. Remove the parameter, or use "
-          "dirloop_sse, which measures it."));
+          "dirloop_sse, which measures it.");
       measure_correlation = measure.measure_correlations;
       measure_structure_factor = measure.measure_structure_factor;
       bipartite = is_bipartite(lat);

@@ -218,7 +218,7 @@ std::pair<alps::uint32_t,SSE::state_type> SSE::initial_vertex()
     else if (target(bond(operator_string[current_vertex].bond_number))==initial_site)
       current_leg_number=1 + (searchup ? 0 : 2);
     else
-      boost::throw_exception(std::logic_error("Invalid starting vertex"));
+      throw std::logic_error("Invalid starting vertex");
 //    std::cerr << "Initial level: " << initial_level << "\n";
 //    std::cerr << "Initial site: " << initial_site << "\n";
 //    std::cerr << "Initial vertex: " << current_vertex << "\n";
