@@ -846,6 +846,16 @@ TYPED_TEST(Matrix, reserved_storage_test)
     for(unsigned int k=0; k<4; ++k)
         x[k] = T(k+1);
     gemv(a,x,y);
+    // transposed (not conjugated): a^T y, with a's storage padded by reserve
+    alps::numeric::vector<T> z(4);
+    gemv(transpose(a),y,z);
+    for(unsigned int k=0; k<4; ++k)
+    {
+        T zk(0);
+        for(unsigned int i=0; i<3; ++i)
+            zk += a0(i,k) * y[i];
+        EXPECT_EQ(z[k], zk);
+    }
     for(unsigned int i=0; i<3; ++i)
     {
         T yi(0);
