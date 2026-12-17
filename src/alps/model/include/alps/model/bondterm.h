@@ -77,7 +77,7 @@ public:
   std::pair<STATE1,STATE2> state() const { return std::make_pair(site1_.state(),site2_.state());}
   bool fermionic() const {
     if (site1_.fermionic()!=site2_.fermionic())
-      boost::throw_exception(std::runtime_error("Bond term contains unphysical single fermion creation operator"));
+      throw std::runtime_error("Bond term contains unphysical single fermion creation operator");
     return site1_.fermionic();
   }
 

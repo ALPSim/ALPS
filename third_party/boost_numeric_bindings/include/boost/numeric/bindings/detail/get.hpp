@@ -55,8 +55,7 @@ template< typename T, typename Key, typename Enable = void >
 struct get_impl {};
 
 template< typename T, typename Key >
-struct get_impl< T, Key, typename boost::enable_if<
-        is_same_at< T, Key, std::ptrdiff_t > >::type > {
+struct get_impl< T, Key, typename std::enable_if< is_same_at< T, Key, std::ptrdiff_t >::value >::type > {
 
     typedef std::ptrdiff_t result_type;
 
@@ -67,8 +66,7 @@ struct get_impl< T, Key, typename boost::enable_if<
 };
 
 template< typename T, typename Key >
-struct get_impl< T, Key, typename boost::enable_if<
-            mpl::not_< is_same_at< T, Key, std::ptrdiff_t > > >::type > {
+struct get_impl< T, Key, typename std::enable_if< mpl::not_< is_same_at< T, Key, std::ptrdiff_t > >::value >::type > {
 
     typedef typename property_at< T, Key >::type result_type;
 

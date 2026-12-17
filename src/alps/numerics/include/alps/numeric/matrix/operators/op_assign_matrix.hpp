@@ -15,7 +15,6 @@
 
 #include <alps/numeric/matrix/entity.hpp>
 #include <alps/numeric/matrix/is_blas_dispatchable.hpp>
-#include <boost/lambda/lambda.hpp>
 #include <boost/numeric/bindings/blas/level1/axpy.hpp>
 #include <algorithm>
 #include <functional>
@@ -78,7 +77,7 @@ namespace numeric {
             for(size_type j=0; j < num_cols(lhs); ++j)
             {
                 std::pair<col_element_iterator,col_element_iterator> range(col(lhs,j));
-                std::for_each(range.first, range.second, boost::lambda::_1 *= t);
+                std::for_each(range.first, range.second, [t](auto & x) { x *= t; });
             }
         }
 

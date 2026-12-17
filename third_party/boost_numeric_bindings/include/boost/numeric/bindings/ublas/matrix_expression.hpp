@@ -79,7 +79,7 @@ struct adaptor< boost::numeric::ublas::matrix_unary2< T, U >, Id, Enable > {
 
         mpl::pair<tag::data_order,
           typename mpl::if_<
-              is_same<
+              std::is_same<
               typename mpl::at<map, tag::data_order>::type,
               tag::row_major>,
               tag::column_major,

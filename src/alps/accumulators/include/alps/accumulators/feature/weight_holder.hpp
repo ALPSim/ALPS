@@ -14,7 +14,6 @@
 #include <alps/utilities/stacktrace.hpp>
 #include <alps/utilities/short_print.hpp>
 
-#include <boost/utility.hpp>
 #include <memory>
 
 #include <stdexcept>

@@ -13,7 +13,7 @@
 #ifndef ALPS_NUMERIC_IS_BLAS_DISPATCHABLE_HPP
 #define ALPS_NUMERIC_IS_BLAS_DISPATCHABLE_HPP
 
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 #include <boost/mpl/bool_fwd.hpp>
 #include <boost/mpl/and.hpp>
 #include <alps/numeric/matrix/detail/blasmacros.hpp>
@@ -41,8 +41,8 @@ template <typename T1, typename T2, typename Tag1, typename Tag2>
 struct is_blas_dispatchable_helper
 :   boost::mpl::and_<
           typename boost::mpl::and_<
-                supports_blas<typename boost::remove_const<T1>::type>
-              , supports_blas<typename boost::remove_const<T2>::type>
+                supports_blas<typename std::remove_const<T1>::type>
+              , supports_blas<typename std::remove_const<T2>::type>
           >::type
         , is_blas_dispatchable<typename T1::value_type, typename T2::value_type>
     >::type
@@ -53,8 +53,8 @@ template <typename T1, typename T2, typename Tag1>
 struct is_blas_dispatchable_helper<T1,T2,Tag1,tag::scalar>
 :   boost::mpl::and_<
           typename boost::mpl::and_<
-                supports_blas<typename boost::remove_const<T1>::type>
-              , supports_blas<typename boost::remove_const<T2>::type>
+                supports_blas<typename std::remove_const<T1>::type>
+              , supports_blas<typename std::remove_const<T2>::type>
           >::type
         , is_blas_dispatchable<typename T1::value_type, T2>
     >::type
@@ -65,8 +65,8 @@ template <typename T1, typename T2, typename Tag2>
 struct is_blas_dispatchable_helper<T1,T2,tag::scalar,Tag2>
 :   boost::mpl::and_<
           typename boost::mpl::and_<
-                supports_blas<typename boost::remove_const<T1>::type>
-              , supports_blas<typename boost::remove_const<T2>::type>
+                supports_blas<typename std::remove_const<T1>::type>
+              , supports_blas<typename std::remove_const<T2>::type>
           >::type
         , is_blas_dispatchable<T1, typename T2::value_type>
     >::type
@@ -81,7 +81,7 @@ struct is_blas_dispatchable_helper<T1,T2,tag::scalar,tag::scalar>
 
 template <typename T>
 struct is_blas_dispatchable_helper<T,T,tag::scalar,tag::scalar>
-: supports_blas<typename boost::remove_const<T>::type>::type
+: supports_blas<typename std::remove_const<T>::type>::type
 {
 };
 

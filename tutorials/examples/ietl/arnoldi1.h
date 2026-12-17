@@ -15,7 +15,7 @@
 #include <complex>
 
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
+#include <limits>
 
 #include <alps/config.h> // needed to set up correct bindings
 #include <boost/numeric/bindings/lapack/driver/geev.hpp>
@@ -24,8 +24,6 @@
 #include <boost/numeric/bindings/ublas/matrix.hpp>
 #include <boost/numeric/bindings/std/vector.hpp>
 
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/construct.hpp>
 
 #include <ietl/interface/ublas.h>
 #include <ietl/simple_arnoldi.h>

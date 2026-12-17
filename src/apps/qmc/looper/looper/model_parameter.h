@@ -12,6 +12,7 @@
 #ifndef LOOPER_MODEL_PARAMETER_H
 #define LOOPER_MODEL_PARAMETER_H
 
+#include <boost/range/iterator_range.hpp>
 #include "lapack.h"
 #include "lattice.h"
 #include "matrix.h"
@@ -297,8 +298,8 @@ inline void site_parameter::do_fit(const boost::multi_array<double, 2>& mat) {
   s = (double)(dim-1)/2;
 
   if (!(mat.shape()[0] == mat.shape()[1] && s.get_twice() + 1 == dim))
-    boost::throw_exception(std::runtime_error("Error: fitting to site_parameter failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to site_parameter failed.  "
+      "This model is not supported by the current version of looper.");
 
   site_matrix mat_c(site_parameter(s, 1, 0, 0, 0));
   site_matrix mat_hx(site_parameter(s, 0, 1, 0, 0));
@@ -322,8 +323,8 @@ inline void site_parameter::do_fit(const boost::multi_array<double, 2>& mat) {
   // call linear least sqaure problem solver
   bool success = alps::numeric::is_zero<1>(solve_llsp(a, b, x));
   if (!success)
-    boost::throw_exception(std::runtime_error("Error: fitting to site_parameter failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to site_parameter failed.  "
+      "This model is not supported by the current version of looper.");
 
   for (int i = 0; i < n; ++i) x(i) = alps::numeric::round<1>(x(i));
   c = x(0);
@@ -347,8 +348,8 @@ inline void bond_parameter_xxz::do_fit(const boost::multi_array<double, 4>& mat)
 
   if (!(mat.shape()[0] == mat.shape()[2] && mat.shape()[1] == mat.shape()[3] &&
         s0.get_twice() + 1 == d0 && s1.get_twice() + 1 == d1))
-    boost::throw_exception(std::runtime_error("Error: fitting to bond_parameter_xxz failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to bond_parameter_xxz failed.  "
+      "This model is not supported by the current version of looper.");
 
   bond_matrix_xxz mat_c(s0, s1, bond_parameter_xxz(1, 0, 0));
   bond_matrix_xxz mat_jxy(s0, s1, bond_parameter_xxz(0, 1, 0));
@@ -371,8 +372,8 @@ inline void bond_parameter_xxz::do_fit(const boost::multi_array<double, 4>& mat)
   // call linear least squaure problem solver
   bool success = alps::numeric::is_zero<1>(solve_llsp(a, b, x));
   if (!success)
-    boost::throw_exception(std::runtime_error("Error: fitting to bond_parameter_xxz failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to bond_parameter_xxz failed.  "
+      "This model is not supported by the current version of looper.");
 
   for (int i = 0; i < n; ++i) x(i) = alps::numeric::round<1>(x(i));
   c = x(0);
@@ -391,8 +392,8 @@ inline void bond_parameter_xyz::do_fit(const boost::multi_array<double, 4>& mat)
 
   if (!(mat.shape()[0] == mat.shape()[2] && mat.shape()[1] == mat.shape()[3] &&
         s0.get_twice() + 1 == d0 && s1.get_twice() + 1 == d1))
-    boost::throw_exception(std::runtime_error("Error: fitting to bond_parameter_xyz failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to bond_parameter_xyz failed.  "
+      "This model is not supported by the current version of looper.");
 
   bond_matrix_xyz mat_c(s0, s1, bond_parameter_xyz(1, 0, 0, 0));
   bond_matrix_xyz mat_jx(s0, s1, bond_parameter_xyz(0, 1, 0, 0));
@@ -417,8 +418,8 @@ inline void bond_parameter_xyz::do_fit(const boost::multi_array<double, 4>& mat)
   // call linear least squaure problem solver
   bool success = alps::numeric::is_zero<1>(solve_llsp(a, b, x));
   if (!success)
-    boost::throw_exception(std::runtime_error("Error: fitting to bond_parameter_xyz failed.  "
-      "This model is not supported by the current version of looper."));
+    throw std::runtime_error("Error: fitting to bond_parameter_xyz failed.  "
+      "This model is not supported by the current version of looper.");
 
   for (int i = 0; i < n; ++i) x(i) = alps::numeric::round<1>(x(i));
   c = x(0);
@@ -438,7 +439,7 @@ void model_parameter::set_parameters_impl(G const& g, site_parameter const& sp,
   use_site_indices_ = false;
   sites_.clear();
   sites_map_.clear();
-  BOOST_FOREACH(typename alps::graph_traits<G>::site_descriptor s, sites(g)) {
+  for (typename alps::graph_traits<G>::site_descriptor s : boost::make_iterator_range(sites(g))) {
     int t = get(site_type_t(), g, s);
     if (sites_map_.find(t) == sites_map_.end())
       sites_map_[t] = sp;
@@ -447,7 +448,7 @@ void model_parameter::set_parameters_impl(G const& g, site_parameter const& sp,
   use_bond_indices_ = false;
   bonds_.clear();
   bonds_map_.clear();
-  BOOST_FOREACH(typename alps::graph_traits<G>::bond_descriptor b, bonds(g)) {
+  for (typename alps::graph_traits<G>::bond_descriptor b : boost::make_iterator_range(bonds(g))) {
     boost::tuple<int, int, int>
       t(get(bond_type_t(), g, b), get(site_type_t(), g, source(b, g)),
       get(site_type_t(), g, target(b, g)));
@@ -495,7 +496,7 @@ void model_parameter::set_parameters_impl(alps::Parameters params, const G& g,
   // generate site matrices and set site parameters
   if (use_site_indices_) {
     alps::Parameters p(params);
-    BOOST_FOREACH(typename alps::graph_traits<G>::site_descriptor s, sites(g)) {
+    for (typename alps::graph_traits<G>::site_descriptor s : boost::make_iterator_range(sites(g))) {
       if (inhomogeneous_sites)
         p << alps::coordinate_as_parameter(g, s);
       sites_[s] = get_site_parameter(p, g, hd, s);
@@ -504,7 +505,7 @@ void model_parameter::set_parameters_impl(alps::Parameters params, const G& g,
       has_d_ |= sites_[s].has_d();
     }
   } else {
-    BOOST_FOREACH(typename alps::graph_traits<G>::site_descriptor s, sites(g)) {
+    for (typename alps::graph_traits<G>::site_descriptor s : boost::make_iterator_range(sites(g))) {
       int t = get(site_type_t(), g, s);
       if (sites_map_.find(t) == sites_map_.end()) {
         sites_map_[t] = get_site_parameter(params, g, hd, s);
@@ -529,7 +530,7 @@ void model_parameter::set_parameters_impl(alps::Parameters params, const G& g,
   // generate bond matrices and set bond parameters
   if (use_bond_indices_) {
     alps::Parameters p(params);
-    BOOST_FOREACH(typename alps::graph_traits<G>::bond_descriptor b, bonds(g)) {
+    for (typename alps::graph_traits<G>::bond_descriptor b : boost::make_iterator_range(bonds(g))) {
       if (inhomogeneous_bonds)
         p << alps::coordinate_as_parameter(g, b);
       int i = get(bond_index_t(), g, b);
@@ -537,7 +538,7 @@ void model_parameter::set_parameters_impl(alps::Parameters params, const G& g,
       quantal_ |= bonds_[i].is_quantal();
     }
   } else {
-    BOOST_FOREACH(typename alps::graph_traits<G>::bond_descriptor b, bonds(g)) {
+    for (typename alps::graph_traits<G>::bond_descriptor b : boost::make_iterator_range(bonds(g))) {
       boost::tuple<int, int, int>
         t(get(bond_type_t(), g, b), get(site_type_t(), g, source(b, g)),
         get(site_type_t(), g, target(b, g)));
@@ -549,13 +550,13 @@ void model_parameter::set_parameters_impl(alps::Parameters params, const G& g,
   }
 
   site_offset_ = 0;
-  BOOST_FOREACH(typename alps::graph_traits<G>::site_descriptor s, sites(g))
+  for (typename alps::graph_traits<G>::site_descriptor s : boost::make_iterator_range(sites(g)))
     site_offset_ += site(s, g).c;
   bond_offset_ = 0;
-  BOOST_FOREACH(typename alps::graph_traits<G>::bond_descriptor b, bonds(g))
+  for (typename alps::graph_traits<G>::bond_descriptor b : boost::make_iterator_range(bonds(g)))
     bond_offset_ += bond(b, g).c;
   if (has_d_term()) {
-    BOOST_FOREACH(typename alps::graph_traits<G>::site_descriptor s, sites(g))
+    for (typename alps::graph_traits<G>::site_descriptor s : boost::make_iterator_range(sites(g)))
       site_offset_ += 0.5 * site(s, g).s.get_twice() * site(s, g).d;
   }
 
@@ -571,17 +572,17 @@ void model_parameter::set_parameters_impl(alps::Parameters params, const G& g,
 template<typename G>
 void model_parameter::output(std::ostream& os, G const& g) const {
   os << "site terms: number of sites = " << num_sites(g) << std::endl;
-  BOOST_FOREACH(typename alps::graph_helper<G>::site_descriptor s, sites(g))
+  for (typename alps::graph_helper<G>::site_descriptor s : boost::make_iterator_range(sites(g)))
     os << "  site " << s << ": (S, C, Hx, Hz, D) = " << site(s, g) << std::endl;
   os << "bond terms: number of bonds = " << num_bonds(g) << std::endl;
-  BOOST_FOREACH(typename alps::graph_helper<G>::bond_descriptor b, bonds(g))
+  for (typename alps::graph_helper<G>::bond_descriptor b : boost::make_iterator_range(bonds(g)))
     os << "  bond " << b << ": (C, Jx, Jy, Jz) = " << bond(b, g) << std::endl;
 }
 
 template<typename G>
 bool model_parameter::check_sign(const G& g) const {
   std::vector<double> wb, ws;
-  BOOST_FOREACH(typename alps::graph_traits<G>::bond_descriptor b, bonds(g)) {
+  for (typename alps::graph_traits<G>::bond_descriptor b : boost::make_iterator_range(bonds(g))) {
     double w = 1;
     if (alps::numeric::is_zero<1>(bond(b, g).jx + bond(b, g).jy)) {
       if (alps::numeric::is_zero<1>(bond(b, g).jx - bond(b, g).jy))
@@ -601,7 +602,7 @@ bool model_parameter::check_sign(const G& g) const {
     }
     wb.push_back(w);
   }
-  BOOST_FOREACH(typename alps::graph_traits<G>::site_descriptor s, sites(g))
+  for (typename alps::graph_traits<G>::site_descriptor s : boost::make_iterator_range(sites(g)))
     ws.push_back(alps::numeric::is_zero<1>(site(s, g).hx) ? 0 : (site(s, g).hx > 0 ? 1 : -1));
   return alps::is_frustrated(g,
     boost::make_iterator_property_map(wb.begin(), get(bond_index_t(), g)),
@@ -611,12 +612,12 @@ bool model_parameter::check_sign(const G& g) const {
 template<typename G>
 bool model_parameter::check_frustration(const G& g) const {
   std::vector<double> w;
-  BOOST_FOREACH(typename alps::graph_traits<G>::bond_descriptor b, bonds(g))
+  for (typename alps::graph_traits<G>::bond_descriptor b : boost::make_iterator_range(bonds(g)))
     w.push_back(alps::numeric::is_zero<1>(bond(b, g).jz) ? 0 : (bond(b, g).jz < 0 ? 1 : -1));
   bool frustrated =
     alps::is_frustrated(g, boost::make_iterator_property_map(w.begin(), get(bond_index_t(), g)));
   if (has_d_ && !frustrated) {
-    BOOST_FOREACH(typename alps::graph_traits<G>::site_descriptor s, sites(g))
+    for (typename alps::graph_traits<G>::site_descriptor s : boost::make_iterator_range(sites(g)))
       if (site(s, g).s.get_twice() > 1 && alps::numeric::is_positive<1>(site(s, g).d)) {
         frustrated = true;
         break;

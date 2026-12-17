@@ -35,8 +35,7 @@
 #include <boost/numeric/bindings/lapack/computational/getrf.hpp>
 #include <boost/numeric/bindings/lapack/computational/getri.hpp>
 #include <boost/numeric/bindings/std/vector.hpp>
-#include <boost/lambda/lambda.hpp>
-#include <boost/lambda/bind.hpp>
+#include <boost/numeric/bindings/is_complex.hpp>
 #include <alps/numeric/real.hpp>
 #include <alps/numeric/imag.hpp>
 #include <alps/numeric/conj.hpp>
@@ -315,7 +314,7 @@ namespace alps {
         template<typename T, class MemoryBlock>
         matrix<T, MemoryBlock> exp (matrix<T, MemoryBlock> M, T const & alpha=1)
         {
-            BOOST_STATIC_ASSERT( boost::is_complex<T>::value );
+            static_assert(boost::numeric::bindings::is_complex<T>::value);
             assert(num_rows(M) == num_cols(M));
             std::size_t n = num_cols(M);
             matrix<T, MemoryBlock> Nr(n, n), Nl(n, n);

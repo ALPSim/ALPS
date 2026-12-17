@@ -61,8 +61,8 @@ class SimpleBinning : public AbstractBinning<T>
   typedef typename average_type<T>::type result_type;
   typedef typename change_value_type<T,int>::type convergence_type;
 
-  BOOST_STATIC_CONSTANT(bool, has_tau=true);
-  BOOST_STATIC_CONSTANT(int, magic_id=2);
+  static const bool has_tau=true;
+  static const int magic_id=2;
 
   SimpleBinning(std::size_t=0);
 
@@ -73,10 +73,10 @@ class SimpleBinning : public AbstractBinning<T>
   uint64_t count() const {return count_;} // number of measurements performed
   result_type mean() const;
   result_type variance() const;
-  result_type error(std::size_t bin_used=std::numeric_limits<std::size_t>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) const;
+  result_type error(std::size_t bin_used=std::numeric_limits<std::size_t>::max()) const;
 
   //valarray specializations
-  double error_element( std::size_t element, std::size_t bin_used=std::numeric_limits<std::size_t>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) const;
+  double error_element( std::size_t element, std::size_t bin_used=std::numeric_limits<std::size_t>::max()) const;
   double binmean_element(std::size_t element, std::size_t i) const ;
   double binvariance_element(std::size_t element, std::size_t i) const;
   double variance_element(std::size_t element) const;
@@ -151,7 +151,7 @@ inline void SimpleBinning<T>::operator<<(const T& x)
   }
   if(alps::size(x)!=size()) {
     std::cerr << "Size is " << size() << " while new size is " << alps::size(x) << "\n";
-    boost::throw_exception(std::runtime_error("Size of argument does not match in SimpleBinning<T>::add"));
+    throw std::runtime_error("Size of argument does not match in SimpleBinning<T>::add");
   }
 
   // store x, x^2
@@ -175,10 +175,10 @@ inline void SimpleBinning<T>::operator<<(const T& x)
           bin++;
           if(bin>=last_bin_.size())
           {
-            last_bin_.resize(std::max BOOST_PREVENT_MACRO_SUBSTITUTION (bin+1,last_bin_.size()));
-            sum_.resize(std::max BOOST_PREVENT_MACRO_SUBSTITUTION (bin+1, sum_.size()));
-            sum2_.resize(std::max BOOST_PREVENT_MACRO_SUBSTITUTION (bin+1,sum2_.size()));
-            bin_entries_.resize(std::max BOOST_PREVENT_MACRO_SUBSTITUTION (bin+1,bin_entries_.size()));
+            last_bin_.resize(std::max(bin+1,last_bin_.size()));
+            sum_.resize(std::max(bin+1, sum_.size()));
+            sum2_.resize(std::max(bin+1,sum2_.size()));
+            bin_entries_.resize(std::max(bin+1,bin_entries_.size()));
 
             resize_same_as(last_bin_[bin],x);
             resize_same_as(sum_[bin],x);
@@ -216,7 +216,7 @@ template <> inline void SimpleBinning<std::valarray<double> >::operator<<(const 
 
   if(alps::size(x)!=size()) {
     std::cerr << "Size is " << size() << " while new size is " << alps::size(x) << "\n";
-    boost::throw_exception(std::runtime_error("Size of argument does not match in SimpleBinning<T>::add"));
+    throw std::runtime_error("Size of argument does not match in SimpleBinning<T>::add");
   }
 
   // store x, x^2 and the minimum and maximum value
@@ -242,10 +242,10 @@ template <> inline void SimpleBinning<std::valarray<double> >::operator<<(const 
           bin++;
           if(bin>=last_bin_.size())
           {
-            last_bin_.resize(std::max BOOST_PREVENT_MACRO_SUBSTITUTION (bin+1,last_bin_.size()));
-            sum_.resize(std::max BOOST_PREVENT_MACRO_SUBSTITUTION (bin+1, sum_.size()));
-            sum2_.resize(std::max BOOST_PREVENT_MACRO_SUBSTITUTION (bin+1,sum2_.size()));
-            bin_entries_.resize(std::max BOOST_PREVENT_MACRO_SUBSTITUTION (bin+1,bin_entries_.size()));
+            last_bin_.resize(std::max(bin+1,last_bin_.size()));
+            sum_.resize(std::max(bin+1, sum_.size()));
+            sum2_.resize(std::max(bin+1,sum2_.size()));
+            bin_entries_.resize(std::max(bin+1,bin_entries_.size()));
 
             resize_same_as(last_bin_[bin],x);
             resize_same_as(sum_[bin],x);
@@ -314,7 +314,7 @@ inline typename SimpleBinning<T>::result_type SimpleBinning<T>::binmean(std::siz
 template <class T>
 inline double SimpleBinning<T>::binmean_element(std::size_t element, std::size_t i) const
 {
-  boost::throw_exception(std::invalid_argument("binmean_element only defined for std::valarray<double>"));
+  throw std::invalid_argument("binmean_element only defined for std::valarray<double>");
   abort();
   return 0;
 }
@@ -337,7 +337,7 @@ inline typename SimpleBinning<T>::result_type SimpleBinning<T>::binvariance(std:
 template <class T>
 inline double SimpleBinning<T>::binvariance_element(std::size_t element, std::size_t i) const
 {
-  boost::throw_exception(std::invalid_argument("binmean_element only defined for std::valarray<double>"));
+  throw std::invalid_argument("binmean_element only defined for std::valarray<double>");
   abort();
   return 0;
 }
@@ -360,7 +360,7 @@ template <class T>
 inline typename SimpleBinning<T>::result_type SimpleBinning<T>::mean() const
 {
   if (count()==0)
-     boost::throw_exception(NoMeasurementsError());
+     throw NoMeasurementsError();
   return sum_[0]/count_type(count());
 }
 
@@ -370,7 +370,7 @@ template <class T>
 inline typename SimpleBinning<T>::result_type SimpleBinning<T>::variance() const
 {
   if (count()==0)
-     boost::throw_exception(NoMeasurementsError());
+     throw NoMeasurementsError();
 
   if(count()<2)
     {
@@ -389,7 +389,7 @@ inline typename SimpleBinning<T>::result_type SimpleBinning<T>::variance() const
 template <class T>
 inline double SimpleBinning<T>::variance_element(std::size_t element) const
 {
-  boost::throw_exception(std::invalid_argument("variance_element only defined for std::valarray<double>"));
+  throw std::invalid_argument("variance_element only defined for std::valarray<double>");
   abort();
   return 0;
 }
@@ -397,7 +397,7 @@ template <>
 inline double SimpleBinning<std::valarray<double> >::variance_element(std::size_t element) const
 {
   if (count()==0)
-     boost::throw_exception(NoMeasurementsError());
+     throw NoMeasurementsError();
 
   if(count()<2)
     {
@@ -416,13 +416,13 @@ template <class T>
 inline typename SimpleBinning<T>::result_type SimpleBinning<T>::error(std::size_t i) const
 {
   if (count()==0)
-     boost::throw_exception(NoMeasurementsError());
+     throw NoMeasurementsError();
 
-  if (i==std::numeric_limits<std::size_t>::max BOOST_PREVENT_MACRO_SUBSTITUTION ())
+  if (i==std::numeric_limits<std::size_t>::max())
     i=binning_depth()-1;
 
   if (i > binning_depth()-1)
-   boost::throw_exception(std::invalid_argument("invalid bin  in SimpleBinning<T>::error"));
+   throw std::invalid_argument("invalid bin  in SimpleBinning<T>::error");
 
   uint64_t binsize_ = bin_entries_[i];
 
@@ -435,20 +435,20 @@ inline typename SimpleBinning<T>::result_type SimpleBinning<T>::error(std::size_
 template <class T>
 inline double SimpleBinning<T>::error_element(std::size_t element,std::size_t i) const
 {
-  boost::throw_exception(std::invalid_argument("error_element only defined for std::valarray<double>"));
+  throw std::invalid_argument("error_element only defined for std::valarray<double>");
   abort();
 }
 // error estimated from bin i, or from default bin if <0
 template <> inline double SimpleBinning<class std::valarray<double> >::error_element( std::size_t element,std::size_t i) const
 {
   if (count()==0)
-     boost::throw_exception(NoMeasurementsError());
+     throw NoMeasurementsError();
 
-  if (i==std::numeric_limits<std::size_t>::max BOOST_PREVENT_MACRO_SUBSTITUTION ())
+  if (i==std::numeric_limits<std::size_t>::max())
     i=binning_depth()-1;
 
   if (i > binning_depth()-1)
-   boost::throw_exception(std::invalid_argument("invalid bin  in SimpleBinning<T>::error"));
+   throw std::invalid_argument("invalid bin  in SimpleBinning<T>::error");
 
   uint64_t binsize_ = bin_entries_[i];
 
@@ -461,7 +461,7 @@ template <class T>
 inline typename SimpleBinning<T>::time_type SimpleBinning<T>::tau() const
 {
   if (count()==0)
-     boost::throw_exception(NoMeasurementsError());
+     throw NoMeasurementsError();
 
   if( binning_depth() >= 2 )
   {

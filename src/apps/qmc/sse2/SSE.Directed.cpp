@@ -235,7 +235,7 @@ double SSE::return_weight_after_flip(uint32_t bond_type, uint8_t VS[4],uint8_t l
         ans=matrix_element[bond_type][VS[0]][VS[1]][VS[2]][VS[3]+1];
       break;
     default:
-      boost::throw_exception(std::logic_error("default encountered in SSE::return_weight_after_flip"));
+      throw std::logic_error("default encountered in SSE::return_weight_after_flip");
   }
 
   /**************** The following is for other convention *************/
@@ -260,7 +260,7 @@ double SSE::return_weight_after_flip(uint32_t bond_type, uint8_t VS[4],uint8_t l
         ans=matrix_element[bond_type][VS[0]][VS[1]][VS[2]][VS[3]-1];
       break;
     default:
-      boost::throw_exception(std::logic_error("default encountered in SSE::return_weight_after_flip"));
+      throw std::logic_error("default encountered in SSE::return_weight_after_flip");
     }
 
   /********************************************************************/
@@ -297,7 +297,7 @@ if (convention)
       ans=matrix_element[bond_type][VS[0]][VS[1]][VS[2]][VS[3]+1];
     break; 
   default:
-    boost::throw_exception(std::logic_error("default encountered in SSE::return_weight_before_flip"));
+    throw std::logic_error("default encountered in SSE::return_weight_before_flip");
   }
 
   /**************** The following is for other convention *************/
@@ -322,7 +322,7 @@ else
       ans=matrix_element[bond_type][VS[0]][VS[1]][VS[2]][VS[3]-1];
     break; 
   default:
-    boost::throw_exception(std::logic_error("default encountered in SSE::return_weight_before_flip"));
+    throw std::logic_error("default encountered in SSE::return_weight_before_flip");
   }
   /********************************************************************/
   /********************************************************************/
@@ -351,7 +351,7 @@ if (convention)
       ans=worm_minus(VS[3]+1,site_type_for_bond_type_[bond_type].second);
     break;
   default:
-    boost::throw_exception(std::logic_error("default encountered in SSE::return_weight_before_flip"));
+    throw std::logic_error("default encountered in SSE::return_weight_before_flip");
   }
   /**************** The following is for other convention *************/
   /**************** Not used in the current implementation ************/
@@ -370,7 +370,7 @@ else
       ans=worm_plus(VS[3]-1,site_type_for_bond_type_[bond_type].second);
     break;
   default:
-    boost::throw_exception(std::logic_error("default encountered in SSE::return_weight_before_flip"));
+    throw std::logic_error("default encountered in SSE::return_weight_before_flip");
   }
   /********************************************************************/
   /********************************************************************/
@@ -407,7 +407,7 @@ if (convention)
     ans=worm_plus(VS[3],site_type_for_bond_type_[bond_type].second);
     break; 
   default:
-    boost::throw_exception(std::logic_error("default encountered in SSE::return_weight_after_flip"));
+    throw std::logic_error("default encountered in SSE::return_weight_after_flip");
   }
 else
   switch(leg_to_flip) {
@@ -424,7 +424,7 @@ else
       ans=worm_minus(VS[3],site_type_for_bond_type_[bond_type].second);
       break;
     default:
-      boost::throw_exception(std::logic_error("default encountered in SSE::return_weight_after_flip"));
+      throw std::logic_error("default encountered in SSE::return_weight_after_flip");
   }
 
 // If we force the standard directed loop equations, we force the worm factor

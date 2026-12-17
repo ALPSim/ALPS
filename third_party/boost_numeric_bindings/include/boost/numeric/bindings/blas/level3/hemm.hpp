@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_BLAS_LEVEL3_HEMM_HPP
 #define BOOST_NUMERIC_BINDINGS_BLAS_LEVEL3_HEMM_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/data_order.hpp>
 #include <boost/numeric/bindings/is_mutable.hpp>
@@ -23,9 +23,7 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The BLAS-backend is selected by defining a pre-processor variable,
@@ -132,7 +130,7 @@ inline void hemm( const Order order, const Side side, const UpLo uplo,
         const int m, const int n, const float alpha, const float* a,
         const int lda, const float* b, const int ldb, const float beta,
         float* c, const int ldc ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasSsymm( blas_option< Side >::value, blas_option< UpLo >::value, m, n,
             alpha, a, lda, b, ldb, beta, c, ldc );
 }
@@ -147,7 +145,7 @@ inline void hemm( const Order order, const Side side, const UpLo uplo,
         const int m, const int n, const double alpha, const double* a,
         const int lda, const double* b, const int ldb, const double beta,
         double* c, const int ldc ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasDsymm( blas_option< Side >::value, blas_option< UpLo >::value, m, n,
             alpha, a, lda, b, ldb, beta, c, ldc );
 }
@@ -164,7 +162,7 @@ inline void hemm( const Order order, const Side side, const UpLo uplo,
         const std::complex<float>* b, const int ldb,
         const std::complex<float> beta, std::complex<float>* c,
         const int ldc ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasChemm( blas_option< Side >::value, blas_option< UpLo >::value, m, n,
             alpha, a, lda, b, ldb, beta, c, ldc );
 }
@@ -181,7 +179,7 @@ inline void hemm( const Order order, const Side side, const UpLo uplo,
         const std::complex<double>* b, const int ldb,
         const std::complex<double> beta, std::complex<double>* c,
         const int ldc ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -197,7 +195,7 @@ inline void hemm( const Order order, const Side side, const UpLo uplo,
         const float* a, const fortran_int_t lda, const float* b,
         const fortran_int_t ldb, const float beta, float* c,
         const fortran_int_t ldc ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_SSYMM( &blas_option< Side >::value, &blas_option< UpLo >::value, &m,
             &n, &alpha, a, &lda, b, &ldb, &beta, c, &ldc );
 }
@@ -213,7 +211,7 @@ inline void hemm( const Order order, const Side side, const UpLo uplo,
         const double* a, const fortran_int_t lda, const double* b,
         const fortran_int_t ldb, const double beta, double* c,
         const fortran_int_t ldc ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_DSYMM( &blas_option< Side >::value, &blas_option< UpLo >::value, &m,
             &n, &alpha, a, &lda, b, &ldb, &beta, c, &ldc );
 }
@@ -230,7 +228,7 @@ inline void hemm( const Order order, const Side side, const UpLo uplo,
         const fortran_int_t lda, const std::complex<float>* b,
         const fortran_int_t ldb, const std::complex<float> beta,
         std::complex<float>* c, const fortran_int_t ldc ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_CHEMM( &blas_option< Side >::value, &blas_option< UpLo >::value, &m,
             &n, &alpha, a, &lda, b, &ldb, &beta, c, &ldc );
 }
@@ -247,7 +245,7 @@ inline void hemm( const Order order, const Side side, const UpLo uplo,
         const fortran_int_t lda, const std::complex<double>* b,
         const fortran_int_t ldb, const std::complex<double> beta,
         std::complex<double>* c, const fortran_int_t ldc ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_ZHEMM( &blas_option< Side >::value, &blas_option< UpLo >::value, &m,
             &n, &alpha, a, &lda, b, &ldb, &beta, c, &ldc );
 }
@@ -280,20 +278,20 @@ struct hemm_impl {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixA >::type order;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
-                MatrixB >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+                typename std::remove_const< typename bindings::value_type<
+                MatrixB >::type >::type >::value);
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
-                MatrixC >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixC >::value) );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+                typename std::remove_const< typename bindings::value_type<
+                MatrixC >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixC >::value);
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::size_minor(b) == 1 ||
+        assert( bindings::size_minor(b) == 1 ||
                 bindings::stride_minor(b) == 1 );
-        BOOST_ASSERT( bindings::size_minor(c) == 1 ||
+        assert( bindings::size_minor(c) == 1 ||
                 bindings::stride_minor(c) == 1 );
         detail::hemm( order(), side, uplo(), bindings::size_row(c),
                 bindings::size_column(c), alpha, bindings::begin_value(a),

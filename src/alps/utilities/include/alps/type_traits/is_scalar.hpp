@@ -17,7 +17,7 @@
 #define ALPS_TYPE_TRAITS_IS_SCALAR_H
 
 #include <alps/type_traits/is_complex.hpp>
-#include <boost/type_traits/is_scalar.hpp>
+#include <type_traits>
 #include <boost/mpl/or.hpp>
 
 // maybe we can automate this by checking for the existence of a value_type member
@@ -25,7 +25,7 @@
 namespace alps {
 
 template <class T>
-struct is_scalar : public boost::mpl::or_<boost::is_scalar<T>,is_complex<T> > {};
+struct is_scalar : public boost::mpl::or_<std::is_scalar<T>,is_complex<T> > {};
 
 template <class T>
 struct is_scalar<std::complex<T> > : public is_scalar<T> {};

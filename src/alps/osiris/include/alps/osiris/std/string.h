@@ -19,7 +19,6 @@
 
 #include <alps/osiris/dump.h>
 
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 #include <string>
 
@@ -38,11 +37,11 @@ inline alps::IDump& operator >> (alps::IDump& dump,
     charT* t = new charT[sz+1];
     dump.read_string(sz+1,t);
     if(t[sz]!=charT(0))
-      boost::throw_exception(std::runtime_error("string on dump not terminating with '\\0'"));
+      throw std::runtime_error("string on dump not terminating with '\\0'");
         s=t;
     delete[] t;
     if(s.length()!=sz)
-      boost::throw_exception(std::runtime_error("string on dump has incorrect length"));
+      throw std::runtime_error("string on dump has incorrect length");
   } else {
     s="";
   }

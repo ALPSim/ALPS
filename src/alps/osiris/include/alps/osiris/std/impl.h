@@ -106,11 +106,11 @@ inline alps::IDump& loadSetLikeContainer(alps::IDump& dump, C& x)
     saveArray functions in the dump classes */
 
 template <class T> struct TypeDumpTraits {
-  BOOST_STATIC_CONSTANT(bool, hasArrayFunction=false);
+  static const bool hasArrayFunction=false;
 };
 
 #define _HAS_ARRAY(T) template<> struct TypeDumpTraits< T > {\
-  BOOST_STATIC_CONSTANT(bool, hasArrayFunction=true);};
+  static const bool hasArrayFunction=true;};
   
 _HAS_ARRAY(int64_t)
 _HAS_ARRAY(uint64_t)

@@ -33,7 +33,6 @@
 #include <ietl/vectorspace.h>
 #include <ietl/lanczos.h>
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
 #include <cmath>
 #include <limits>
 

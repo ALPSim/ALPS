@@ -18,7 +18,6 @@
 #include <alps/osiris/dump.h>
 #include <alps/osiris/std/vector.h>
 
-#include <boost/throw_exception.hpp>
 #include <cstring>
 #include <stdexcept>
 
@@ -38,7 +37,7 @@ void Buffer::write_buffer(const void* p, size_type n)
 void Buffer::read_buffer(void* p, size_type n)
 {
   if(read_pos+n>size())
-    boost::throw_exception(std::runtime_error("read past buffer"));
+    throw std::runtime_error("read past buffer");
   memcpy(p,&((*this)[read_pos]),n);
   read_pos+=n;
 }

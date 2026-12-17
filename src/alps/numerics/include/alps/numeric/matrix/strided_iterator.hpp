@@ -15,7 +15,6 @@
 #define ALPS_STRIDED_ITERATOR_HPP
 
 #include <boost/iterator/iterator_facade.hpp>
-#include <boost/static_assert.hpp>
 #include <cassert>
 #include <type_traits>
 
@@ -43,18 +42,18 @@ class strided_iterator : public boost::iterator_facade<
             : ptr(ptr), stride(stride)
         {
             // The value_type of the iterator must be the value_type of the matrix or const Matrix::value_type
-            BOOST_STATIC_ASSERT( (std::is_same<typename Matrix::value_type, T>::value
-                                 || std::is_same<const typename Matrix::value_type,T>::value) );
+            static_assert(std::is_same<typename Matrix::value_type, T>::value
+                                 || std::is_same<const typename Matrix::value_type,T>::value);
         }
 
         template<typename Matrix2, typename U>
         strided_iterator(strided_iterator<Matrix2,U> const& r)
             : ptr(r.ptr), stride(r.stride)
         {
-            BOOST_STATIC_ASSERT( (std::is_same<
+            static_assert(std::is_same<
                         typename std::add_const<Matrix>::type,
                         typename std::add_const<Matrix2>::type
-                        >::value ));
+                        >::value);
         }
 
     private:
@@ -70,10 +69,10 @@ class strided_iterator : public boost::iterator_facade<
         template <typename Matrix2,typename U>
         bool equal(strided_iterator<Matrix2,U> const& y) const
         {
-            BOOST_STATIC_ASSERT( (std::is_same<
+            static_assert(std::is_same<
                         typename std::add_const<Matrix>::type,
                         typename std::add_const<Matrix2>::type
-                        >::value ));
+                        >::value);
             return (ptr == y.ptr);
         }
         void increment()

@@ -50,9 +50,6 @@
 #include <alps/ngs/numeric/array.hpp>
 
 #include <boost/config.hpp>
-#include <boost/functional.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
 #include <boost/optional/optional.hpp>
 
 #include <vector>
@@ -168,9 +165,9 @@ namespace alps {
                     if (rhs.tau_opt_)
                         tau_opt_ = slice_value(*(rhs.tau_opt_), s);
                     values_.reserve(rhs.values_.size());
-                    std::transform(rhs.values_.begin(), rhs.values_.end(), std::back_inserter(values_), boost::bind2nd(slice_it<X>(), s));
+                    std::transform(rhs.values_.begin(), rhs.values_.end(), std::back_inserter(values_), [&s](auto const& v) { return slice_it<X>()(v, s); });
                     if (rhs.jacknife_bins_valid_)
-                        std::transform(rhs.jack_.begin(), rhs.jack_.end(), std::back_inserter(jack_), boost::bind2nd(slice_it<X>(), s));
+                        std::transform(rhs.jack_.begin(), rhs.jack_.end(), std::back_inserter(jack_), [&s](auto const& v) { return slice_it<X>()(v, s); });
                 }
 
                 template <typename X, typename S> mcdata(mcdata<X> const & rhs, S from, S to)
@@ -308,7 +305,7 @@ namespace alps {
                 inline result_type const & variance() const {
                     analyze();
                     if (!variance_opt_)
-                        boost::throw_exception(std::logic_error("observable does not have variance"));
+                        throw std::logic_error("observable does not have variance");
                     return *variance_opt_;
                 };
 
@@ -319,7 +316,7 @@ namespace alps {
                 inline time_type const & tau() const {
                     analyze();
                     if (!tau_opt_)
-                        boost::throw_exception(std::logic_error("observable does not have autocorrelation information"));
+                        throw std::logic_error("observable does not have autocorrelation information");
                     return *tau_opt_;
                 }
 
@@ -330,7 +327,7 @@ namespace alps {
                     obs.fill_jack();
                     if (jack_.size() && obs.jack_.size()) {
                         if (jack_.size() != obs.jack_.size())
-                            boost::throw_exception(std::runtime_error("unequal number of bins in calculation of covariance matrix"));
+                            throw std::runtime_error("unequal number of bins in calculation of covariance matrix");
 
                         result_type unbiased_mean1_;
                         resize_same_as(unbiased_mean1_, jack_[0]);
@@ -353,7 +350,7 @@ namespace alps {
                         cov *= count_type(bin_number() - 1);
                         return cov;
                     } else {
-                        boost::throw_exception(std::runtime_error ("no binning information available for calculation of covariances"));
+                        throw std::runtime_error ("no binning information available for calculation of covariances");
                         return covariance_type();
                     }
                 }
@@ -369,7 +366,7 @@ namespace alps {
                 obs.fill_jack();
                 if (jack_.size() && obs.jack_.size()) {
                     if (jack_.size() != obs.jack_.size())
-                        boost::throw_exception(std::runtime_error("unequal number of bins in calculation of covariance matrix"));
+                        throw std::runtime_error("unequal number of bins in calculation of covariance matrix");
                     
                     result_type unbiased_mean1_;
                     resize_same_as(unbiased_mean1_, jack_[0]);
@@ -405,7 +402,7 @@ namespace alps {
                     cov *= count_type(bin_number() - 1);
                     return cov;
                 } else {
-                    boost::throw_exception(std::runtime_error ("no binning information available for calculation of covariances"));
+                    throw std::runtime_error ("no binning information available for calculation of covariances");
                     return covariance_type();
                 }
             }
@@ -587,7 +584,7 @@ namespace alps {
                 }
 
                 template <typename X> bool operator==(mcdata<X> const & rhs) const {
-                    return boost::is_same<T, X>::value
+                    return std::is_same<T, X>::value
                         && count_ == rhs.count_
                         && binsize_ == rhs.binsize_
                         && max_bin_number_ == rhs.max_bin_number_
@@ -600,10 +597,10 @@ namespace alps {
                 }
 
                 template <typename X> bool operator==(mcdata<std::vector<X> > const & rhs) const {
-                    bool match = (boost::is_same<T, X>::value && values_.size() == rhs.values_.size());
+                    bool match = (std::is_same<T, X>::value && values_.size() == rhs.values_.size());
                     for (typename std::vector<value_type>::const_iterator it = values_.begin(), jt = rhs.values_.begin(); match && it != values_.end(); ++it, ++jt)
                         match = std::equal(it->begin(), it->end(), jt->begin());
-                    return boost::is_same<T, X>::value
+                    return std::is_same<T, X>::value
                         && count_ == rhs.count_
                         && binsize_ == rhs.binsize_
                         && max_bin_number_ == rhs.max_bin_number_
@@ -661,13 +658,13 @@ namespace alps {
 
                 template <typename X> mcdata<T> & operator+=(X const & rhs) {
                     using boost::numeric::operators::operator+;
-                    transform_linear(boost::lambda::bind(alps::numeric::plus<T, X, T>(), boost::lambda::_1, rhs), error_, variance_opt_);
+                    transform_linear([rhs](auto const& v) { return alps::numeric::plus<T, X, T>()(v, rhs); }, error_, variance_opt_);
                     return *this;
                 }
 
                 template <typename X> mcdata<T> & operator-=(X const & rhs) {
                     using boost::numeric::operators::operator-;
-                    transform_linear(boost::lambda::bind(alps::numeric::minus<T, X, T>(), boost::lambda::_1, rhs), error_, variance_opt_);
+                    transform_linear([rhs](auto const& v) { return alps::numeric::minus<T, X, T>()(v, rhs); }, error_, variance_opt_);
                     return *this;
                 }
 
@@ -675,7 +672,7 @@ namespace alps {
                     using std::abs;
                     using alps::numeric::abs;
                     using boost::numeric::operators::operator*;
-                    transform_linear(boost::lambda::bind(alps::numeric::multiplies<T, X, T>(), boost::lambda::_1, rhs), abs(error_ * rhs), variance_opt_ ? boost::optional<result_type>(*variance_opt_ * rhs * rhs) : boost::none);
+                    transform_linear([rhs](auto const& v) { return alps::numeric::multiplies<T, X, T>()(v, rhs); }, abs(error_ * rhs), variance_opt_ ? boost::optional<result_type>(*variance_opt_ * rhs * rhs) : boost::none);
                     return *this;
                 }
 
@@ -684,7 +681,7 @@ namespace alps {
                     using alps::numeric::abs;
                     using boost::numeric::operators::operator/;
                     using boost::numeric::operators::operator*;
-                    transform_linear(boost::lambda::bind(alps::numeric::divides<T, X, T>(), boost::lambda::_1, rhs), abs(error_ / rhs), variance_opt_ ? boost::optional<result_type>(*variance_opt_ / ( rhs * rhs )) : boost::none);
+                    transform_linear([rhs](auto const& v) { return alps::numeric::divides<T, X, T>()(v, rhs); }, abs(error_ / rhs), variance_opt_ ? boost::optional<result_type>(*variance_opt_ / ( rhs * rhs )) : boost::none);
                     return (*this);
                 }
 
@@ -700,7 +697,7 @@ namespace alps {
 
                 template <typename X> void subtract_from(X const & x) {
                     using boost::numeric::operators::operator-;
-                    transform_linear(boost::lambda::bind(alps::numeric::minus<X, X, X>(), x, boost::lambda::_1), error_, variance_opt_);
+                    transform_linear([x](auto const& v) { return alps::numeric::minus<X, X, X>()(x, v); }, error_, variance_opt_);
                 }
 
                 template <typename X> void divide(X const & x) {
@@ -712,13 +709,13 @@ namespace alps {
                     fill_jack();
                     cannot_rebin_ = true;
                     mean_ = x / mean_;
-                    std::transform(values_.begin(), values_.end(), values_.begin(), boost::lambda::bind(alps::numeric::divides<T, X, T>(), x * bin_size() * bin_size(), boost::lambda::_1));
-                    std::transform(jack_.begin(), jack_.end(), jack_.begin(), boost::lambda::bind(alps::numeric::divides<T, X, T>(), x, boost::lambda::_1));
+                    std::transform(values_.begin(), values_.end(), values_.begin(), [xbb = x * bin_size() * bin_size()](auto const& v) { return alps::numeric::divides<T, X, T>()(xbb, v); });
+                    std::transform(jack_.begin(), jack_.end(), jack_.begin(), [x](auto const& v) { return alps::numeric::divides<T, X, T>()(x, v); });
                 }
 
                 template <typename OP> void transform_linear(OP op, value_type const & error, boost::optional<result_type> variance_opt = boost::none) {
                     if (count() == 0)
-                        boost::throw_exception(std::runtime_error("the observable needs measurements"));
+                        throw std::runtime_error("the observable needs measurements");
                     mean_ = op(mean_);
                     error_ = error;
                     variance_opt_ = variance_opt;
@@ -729,7 +726,7 @@ namespace alps {
 
                 template <typename OP> void transform(OP op, value_type const & error, boost::optional<result_type> variance_opt = boost::none) {
                     if (count() == 0)
-                        boost::throw_exception(std::runtime_error("the observable needs measurements"));
+                        throw std::runtime_error("the observable needs measurements");
                     data_is_analyzed_ = false;
                     fill_jack();
                     cannot_rebin_ = true;
@@ -744,11 +741,11 @@ namespace alps {
 
                 template <typename X, typename OP> void transform(mcdata<X> const & rhs, OP op, value_type const & error, boost::optional<result_type> variance_opt = boost::none) {
                     if (count() == 0 || rhs.count() == 0)
-                        boost::throw_exception(std::runtime_error("both observables need measurements"));
+                        throw std::runtime_error("both observables need measurements");
                     fill_jack();
                     rhs.fill_jack();
                     if (rhs.jacknife_bins_valid_ && jacknife_bins_valid_ && rhs.jack_.size() != jack_.size())
-                        boost::throw_exception(std::runtime_error("transform: unequal number of bins"));
+                        throw std::runtime_error("transform: unequal number of bins");
                     data_is_analyzed_ = false;
                     cannot_rebin_ = true;
                     mean_ = op(mean_, rhs.mean_);
@@ -801,7 +798,7 @@ namespace alps {
                     using boost::numeric::operators::operator+;
                     using boost::numeric::operators::operator/;
                     if (cannot_rebin_)
-                        boost::throw_exception(std::runtime_error("cannot change bins after nonlinear operations"));
+                        throw std::runtime_error("cannot change bins after nonlinear operations");
                     if (values_.empty() || howmany <= 1) 
                         return;
                     uint64_t newbins = values_.size() / howmany;
@@ -825,7 +822,7 @@ namespace alps {
                     // build jackknife data structure
                     if (bin_number() && !jacknife_bins_valid_) {
                       if (cannot_rebin_)
-                          boost::throw_exception(std::runtime_error("Cannot build jackknife data structure after nonlinear operations"));
+                          throw std::runtime_error("Cannot build jackknife data structure after nonlinear operations");
                         jack_.clear();
                         jack_.resize(bin_number() + 1);
                         // Order-N initialization of jackknife data structure
@@ -857,7 +854,7 @@ namespace alps {
                     using boost::numeric::operators::operator+;
                     using boost::numeric::operators::operator-;
                     if (count() == 0)
-                        boost::throw_exception(NoMeasurementsError());
+                        throw NoMeasurementsError();
                     if (data_is_analyzed_)
                         return;
                     if (bin_number()) {
@@ -985,19 +982,19 @@ namespace alps {
         #undef ALPS_ALEA_MCDATA_IMPLEMENT_OPERATION
 
         template <typename T> inline mcdata<std::vector<T> > operator+(mcdata<std::vector<T> > arg1, mcdata<T> arg2) {
-            boost::throw_exception(std::logic_error("NOT IMPLEMENTED"));
+            throw std::logic_error("NOT IMPLEMENTED");
         }
 
         template <typename T> inline mcdata<std::vector<T> > operator+(mcdata<T> arg1, mcdata<std::vector<T> > arg2) {
-            boost::throw_exception(std::logic_error("NOT IMPLEMENTED"));
+            throw std::logic_error("NOT IMPLEMENTED");
         }
 
         template <typename T> inline mcdata<std::vector<T> > operator-(mcdata<std::vector<T> > arg1, mcdata<T> arg2) {
-            boost::throw_exception(std::logic_error("NOT IMPLEMENTED"));
+            throw std::logic_error("NOT IMPLEMENTED");
         }
 
         template <typename T> inline mcdata<std::vector<T> > operator-(mcdata<T> const & arg1, mcdata<std::vector<T> > arg2) {
-            boost::throw_exception(std::logic_error("NOT IMPLEMENTED"));
+            throw std::logic_error("NOT IMPLEMENTED");
         }
 
         template <typename T> inline mcdata<std::vector<T> > operator*(mcdata<std::vector<T> > arg1, mcdata<T> const & arg2) {
@@ -1026,9 +1023,8 @@ namespace alps {
                 using alps::numeric::abs;
                 using boost::numeric::operators::operator-;
                 using boost::numeric::operators::operator*;
-                rhs.transform(boost::lambda::bind<T>(static_cast<
-                    typename mcdata<T>::value_type(*)(typename mcdata<T>::value_type, typename mcdata<T>::element_type)
-                >(&pow), boost::lambda::_1, exponent), abs(exponent * pow(rhs.mean(), exponent - 1.) * rhs.error()));
+                typename mcdata<T>::value_type(*power)(typename mcdata<T>::value_type, typename mcdata<T>::element_type) = &pow;
+                rhs.transform([power, exponent](typename mcdata<T>::value_type const & v) -> T { return power(v, exponent); }, abs(exponent * pow(rhs.mean(), exponent - 1.) * rhs.error()));
                 return rhs;
             }
         }

@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_LAPACK_DRIVER_SYSV_HPP
 #define BOOST_NUMERIC_BINDINGS_LAPACK_DRIVER_SYSV_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/detail/array.hpp>
 #include <boost/numeric/bindings/is_column_major.hpp>
@@ -28,10 +28,7 @@
 #include <boost/numeric/bindings/traits/detail/utils.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for sysv is the netlib-compatible backend.
@@ -129,7 +126,7 @@ struct sysv_impl {};
 // This implementation is enabled if Value is a real type.
 //
 template< typename Value >
-struct sysv_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
+struct sysv_impl< Value, typename std::enable_if< is_real< Value >::value >::type > {
 
     typedef Value value_type;
     typedef typename remove_imaginary< Value >::type real_type;
@@ -145,26 +142,26 @@ struct sysv_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
             detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixB >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixA >::value);
+        static_assert(bindings::is_column_major< MatrixB >::value);
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
-                MatrixB >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorIPIV >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixB >::value) );
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+                typename std::remove_const< typename bindings::value_type<
+                MatrixB >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        static_assert(bindings::is_mutable< VectorIPIV >::value);
+        static_assert(bindings::is_mutable< MatrixB >::value);
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_work());
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_column(b) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_column(b) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::size_minor(b) == 1 ||
+        assert( bindings::size_minor(b) == 1 ||
                 bindings::stride_minor(b) == 1 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
-        BOOST_ASSERT( bindings::stride_major(b) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(b) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
         return detail::sysv( uplo(), bindings::size_column(a),
                 bindings::size_column(b), bindings::begin_value(a),
@@ -226,7 +223,7 @@ struct sysv_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
 // This implementation is enabled if Value is a complex type.
 //
 template< typename Value >
-struct sysv_impl< Value, typename boost::enable_if< is_complex< Value > >::type > {
+struct sysv_impl< Value, typename std::enable_if< is_complex< Value >::value >::type > {
 
     typedef Value value_type;
     typedef typename remove_imaginary< Value >::type real_type;
@@ -242,26 +239,26 @@ struct sysv_impl< Value, typename boost::enable_if< is_complex< Value > >::type 
             detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixB >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixA >::value);
+        static_assert(bindings::is_column_major< MatrixB >::value);
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
-                MatrixB >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorIPIV >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixB >::value) );
-        BOOST_ASSERT( bindings::size(work.select(value_type())) >=
+                typename std::remove_const< typename bindings::value_type<
+                MatrixB >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        static_assert(bindings::is_mutable< VectorIPIV >::value);
+        static_assert(bindings::is_mutable< MatrixB >::value);
+        assert( bindings::size(work.select(value_type())) >=
                 min_size_work());
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_column(b) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_column(b) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::size_minor(b) == 1 ||
+        assert( bindings::size_minor(b) == 1 ||
                 bindings::stride_minor(b) == 1 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
-        BOOST_ASSERT( bindings::stride_major(b) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(b) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
         return detail::sysv( uplo(), bindings::size_column(a),
                 bindings::size_column(b), bindings::begin_value(a),
@@ -335,7 +332,7 @@ struct sysv_impl< Value, typename boost::enable_if< is_complex< Value > >::type 
 //
 template< typename MatrixA, typename VectorIPIV, typename MatrixB,
         typename Workspace >
-inline typename boost::enable_if< detail::is_workspace< Workspace >,
+inline typename std::enable_if< detail::is_workspace< Workspace >::value,
         std::ptrdiff_t >::type
 sysv( MatrixA& a, VectorIPIV& ipiv, MatrixB& b, Workspace work ) {
     return sysv_impl< typename bindings::value_type<
@@ -347,7 +344,7 @@ sysv( MatrixA& a, VectorIPIV& ipiv, MatrixB& b, Workspace work ) {
 // * Default workspace-type (optimal)
 //
 template< typename MatrixA, typename VectorIPIV, typename MatrixB >
-inline typename boost::disable_if< detail::is_workspace< MatrixB >,
+inline typename std::enable_if< !detail::is_workspace< MatrixB >::value,
         std::ptrdiff_t >::type
 sysv( MatrixA& a, VectorIPIV& ipiv, MatrixB& b ) {
     return sysv_impl< typename bindings::value_type<

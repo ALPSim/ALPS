@@ -50,7 +50,7 @@ IsingSimulation2::IsingSimulation2(const alps::ProcessList& where,const alps::Pa
     total_sweeps(static_cast<alps::uint32_t>(p["SWEEPS"]))
 {
   if (inhomogeneous())
-    boost::throw_exception(std::runtime_error("Disordered lattices not supported by the Ising example program.\n"));
+    throw std::runtime_error("Disordered lattices not supported by the Ising example program.\n");
 
   spins.resize(num_sites()); // number of vertices = number of lattice sites
   // initialize random spin configuration

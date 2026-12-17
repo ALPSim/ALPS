@@ -30,7 +30,7 @@
 
 #include <alps/parameter.h>
 #include <alps/lattice.h>
-#include <boost/foreach.hpp>
+#include <boost/range/iterator_range.hpp>
 #include <iostream>
 
 int main() {
@@ -73,15 +73,15 @@ int main() {
     std::cout << "site index = " << *itr0 << std::endl;
   }
 
-  // (3) (using BOOST_FOREACH)
-  BOOST_FOREACH(const alps::graph_helper<>::site_descriptor& s, graph.sites()) {
+  // (3) (using range-based for)
+  for (const alps::graph_helper<>::site_descriptor& s : boost::make_iterator_range(graph.sites())) {
     std::cout << "site index = " << graph.index(s) << std::endl;
     // or just
     std::cout << "site index = " << s << std::endl;
   }
 
   // (4) since site_descriptor is equivalent to int the following code also works
-  BOOST_FOREACH(int s, graph.sites())
+  for (int s : boost::make_iterator_range(graph.sites()))
     std::cout << "site index = " << s << std::endl;
 
   //
@@ -104,8 +104,8 @@ int main() {
     std::cout << "bond index != " << *itr1 << std::endl;
   }
 
-  // (3) (using BOOST_FOREACH)
-  BOOST_FOREACH(const alps::graph_helper<>::bond_descriptor& b, graph.bonds()) {
+  // (3) (using range-based for)
+  for (const alps::graph_helper<>::bond_descriptor& b : boost::make_iterator_range(graph.bonds())) {
     std::cout << "bond index = " << graph.index(b) << std::endl;
     // Warning: the following code does not output the bond index, but pair of its source and target
     std::cout << "bond index != " << b << std::endl;

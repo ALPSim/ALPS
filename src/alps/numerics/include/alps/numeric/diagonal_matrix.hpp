@@ -20,7 +20,6 @@
 #include <functional>
 #include <cassert>
 #include <ostream>
-#include <boost/lambda/lambda.hpp>
 #include <cmath>
 #include <alps/numeric/conj.hpp>
 #include <alps/numeric/real.hpp>
@@ -122,7 +121,7 @@ namespace alps {
         diagonal_matrix<T>& operator *= (T2 const& t)
         {
             using std::for_each;
-            for_each(data_.begin(), data_.end(), boost::lambda::_1 *= t);
+            for_each(data_.begin(), data_.end(), [t](T & x) { x *= t; });
             return *this;
         }
 
@@ -130,7 +129,7 @@ namespace alps {
         diagonal_matrix<T>& operator /= (T2 const& t)
         {
             using std::for_each;
-            for_each(data_.begin(), data_.end(), boost::lambda::_1 /= t);
+            for_each(data_.begin(), data_.end(), [t](T & x) { x /= t; });
             return *this;
         }
 

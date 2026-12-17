@@ -6,7 +6,6 @@
 
 #include <alps/utilities/temporary_filename.hpp>
 #include <filesystem>
-#include <boost/throw_exception.hpp>
 #include <iostream>
 #include <map>
 #include <string>
@@ -44,7 +43,7 @@ class FileList {
       // cleanup remove a different file or lose track of the original one.
       std::filesystem::path path = std::filesystem::absolute(dir);
       if (!std::filesystem::is_directory(path))
-        boost::throw_exception(std::runtime_error("ALPS DMRG temporary directory does not exist: " + path.string()));
+        throw std::runtime_error("ALPS DMRG temporary directory does not exist: " + path.string());
       temp_dir = path;
       std::cout << "ALPS DMRG temporary files will be written to " << temp_dir.string() << std::endl;
     }
@@ -76,7 +75,7 @@ class FileList {
     {
       std::filesystem::path path = std::filesystem::absolute(dir);
       if (!std::filesystem::is_directory(path))
-        boost::throw_exception(std::runtime_error("ALPS DMRG temporary directory does not exist: " + path.string()));
+        throw std::runtime_error("ALPS DMRG temporary directory does not exist: " + path.string());
       scratch_dir = path;
     }
 

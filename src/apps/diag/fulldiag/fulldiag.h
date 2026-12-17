@@ -75,6 +75,10 @@ private:
   /** @throws std::invalid_argument naming the parameter if it is empty or cannot be evaluated */
   static double parameter_value(const alps::Parameters& p, const std::string& name);
   magnitude_type groundstate_energy() const;
+  /** @throws std::invalid_argument if the field differs from the run's but the sectors carry no conserved_name */
+  void check_field_shift() const;
+  /** the value of conserved_name in sector i; false if the sector has none */
+  bool conserved_value(unsigned i, magnitude_type& value) const;
   void do_subspace();
   magnitude_type calculate_averages(MeasurementsPlot<magnitude_type>&) const;
   void write_xml_body(alps::oxstream&, const std::filesystem::path&,bool) const;
@@ -114,12 +118,12 @@ double FullDiagMatrix<T>::parameter_value(const alps::Parameters& p, const std::
 {
   std::string const text = boost::algorithm::trim_copy(std::string(p[name]));
   if (text.empty())
-    boost::throw_exception(std::invalid_argument("parameter '" + name + "' is empty"));
+    throw std::invalid_argument("parameter '" + name + "' is empty");
   try {
     return alps::evaluate<double>(text, p);
   }
   catch (std::exception& e) {
-    boost::throw_exception(std::invalid_argument("Cannot evaluate parameter '" + name + "': " + e.what()));
+    throw std::invalid_argument("Cannot evaluate parameter '" + name + "': " + e.what());
   }
   return 0.;
 }
@@ -177,7 +181,7 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
   bool const have_field_range = p.defined(field_name_uc+"_MAX") && p.defined("DELTA_"+field_name_uc);
   std::ostringstream errors;
   if (settings.has_missing(errors))
-    boost::throw_exception(std::invalid_argument(errors.str()));
+    throw std::invalid_argument(errors.str());
 
   measure_properties = settings[measure_name].as<bool>();
   bool densities = settings["DENSITIES"].as<bool>();
@@ -221,15 +225,30 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
   magnitude_type hmax;
   magnitude_type deltaH;
   
+  // field0 is the field the spectrum was computed at, so it is read from the
+  // run's own parameters: after p << parmsin, a --h on the command line would
+  // replace it and the shift -m (field - field0) would vanish (#305)
+  alps::Parameters const& run = this->get_parameters();
+  field0 = run.defined(field_name) ? parameter_value(run, field_name) : 0.;
+
   if (have_field_range) {
+    if (parmsin.defined(field_name_uc) || parmsin.defined(field_name))
+      throw std::invalid_argument("--" + field_name_uc + " or --" + field_name
+        + " cannot be combined with " + field_name_uc + "_MAX and DELTA_" + field_name_uc);
     hmin=p.defined(field_name_uc+"_MIN") ? parameter_value(p, field_name_uc+"_MIN") : 0.;
     hmax=parameter_value(p, field_name_uc+"_MAX");
     deltaH=parameter_value(p, "DELTA_"+field_name_uc);
-    field0 = p.defined(field_name) ? parameter_value(p, field_name) : 0.;
   }
   else {
-   // define an h-range with 1 point
-   field0 = hmin = hmax = p.defined(field_name) ? parameter_value(p, field_name) : 0.;
+   // define an h-range with 1 point: the field given on the command line, as
+   // --H or --h (--MU or --mu), else the field of the run
+   bool const uc = parmsin.defined(field_name_uc);
+   bool const lc = parmsin.defined(field_name);
+   hmin = uc ? parameter_value(p, field_name_uc) : lc ? parameter_value(p, field_name) : field0;
+   if (uc && lc && parameter_value(p, field_name) != hmin)
+     throw std::invalid_argument("--" + field_name_uc + " and --" + field_name
+                                 + " give different values");
+   hmax = hmin;
    deltaH = 1;
   }
 
@@ -272,6 +291,7 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
 
         // get ground state energy once
         min_val = groundstate_energy();
+        check_field_shift();
         for (magnitude_type t=tmin;t<tmax+deltaT/2.;t+=deltaT) {
           beta=1./t;
           plots.reset(t);
@@ -325,6 +345,7 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
         susceptibilityP << "T="+boost::lexical_cast<std::string>(t);
         for (field=hmin;field<hmax+deltaH/2.;field+=deltaH) {
           min_val = groundstate_energy();
+          check_field_shift();
           plots.reset(field); // start new point
           calculate_averages(plots);
           energies << boost::make_tuple(field, energy/perSite);
@@ -383,21 +404,49 @@ typename FullDiagMatrix<T>::magnitude_type FullDiagMatrix<T>::groundstate_energy
   have_Conserved=true;
   for (vit=this->eigenvalues_.begin(); vit!=this->eigenvalues_.end(); ++vit, ++i) {
     magnitude_type mval=0.;
-    if (have_Conserved) {
-      int j;
-      for (j=0;j<this->quantumnumbervalues_[i].size() && this->quantumnumbervalues_[i][j].first!=conserved_name;++j)
-        ; // search for QN
-          
-      if (j==this->quantumnumbervalues_[i].size())
-        have_Conserved=false;
-      else
-        mval=alps::expression::Expression<double>(this->quantumnumbervalues_[i][j].second).value();
-    }
+    if (have_Conserved)
+      have_Conserved = conserved_value(i, mval);
     typename mag_vector_type::const_iterator it = std::min_element(vit->begin(), vit->end());
     if(it != vit->end() && *it - mval * (field-field0) < min_val)
       min_val = *it - mval * (field-field0);
   }
   return min_val;
+}
+
+// The spectrum at another field is obtained by shifting each level by
+// -m (field - field0), which needs the sectors labelled by the conserved
+// quantity m. Without it the levels would be used unshifted.
+template <class T>
+void FullDiagMatrix<T>::check_field_shift() const
+{
+  if (!have_Conserved && field != field0)
+    throw std::invalid_argument(
+      "Cannot evaluate at another field than the run's: the sectors are not labelled by "
+      + conserved_name + ". Add " + conserved_name + " to CONSERVED_QUANTUMNUMBERS if the model conserves it"
+      + (this->sector_labels_.empty() ? std::string("; a result file of ALPS 3.1 or earlier does not "
+         "record a fixed ") + conserved_name + "_total either, so rerun fulldiag" : std::string()) + ".");
+}
+
+// The value of conserved_name in sector i: from the sector's labels, which
+// also hold a total fixed by the user (such as Sz_total), else, in result
+// files of ALPS 3.1 or earlier, from the quantum numbers looped over.
+template <class T>
+bool FullDiagMatrix<T>::conserved_value(unsigned i, magnitude_type& value) const
+{
+  if (this->sector_labels_.size() == this->eigenvalues_.size()) {
+    for (auto const& label : this->sector_labels_[i])
+      if (label.first == conserved_name) {
+        value = label.second;
+        return true;
+      }
+    return false;
+  }
+  for (auto const& qn : this->quantumnumbervalues_[i])
+    if (qn.first == conserved_name) {
+      value = alps::expression::Expression<double>(qn.second).value();
+      return true;
+    }
+  return false;
 }
 
 template <class T>
@@ -421,16 +470,8 @@ typename FullDiagMatrix<T>::magnitude_type FullDiagMatrix<T>::calculate_averages
   for (typename std::vector<mag_vector_type>::const_iterator vit=this->eigenvalues_.begin();
        vit!=this->eigenvalues_.end();++vit,++i) {
     magnitude_type mval=0.;
-    if (have_Conserved) {
-      int j;
-      for (j=0;j<this->quantumnumbervalues_[i].size() && this->quantumnumbervalues_[i][j].first != conserved_name; ++j)
-        ; // search for QN
-          
-      if (j==this->quantumnumbervalues_[i].size())
-        have_Conserved=false;
-      else
-        mval=alps::expression::Expression<double>(this->quantumnumbervalues_[i][j].second).value();
-    }
+    if (have_Conserved)
+      have_Conserved = conserved_value(i, mval);
     
     // now compute observables
     typename mag_vector_type::const_iterator it;
@@ -446,7 +487,7 @@ typename FullDiagMatrix<T>::magnitude_type FullDiagMatrix<T>::calculate_averages
         m2 += mval * mval * w;
       }
       // now do custom measurements
-      plots.add(w,this->measurements_[i],j);
+      plots.add(w,this->measurements_[i],j,val-*it);
     }
   }
 

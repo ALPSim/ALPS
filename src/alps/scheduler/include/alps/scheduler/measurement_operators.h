@@ -26,7 +26,6 @@
 #include <alps/utilities/encode.hpp>
 #include <alps/numeric/numeric_cast.hpp>
 #include <alps/numeric/real.hpp>
-#include <boost/foreach.hpp>
 #include <vector>
 #include <string>
 #include <map> 
@@ -110,7 +109,7 @@ MeasurementLabels::MeasurementLabels(LatticeModel const& lattice_model, int /* u
     bondlabel_ = lattice_model.bond_labels();
     sitelabel_ = lattice_model.site_labels();
     typedef std::pair<std::string,std::string> string_pair;
-    BOOST_FOREACH(string_pair const& x, local_expressions)
+    for (string_pair const& x : local_expressions)
       bond_operator_[x.first] = lattice_model.has_bond_operator(x.second);
   }
 }
@@ -179,8 +178,8 @@ void EigenvectorMeasurements<ValueType>::load(alps::hdf5::archive & ar)
     }
     else {
       std::vector<std::vector<double> > vals;
-      std::vector<std::vector<ValueType> >  converted = numeric_cast<std::vector<std::vector<ValueType> > > (vals);
       ar >> make_pvp(path+"/mean/value", vals);
+      std::vector<std::vector<ValueType> >  converted = numeric_cast<std::vector<std::vector<ValueType> > > (vals);
       std::vector<std::string> labels;
       if (local_expressions.find(name) != local_expressions.end()) {
         if (bond_operator_[local_expressions.find(name)->first]) {
@@ -204,7 +203,7 @@ void EigenvectorMeasurements<ValueType>::load(alps::hdf5::archive & ar)
         structurefactor_values[name]=converted;
       }
       else
-        boost::throw_exception(std::runtime_error("cannot decide whether " + name + " is local or correlation measurement "));
+        throw std::runtime_error("cannot decide whether " + name + " is local or correlation measurement ");
     }
   }
 }
@@ -282,16 +281,16 @@ XMLTag EigenvectorMeasurements<ValueType>::handle_tag(std::istream& infile, cons
       std::string name=tag.attributes["name"];
       tag=parse_tag(infile);
       if (tag.name!="MEAN")
-        boost::throw_exception(std::runtime_error("<MEAN> element expected inside <SCALAR_AVERAGE>"));
+        throw std::runtime_error("<MEAN> element expected inside <SCALAR_AVERAGE>");
       value_type val;
       infile >> val;
       average_values[name].push_back(val);
       tag=parse_tag(infile);
       if (tag.name!="/MEAN")
-        boost::throw_exception(std::runtime_error("</MEAN> element expected inside <SCALAR_AVERAGE>"));
+        throw std::runtime_error("</MEAN> element expected inside <SCALAR_AVERAGE>");
       tag=parse_tag(infile);
       if (tag.name!="/SCALAR_AVERAGE")
-        boost::throw_exception(std::runtime_error("</SCALAR_AVERAGE> expected"));
+        throw std::runtime_error("</SCALAR_AVERAGE> expected");
     }
     else if (tag.name=="VECTOR_AVERAGE") {
       std::string name=tag.attributes["name"];
@@ -301,20 +300,20 @@ XMLTag EigenvectorMeasurements<ValueType>::handle_tag(std::istream& infile, cons
         while (tag.name=="SCALAR_AVERAGE") {
           tag=parse_tag(infile);
           if (tag.name!="MEAN")
-            boost::throw_exception(std::runtime_error("<MEAN> element expected inside <SCALAR_AVERAGE>"));
+            throw std::runtime_error("<MEAN> element expected inside <SCALAR_AVERAGE>");
           value_type val;
           infile >> val;
           vals.push_back(val);
           tag=parse_tag(infile);
           if (tag.name!="/MEAN")
-            boost::throw_exception(std::runtime_error("</MEAN> element expected inside <SCALAR_AVERAGE>"));
+            throw std::runtime_error("</MEAN> element expected inside <SCALAR_AVERAGE>");
           tag=parse_tag(infile);
           if (tag.name!="/SCALAR_AVERAGE")
-            boost::throw_exception(std::runtime_error("</SCALAR_AVERAGE> expected"));
+            throw std::runtime_error("</SCALAR_AVERAGE> expected");
           tag=parse_tag(infile);
         }
         if (tag.name!="/VECTOR_AVERAGE")
-          boost::throw_exception(std::runtime_error("</VECTOR_AVERAGE> expected"));
+          throw std::runtime_error("</VECTOR_AVERAGE> expected");
       }
       if (local_expressions.find(name) != local_expressions.end())
         local_values[name].push_back(vals);
@@ -323,7 +322,7 @@ XMLTag EigenvectorMeasurements<ValueType>::handle_tag(std::istream& infile, cons
       else if (structurefactor_expressions.find(name) != structurefactor_expressions.end())
         structurefactor_values[name].push_back(vals);
       else
-        boost::throw_exception(std::runtime_error("cannot decide whether " + name + " is local or correlation measurement "));
+        throw std::runtime_error("cannot decide whether " + name + " is local or correlation measurement ");
     }
     else
       return tag;

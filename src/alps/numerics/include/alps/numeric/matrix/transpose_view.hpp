@@ -15,8 +15,7 @@
 #define ALPS_MATRIX_TRANSPOSE_VIEW_HPP
 
 #include <alps/numeric/matrix/entity.hpp>
-#include <boost/type_traits/add_const.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 #include <alps/numeric/matrix/detail/transpose_view_adaptor.hpp>
 #include <alps/numeric/matrix/detail/print_matrix.hpp>
 #include <alps/numeric/matrix/operators/multiply.hpp>

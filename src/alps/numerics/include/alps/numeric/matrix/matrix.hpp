@@ -14,6 +14,7 @@
 #ifndef ALPS_MATRIX_HPP
 #define ALPS_MATRIX_HPP
 
+#include <type_traits>
 #include <alps/numeric/matrix/strided_iterator.hpp>
 #include <alps/numeric/matrix/matrix_element_iterator.hpp>
 #include <alps/numeric/matrix/vector.hpp>
@@ -32,7 +33,6 @@
 #include <alps/numeric/matrix/matrix_interface.hpp>
 #include <alps/numeric/real.hpp>
 
-#include <boost/lambda/lambda.hpp>
 #include <boost/numeric/bindings/blas/level1/axpy.hpp>
 #include <boost/numeric/bindings/blas/level1/scal.hpp>
 
@@ -485,7 +485,7 @@ namespace numeric {
     {
         private:
             typedef typename detail::auto_deduce_multiply_return_type<T1,T2>::type value_type;
-            typedef typename boost::mpl::if_<typename detail::auto_deduce_multiply_return_type<T1,T2>::select_first,MemoryBlock1,MemoryBlock2>::type memory_block_type;
+            typedef typename std::conditional<detail::auto_deduce_multiply_return_type<T1,T2>::select_first::value,MemoryBlock1,MemoryBlock2>::type memory_block_type;
         public:
             typedef matrix<value_type, memory_block_type> type;
     };
@@ -495,7 +495,7 @@ namespace numeric {
     {
         private:
             typedef typename detail::auto_deduce_plus_return_type<T1,T2>::type value_type;
-            typedef typename boost::mpl::if_<typename detail::auto_deduce_plus_return_type<T1,T2>::select_first,MemoryBlock1,MemoryBlock2>::type memory_block_type;
+            typedef typename std::conditional<detail::auto_deduce_plus_return_type<T1,T2>::select_first::value,MemoryBlock1,MemoryBlock2>::type memory_block_type;
         public:
             typedef matrix<value_type, memory_block_type> type;
     };
@@ -595,7 +595,7 @@ void multiplies_assign_impl(matrix<T,MemoryBlock>& lhs, T2 const& t, tag::matrix
     typedef typename matrix<T,MemoryBlock>::col_element_iterator   col_element_iterator;
     if(!(lhs.is_shrinkable()) )
     {
-        std::for_each(lhs.col(0).first, lhs.col(lhs.num_cols()-1).second, boost::lambda::_1 *= t);
+        std::for_each(lhs.col(0).first, lhs.col(lhs.num_cols()-1).second, [t](auto & x) { x *= t; });
     }
     else
     {
@@ -603,7 +603,7 @@ void multiplies_assign_impl(matrix<T,MemoryBlock>& lhs, T2 const& t, tag::matrix
         for(size_type j=0; j < num_cols(lhs); ++j)
         {
             std::pair<col_element_iterator,col_element_iterator> range(col(lhs,j));
-            std::for_each(range.first, range.second, boost::lambda::_1 *= t);
+            std::for_each(range.first, range.second, [t](auto & x) { x *= t; });
         }
     }
 }

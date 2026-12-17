@@ -15,7 +15,7 @@
 
 #include <alps/lattice/disorder.h>
 #include <alps/expression.h>
-#include <boost/assert.hpp>
+#include <cassert>
 
 namespace alps {
 namespace detail {
@@ -65,7 +65,7 @@ BasicVertexReference::BasicVertexReference(XMLTag tag)
   if (tag.attributes["cell"]!="")
     read_vector_resize(tag.attributes["cell"],cell_);
   else if (tag.name!="VERTEX")
-    boost::throw_exception(std::runtime_error("cell attribute missing in <" + tag.name + "> element"));
+    throw std::runtime_error("cell attribute missing in <" + tag.name + "> element");
   if (tag.attributes["offset"]!="")
     read_vector_resize(tag.attributes["offset"],offset_);
 }
@@ -75,41 +75,41 @@ VertexReference::VertexReference(XMLTag tag, std::istream& in)
  : BasicVertexReference(tag)
 {
   if(tag.attributes["type"]=="")
-    boost::throw_exception(std::runtime_error("type attribute missing in changed vertex element"));
+    throw std::runtime_error("type attribute missing in changed vertex element");
   new_type_=boost::lexical_cast<type_type>(tag.attributes["type"]);
   if (tag.type != XMLTag::SINGLE) {
     tag=parse_tag(in);
     if(tag.name!="/VERTEX")
-      boost::throw_exception(std::runtime_error("illegal contents in changed vertex element"));
+      throw std::runtime_error("illegal contents in changed vertex element");
   }
 }
 
 EdgeReference::EdgeReference(XMLTag tag, std::istream& in)
 {
   if(tag.attributes["type"]=="")
-    boost::throw_exception(std::runtime_error("type attribute missing in changed edge"));
+    throw std::runtime_error("type attribute missing in changed edge");
   new_type_=boost::lexical_cast<type_type>(tag.attributes["type"]);
   tag=parse_tag(in);
   if (tag.name!="SOURCE")
-    boost::throw_exception(std::runtime_error("<SOURCE> element missing in changed edge"));
+    throw std::runtime_error("<SOURCE> element missing in changed edge");
   source_ = BasicVertexReference(tag);
   if (tag.type!=XMLTag::SINGLE) {
     tag=parse_tag(in);
     if(tag.name!="/SOURCE")
-      boost::throw_exception(std::runtime_error("illegal contents in <SOURCE> element in changed edge"));
+      throw std::runtime_error("illegal contents in <SOURCE> element in changed edge");
   }
   tag=parse_tag(in);
   if (tag.name!="TARGET")
-    boost::throw_exception(std::runtime_error("<TARGET> element missing in changed edge"));
+    throw std::runtime_error("<TARGET> element missing in changed edge");
   target_ = BasicVertexReference(tag);
   if (tag.type!=XMLTag::SINGLE) {
     tag=parse_tag(in);
     if(tag.name!="/TARGET")
-      boost::throw_exception(std::runtime_error("illegal contents in <TARGET> element in changed edge"));
+      throw std::runtime_error("illegal contents in <TARGET> element in changed edge");
   }
   tag=parse_tag(in);
   if(tag.name!="/EDGE")
-    boost::throw_exception(std::runtime_error("illegal contents in changed edge element"));
+    throw std::runtime_error("illegal contents in changed edge element");
 }
 
 } // end namespace detail
@@ -126,7 +126,7 @@ InhomogeneityDescriptor::InhomogeneityDescriptor(XMLTag& tag, std::istream& p)
       else if (tag.name=="EDGE")
         changed_edges_.push_back(detail::EdgeReference(tag,p));
       else
-        boost::throw_exception(std::runtime_error("Illegal element: " + tag.name + "in <CHANGED>"));
+        throw std::runtime_error("Illegal element: " + tag.name + "in <CHANGED>");
       tag=parse_tag(p); 
     }
     tag=parse_tag(p);  
@@ -142,7 +142,7 @@ InhomogeneityDescriptor::InhomogeneityDescriptor(XMLTag& tag, std::istream& p)
         if (tag.type !=XMLTag::SINGLE) {
           tag=parse_tag(p); 
           if (tag.name!="/VERTEX")
-            boost::throw_exception(std::runtime_error("Illegal element: " + tag.name + "in <VERTEX>"));
+            throw std::runtime_error("Illegal element: " + tag.name + "in <VERTEX>");
         }
       }
       else if (tag.name=="EDGE"){
@@ -153,11 +153,11 @@ InhomogeneityDescriptor::InhomogeneityDescriptor(XMLTag& tag, std::istream& p)
         if (tag.type !=XMLTag::SINGLE) {
           tag=parse_tag(p); 
           if (tag.name!="/EDGE")
-            boost::throw_exception(std::runtime_error("Illegal element: " + tag.name + "in <EDGE>"));
+            throw std::runtime_error("Illegal element: " + tag.name + "in <EDGE>");
         }
       }
       else
-        boost::throw_exception(std::runtime_error("Illegal element: " + tag.name + "in <INHOMOGENEOUS>"));
+        throw std::runtime_error("Illegal element: " + tag.name + "in <INHOMOGENEOUS>");
       tag=parse_tag(p); 
     }
     tag=parse_tag(p);  
@@ -206,12 +206,12 @@ DepletionDescriptor::DepletionDescriptor(XMLTag& tag, std::istream& is)
       if (tag.type !=XMLTag::SINGLE) {
         tag=parse_tag(is); 
         if (tag.name!="/VERTEX")
-          boost::throw_exception(std::runtime_error("Illegal element: " + tag.name + "in <DEPLETION>"));
+          throw std::runtime_error("Illegal element: " + tag.name + "in <DEPLETION>");
       }
       tag=parse_tag(is); 
     }
     if (tag.name!="/DEPLETION")
-      boost::throw_exception(std::runtime_error("Illegal element: " + tag.name + "in <DEPLETION>"));
+      throw std::runtime_error("Illegal element: " + tag.name + "in <DEPLETION>");
   }
   tag=parse_tag(is); 
 }
@@ -240,7 +240,7 @@ Depletion::Depletion(DepletionDescriptor const& depl, std::size_t num_sites)
  : DepletionDescriptor(depl), num(num_sites)
 {
   double p = probability();
-  BOOST_ASSERT(p>=0. && p<1.);
+  assert(p>=0. && p<1.);
   if (p!=0.) {
     boost::mt11213b eng(depl.seed());
     boost::variate_generator<boost::mt11213b&,boost::uniform_real<double> > 
