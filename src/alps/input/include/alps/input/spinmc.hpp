@@ -14,6 +14,21 @@
 // The parameters spinmc and spinmc_evaluate read themselves. The lattice is
 // read by the lattice library.
 //
+// In TOML input (alps/input/toml.hpp, solver = "spinmc") the parameters
+// have these labels:
+//
+//   [lattice]       name = LATTICE, library = LATTICE_LIBRARY
+//   [model]         name = MODEL, convention = CONVENTION
+//   [monte_carlo]   temperature = T, beta, sweeps = SWEEPS,
+//                   thermalization = THERMALIZATION, update = UPDATE,
+//                   seed = SEED, base_seed = BASESEED,
+//                   print_sweeps = PRINT_SWEEPS, error_variable =
+//                   ERROR_VARIABLE, error_limit = ERROR_LIMIT
+//
+// The lattice's parameters (L, W, ...) go in [lattice.parameters], and q, h,
+// g, the spins S and the couplings J and D in [model.parameters], under
+// their own names.
+//
 // The field h and the matrices J and D stay text: one or more numbers or
 // expressions separated by spaces, which the program evaluates with the full
 // parameters for the number of spin components of the model.

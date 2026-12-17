@@ -1,6 +1,7 @@
 // Copyright (C) 2026 by the ALPS collaboration
 // SPDX-License-Identifier: MIT
 #include <alps/input/spinmc.hpp>
+#include "toml_labels.hpp"
 
 #include <alps/expression.h>
 
@@ -93,6 +94,23 @@ namespace alps { namespace input {
 
     double read_spinmc_evaluate_beta(Parameters const & p) {
         return p.defined("beta") ? evaluate<double>("beta", p) : 1. / evaluate<double>("T", p);
+    }
+
+    detail::toml_program const & detail::spinmc_toml_labels() {
+        static toml_program const labels{"spinmc", {
+            {"lattice", {{"name", "LATTICE"}, {"library", "LATTICE_LIBRARY"}}, true},
+            {"model", {{"name", "MODEL"}, {"convention", "CONVENTION"}}, true},
+            {"monte_carlo", {{"temperature", "T"},
+                             {"beta", "beta"},
+                             {"sweeps", "SWEEPS"},
+                             {"thermalization", "THERMALIZATION"},
+                             {"update", "UPDATE"},
+                             {"seed", "SEED"},
+                             {"base_seed", "BASESEED"},
+                             {"print_sweeps", "PRINT_SWEEPS"},
+                             {"error_variable", "ERROR_VARIABLE"},
+                             {"error_limit", "ERROR_LIMIT"}}, false}}};
+        return labels;
     }
 
 } }

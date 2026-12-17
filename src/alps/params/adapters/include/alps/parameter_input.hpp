@@ -23,6 +23,11 @@ namespace alps {
     // Typed text values are read by make_parameters_from_file: expressions
     // such as U/2 are evaluated, other values stay text.
     //
+    // A file whose name ends in ".toml" is labelled TOML input
+    // (alps/input/toml.hpp), read by read_parameter_list, and by
+    // read_parameter_file when it holds one run. read_params_file and
+    // write_parameter_file reject it.
+    //
     // An existing file is rewritten in its own format, replacing all
     // previous parameters; a new file is HDF5 when its name ends in ".h5".
     // Writing text throws if a value cannot be read back as text.

@@ -14,7 +14,8 @@ target_sources(alps PRIVATE
   parapack.cpp
   qwl.cpp
   simplemc.cpp
-  spinmc.cpp)
+  spinmc.cpp
+  toml.cpp)
 
 target_sources(alps_headers INTERFACE
   FILE_SET input_headers TYPE HEADERS
@@ -32,7 +33,23 @@ target_sources(alps_headers INTERFACE
         include/alps/input/parapack.hpp
         include/alps/input/qwl.hpp
         include/alps/input/simplemc.hpp
-        include/alps/input/spinmc.hpp)
+        include/alps/input/spinmc.hpp
+        include/alps/input/toml.hpp)
+
+# TOML input (toml.cpp) is read with toml++, a header-only library used only
+# inside libalps. An installed copy is used if found; otherwise the pinned
+# release is downloaded. FETCHCONTENT_SOURCE_DIR_TOMLPLUSPLUS points to a local
+# copy instead, for builds without network access.
+find_package(tomlplusplus 3.4 CONFIG QUIET GLOBAL)
+if(NOT TARGET tomlplusplus::tomlplusplus)
+  include(FetchContent)
+  FetchContent_Declare(tomlplusplus
+    URL https://codeload.github.com/marzer/tomlplusplus/tar.gz/refs/tags/v3.4.0
+    URL_HASH SHA256=8517f65938a4faae9ccf8ebb36631a38c1cadfb5efa85d9a72e15b9e97d25155
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  FetchContent_MakeAvailable(tomlplusplus)
+endif()
+target_link_libraries(alps PRIVATE $<BUILD_INTERFACE:tomlplusplus::tomlplusplus>)
 
 if(ALPS_BUILD_TESTING)
   add_subdirectory(tests)

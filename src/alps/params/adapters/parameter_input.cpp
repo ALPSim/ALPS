@@ -3,6 +3,7 @@
 #include <alps/parameter_input.hpp>
 
 #include <alps/hdf5/archive.hpp>
+#include <alps/input/toml.hpp>
 #include <alps/ngs/make_parameters_from_file.hpp>
 
 #include <boost/throw_exception.hpp>
@@ -66,11 +67,25 @@ namespace alps {
             return parameters;
         }
 
-        bool is_xml_name(std::filesystem::path const & filename) {
+        bool has_extension(std::filesystem::path const & filename, char const * wanted) {
             std::string extension = filename.extension().string();
             std::transform(extension.begin(), extension.end(), extension.begin(),
                            [](unsigned char c) { return std::tolower(c); });
-            return extension == ".xml";
+            return extension == wanted;
+        }
+
+        bool is_xml_name(std::filesystem::path const & filename) {
+            return has_extension(filename, ".xml");
+        }
+
+        bool is_toml_name(std::filesystem::path const & filename) {
+            return has_extension(filename, ".toml");
+        }
+
+        // TOML files are input for programs that read alps::Parameters.
+        void reject_toml(std::filesystem::path const & filename, char const * message) {
+            if (is_toml_name(filename) && !is_hdf5_file(filename))
+                throw std::runtime_error(filename.string() + ": " + message);
         }
 
         // Text without { } blocks is one run of its parameters.
@@ -107,6 +122,13 @@ namespace alps {
 
     Parameters read_parameter_file(std::filesystem::path const & filename) {
         require_readable(filename);
+        if (is_toml_name(filename) && !is_hdf5_file(filename)) {
+            ParameterList list = input::read_toml_parameter_list(filename);
+            if (list.size() != 1)
+                throw std::runtime_error("Parameter file " + filename.string() + " has "
+                                         + std::to_string(list.size()) + " runs, not one");
+            return list.front();
+        }
         if (!is_hdf5_file(filename))
             return is_xml_name(filename) ? read_xml(filename) : read_text(filename);
         Parameters parameters;
@@ -117,6 +139,7 @@ namespace alps {
 
     params read_params_file(std::filesystem::path const & filename) {
         require_readable(filename);
+        reject_toml(filename, "this program does not read TOML input");
         if (!is_hdf5_file(filename))
             return make_parameters_from_file(filename);
         params parameters;
@@ -126,6 +149,7 @@ namespace alps {
     }
 
     void write_parameter_file(std::filesystem::path const & filename, Parameters const & parameters) {
+        reject_toml(filename, "parameters are not written as TOML");
         // An existing file keeps its format; a new one is HDF5 if named .h5.
         bool const hdf5 = std::filesystem::exists(filename) ? is_hdf5_file(filename)
                                                                : filename.extension() == ".h5";
@@ -145,6 +169,8 @@ namespace alps {
 
     ParameterList read_parameter_list(std::filesystem::path const & filename) {
         require_readable(filename);
+        if (is_toml_name(filename) && !is_hdf5_file(filename))
+            return input::read_toml_parameter_list(filename);
         if (!is_hdf5_file(filename) && !is_xml_name(filename))
             return list_from_text(read_file(filename));
         ParameterList list;

@@ -152,6 +152,9 @@ try {
     } else if (!find_in) {
       inname = arg;
       outbase = arg;
+      // parm.toml gives parm.in.xml, as parm does
+      if (std::filesystem::path(arg).extension() == ".toml")
+        outbase = arg.substr(0, arg.size() - 5);
       find_in = true;
     } else if (!find_out) {
       outbase = arg;
