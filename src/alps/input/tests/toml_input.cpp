@@ -56,7 +56,7 @@ sweeps = 100_000
 update = "local"
 
 [[runs]]
-monte_carlo.temperature = 0.5
+monte_carlo.temperature = 0.1234567890123
 
 [[runs]]
 monte_carlo.temperature = 0.25
@@ -77,7 +77,7 @@ g = 2*1.5
 THERMALIZATION = 1000
 SWEEPS = 100000
 UPDATE = "local"
-{ T = 0.5 }
+{ T = 0.1234567890123 }
 { T = 0.25; SEED = 7 }
 )");
     auto const toml = write(dir, "parm.toml", spinmc_toml);
@@ -87,7 +87,7 @@ UPDATE = "local"
 
     // runs = [...] is a key of the top level, so it comes before the first table.
     std::string const tables = spinmc_toml.substr(0, spinmc_toml.find("[[runs]]"));
-    std::string const inline_runs = "solver = \"spinmc\"\nruns = [\n  { monte_carlo.temperature = 0.5 },\n"
+    std::string const inline_runs = "solver = \"spinmc\"\nruns = [\n  { monte_carlo.temperature = 0.1234567890123 },\n"
                                     "  { monte_carlo.temperature = 0.25, monte_carlo.seed = 7 },\n]\n"
                                     + tables.substr(tables.find('\n') + 1);
     EXPECT_EQ(values(alps::read_parameter_list(write(dir, "inline.toml", inline_runs))), values(runs));
@@ -99,6 +99,38 @@ UPDATE = "local"
     EXPECT_EQ(second.sweeps, 100000u);
     EXPECT_EQ(second.thermalization, 1000u);
     EXPECT_EQ(alps::input::read_spinmc_coupling(runs[1], 1), "0.5");
+
+    // The labels the file above does not use.
+    auto const other_text = write(dir, "other", R"(LATTICE = "chain lattice"
+LATTICE_LIBRARY = "lattices.xml"
+MODEL = "Heisenberg"
+CONVENTION = "quantum"
+beta = 2
+SWEEPS = 1000
+BASESEED = 42
+PRINT_SWEEPS = 10
+ERROR_VARIABLE = "Energy"
+ERROR_LIMIT = 0.01
+)");
+    auto const other_toml = write(dir, "other.toml", R"(solver = "spinmc"
+
+[lattice]
+name = "chain lattice"
+library = "lattices.xml"
+
+[model]
+name = "Heisenberg"
+convention = "quantum"
+
+[monte_carlo]
+beta = 2
+sweeps = 1000
+base_seed = 42
+print_sweeps = 10
+error_variable = "Energy"
+error_limit = 0.01
+)");
+    EXPECT_EQ(values(alps::read_parameter_list(other_toml)), values(alps::read_parameter_list(other_text)));
 }
 
 // A sweep runs every combination of its values, the axis written first
@@ -151,7 +183,8 @@ TEST(TomlInput, RejectsWhatSpinmcDoesNotRead) {
     rejects(solver + "[lattice.parameters]\nJ = 1\n[model.parameters]\nJ = 2\n"); // J set twice
     rejects(solver + "[model.parameters]\nJ = true\n");                        // booleans are not values
     rejects(solver + "[model.parameters]\nJ = [[1, 0], [0, 1]]\n");            // nor nested arrays
-    rejects(solver + "[model.parameters]\nJ = inf\n");                         // nor infinities
+    rejects(solver + "[model.parameters]\nJ = inf\n");
+    rejects(solver + "[monte_carlo]\ntemperature = [0.5, 1]\n");              // a label takes one value                         // nor infinities
     rejects(solver + "[[runs]]\nmonte_carlo.temperatur = 1\n");               // labels are checked in runs
     rejects(solver + "[model]\nname = \"Ising\"\nname = \"XY\"\n");           // not valid TOML
     rejects(solver + "[sweep]\nmonte_carlo.temperatur = [1, 2]\n");          // labels are checked in sweeps

@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <boost/lexical_cast.hpp>
 #include <boost/throw_exception.hpp>
+#include <cctype>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -153,7 +154,9 @@ try {
       inname = arg;
       outbase = arg;
       // parm.toml gives parm.in.xml, as parm does
-      if (std::filesystem::path(arg).extension() == ".toml")
+      std::string extension = std::filesystem::path(arg).extension().string();
+      for (char & c : extension) c = std::tolower(static_cast<unsigned char>(c));
+      if (extension == ".toml")
         outbase = arg.substr(0, arg.size() - 5);
       find_in = true;
     } else if (!find_out) {

@@ -47,8 +47,8 @@ namespace alps { namespace input {
             // level, or in one [[runs]] table.
             void read_tables(toml::table const & root, entries & out, bool top) const {
                 walk(root, top ? "" : "runs.", top, [&](std::string const & path, std::string const & parameter,
-                                                        toml::node const & node) {
-                    out[path] = {parameter, value(node, path)};
+                                                        toml::node const & node, bool free) {
+                    out[path] = {parameter, value(node, path, free)};
                 });
             }
 
@@ -64,13 +64,13 @@ namespace alps { namespace input {
             std::vector<axis> read_sweep(toml::table const & sweep) const {
                 std::vector<axis> axes;
                 walk(sweep, "sweep.", false, [&](std::string const & path, std::string const & parameter,
-                                                 toml::node const & node) {
+                                                 toml::node const & node, bool free) {
                     toml::array const * values = node.as_array();
                     if (!values || values->empty())
                         fail(node, "sweep." + path + " must be an array of the values to run");
                     axis a{path, parameter, {}, node.source().begin};
                     for (toml::node const & element : *values)
-                        a.values.push_back(value(element, "sweep." + path));
+                        a.values.push_back(value(element, "sweep." + path, free));
                     axes.push_back(std::move(a));
                 });
                 if (axes.empty())
@@ -83,8 +83,8 @@ namespace alps { namespace input {
             }
 
         private:
-            // Calls leaf(path, parameter, node) for each value of the
-            // program's tables in root. where is the prefix of root in
+            // Calls leaf(path, parameter, node, free) for each value of the
+            // program's tables in root; free is true in a parameters table. where is the prefix of root in
             // messages, such as "runs.".
             template <typename Leaf>
             void walk(toml::table const & root, std::string const & where, bool top, Leaf && leaf) const {
@@ -112,7 +112,7 @@ namespace alps { namespace input {
                                 if (labelled != labelled_.end())
                                     fail(parameter_node, where + path + "." + parameter + ": set " + parameter
                                                          + " as " + labelled->second);
-                                leaf(path + "." + parameter, parameter, parameter_node);
+                                leaf(path + "." + parameter, parameter, parameter_node, true);
                             }
                             continue;
                         }
@@ -121,7 +121,7 @@ namespace alps { namespace input {
                         if (found == table->labels.end())
                             fail(label_node, where + path + " is not an input of " + program_.solver + "; ["
                                              + table->name + "] has " + label_names(*table));
-                        leaf(path, found->second, label_node);
+                        leaf(path, found->second, label_node, false);
                     }
                 }
             }
@@ -172,10 +172,14 @@ namespace alps { namespace input {
                 fail(node, path + ": a value is a string, a number, or an array of them");
             }
 
-            std::string value(toml::node const & node, std::string const & path) const {
+            // An array is a value of a free parameter only, such as a
+            // coupling matrix; a label takes one value.
+            std::string value(toml::node const & node, std::string const & path, bool free) const {
                 toml::array const * array = node.as_array();
                 if (!array)
                     return scalar(node, path);
+                if (!free)
+                    fail(node, path + " takes one value; to run several, list them in [sweep]");
                 if (array->empty())
                     fail(node, path + " is an empty array");
                 std::string text;
