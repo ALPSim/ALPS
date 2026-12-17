@@ -12,46 +12,33 @@
 // dense diagonalization. The target defines PARAMETER2XML, FULLDIAG,
 // FULLDIAG_EVALUATE and CONVERT2XML.
 
-#include <cstdlib>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <regex>
-#include <sstream>
 #include <string>
 #include <vector>
 
 #include "gtest/gtest.h"
 
+#include "alps/testing/program.hpp"
 #include "alps/testing/temporary_directory.hpp"
 
 namespace {
 namespace fs = std::filesystem;
+using alps::testing::ProgramResult;
+using alps::testing::read_file;
+using alps::testing::run_program;
+using alps::testing::write_file;
 
-std::string read_file(const fs::path& file) {
-  std::ifstream in(file);
-  return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-}
-
-// Runs a command in dir; returns its exit status and its output in `output`.
-int run(const fs::path& dir, const std::string& command, std::string& output) {
-  const fs::path log = dir / "command.log";
-  const std::string line = "cd \"" + dir.string() + "\" && " + command + " > \"" + log.string() + "\" 2>&1";
-  const int status = std::system(line.c_str());
-  output = read_file(log);
-  return status;
-}
-
-void run_ok(const fs::path& dir, const std::string& command) {
-  std::string output;
-  ASSERT_EQ(run(dir, command, output), 0) << command << " failed:\n" << output;
+void run_ok(const fs::path& dir, const std::vector<std::string>& command) {
+  const ProgramResult result = run_program(command, {dir});
+  ASSERT_TRUE(result.ok()) << command[0] << " failed: " << result.report();
 }
 
 // parameter2xml and fulldiag on the parameter file `name` in dir
 void diagonalize(const fs::path& dir, const std::string& name, const std::string& parameters) {
-  std::ofstream(dir / name) << parameters;
-  ASSERT_NO_FATAL_FAILURE(run_ok(dir, "\"" PARAMETER2XML "\" " + name));
-  ASSERT_NO_FATAL_FAILURE(run_ok(dir, "\"" FULLDIAG "\" " + name + ".in.xml"));
+  write_file(dir / name, parameters);
+  ASSERT_NO_FATAL_FAILURE(run_ok(dir, {PARAMETER2XML, name}));
+  ASSERT_NO_FATAL_FAILURE(run_ok(dir, {FULLDIAG, name + ".in.xml"}));
 }
 
 // The y values of each <set> of a plot file.
@@ -97,11 +84,11 @@ void check_measurements(const std::string& name, const std::string& parameters) 
   const fs::path& dir = tmp.path();
   ASSERT_NO_FATAL_FAILURE(diagonalize(dir, name, parameters));
   const std::string out = name + ".task1.out.xml";
-  ASSERT_NO_FATAL_FAILURE(run_ok(dir, "\"" FULLDIAG_EVALUATE "\" --T_MIN 0.5 --T_MAX 1 --DELTA_T 0.5 " + out));
+  ASSERT_NO_FATAL_FAILURE(run_ok(dir, {FULLDIAG_EVALUATE, "--T_MIN", "0.5", "--T_MAX", "1", "--DELTA_T", "0.5", out}));
   expect_values(dir / (name + ".task1.measurements.zz.plot.xml"), 0, {0.25, 0.25});
   expect_values(dir / (name + ".task1.measurements.zz.plot.xml"), 1, {-0.1167611025, -0.0684605870});
   EXPECT_TRUE(fs::exists(dir / (name + ".task1.measurements.Sq.plot.xml")));
-  ASSERT_NO_FATAL_FAILURE(run_ok(dir, "\"" CONVERT2XML "\" " + out));
+  ASSERT_NO_FATAL_FAILURE(run_ok(dir, {CONVERT2XML, out}));
   EXPECT_NE(read_file(dir / out).find("<VECTOR_AVERAGE name=\"zz\">"), std::string::npos)
       << "convert2xml wrote no zz values";
   if (parameters.find("MEASURE_LOCAL") != std::string::npos)
@@ -125,7 +112,13 @@ Jz=0.7
 Jxy=1
 h=0.3
 )";
-const std::string range = " --T_MIN 0.5 --T_MAX 1.5 --DELTA_T 0.5 ";
+// fulldiag_evaluate at T = 0.5, 1, 1.5, with the given options and file
+std::vector<std::string> evaluate(const std::vector<std::string>& options, const std::string& file) {
+  std::vector<std::string> command{FULLDIAG_EVALUATE, "--T_MIN", "0.5", "--T_MAX", "1.5", "--DELTA_T", "0.5"};
+  command.insert(command.end(), options.begin(), options.end());
+  command.push_back(file);
+  return command;
+}
 
 // --H (or --h) evaluates a versus-T run at another field by shifting each
 // level by -m (h - h_run) (#305). At h = 0.8 the energy per site, the
@@ -139,7 +132,7 @@ TEST(FulldiagEvaluate, OtherField) {
     SCOPED_TRACE(option);
     for (const char* plot : {"plot.energy.xml", "plot.magnetization.xml", "measurements.Energy.plot.xml"})
       fs::remove(dir / (std::string("run.task1.") + plot));
-    ASSERT_NO_FATAL_FAILURE(run_ok(dir, "\"" FULLDIAG_EVALUATE "\"" + range + option + " 0.8 run.task1.out.xml"));
+    ASSERT_NO_FATAL_FAILURE(run_ok(dir, evaluate({option, "0.8"}, "run.task1.out.xml")));
     expect_values(dir / "run.task1.plot.energy.xml", 0, {-0.332712690, -0.226329265, -0.166431248});
     expect_values(dir / "run.task1.plot.magnetization.xml", 0, {0.172183154, 0.134226838, 0.103863566});
     expect_values(dir / "run.task1.measurements.Energy.plot.xml", 0, {-1.996276138, -1.357975592, -0.998587487});
@@ -152,7 +145,7 @@ TEST(FulldiagEvaluate, OtherFieldWithFixedSzTotal) {
   alps::testing::TemporaryDirectory tmp;
   const fs::path& dir = tmp.path();
   ASSERT_NO_FATAL_FAILURE(diagonalize(dir, "fixed", chain + "CONSERVED_QUANTUMNUMBERS=\"Sz\"\nSz_total=1\n"));
-  ASSERT_NO_FATAL_FAILURE(run_ok(dir, "\"" FULLDIAG_EVALUATE "\"" + range + "--H 0.8 fixed.task1.out.xml"));
+  ASSERT_NO_FATAL_FAILURE(run_ok(dir, evaluate({"--H", "0.8"}, "fixed.task1.out.xml")));
   expect_values(dir / "fixed.task1.plot.energy.xml", 0, {-0.363911803, -0.274882453, -0.232846644});
   expect_values(dir / "fixed.task1.plot.magnetization.xml", 0, {1. / 6, 1. / 6, 1. / 6});
   expect_values(dir / "fixed.task1.measurements.Energy.plot.xml", 0, {-2.183470818, -1.649294718, -1.397079864});
@@ -164,9 +157,9 @@ TEST(FulldiagEvaluate, OtherFieldNeedsSzSectors) {
   alps::testing::TemporaryDirectory tmp;
   const fs::path& dir = tmp.path();
   ASSERT_NO_FATAL_FAILURE(diagonalize(dir, "noqn", chain));
-  ASSERT_NO_FATAL_FAILURE(run_ok(dir, "\"" FULLDIAG_EVALUATE "\"" + range + "noqn.task1.out.xml"));
-  std::string output;
-  EXPECT_NE(run(dir, "\"" FULLDIAG_EVALUATE "\"" + range + "--H 0.8 noqn.task1.out.xml", output), 0);
-  EXPECT_NE(output.find("Add Sz to CONSERVED_QUANTUMNUMBERS"), std::string::npos) << output;
+  ASSERT_NO_FATAL_FAILURE(run_ok(dir, evaluate({}, "noqn.task1.out.xml")));
+  const ProgramResult refused = run_program(evaluate({"--H", "0.8"}, "noqn.task1.out.xml"), {dir});
+  EXPECT_FALSE(refused.ok());
+  EXPECT_TRUE(refused.says("Add Sz to CONSERVED_QUANTUMNUMBERS")) << refused.report();
 }
 }  // namespace
