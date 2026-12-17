@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace alps { namespace input {
 
@@ -42,48 +43,86 @@ namespace alps { namespace input {
                                          + message);
             }
 
-            // The tables of the program in root, or in one [[runs]] table.
-            void read_tables(toml::table const & root, entries & out, bool run) const {
-                for (auto && [key, node] : root) {
-                    std::string const name(key.str());
-                    if (!run && (name == "solver" || name == "runs"))
-                        continue;
-                    toml_table const * table = find_table(name);
-                    if (!table)
-                        fail(node, (run ? "runs." : "") + name + " is not an input of " + program_.solver
-                                   + "; it reads the tables " + table_names());
-                    toml::table const * values = node.as_table();
-                    if (!values)
-                        fail(node, name + " must be a table");
-                    read_table(*table, *values, out);
-                }
+            // The values of the program's tables in root, the file's top
+            // level, or in one [[runs]] table.
+            void read_tables(toml::table const & root, entries & out, bool top) const {
+                walk(root, top ? "" : "runs.", top, [&](std::string const & path, std::string const & parameter,
+                                                        toml::node const & node) {
+                    out[path] = {parameter, value(node, path)};
+                });
+            }
+
+            // One axis of [sweep]: the values one parameter takes.
+            struct axis {
+                std::string path;
+                std::string parameter;
+                std::vector<std::string> values;
+                toml::source_position position;
+            };
+
+            // The axes of [sweep], in the order they are written.
+            std::vector<axis> read_sweep(toml::table const & sweep) const {
+                std::vector<axis> axes;
+                walk(sweep, "sweep.", false, [&](std::string const & path, std::string const & parameter,
+                                                 toml::node const & node) {
+                    toml::array const * values = node.as_array();
+                    if (!values || values->empty())
+                        fail(node, "sweep." + path + " must be an array of the values to run");
+                    axis a{path, parameter, {}, node.source().begin};
+                    for (toml::node const & element : *values)
+                        a.values.push_back(value(element, "sweep." + path));
+                    axes.push_back(std::move(a));
+                });
+                if (axes.empty())
+                    fail(sweep, "sweep has no values");
+                std::sort(axes.begin(), axes.end(), [](axis const & a, axis const & b) {
+                    return std::make_pair(a.position.line, a.position.column)
+                         < std::make_pair(b.position.line, b.position.column);
+                });
+                return axes;
             }
 
         private:
-            void read_table(toml_table const & table, toml::table const & values, entries & out) const {
-                for (auto && [key, node] : values) {
-                    std::string const label(key.str());
-                    std::string const path = table.name + "." + label;
-                    if (label == "parameters" && table.free_parameters) {
-                        toml::table const * parameters = node.as_table();
-                        if (!parameters)
-                            fail(node, path + " must be a table");
-                        for (auto && [parameter_key, parameter_node] : *parameters) {
-                            std::string const parameter(parameter_key.str());
-                            auto const labelled = labelled_.find(parameter);
-                            if (labelled != labelled_.end())
-                                fail(parameter_node, path + "." + parameter + ": set " + parameter + " as "
-                                                     + labelled->second);
-                            out[path + "." + parameter] = {parameter, value(parameter_node, path + "." + parameter)};
-                        }
+            // Calls leaf(path, parameter, node) for each value of the
+            // program's tables in root. where is the prefix of root in
+            // messages, such as "runs.".
+            template <typename Leaf>
+            void walk(toml::table const & root, std::string const & where, bool top, Leaf && leaf) const {
+                for (auto && [key, node] : root) {
+                    std::string const name(key.str());
+                    if (top && (name == "solver" || name == "runs" || name == "sweep"))
                         continue;
+                    toml_table const * table = find_table(name);
+                    if (!table)
+                        fail(node, where + name + " is not an input of " + program_.solver + "; it reads the tables "
+                                   + table_names() + (top ? ", [[runs]] and [sweep]" : ""));
+                    toml::table const * values = node.as_table();
+                    if (!values)
+                        fail(node, where + name + " must be a table");
+                    for (auto && [label_key, label_node] : *values) {
+                        std::string const label(label_key.str());
+                        std::string const path = table->name + "." + label;
+                        if (label == "parameters" && table->free_parameters) {
+                            toml::table const * parameters = label_node.as_table();
+                            if (!parameters)
+                                fail(label_node, where + path + " must be a table");
+                            for (auto && [parameter_key, parameter_node] : *parameters) {
+                                std::string const parameter(parameter_key.str());
+                                auto const labelled = labelled_.find(parameter);
+                                if (labelled != labelled_.end())
+                                    fail(parameter_node, where + path + "." + parameter + ": set " + parameter
+                                                         + " as " + labelled->second);
+                                leaf(path + "." + parameter, parameter, parameter_node);
+                            }
+                            continue;
+                        }
+                        auto const found = std::find_if(table->labels.begin(), table->labels.end(),
+                                                        [&](auto const & l) { return l.first == label; });
+                        if (found == table->labels.end())
+                            fail(label_node, where + path + " is not an input of " + program_.solver + "; ["
+                                             + table->name + "] has " + label_names(*table));
+                        leaf(path, found->second, label_node);
                     }
-                    auto const found = std::find_if(table.labels.begin(), table.labels.end(),
-                                                    [&](auto const & l) { return l.first == label; });
-                    if (found == table.labels.end())
-                        fail(node, path + " is not an input of " + program_.solver + "; [" + table.name
-                                   + "] has " + label_names(table));
-                    out[path] = {found->second, value(node, path)};
                 }
             }
 
@@ -192,10 +231,38 @@ namespace alps { namespace input {
 
         reader const read(filename, *program);
         entries common;
-        read.read_tables(root, common, false);
+        read.read_tables(root, common, true);
 
         ParameterList list;
         toml::node const * runs = root.get("runs");
+        toml::node const * sweep = root.get("sweep");
+        if (runs && sweep)
+            read.fail(*sweep, "give the runs either as [[runs]] or as a [sweep], not both");
+
+        if (sweep) {
+            if (!sweep->is_table())
+                read.fail(*sweep, "sweep must be a table");
+            auto const axes = read.read_sweep(*sweep->as_table());
+            for (auto const & a : axes)
+                if (common.count(a.path))
+                    throw std::runtime_error(filename.string() + ":" + std::to_string(a.position.line) + ": "
+                                             + a.path + " is both set and swept");
+            // Every combination of the values; the last axis changes fastest.
+            std::vector<std::size_t> index(axes.size(), 0);
+            for (;;) {
+                entries values = common;
+                for (std::size_t i = 0; i < axes.size(); ++i)
+                    values[axes[i].path] = {axes[i].parameter, axes[i].values[index[i]]};
+                list.push_back(to_parameters(values, filename));
+                std::size_t i = axes.size();
+                while (i > 0 && ++index[i - 1] == axes[i - 1].values.size())
+                    index[--i] = 0;
+                if (i == 0)
+                    break;
+            }
+            return list;
+        }
+
         if (!runs) {
             list.push_back(to_parameters(common, filename));
             return list;
@@ -205,7 +272,7 @@ namespace alps { namespace input {
             read.fail(*runs, "runs must be one or more [[runs]] tables");
         for (toml::node const & run : *run_array) {
             entries values = common;
-            read.read_tables(*run.as_table(), values, true);
+            read.read_tables(*run.as_table(), values, false);
             list.push_back(to_parameters(values, filename));
         }
         return list;

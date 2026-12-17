@@ -14,9 +14,15 @@
 // stands for, so the program reads a TOML file as it reads parameter text.
 //
 // Free-form parameters, such as lattice sizes and model couplings, go in a
-// table's parameters subtable, under their own names. Each [[runs]] table is
-// one run: the tables before it with the run's values put over them. A file
-// without [[runs]] is one run.
+// table's parameters subtable, under their own names.
+//
+// A file without [[runs]] or [sweep] is one run. Each [[runs]] table, or
+// each entry of runs = [ {...}, ... ], is one run: the values of the tables
+// with the run's values put over them. A [sweep] gives arrays in place of
+// values, such as monte_carlo.temperature = [0.5, 1.0], and makes one run
+// for every combination of them; the axis written first changes slowest. A
+// swept value must not also be set in the tables, and a file has [[runs]] or
+// [sweep], not both.
 //
 // Strings stay text, so expressions such as "1/beta" are evaluated by the
 // program as in parameter text. Numbers are written as text that reads back

@@ -85,6 +85,13 @@ UPDATE = "local"
     alps::ParameterList const runs = alps::read_parameter_list(toml);
     EXPECT_EQ(values(runs), values(alps::read_parameter_list(text)));
 
+    // runs = [...] is a key of the top level, so it comes before the first table.
+    std::string const tables = spinmc_toml.substr(0, spinmc_toml.find("[[runs]]"));
+    std::string const inline_runs = "solver = \"spinmc\"\nruns = [\n  { monte_carlo.temperature = 0.5 },\n"
+                                    "  { monte_carlo.temperature = 0.25, monte_carlo.seed = 7 },\n]\n"
+                                    + tables.substr(tables.find('\n') + 1);
+    EXPECT_EQ(values(alps::read_parameter_list(write(dir, "inline.toml", inline_runs))), values(runs));
+
     ASSERT_EQ(runs.size(), 2u);
     alps::input::spinmc_parameters const second = alps::input::read_spinmc_parameters(runs[1]);
     EXPECT_DOUBLE_EQ(second.beta, 4.);
@@ -92,6 +99,38 @@ UPDATE = "local"
     EXPECT_EQ(second.sweeps, 100000u);
     EXPECT_EQ(second.thermalization, 1000u);
     EXPECT_EQ(alps::input::read_spinmc_coupling(runs[1], 1), "0.5");
+}
+
+// A sweep runs every combination of its values, the axis written first
+// changing slowest, as the same runs written out as parameter text.
+TEST(TomlInput, SweepGivesEveryCombinationOfItsValues) {
+    alps::testing::TemporaryDirectory dir;
+    auto const text = write(dir, "parm", R"(LATTICE = "chain lattice"
+L = 8
+MODEL = "Heisenberg"
+SWEEPS = 1000
+{ T = 0.5; h = "0 0 0.1" }
+{ T = 0.5; h = "0 0 0.2" }
+{ T = 1; h = "0 0 0.1" }
+{ T = 1; h = "0 0 0.2" }
+)");
+    auto const toml = write(dir, "parm.toml", R"(solver = "spinmc"
+
+[lattice]
+name = "chain lattice"
+parameters.L = 8
+
+[model]
+name = "Heisenberg"
+
+[monte_carlo]
+sweeps = 1000
+
+[sweep]
+monte_carlo.temperature = [0.5, 1]
+model.parameters.h = [[0, 0, 0.1], [0, 0, 0.2]]
+)");
+    EXPECT_EQ(values(alps::read_parameter_list(toml)), values(alps::read_parameter_list(text)));
 }
 
 // Input spinmc would not read is an error, not silently dropped.
@@ -115,6 +154,12 @@ TEST(TomlInput, RejectsWhatSpinmcDoesNotRead) {
     rejects(solver + "[model.parameters]\nJ = inf\n");                         // nor infinities
     rejects(solver + "[[runs]]\nmonte_carlo.temperatur = 1\n");               // labels are checked in runs
     rejects(solver + "[model]\nname = \"Ising\"\nname = \"XY\"\n");           // not valid TOML
+    rejects(solver + "[sweep]\nmonte_carlo.temperatur = [1, 2]\n");          // labels are checked in sweeps
+    rejects(solver + "[sweep]\nmonte_carlo.temperature = 1\n");              // a sweep takes an array
+    rejects(solver + "[sweep]\nmonte_carlo.temperature = []\n");             // of one or more values
+    rejects(solver + "[sweep]\n");                                            // and has at least one
+    rejects(solver + "[monte_carlo]\ntemperature = 1\n[sweep]\nmonte_carlo.temperature = [1, 2]\n"); // set and swept
+    rejects(solver + "[sweep]\nmonte_carlo.temperature = [1, 2]\n[[runs]]\nmonte_carlo.seed = 1\n"); // both
 
     auto const two_runs = write(dir, "runs.toml", spinmc_toml);
     EXPECT_THROW(alps::read_parameter_file(two_runs), std::runtime_error);
