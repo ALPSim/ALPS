@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_BLAS_LEVEL2_GERU_HPP
 #define BOOST_NUMERIC_BINDINGS_BLAS_LEVEL2_GERU_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/data_order.hpp>
 #include <boost/numeric/bindings/is_mutable.hpp>
@@ -22,7 +22,6 @@
 #include <boost/numeric/bindings/size.hpp>
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/type_traits/is_same.hpp>
 #include <boost/type_traits/remove_const.hpp>
 
@@ -95,7 +94,7 @@ inline void geru( const Order order, const int m, const int n,
         const std::complex<float> alpha, const std::complex<float>* x,
         const int incx, const std::complex<float>* y, const int incy,
         std::complex<float>* a, const int lda ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     cublasCgeru( m, n, alpha, x, incx, y, incy, a, lda );
 }
 
@@ -109,7 +108,7 @@ inline void geru( const Order order, const int m, const int n,
         const std::complex<double> alpha, const std::complex<double>* x,
         const int incx, const std::complex<double>* y, const int incy,
         std::complex<double>* a, const int lda ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -125,7 +124,7 @@ inline void geru( const Order order, const fortran_int_t m,
         const std::complex<float>* x, const fortran_int_t incx,
         const std::complex<float>* y, const fortran_int_t incy,
         std::complex<float>* a, const fortran_int_t lda ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     BLAS_CGERU( &m, &n, &alpha, x, &incx, y, &incy, a, &lda );
 }
 
@@ -140,7 +139,7 @@ inline void geru( const Order order, const fortran_int_t m,
         const std::complex<double>* x, const fortran_int_t incx,
         const std::complex<double>* y, const fortran_int_t incy,
         std::complex<double>* a, const fortran_int_t lda ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     BLAS_ZGERU( &m, &n, &alpha, x, &incx, y, &incy, a, &lda );
 }
 
@@ -169,16 +168,16 @@ struct geru_impl {
             const VectorY& y, MatrixA& a ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixA >::type order;
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+        static_assert(is_same< typename remove_const<
                 typename bindings::value_type< VectorX >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorY >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+                VectorY >::type >::type >::value);
+        static_assert(is_same< typename remove_const<
                 typename bindings::value_type< VectorX >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                MatrixA >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+                MatrixA >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
         detail::geru( order(), bindings::size_row(a),
                 bindings::size_column(a), alpha, bindings::begin_value(x),

@@ -35,7 +35,7 @@
 #include <ietl/iteration.h>
 #include <ietl/power.h>
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
+#include <limits>
 
 typedef boost::numeric::ublas::symmetric_matrix<double, boost::numeric::ublas::lower> Matrix; 
 typedef boost::numeric::ublas::vector<double> Vector;

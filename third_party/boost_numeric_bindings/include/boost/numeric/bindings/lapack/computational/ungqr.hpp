@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_LAPACK_COMPUTATIONAL_UNGQR_HPP
 #define BOOST_NUMERIC_BINDINGS_LAPACK_COMPUTATIONAL_UNGQR_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/detail/array.hpp>
 #include <boost/numeric/bindings/is_column_major.hpp>
@@ -27,7 +27,6 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/traits/detail/utils.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/type_traits/is_same.hpp>
 #include <boost/type_traits/remove_const.hpp>
 #include <boost/utility/enable_if.hpp>
@@ -130,19 +129,19 @@ struct ungqr_impl< Value, typename boost::enable_if< is_real< Value > >::type > 
     static std::ptrdiff_t invoke( MatrixA& a, const VectorTAU& tau,
             detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixA >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorTAU >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_ASSERT( bindings::size(tau) >= bindings::size(tau) );
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+                VectorTAU >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        assert( bindings::size(tau) >= bindings::size(tau) );
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_work( bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::size_row(a) >= 0 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::size_row(a) >= 0 );
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_row(a)) );
         return detail::ungqr( bindings::size_row(a), bindings::size_column(a),
                 bindings::size(tau), bindings::begin_value(a),
@@ -215,19 +214,19 @@ struct ungqr_impl< Value, typename boost::enable_if< is_complex< Value > >::type
     static std::ptrdiff_t invoke( MatrixA& a, const VectorTAU& tau,
             detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixA >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorTAU >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_ASSERT( bindings::size(tau) >= bindings::size(tau) );
-        BOOST_ASSERT( bindings::size(work.select(value_type())) >=
+                VectorTAU >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        assert( bindings::size(tau) >= bindings::size(tau) );
+        assert( bindings::size(work.select(value_type())) >=
                 min_size_work( bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::size_row(a) >= 0 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::size_row(a) >= 0 );
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_row(a)) );
         return detail::ungqr( bindings::size_row(a), bindings::size_column(a),
                 bindings::size(tau), bindings::begin_value(a),

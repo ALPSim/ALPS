@@ -61,6 +61,8 @@ READMEs. The CMake files and this README are ALPS's own.
 
 ### Local changes
 
+ALPS replaces the Boost facilities that have a C++17 equivalent with that equivalent, such as `static_assert` for `BOOST_STATIC_ASSERT` and `std::unique_ptr` for `boost::scoped_ptr`. This changes no behavior.
+
 Two imported headers relied on their includers for some declarations. Each now
 includes what it needs, so it compiles on its own, and a comment marks the
 addition:

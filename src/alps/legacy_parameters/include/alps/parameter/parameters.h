@@ -26,7 +26,6 @@
 #include <alps/osiris/dump.h>
 #include <alps/parser/parser.h>
 #include <alps/xml.h>
-#include <boost/foreach.hpp>
 #include <boost/throw_exception.hpp>
 #include <list>
 #include <map>
@@ -233,7 +232,7 @@ inline std::istream& operator>>(std::istream& is, alps::Parameters& p)
 /// ALPS serialization of parameters
 inline alps::ODump& operator<<(alps::ODump& od, const alps::Parameters& params) {
   od << uint32_t(params.size());
-  BOOST_FOREACH(alps::Parameter const& p, params) od << p;
+  for (alps::Parameter const& p : params) od << p;
   return od;
 }
 

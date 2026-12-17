@@ -14,6 +14,7 @@
 #include "ising.hpp"
 
 #include <cmath>
+#include <cstdint>
 #include <sstream>
 
 // Defines the parameters the simulation reads; main() calls it before
@@ -29,7 +30,7 @@ ising_sim::parameters_type & ising_sim::define_parameters(parameters_type & para
 
 ising_sim::ising_sim(parameters_type const & params)
     : parameters(params)
-    , random(boost::mt19937(static_cast<boost::uint32_t>(parameters["SEED"].as<long>())), boost::uniform_real<>())
+    , random(boost::mt19937(static_cast<std::uint32_t>(parameters["SEED"].as<long>())), boost::uniform_real<>())
     , length(parameters["L"])
     , sweeps(0)
     , thermalization_sweeps(int(parameters["THERMALIZATION"]))

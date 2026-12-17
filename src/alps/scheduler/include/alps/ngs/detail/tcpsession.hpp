@@ -18,6 +18,7 @@
 #include <boost/asio.hpp>
 #include <boost/lexical_cast.hpp>
 
+#include <cstdint>
 #include <cstdlib>
 
 namespace alps {
@@ -56,7 +57,7 @@ namespace alps {
 
             private:
 
-                void handler(const boost::system::error_code& error, boost::uint32_t size) {
+                void handler(const boost::system::error_code& error, std::uint32_t size) {
                     if (!error) {
                         std::string action(data, size);
                         std::string response;

@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_BLAS_LEVEL2_SYR_HPP
 #define BOOST_NUMERIC_BINDINGS_BLAS_LEVEL2_SYR_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/data_order.hpp>
 #include <boost/numeric/bindings/is_mutable.hpp>
@@ -23,7 +23,6 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/type_traits/is_same.hpp>
 #include <boost/type_traits/remove_const.hpp>
 
@@ -93,7 +92,7 @@ template< typename Order, typename UpLo >
 inline void syr( const Order order, const UpLo uplo, const int n,
         const float alpha, const float* x, const int incx, float* a,
         const int lda ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     cublasSsyr( blas_option< UpLo >::value, n, alpha, x, incx, a, lda );
 }
 
@@ -106,7 +105,7 @@ template< typename Order, typename UpLo >
 inline void syr( const Order order, const UpLo uplo, const int n,
         const double alpha, const double* x, const int incx, double* a,
         const int lda ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     cublasDsyr( blas_option< UpLo >::value, n, alpha, x, incx, a, lda );
 }
 
@@ -120,7 +119,7 @@ template< typename Order, typename UpLo >
 inline void syr( const Order order, const UpLo uplo, const fortran_int_t n,
         const float alpha, const float* x, const fortran_int_t incx, float* a,
         const fortran_int_t lda ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     BLAS_SSYR( &blas_option< UpLo >::value, &n, &alpha, x, &incx, a, &lda );
 }
 
@@ -133,7 +132,7 @@ template< typename Order, typename UpLo >
 inline void syr( const Order order, const UpLo uplo, const fortran_int_t n,
         const double alpha, const double* x, const fortran_int_t incx,
         double* a, const fortran_int_t lda ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     BLAS_DSYR( &blas_option< UpLo >::value, &n, &alpha, x, &incx, a, &lda );
 }
 
@@ -163,12 +162,12 @@ struct syr_impl {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixA >::type order;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+        static_assert(is_same< typename remove_const<
                 typename bindings::value_type< VectorX >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                MatrixA >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+                MatrixA >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
         detail::syr( order(), uplo(), bindings::size_column(a), alpha,
                 bindings::begin_value(x), bindings::stride(x),

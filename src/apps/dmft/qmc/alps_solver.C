@@ -18,7 +18,7 @@
 #include "alps_solver.h"
 #include "xml.h"
 #include "types.h"
-#include <boost/assert.hpp>
+#include <cassert>
 #include <alps/osiris/comm.h>
 #include <alps/parameter_input.hpp>
 #include <alps/scheduler/options.h>
@@ -80,7 +80,7 @@ int alps::ImpuritySolver::solve_it(Parameters const& p)
 
 itime_green_function_t  alps::ImpuritySolver::solve(const itime_green_function_t & G0, const input::dmft_parameters& p)
 {
-  BOOST_ASSERT(is_master());
+  assert(is_master());
   
   alps::Parameters parms(parms_);
   parms["H"]=p.h;
@@ -116,7 +116,7 @@ alps::ImpuritySolver::solve_omega(const matsubara_green_function_t& G0_omega, co
 std::pair<matsubara_green_function_t, itime_green_function_t>
 alps::ImpuritySolver::solve_omega(const matsubara_green_function_t& G0_omega)
 {
-  BOOST_ASSERT(is_master());
+  assert(is_master());
   alps::Parameters parms(parms_);
   
   //std::filesystem::remove(basename_+".h5");

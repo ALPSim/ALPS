@@ -20,7 +20,7 @@
 #include <alps/config.h>
 #include <alps/lattice/propertymap.h>
 #include <alps/osiris/dump.h>
-#include <boost/limits.hpp>
+#include <limits>
 #include <boost/pending/property.hpp>
 #include <boost/graph/adjacency_list.hpp>
 

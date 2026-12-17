@@ -21,7 +21,6 @@
 #include <alps/numeric/matrix/entity.hpp>
 #include <complex>
 #include <boost/type_traits/is_fundamental.hpp>
-#include <boost/static_assert.hpp>
 
 namespace alps { namespace numeric {
 
@@ -42,7 +41,7 @@ typename boost::enable_if<boost::is_fundamental<T>,void>::type conj_inplace(T& t
 template <class T>
 void conj_inplace(std::complex<T>& x, tag::scalar)
 {
-  BOOST_STATIC_ASSERT((boost::is_fundamental<T>::value));
+  static_assert(boost::is_fundamental<T>::value);
   using std::conj;
   x = conj(x);
 }

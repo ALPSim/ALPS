@@ -15,7 +15,6 @@
 /* $Id$ */
 #include <alps/parameter/parameters.h>
 #include <alps/parameter/parameters_p.h>
-#include <boost/foreach.hpp>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -125,7 +124,7 @@ void Parameters::parse(std::istream& is, bool replace_env) {
 }
 
 void Parameters::replace_envvar() {
-  BOOST_FOREACH(Parameter& p, list_) p.replace_envvar();
+  for (Parameter& p : list_) p.replace_envvar();
 }
 
 namespace {

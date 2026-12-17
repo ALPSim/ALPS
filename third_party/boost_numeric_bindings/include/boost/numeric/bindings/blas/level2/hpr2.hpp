@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_BLAS_LEVEL2_HPR2_HPP
 #define BOOST_NUMERIC_BINDINGS_BLAS_LEVEL2_HPR2_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/data_order.hpp>
 #include <boost/numeric/bindings/is_mutable.hpp>
@@ -23,7 +23,6 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/type_traits/is_same.hpp>
 #include <boost/type_traits/remove_const.hpp>
 
@@ -121,7 +120,7 @@ template< typename Order, typename UpLo >
 inline void hpr2( const Order order, const UpLo uplo, const int n,
         const float alpha, const float* x, const int incx, const float* y,
         const int incy, float* ap ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     cublasSspr2( blas_option< UpLo >::value, n, alpha, x, incx, y, incy, ap );
 }
 
@@ -134,7 +133,7 @@ template< typename Order, typename UpLo >
 inline void hpr2( const Order order, const UpLo uplo, const int n,
         const double alpha, const double* x, const int incx, const double* y,
         const int incy, double* ap ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -148,7 +147,7 @@ inline void hpr2( const Order order, const UpLo uplo, const int n,
         const std::complex<float> alpha, const std::complex<float>* x,
         const int incx, const std::complex<float>* y, const int incy,
         std::complex<float>* ap ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     cublasChpr2( blas_option< UpLo >::value, n, alpha, x, incx, y, incy, ap );
 }
 
@@ -162,7 +161,7 @@ inline void hpr2( const Order order, const UpLo uplo, const int n,
         const std::complex<double> alpha, const std::complex<double>* x,
         const int incx, const std::complex<double>* y, const int incy,
         std::complex<double>* ap ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -176,7 +175,7 @@ template< typename Order, typename UpLo >
 inline void hpr2( const Order order, const UpLo uplo, const fortran_int_t n,
         const float alpha, const float* x, const fortran_int_t incx,
         const float* y, const fortran_int_t incy, float* ap ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     BLAS_SSPR2( &blas_option< UpLo >::value, &n, &alpha, x, &incx, y, &incy,
             ap );
 }
@@ -190,7 +189,7 @@ template< typename Order, typename UpLo >
 inline void hpr2( const Order order, const UpLo uplo, const fortran_int_t n,
         const double alpha, const double* x, const fortran_int_t incx,
         const double* y, const fortran_int_t incy, double* ap ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     BLAS_DSPR2( &blas_option< UpLo >::value, &n, &alpha, x, &incx, y, &incy,
             ap );
 }
@@ -205,7 +204,7 @@ inline void hpr2( const Order order, const UpLo uplo, const fortran_int_t n,
         const std::complex<float> alpha, const std::complex<float>* x,
         const fortran_int_t incx, const std::complex<float>* y,
         const fortran_int_t incy, std::complex<float>* ap ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     BLAS_CHPR2( &blas_option< UpLo >::value, &n, &alpha, x, &incx, y, &incy,
             ap );
 }
@@ -220,7 +219,7 @@ inline void hpr2( const Order order, const UpLo uplo, const fortran_int_t n,
         const std::complex<double> alpha, const std::complex<double>* x,
         const fortran_int_t incx, const std::complex<double>* y,
         const fortran_int_t incy, std::complex<double>* ap ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(is_same<Order, tag::column_major>::value);
     BLAS_ZHPR2( &blas_option< UpLo >::value, &n, &alpha, x, &incx, y, &incy,
             ap );
 }
@@ -251,15 +250,15 @@ struct hpr2_impl {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixAP >::type order;
         typedef typename result_of::uplo_tag< MatrixAP >::type uplo;
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+        static_assert(is_same< typename remove_const<
                 typename bindings::value_type< VectorX >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorY >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+                VectorY >::type >::type >::value);
+        static_assert(is_same< typename remove_const<
                 typename bindings::value_type< VectorX >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                MatrixAP >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixAP >::value) );
+                MatrixAP >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixAP >::value);
         detail::hpr2( order(), uplo(), bindings::size_column(ap), alpha,
                 bindings::begin_value(x), bindings::stride(x),
                 bindings::begin_value(y), bindings::stride(y),

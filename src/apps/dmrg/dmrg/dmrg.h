@@ -30,7 +30,6 @@
 
 #include <boost/tokenizer.hpp>
 #include <boost/algorithm/string/replace.hpp>
-#include <boost/foreach.hpp>
 
 #include <optional>
 #include <sstream>
@@ -526,7 +525,7 @@ void DMRGTask<value_type>::dostep()
 
   // calculate local measurements: one entry per site or bond holding the sum
   // of all terms of the operator with their coefficients (issue #304)
-  BOOST_FOREACH (string_pair const& ex, this->local_expressions) {
+  for (string_pair const& ex : this->local_expressions) {
     if (has_bond_operator(ex.second)) {
       int i=0;
       for (bond_iterator bit=bonds().first; bit!=bonds().second;++bit,++i) {
@@ -550,7 +549,7 @@ void DMRGTask<value_type>::dostep()
   
   // average measurements will be identical loops, but all terms added instead of stored separately
 
-   BOOST_FOREACH (string_pair const& ex, this->average_expressions) {
+   for (string_pair const& ex : this->average_expressions) {
     dmtk::Hami<value_type > meas;
     if (has_bond_operator(ex.second)) {
       for (bond_iterator bit=bonds().first; bit!=bonds().second;++bit)
@@ -580,7 +579,7 @@ void DMRGTask<value_type>::dostep()
   // calculate correlations
   correlation_terms.clear();
   typedef std::pair<std::string,std::pair<std::string,std::string> > string_string_pair_pair;
-  BOOST_FOREACH (string_string_pair_pair const& ex, this->correlation_expressions) {
+  for (string_string_pair_pair const& ex : this->correlation_expressions) {
     alps::SiteOperator ops1 = make_site_term(ex.second.first+"(i)");
     alps::SiteOperator ops2 = make_site_term(ex.second.second+"(i)");
     alps::SiteOperator ops = make_site_term(ex.second.first+"(i)*"+ex.second.second+"(i)");
@@ -751,7 +750,7 @@ DMRGTask<value_type>::save_results()
   using alps::numeric::real;
   
   // store local measurements
-  BOOST_FOREACH (string_pair const& ex, this->local_expressions) {
+  for (string_pair const& ex : this->local_expressions) {
     std::vector<value_type> av;
     for (int i=0; i< (has_bond_operator(ex.second) ? num_bonds() : num_sites());++i){
       cout << iter->name() << " " << iter->description() << " " << iter->value() << endl;
@@ -762,18 +761,18 @@ DMRGTask<value_type>::save_results()
   
   // average measurements will be identical loops, but all terms added instead of stored separately
 
-   BOOST_FOREACH (string_pair const& ex, this->average_expressions) {
+   for (string_pair const& ex : this->average_expressions) {
     cout << iter->name() << " " << iter->description() << " " << iter->value() << endl;
     this->average_values[ex.first].push_back(real(iter++->value()));
   }
   
   // correlations
   std::size_t term_index = 0;
-  BOOST_FOREACH (string_string_pair_pair const& ex, this->correlation_expressions) {
+  for (string_string_pair_pair const& ex : this->correlation_expressions) {
     std::vector<value_type> av;
     for (int i=0; i<num_distances();++i){
       value_type sum = 0;
-      BOOST_FOREACH (value_type factor, correlation_terms[term_index]) {
+      for (value_type factor : correlation_terms[term_index]) {
         cout << iter->name() << " " << iter->description() << " " << iter->value() << endl;
         sum += factor*iter++->value();
       }

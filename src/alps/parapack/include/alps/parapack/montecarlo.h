@@ -42,11 +42,11 @@ public:
 
   unsigned int operator()() const { return mcs_; }
   bool can_work() const {
-    return mcs_ < therm_ || mcs_ - therm_ < sweep_.max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    return mcs_ < therm_ || mcs_ - therm_ < sweep_.max();
   }
   bool is_thermalized() const { return mcs_ >= therm_; }
   double progress() const {
-    return static_cast<double>(mcs_) / (therm_ + sweep_.min BOOST_PREVENT_MACRO_SUBSTITUTION());
+    return static_cast<double>(mcs_) / (therm_ + sweep_.min());
   }
 
   int thermalization() const { return therm_; }

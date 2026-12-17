@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_LAPACK_DRIVER_HEEVD_HPP
 #define BOOST_NUMERIC_BINDINGS_LAPACK_DRIVER_HEEVD_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/detail/array.hpp>
 #include <boost/numeric/bindings/is_column_major.hpp>
@@ -28,7 +28,6 @@
 #include <boost/numeric/bindings/traits/detail/utils.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/type_traits/is_same.hpp>
 #include <boost/type_traits/remove_const.hpp>
 #include <boost/utility/enable_if.hpp>
@@ -145,23 +144,23 @@ struct heevd_impl< Value, typename boost::enable_if< is_real< Value > >::type > 
             detail::workspace2< WORK, IWORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixA >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorW >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorW >::value) );
-        BOOST_ASSERT( bindings::size(work.select(fortran_int_t())) >=
+                VectorW >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        static_assert(bindings::is_mutable< VectorW >::value);
+        assert( bindings::size(work.select(fortran_int_t())) >=
                 min_size_iwork( jobz, bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_work( jobz, bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
-        BOOST_ASSERT( jobz == 'N' || jobz == 'V' );
+        assert( jobz == 'N' || jobz == 'V' );
         return detail::heevd( jobz, uplo(), bindings::size_column(a),
                 bindings::begin_value(a), bindings::stride_major(a),
                 bindings::begin_value(w),
@@ -264,21 +263,21 @@ struct heevd_impl< Value, typename boost::enable_if< is_complex< Value > >::type
             detail::workspace3< WORK, RWORK, IWORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorW >::value) );
-        BOOST_ASSERT( bindings::size(work.select(fortran_int_t())) >=
+        static_assert(bindings::is_column_major< MatrixA >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        static_assert(bindings::is_mutable< VectorW >::value);
+        assert( bindings::size(work.select(fortran_int_t())) >=
                 min_size_iwork( jobz, bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_rwork( jobz, bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size(work.select(value_type())) >=
+        assert( bindings::size(work.select(value_type())) >=
                 min_size_work( jobz, bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
-        BOOST_ASSERT( jobz == 'N' || jobz == 'V' );
+        assert( jobz == 'N' || jobz == 'V' );
         return detail::heevd( jobz, uplo(), bindings::size_column(a),
                 bindings::begin_value(a), bindings::stride_major(a),
                 bindings::begin_value(w),

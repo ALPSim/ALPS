@@ -15,7 +15,7 @@
 #include <complex>
 
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
+#include <limits>
 
 #include <alps/config.h> // needed to set up correct bindings
 #include <boost/numeric/bindings/lapack/driver/geev.hpp>

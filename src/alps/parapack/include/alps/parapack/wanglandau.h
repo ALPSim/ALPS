@@ -32,19 +32,19 @@ namespace wanglandau {
   struct reweight {};
 
   template<typename WL_TYPE>
-  struct is_learning_phase { BOOST_STATIC_CONSTANT(bool, value = false); };
+  struct is_learning_phase { static const bool value = false; };
   template<>
-  struct is_learning_phase<learn> { BOOST_STATIC_CONSTANT(bool, value = true); };
+  struct is_learning_phase<learn> { static const bool value = true; };
 
   template<typename WL_TYPE>
-  struct is_measurement_phase { BOOST_STATIC_CONSTANT(bool, value = false); };
+  struct is_measurement_phase { static const bool value = false; };
   template<>
-  struct is_measurement_phase<measure> { BOOST_STATIC_CONSTANT(bool, value = true); };
+  struct is_measurement_phase<measure> { static const bool value = true; };
 
   template<typename WL_TYPE>
-  struct is_reweighting_phase { BOOST_STATIC_CONSTANT(bool, value = false); };
+  struct is_reweighting_phase { static const bool value = false; };
   template<>
-  struct is_reweighting_phase<reweight> { BOOST_STATIC_CONSTANT(bool, value = true); };
+  struct is_reweighting_phase<reweight> { static const bool value = true; };
 
   typedef std::map<std::string, std::vector<double> > observable_map_type;
 }
@@ -52,9 +52,9 @@ namespace wanglandau {
 
 class wanglandau_weight {
 private:
-  BOOST_STATIC_CONSTANT(int, unknown = 0);
-  BOOST_STATIC_CONSTANT(int, ascending = 1);
-  BOOST_STATIC_CONSTANT(int, descending = 2);
+  static const int unknown = 0;
+  static const int ascending = 1;
+  static const int descending = 2;
 
 public:
   typedef integer_range<int> range_t;
@@ -180,7 +180,7 @@ public:
   void load_weight(Parameters const& params) {
     range_t load_range;
     std::vector<std::filesystem::path> dumpfiles = weight_dumpfiles(params);
-    BOOST_FOREACH(std::filesystem::path const& path, dumpfiles) {
+    for (std::filesystem::path const& path : dumpfiles) {
       IXDRFileDump dp(path);
       range_t r;
       std::valarray<double> logg;
@@ -261,7 +261,7 @@ public:
     input::wanglandau_weight_dump const dump = input::read_wanglandau_weight_dump(params);
     std::filesystem::path basedir = absolute(std::filesystem::path(dump.dir_name));
     std::vector<std::filesystem::path> dumpfiles;
-    BOOST_FOREACH(std::string const& f, dump.files) {
+    for (std::string const& f : dump.files) {
       dumpfiles.push_back(alps::fs::absolute(std::filesystem::path(f), basedir));
     }
     return dumpfiles;

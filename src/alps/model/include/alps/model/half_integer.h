@@ -135,27 +135,27 @@ public:
 
   integer_type distance(const half_integer& x) const
   {
-    if ((*this==max BOOST_PREVENT_MACRO_SUBSTITUTION ()) !=
-        (x==max BOOST_PREVENT_MACRO_SUBSTITUTION ()))
-      return std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    if ((*this==max()) !=
+        (x==max()))
+      return std::numeric_limits<I>::max();
     if (std::numeric_limits<I>::is_signed &&
-        (*this==min BOOST_PREVENT_MACRO_SUBSTITUTION ()) !=
-        (x==min BOOST_PREVENT_MACRO_SUBSTITUTION ()))
-      return std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+        (*this==min()) !=
+        (x==min()))
+      return std::numeric_limits<I>::max();
     assert(static_cast<integer_type>(std::abs(val_)) % 2 == static_cast<integer_type>(std::abs(x.get_twice())) % 2);
     return (val_-x.get_twice())/2;
   }
-  static half_integer max BOOST_PREVENT_MACRO_SUBSTITUTION ()
+  static half_integer max()
   {
-    return half_integer(std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION (),
+    return half_integer(std::numeric_limits<I>::max(),
                         to_distinguish());
   }
-  static half_integer min BOOST_PREVENT_MACRO_SUBSTITUTION ()
+  static half_integer min()
   {
     return std::numeric_limits<I>::is_signed ?
-      -half_integer(std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION (),
+      -half_integer(std::numeric_limits<I>::max(),
                     to_distinguish()) :
-      half_integer(std::numeric_limits<I>::min BOOST_PREVENT_MACRO_SUBSTITUTION (),
+      half_integer(std::numeric_limits<I>::min(),
                    to_distinguish());
   }
   
@@ -181,7 +181,7 @@ inline double to_double(const half_integer<I>& x)
 template <class I>
 inline double half_integer_limit()
 {
-  return 0.5*(std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION () - 1);
+  return 0.5*(std::numeric_limits<I>::max() - 1);
 }
 
 // Warn if x does not fit in a half_integer<I>; returns false then.
@@ -263,10 +263,10 @@ template <class I>
 inline
 std::ostream& operator<<(std::ostream& os, const alps::half_integer<I>& x)
 {
-  if (x == alps::half_integer<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ())
+  if (x == alps::half_integer<I>::max())
     return os << "infinity";
   else if (std::numeric_limits<I>::is_signed &&
-           x == alps::half_integer<I>::min BOOST_PREVENT_MACRO_SUBSTITUTION ())
+           x == alps::half_integer<I>::min())
     return os << "-infinity";
   else if (x.get_twice()%2 ==0)
     return os << x.get_twice()/2;

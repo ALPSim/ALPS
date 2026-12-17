@@ -27,9 +27,9 @@
 namespace looper {
 
 struct local_operator_type {
-  BOOST_STATIC_CONSTANT(int, diagonal    = 0 /* 00 */);
-  BOOST_STATIC_CONSTANT(int, offdiagonal = 1 /* 01 */);
-  BOOST_STATIC_CONSTANT(int, identity    = 2 /* 10 */);
+  static const int diagonal    = 0 /* 00 */;
+  static const int offdiagonal = 1 /* 01 */;
+  static const int identity    = 2 /* 10 */;
 };
 
 

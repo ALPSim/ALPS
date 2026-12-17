@@ -28,7 +28,6 @@
 #include <alps/numeric/vector_functions.hpp>
 #include <alps/numeric/scalar_product.hpp>
 
-#include <boost/utility.hpp>
 
 #include <cmath>
 #include <vector>

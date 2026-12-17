@@ -17,6 +17,7 @@
 #include "random_choice.h"
 
 #include <alps/numeric/is_nonzero.hpp>
+#include <boost/range/iterator_range.hpp>
 #include <boost/array.hpp>
 #include <boost/throw_exception.hpp>
 #include <boost/tuple/tuple.hpp>
@@ -432,7 +433,7 @@ public:
     offdiag_.resize(0);
     std::vector<double> w;
     weight_ = 0;
-    BOOST_FOREACH(typename WEIGHT_TABLE::site_weight_t const& sw, wt.site_weights()) {
+    for (typename WEIGHT_TABLE::site_weight_t const& sw : boost::make_iterator_range(wt.site_weights())) {
       for (int g = 0; g < WEIGHT_TABLE::num_site_graphs; ++g) {
         if (alps::numeric::is_nonzero<1>(sw.second.v[g])) {
           if (site_graph_t::is_valid_gid(g)) {
@@ -445,7 +446,7 @@ public:
         }
       }
     }
-    BOOST_FOREACH(typename WEIGHT_TABLE::bond_weight_t const& bw, wt.bond_weights()) {
+    for (typename WEIGHT_TABLE::bond_weight_t const& bw : boost::make_iterator_range(wt.bond_weights())) {
       for (int g = 0; g < WEIGHT_TABLE::num_bond_graphs; ++g) {
         if (alps::numeric::is_nonzero<1>(bw.second.v[g])) {
           if (bond_graph_t::is_valid_gid(g)) {

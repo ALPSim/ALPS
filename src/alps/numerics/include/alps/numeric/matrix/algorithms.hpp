@@ -315,7 +315,7 @@ namespace alps {
         template<typename T, class MemoryBlock>
         matrix<T, MemoryBlock> exp (matrix<T, MemoryBlock> M, T const & alpha=1)
         {
-            BOOST_STATIC_ASSERT( boost::is_complex<T>::value );
+            static_assert(boost::is_complex<T>::value);
             assert(num_rows(M) == num_cols(M));
             std::size_t n = num_cols(M);
             matrix<T, MemoryBlock> Nr(n, n), Nl(n, n);

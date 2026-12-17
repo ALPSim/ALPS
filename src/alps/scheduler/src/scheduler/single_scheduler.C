@@ -18,7 +18,7 @@
 #include <chrono>
 #include <thread>
 #include <alps/scheduler/scheduler.h>
-#include <boost/assert.hpp>
+#include <cassert>
 #include <alps/utilities/copyright.hpp>
 #include <alps/osiris/comm.h>
 
@@ -61,7 +61,7 @@ SingleScheduler::~SingleScheduler()
 
 int SingleScheduler::run()
 {
-  BOOST_ASSERT(theTask != 0);
+  assert(theTask != 0);
   ptime task_time(second_clock::local_time());
   std::cout << "Starting task.\n";
   

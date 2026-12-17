@@ -26,7 +26,6 @@
 #include <alps/utilities/encode.hpp>
 #include <alps/numeric/numeric_cast.hpp>
 #include <alps/numeric/real.hpp>
-#include <boost/foreach.hpp>
 #include <vector>
 #include <string>
 #include <map> 
@@ -110,7 +109,7 @@ MeasurementLabels::MeasurementLabels(LatticeModel const& lattice_model, int /* u
     bondlabel_ = lattice_model.bond_labels();
     sitelabel_ = lattice_model.site_labels();
     typedef std::pair<std::string,std::string> string_pair;
-    BOOST_FOREACH(string_pair const& x, local_expressions)
+    for (string_pair const& x : local_expressions)
       bond_operator_[x.first] = lattice_model.has_bond_operator(x.second);
   }
 }

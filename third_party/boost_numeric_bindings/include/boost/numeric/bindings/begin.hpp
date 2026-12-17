@@ -83,7 +83,7 @@ namespace result_of {
 
 template< typename T, typename Tag = tag::addressing_index<1> >
 struct begin {
-    BOOST_STATIC_ASSERT( (is_tag<Tag>::value) );
+    static_assert(is_tag<Tag>::value);
     typedef typename detail::begin_impl<T,Tag>::result_type type;
 };
 

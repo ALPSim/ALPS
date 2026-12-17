@@ -16,7 +16,6 @@
 #include <alps/parameter/parameterlist.h>
 #include <alps/parameter/parameterlist_p.h>
 #include <alps/parser/parser.h>
-#include <boost/foreach.hpp>
 #include <boost/throw_exception.hpp>
 #include <algorithm>
 #include <iostream>
@@ -57,7 +56,7 @@ void ParameterList::parse(std::istream& is, bool replace_env) {
 
 void ParameterList::replace_envvar() {
   for (iterator itr = this->begin(); itr != this->end(); ++itr) itr->replace_envvar();
-  // BOOST_FOREACH(Parameters& p, *this) p.replace_envvar();
+  // for (Parameters& p : *this) p.replace_envvar();
 }
 
 

@@ -17,7 +17,6 @@
 #define ALPS_FIXED_CAPACITY_VECTOR_H
 
 #include <boost/config.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/type_traits/arithmetic_traits.hpp>
 #include <algorithm>
 #include <cstddef>
@@ -51,7 +50,7 @@ public:
   typedef std::reverse_iterator<const_iterator>    const_reverse_iterator;
 
   
-  BOOST_STATIC_CONSTANT(size_type, static_max_size = N);
+  static const size_type static_max_size = N;
   
   // construct/copy/destroy:
   fixed_capacity_vector() { last_ = base(); }
@@ -306,7 +305,7 @@ protected:
   void destroy(T* first, T* last) { while (first != last) (first++)->~T(); }
   
 private:
-  BOOST_STATIC_ASSERT(N > 0);
+  static_assert(N > 0);
 
   T* last_; // pointer to next to the last element
   uninitialized_array<T, N> data_;

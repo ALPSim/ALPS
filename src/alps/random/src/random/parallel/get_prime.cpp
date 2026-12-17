@@ -21,7 +21,8 @@
 #include <alps/random/parallel/detail/get_prime.hpp>
 #include <alps/random/parallel/detail/primelist_64.hpp>
 #include <boost/throw_exception.hpp>
-#include <boost/assert.hpp>
+#include <cassert>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 
@@ -80,9 +81,9 @@ private:
 static primes_storage primes;
 
 
-boost::uint64_t get_prime_64(unsigned int offset)
+std::uint64_t get_prime_64(unsigned int offset)
 {
-  BOOST_ASSERT(offset <= MAXPRIMEOFFSET);
+  assert(offset <= MAXPRIMEOFFSET);
 
   if(offset<PRIMELISTSIZE1) 
     return primelist_64[offset];

@@ -15,7 +15,7 @@
 
 #include <alps/lattice/disorder.h>
 #include <alps/expression.h>
-#include <boost/assert.hpp>
+#include <cassert>
 
 namespace alps {
 namespace detail {
@@ -240,7 +240,7 @@ Depletion::Depletion(DepletionDescriptor const& depl, std::size_t num_sites)
  : DepletionDescriptor(depl), num(num_sites)
 {
   double p = probability();
-  BOOST_ASSERT(p>=0. && p<1.);
+  assert(p>=0. && p<1.);
   if (p!=0.) {
     boost::mt11213b eng(depl.seed());
     boost::variate_generator<boost::mt11213b&,boost::uniform_real<double> > 

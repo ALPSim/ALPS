@@ -30,7 +30,7 @@ namespace alps { namespace input {
         result.sweeps = integer_range<unsigned int>(p.value_or_default("SWEEPS", "[65536:]"), p);
         result.thermalization = p.defined("THERMALIZATION")
             ? non_negative_count("THERMALIZATION", p)
-            : (result.sweeps.min BOOST_PREVENT_MACRO_SUBSTITUTION () >> 3);
+            : (result.sweeps.min() >> 3);
         return result;
     }
 
@@ -139,7 +139,7 @@ namespace alps { namespace input {
                     std::runtime_error("unknown OPIMIZATION_TYPE: " + p["OPTIMIZATION_TYPE"]));
             }
             if (p.defined("NUM_CLONES") &&
-                read_parapack_num_clones(p).max BOOST_PREVENT_MACRO_SUBSTITUTION () > 1)
+                read_parapack_num_clones(p).max() > 1)
                 boost::throw_exception(std::logic_error("temperature optimization and multipile clones"
                                                         " are exclusive"));
             if (result.optimization_type == exchange_parameters::rate) {

@@ -62,7 +62,7 @@ public:
     std::string const& base, bool is_new) const {
     clone_create_msg_t msg(tid, cid, procs.group_id, params, base, is_new);
     bool worker_on_master = false;
-    BOOST_FOREACH(Process p, procs.process_list) {
+    for (Process p : procs.process_list) {
       if (p == 0)
         worker_on_master = true;
       else

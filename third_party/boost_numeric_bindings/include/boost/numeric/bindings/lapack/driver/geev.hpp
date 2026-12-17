@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_LAPACK_DRIVER_GEEV_HPP
 #define BOOST_NUMERIC_BINDINGS_LAPACK_DRIVER_GEEV_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/detail/array.hpp>
 #include <boost/numeric/bindings/is_column_major.hpp>
@@ -27,7 +27,6 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/traits/detail/utils.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
 #include <boost/type_traits/is_same.hpp>
 #include <boost/type_traits/remove_const.hpp>
 #include <boost/utility/enable_if.hpp>
@@ -143,45 +142,45 @@ struct geev_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
             MatrixA& a, VectorWR& wr, VectorWI& wi, MatrixVL& vl,
             MatrixVR& vr, detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixVL >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixVR >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixA >::value);
+        static_assert(bindings::is_column_major< MatrixVL >::value);
+        static_assert(bindings::is_column_major< MatrixVR >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorWR >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+                VectorWR >::type >::type >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorWI >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+                VectorWI >::type >::type >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                MatrixVL >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+                MatrixVL >::type >::type >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                MatrixVR >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorWR >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorWI >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixVL >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixVR >::value) );
-        BOOST_ASSERT( bindings::size(wi) >= bindings::size_column(a) );
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+                MatrixVR >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        static_assert(bindings::is_mutable< VectorWR >::value);
+        static_assert(bindings::is_mutable< VectorWI >::value);
+        static_assert(bindings::is_mutable< MatrixVL >::value);
+        static_assert(bindings::is_mutable< MatrixVR >::value);
+        assert( bindings::size(wi) >= bindings::size_column(a) );
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_work( jobvl, jobvr, bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size(wr) >= bindings::size_column(a) );
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size(wr) >= bindings::size_column(a) );
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::size_minor(vl) == 1 ||
+        assert( bindings::size_minor(vl) == 1 ||
                 bindings::stride_minor(vl) == 1 );
-        BOOST_ASSERT( bindings::size_minor(vr) == 1 ||
+        assert( bindings::size_minor(vr) == 1 ||
                 bindings::stride_minor(vr) == 1 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
-        BOOST_ASSERT( jobvl == 'N' || jobvl == 'V' );
-        BOOST_ASSERT( jobvr == 'N' || jobvr == 'V' );
+        assert( jobvl == 'N' || jobvl == 'V' );
+        assert( jobvr == 'N' || jobvr == 'V' );
         return detail::geev( jobvl, jobvr, bindings::size_column(a),
                 bindings::begin_value(a), bindings::stride_major(a),
                 bindings::begin_value(wr), bindings::begin_value(wi),
@@ -269,41 +268,41 @@ struct geev_impl< Value, typename boost::enable_if< is_complex< Value > >::type 
             MatrixA& a, VectorW& w, MatrixVL& vl, MatrixVR& vr,
             detail::workspace2< WORK, RWORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixVL >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_column_major< MatrixVR >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+        static_assert(bindings::is_column_major< MatrixA >::value);
+        static_assert(bindings::is_column_major< MatrixVL >::value);
+        static_assert(bindings::is_column_major< MatrixVR >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                VectorW >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+                VectorW >::type >::type >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                MatrixVL >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (boost::is_same< typename remove_const<
+                MatrixVL >::type >::type >::value);
+        static_assert(boost::is_same< typename remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
                 typename remove_const< typename bindings::value_type<
-                MatrixVR >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorW >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixVL >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixVR >::value) );
-        BOOST_ASSERT( bindings::size(w) >= bindings::size_column(a) );
-        BOOST_ASSERT( bindings::size(work.select(real_type())) >=
+                MatrixVR >::type >::type >::value);
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        static_assert(bindings::is_mutable< VectorW >::value);
+        static_assert(bindings::is_mutable< MatrixVL >::value);
+        static_assert(bindings::is_mutable< MatrixVR >::value);
+        assert( bindings::size(w) >= bindings::size_column(a) );
+        assert( bindings::size(work.select(real_type())) >=
                 min_size_rwork( bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size(work.select(value_type())) >=
+        assert( bindings::size(work.select(value_type())) >=
                 min_size_work( bindings::size_column(a) ));
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::size_minor(vl) == 1 ||
+        assert( bindings::size_minor(vl) == 1 ||
                 bindings::stride_minor(vl) == 1 );
-        BOOST_ASSERT( bindings::size_minor(vr) == 1 ||
+        assert( bindings::size_minor(vr) == 1 ||
                 bindings::stride_minor(vr) == 1 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_column(a)) );
-        BOOST_ASSERT( jobvl == 'N' || jobvl == 'V' );
-        BOOST_ASSERT( jobvr == 'N' || jobvr == 'V' );
+        assert( jobvl == 'N' || jobvl == 'V' );
+        assert( jobvr == 'N' || jobvr == 'V' );
         return detail::geev( jobvl, jobvr, bindings::size_column(a),
                 bindings::begin_value(a), bindings::stride_major(a),
                 bindings::begin_value(w), bindings::begin_value(vl),

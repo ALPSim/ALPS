@@ -80,7 +80,7 @@ namespace alps {
             detail::initial_partition(G, pi, boost::mpl::bool_<has_property<alps::vertex_type_t, Graph>::vertex_property>());
 
             // Build the label coloring helpers
-            BOOST_STATIC_ASSERT(( has_property<alps::edge_type_t, Graph>::edge_property ));
+            static_assert(has_property<alps::edge_type_t, Graph>::edge_property);
             typedef typename boost::mpl::if_c<
                   has_property<alps::vertex_type_t, Graph>::vertex_property
                 , detail::label::simple_vertex_coloring_policy

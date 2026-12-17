@@ -22,7 +22,6 @@
 #include <alps/model/half_integer.h>
 #include <alps/lattice/graph_helper.h>
 #include <boost/optional.hpp>
-#include <boost/foreach.hpp>
 #include <boost/lexical_cast.hpp>
 #include <string>
 #include <vector>
@@ -91,7 +90,7 @@ public:
     std::set<unsigned int> t;
     for (typename graph_helper<G>::site_iterator it=l.sites().first; it != l.sites().second;++it)
       t.insert(l.site_type(*it));
-    BOOST_FOREACH(unsigned int const& type, t)
+    for (unsigned int const& type : t)
       create_site_basis(type);
   }
 
