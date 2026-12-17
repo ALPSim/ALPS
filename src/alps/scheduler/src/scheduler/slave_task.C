@@ -61,7 +61,7 @@ void SlaveTask::run()
       case MCMP_make_run:
         message.receive(runmaster,MCMP_make_run);
         if(theWorker)
-          boost::throw_exception(std::logic_error("cannot have more than one run per process"));
+          throw std::logic_error("cannot have more than one run per process");
         message >> w >> p >> n;
         theWorker = theScheduler->make_worker(w,p,n);
         started=false;
@@ -74,7 +74,7 @@ void SlaveTask::run()
           theWorker=0;
         }
         else
-          boost::throw_exception(std::logic_error("run does not exist"));
+          throw std::logic_error("run does not exist");
         break;
         
         default:
@@ -105,17 +105,17 @@ void SlaveTask::halt()
 
 void SlaveTask::checkpoint(const std::filesystem::path&, bool ) const
 {
-  boost::throw_exception(std::logic_error("should never checkpoint a slave simulation"));
+  throw std::logic_error("should never checkpoint a slave simulation");
 }
 
 void SlaveTask::add_process(const Process& )
 {
-  boost::throw_exception(std::logic_error("should never add a process to a slave simulation"));
+  throw std::logic_error("should never add a process to a slave simulation");
 }
 
 double SlaveTask::work() const
 {
-  boost::throw_exception(std::logic_error("should never obtain work of a slave simulation"));
+  throw std::logic_error("should never obtain work of a slave simulation");
   return 0.;
 }
 
@@ -129,13 +129,13 @@ ResultType SlaveTask::get_summary() const
   
 bool SlaveTask::finished(double&, double& ) const
 {
-  boost::throw_exception(std::logic_error("should never ask finished? of a slave simulation"));
+  throw std::logic_error("should never ask finished? of a slave simulation");
   return 0.;
 }
 
 uint32_t SlaveTask::cpus() const
 {
-  boost::throw_exception(std::logic_error("should never get nodes of a slave simulation"));
+  throw std::logic_error("should never get nodes of a slave simulation");
   return 0;
 }
 

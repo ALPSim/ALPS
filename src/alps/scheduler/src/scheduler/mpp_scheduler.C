@@ -32,7 +32,7 @@ MPPScheduler::MPPScheduler(const NoJobfileOptions& opt,const Factory& p)
   : MasterScheduler(opt,p)
 {
   if(min_cpus>processes.size())
-    boost::throw_exception(std::logic_error("did not get enough processes in MPPScheduler::MPPScheduler"));
+    throw std::logic_error("did not get enough processes in MPPScheduler::MPPScheduler");
 }
 
 
@@ -40,7 +40,7 @@ MPPScheduler::MPPScheduler(const Options& opt,const Factory& p)
   : MasterScheduler(opt,p)
 {
   if(min_cpus>processes.size())
-    boost::throw_exception(std::logic_error("did not get enough processes in MPPScheduler::MPPScheduler"));
+    throw std::logic_error("did not get enough processes in MPPScheduler::MPPScheduler");
 }
 
 int MPPScheduler::run()
@@ -352,7 +352,7 @@ int MPPScheduler::create_task(int j,ProcessList& p)
       taskstatus[i] = TaskRunning;
       if(tasks[i]->local()) {
           if(theTask)
-              boost::throw_exception(std::logic_error( "MPPScheduler::create_simulation: two local tasks"));
+              throw std::logic_error( "MPPScheduler::create_simulation: two local tasks");
           else
             theTask=tasks[i];
         }
@@ -360,7 +360,7 @@ int MPPScheduler::create_task(int j,ProcessList& p)
       return 1;
     }
   else
-    boost::throw_exception( std::logic_error("default reached in MPPScheduler::create_simulation()"));
+    throw std::logic_error("default reached in MPPScheduler::create_simulation()");
   return 0;
 }
 
@@ -386,7 +386,7 @@ void MPPScheduler::determine_active()
     else if (tasks[i]->finished_notime()) 
       finish_task(i);
     else
-      boost::throw_exception( std::logic_error( " default reached in MPPScheduler::determine_active()"));
+      throw std::logic_error( " default reached in MPPScheduler::determine_active()");
   }
 }
 

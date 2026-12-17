@@ -15,7 +15,6 @@
 #ifndef CYCLIC_ITERATOR_H___
 #define CYCLIC_ITERATOR_H___
 
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 #include <cassert>
 #include <iostream>
@@ -40,7 +39,7 @@ public:
   const cyclic_iterator& operator=(const base_iterator& it)
   {
     if(c_==0)
-      boost::throw_exception(std::logic_error("(1) container not set in cyclic_iterator"));
+      throw std::logic_error("(1) container not set in cyclic_iterator");
     c_iterator = it;
     return *this;
   }
@@ -50,7 +49,7 @@ public:
   {
     c_ = cit.c_;
     if(c_==0)
-      boost::throw_exception(std::logic_error("(2) container not set in cyclic_iterator"));
+      throw std::logic_error("(2) container not set in cyclic_iterator");
     c_iterator = cit.c_iterator;
     return *this;
   }
@@ -59,7 +58,7 @@ public:
   {
     if (&c!=c_) {
       std::cerr << "Incorrect container: " << &c << " " << c_ << "\n";
-      boost::throw_exception(std::runtime_error("Incorrect container"));
+      throw std::runtime_error("Incorrect container");
     }
   }
   
@@ -154,7 +153,7 @@ public:
   const cyclic_iterator& operator=(const base_iterator& it)
   {
     if (c_==0)
-      boost::throw_exception(std::logic_error("container not set in cyclic_iterator"));
+      throw std::logic_error("container not set in cyclic_iterator");
     base_iterator::operator=(it);
     return *this;
   }
@@ -163,7 +162,7 @@ public:
   {
     if (&c!=c_) {
       std::cerr << "Incorrect container: " << &c << " " << c_ << "\n";
-      boost::throw_exception(std::runtime_error("Incorrect container"));
+      throw std::runtime_error("Incorrect container");
       }
   }
   bool valid () const {return *this != c_->end();}

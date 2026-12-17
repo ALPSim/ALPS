@@ -17,6 +17,7 @@
 #include <alps/input/qwl.hpp>
 #include <alps/scheduler/montecarlo.h>
 #include <alps/alea.h>
+#include <cstdint>
 #include <vector>
 #include <algorithm>
 #include <string>
@@ -45,8 +46,8 @@ class QWL_SSE_Simulation : public scheduler::LatticeModelMCRun<> {
   
  private:
 
-  typedef boost::uint32_t statetype;
-  typedef boost::uint32_t bond_state_type;
+  typedef std::uint32_t statetype;
+  typedef std::uint32_t bond_state_type;
     
   unsigned int L;      // Size of the Operator String
   unsigned int non0;   // Number of non-unity operators
@@ -66,40 +67,40 @@ class QWL_SSE_Simulation : public scheduler::LatticeModelMCRun<> {
   unsigned int norder;
   unsigned int norder_min;
   unsigned int norder_max;
-  boost::uint32_t includeLfactor;
+  std::uint32_t includeLfactor;
   double logf;
   unsigned int logf_steps_total;
   unsigned int logf_step;
   double minimum_histogram;
   double flatness_treshold;
-  boost::uint32_t use_zhou_bhatt;
+  std::uint32_t use_zhou_bhatt;
   unsigned int block_sweeps_total;
   unsigned int block_sweeps;
-  boost::uint32_t doing_multicanonical;
-  boost::uint32_t upwalker;
+  std::uint32_t doing_multicanonical;
+  std::uint32_t upwalker;
   unsigned int thistime;
-  boost::uint32_t all_done;
-  boost::uint32_t measure_magnetics;
+  std::uint32_t all_done;
+  std::uint32_t measure_magnetics;
 
   struct vertextype {
     vertextype()
       : op(0) {
     };
-    boost::uint32_t op;
-    boost::uint32_t bond;
+    std::uint32_t op;
+    std::uint32_t bond;
     bond_state_type vs;
     int         vv[4];
-    boost::uint32_t  vn[4];
-    boost::uint32_t vvisited[4];
+    std::uint32_t  vn[4];
+    std::uint32_t vvisited[4];
   };
   
   vector<vertextype> operator_string;
   
   vector <statetype>  state;   
   vector <int>   statev;  //pointing to previous vertex
-  vector <boost::uint32_t> staten;  //pointing to previous node number
+  vector <std::uint32_t> staten;  //pointing to previous node number
 
-  vector <boost::uint32_t> is_ferromagnetic;
+  vector <std::uint32_t> is_ferromagnetic;
   vector <double> matrix_factor;
   
   void init_measurements();
@@ -114,7 +115,7 @@ class QWL_SSE_Simulation : public scheduler::LatticeModelMCRun<> {
   void loopupdate();
   void measure();
   void store_histograms(string);
-  boost::uint32_t exit_leg(vertextype& , boost::uint32_t);  
+  std::uint32_t exit_leg(vertextype& , std::uint32_t);  
   double matrix_element(const int, const int, const int);
 
   statetype get_state(bond_state_type vs, int n) const {
@@ -168,7 +169,7 @@ QWL_SSE_Simulation::QWL_SSE_Simulation(const ProcessList& where,const Parameters
   int g_left=norder_min;
   int g_size=norder_max-g_left+1;
   if (g_left<0)
-    boost::throw_exception(std::runtime_error("EXPANSION_ORDER_MINIMUM must not be negative"));
+    throw std::runtime_error("EXPANSION_ORDER_MINIMUM must not be negative");
   g.resize(g_size,g_left);
   histo.resize(g_size,g_left);
   histoup.resize(g_size,g_left);
@@ -176,7 +177,7 @@ QWL_SSE_Simulation::QWL_SSE_Simulation(const ProcessList& where,const Parameters
   transition_prob.resize(g_size,g_left);
   L=input.cutoff;
   if (L<norder_max)
-    boost::throw_exception(std::runtime_error("EXPANSION_ORDER_MAXIMUM must not exceed CUTOFF"));
+    throw std::runtime_error("EXPANSION_ORDER_MAXIMUM must not exceed CUTOFF");
   operator_string.resize(L);
   measure_magnetics=input.measure_magnetic_properties;
   if (measure_magnetics) {
@@ -509,9 +510,9 @@ void QWL_SSE_Simulation::vertexbuild() {
 void QWL_SSE_Simulation::loopupdate() {
   static unsigned int i0;
   static unsigned int ir;
-  static boost::uint32_t n0;
-  static boost::uint32_t nr;
-  static boost::uint32_t nex;
+  static std::uint32_t n0;
+  static std::uint32_t nr;
+  static std::uint32_t nex;
   i0=0;
   n0=0;
   int flipflag;
@@ -559,7 +560,7 @@ void QWL_SSE_Simulation::loopupdate() {
 }
 
 
-inline boost::uint32_t QWL_SSE_Simulation::exit_leg(vertextype&  opn, boost::uint32_t nr) {
+inline std::uint32_t QWL_SSE_Simulation::exit_leg(vertextype&  opn, std::uint32_t nr) {
   if (is_ferromagnetic[inhomogeneous_bond_type(bond(opn.bond))])
     return 3-nr;
   if (!nr)
@@ -604,7 +605,7 @@ void QWL_SSE_Simulation::init_tables() {
     int source_num_states = model().basis().site_basis(source_site_type).num_states();
     int target_num_states = model().basis().site_basis(target_site_type).num_states();
     if (source_num_states!=2 || target_num_states!=2) 
-      boost::throw_exception(std::runtime_error("qwl simulates only the Heisenberg model of spins 1/2: other site states, such as spin 1 or bosons, are not supported. Use loop or dirloop_sse."));
+      throw std::runtime_error("qwl simulates only the Heisenberg model of spins 1/2: other site states, such as spin 1 or bosons, are not supported. Use loop or dirloop_sse.");
     boost::multi_array<double,2> source_Szmatrix_symbolic =
       alps::get_matrix(double(),
       SiteOperator("Sz"),
@@ -656,10 +657,10 @@ void QWL_SSE_Simulation::refuse_unless_heisenberg(const boost::multi_array<doubl
       for (int k=0;k<2;++k)
         for (int l=0;l<2;++l)
           if (std::abs(h[i][j][k][l]-expected[i][j][k][l]) > 1e-12*(1.+std::abs(quarter)))
-            boost::throw_exception(std::runtime_error(
+            throw std::runtime_error(
               "qwl simulates only the Heisenberg model J S_i.S_j of spins 1/2: a bond term "
               "with another form, such as Jz different from Jxy, is not supported. Use loop "
-              "or dirloop_sse."));
+              "or dirloop_sse.");
 }
 
 
@@ -672,9 +673,9 @@ void QWL_SSE_Simulation::refuse_site_terms() {
     for (std::size_t i=0;i<h.shape()[0];++i)
       for (std::size_t j=0;j<h.shape()[1];++j)
         if (h[i][j] != 0.)
-          boost::throw_exception(std::runtime_error(
+          throw std::runtime_error(
             "qwl simulates only the Heisenberg model without site terms: a magnetic field "
-            "h, Gamma or D is not supported. Use loop or dirloop_sse."));
+            "h, Gamma or D is not supported. Use loop or dirloop_sse.");
   }
 }
 
@@ -686,9 +687,9 @@ void QWL_SSE_Simulation::refuse_no_coupling() {
   for (bond_iterator it=bonds().first; it!=bonds().second; ++it)
     if (matrix_factor[inhomogeneous_bond_type(*it)] != 0.)
       return;
-  boost::throw_exception(std::runtime_error(
+  throw std::runtime_error(
     "qwl needs at least one bond with a nonzero coupling J: this lattice has none "
-    "(J = 0, or a lattice without bonds such as a single site)."));
+    "(J = 0, or a lattice without bonds such as a single site).");
 }
 
 
@@ -719,9 +720,9 @@ void QWL_SSE_Simulation::refuse_frustration() {
           side[other] = wanted;
           todo.push_back(other);
         } else if (side[other] != wanted) {
-          boost::throw_exception(std::runtime_error(
+          throw std::runtime_error(
             "qwl cannot simulate a frustrated model (a loop of bonds with an odd number "
-            "of antiferromagnetic couplings): it has a sign problem. Use loop or dirloop_sse."));
+            "of antiferromagnetic couplings): it has a sign problem. Use loop or dirloop_sse.");
         }
       }
     }

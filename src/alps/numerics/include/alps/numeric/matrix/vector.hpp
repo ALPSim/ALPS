@@ -17,6 +17,7 @@
 #ifndef ALPS_VECTOR_HPP
 #define ALPS_VECTOR_HPP
 
+#include <type_traits>
 #include <alps/numeric/matrix/detail/vector_adaptor.hpp>
 #include <alps/numeric/matrix/matrix_traits.hpp>
 
@@ -61,7 +62,7 @@ namespace numeric {
       }
 
       template <typename Vector>
-      explicit vector(Vector const& v, typename boost::enable_if<boost::is_same<typename get_entity<Vector>::type, tag::vector>, void>::type* = 0)
+      explicit vector(Vector const& v, typename std::enable_if<std::is_same<typename get_entity<Vector>::type, tag::vector>::value, void>::type* = 0)
       : MemoryBlock(v.begin(), v.end())
       {
       }
@@ -161,7 +162,7 @@ struct plus_minus_return_type<vector<T1,MemoryBlock1>, vector<T2,MemoryBlock2>, 
 {
     private:
         typedef typename detail::auto_deduce_plus_return_type<T1,T2>::type value_type;
-        typedef typename boost::mpl::if_<typename detail::auto_deduce_plus_return_type<T1,T2>::select_first,MemoryBlock1,MemoryBlock2>::type memory_block_type;
+        typedef typename std::conditional<detail::auto_deduce_plus_return_type<T1,T2>::select_first::value,MemoryBlock1,MemoryBlock2>::type memory_block_type;
     public:
         typedef vector<value_type, memory_block_type> type;
 };

@@ -42,7 +42,7 @@
 #include <istream>
 #include <stdexcept>
 #include <boost/config.hpp>
-#include <boost/cstdint.hpp>
+#include <cstdint>
 #include <boost/integer/integer_mask.hpp>
 #include <boost/random/detail/config.hpp>
 #include <boost/random/detail/ptr_helper.hpp>
@@ -90,32 +90,32 @@ class mersenne_twister_engine
 {
 public:
     typedef UIntType result_type;
-    BOOST_STATIC_CONSTANT(std::size_t, word_size = w);
-    BOOST_STATIC_CONSTANT(std::size_t, state_size = n);
-    BOOST_STATIC_CONSTANT(std::size_t, shift_size = m);
-    BOOST_STATIC_CONSTANT(std::size_t, mask_bits = r);
-    BOOST_STATIC_CONSTANT(UIntType, xor_mask = a);
-    BOOST_STATIC_CONSTANT(std::size_t, tempering_u = u);
-    BOOST_STATIC_CONSTANT(UIntType, tempering_d = d);
-    BOOST_STATIC_CONSTANT(std::size_t, tempering_s = s);
-    BOOST_STATIC_CONSTANT(UIntType, tempering_b = b);
-    BOOST_STATIC_CONSTANT(std::size_t, tempering_t = t);
-    BOOST_STATIC_CONSTANT(UIntType, tempering_c = c);
-    BOOST_STATIC_CONSTANT(std::size_t, tempering_l = l);
-    BOOST_STATIC_CONSTANT(UIntType, initialization_multiplier = f);
-    BOOST_STATIC_CONSTANT(UIntType, default_seed = 5489u);
+    static const std::size_t word_size = w;
+    static const std::size_t state_size = n;
+    static const std::size_t shift_size = m;
+    static const std::size_t mask_bits = r;
+    static const UIntType xor_mask = a;
+    static const std::size_t tempering_u = u;
+    static const UIntType tempering_d = d;
+    static const std::size_t tempering_s = s;
+    static const UIntType tempering_b = b;
+    static const std::size_t tempering_t = t;
+    static const UIntType tempering_c = c;
+    static const std::size_t tempering_l = l;
+    static const UIntType initialization_multiplier = f;
+    static const UIntType default_seed = 5489u;
   
     // backwards compatibility
-    BOOST_STATIC_CONSTANT(UIntType, parameter_a = a);
-    BOOST_STATIC_CONSTANT(std::size_t, output_u = u);
-    BOOST_STATIC_CONSTANT(std::size_t, output_s = s);
-    BOOST_STATIC_CONSTANT(UIntType, output_b = b);
-    BOOST_STATIC_CONSTANT(std::size_t, output_t = t);
-    BOOST_STATIC_CONSTANT(UIntType, output_c = c);
-    BOOST_STATIC_CONSTANT(std::size_t, output_l = l);
+    static const UIntType parameter_a = a;
+    static const std::size_t output_u = u;
+    static const std::size_t output_s = s;
+    static const UIntType output_b = b;
+    static const std::size_t output_t = t;
+    static const UIntType output_c = c;
+    static const std::size_t output_l = l;
     
     // old Boost.Random concept requirements
-    BOOST_STATIC_CONSTANT(bool, has_fixed_range = false);
+    static const bool has_fixed_range = false;
 
 
     /**
@@ -204,10 +204,10 @@ public:
     }
   
     /** Returns the smallest value that the generator can produce. */
-    static result_type min BOOST_PREVENT_MACRO_SUBSTITUTION ()
+    static result_type min()
     { return 0; }
     /** Returns the largest value that the generator can produce. */
-    static result_type max BOOST_PREVENT_MACRO_SUBSTITUTION ()
+    static result_type max()
     { return boost::low_bits_mask_t<w>::sig_bits; }
     
     /** Produces the next value of the generator. */
@@ -227,9 +227,9 @@ public:
      * }
      * @endcode
      */
-    void discard(boost::uintmax_t z)
+    void discard(std::uintmax_t z)
     {
-        for(boost::uintmax_t j = 0; j < z; ++j) {
+        for(std::uintmax_t j = 0; j < z; ++j) {
             (*this)();
         }
     }

@@ -12,7 +12,7 @@
 #ifndef LOOPER_TYPE_H
 #define LOOPER_TYPE_H
 
-#include <boost/mpl/bool.hpp>
+#include <type_traits>
 
 namespace looper {
 
@@ -30,19 +30,19 @@ struct sse {};
 
 template<typename QMC>
 struct is_path_integral
-{ typedef boost::mpl::false_ type; };
+{ typedef std::false_type type; };
 
 template<>
 struct is_path_integral<path_integral>
-{ typedef boost::mpl::true_ type; };
+{ typedef std::true_type type; };
 
 template<typename QMC>
 struct is_sse
-{ typedef boost::mpl::false_ type; };
+{ typedef std::false_type type; };
 
 template<>
 struct is_sse<sse>
-{ typedef boost::mpl::true_ type; };
+{ typedef std::true_type type; };
 
 } // end namepspace looper
 

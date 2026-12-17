@@ -18,7 +18,6 @@
  
 #include <alps/scheduler/signal.hpp>
 
-#include <boost/throw_exception.hpp>
 #include <iostream>
 #include <signal.h>
 #include <stdexcept>
@@ -163,7 +162,7 @@ SignalHandler::SignalInfo SignalHandler::operator() ()
       return TERMINATE; // only after all other signals have been processed
     }
     
-  boost::throw_exception(std::logic_error("total number of signals does not match sum in SignalHandler"));
+  throw std::logic_error("total number of signals does not match sum in SignalHandler");
   return TERMINATE;
 }
 

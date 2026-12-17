@@ -29,7 +29,6 @@
 #include <alps/type_traits/slice.hpp>
 #include <alps/type_traits/change_value_type.hpp>
 
-#include <boost/utility.hpp>
 
 #include <iomanip>
 #include <limits>

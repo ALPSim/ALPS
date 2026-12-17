@@ -17,7 +17,6 @@
 #include <boost/mpl/min.hpp>
 #include <boost/mpl/greater.hpp>
 #include <boost/mpl/less_equal.hpp>
-#include <boost/static_assert.hpp>
 
 namespace boost {
 namespace numeric {
@@ -48,10 +47,10 @@ struct bandwidth_impl< T, tag::upper >:
 
 template< typename T, int N >
 struct bandwidth_impl< T, tag::addressing_index<N>,
-        typename boost::enable_if< typename mpl::and_<
+        typename std::enable_if< mpl::and_<
             mpl::greater< tag::addressing_index<N>, rank<T> >,
             is_same_at< T, tag::bandwidth_type<1>, std::ptrdiff_t >
-        >::type >::type > {
+        >::type::value >::type > {
 
     typedef std::ptrdiff_t result_type;
 
@@ -63,10 +62,10 @@ struct bandwidth_impl< T, tag::addressing_index<N>,
 
 template< typename T, int N >
 struct bandwidth_impl< T, tag::addressing_index<N>,
-        typename boost::enable_if< typename mpl::and_<
+        typename std::enable_if< mpl::and_<
             mpl::greater< tag::addressing_index<N>, rank<T> >,
             mpl::not_< is_same_at< T, tag::bandwidth_type<1>, std::ptrdiff_t > >
-        >::type >::type > {
+        >::type::value >::type > {
 
     typedef typename mpl::min<
         typename detail::property_at< T, tag::bandwidth_type<1> >::type,
@@ -86,7 +85,7 @@ namespace result_of {
 
 template< typename T, typename Tag = tag::addressing_index<1> >
 struct bandwidth {
-    BOOST_STATIC_ASSERT( (is_tag<Tag>::value) );
+    static_assert(is_tag<Tag>::value);
     typedef typename detail::bandwidth_impl< T, Tag >::result_type type;
 };
 
@@ -107,7 +106,7 @@ bandwidth( const T& t, Tag ) {
 // if their minimal_rank is at most 1.
 
 // template< typename T >
-// typename boost::enable_if< mpl::less< rank<T>, mpl::int_<2> >,
+// typename std::enable_if< mpl::less< rank<T>, mpl::int_<2> >::value,
 //     typename result_of::bandwidth< const T >::type >::type
 // bandwidth( const T& t ) {
 //     return detail::bandwidth_impl< const T, tag::addressing_index<1> >::invoke( t );

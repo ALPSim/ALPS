@@ -58,7 +58,7 @@ void AbstractTask::add_processes(const ProcessList& p)
     for (std::size_t i=0;i<p.size();i++)
       add_process(p[i]);
   else
-    boost::throw_exception(std::logic_error("adding processes to multiple-cpu tasks not yet implemented"));
+    throw std::logic_error("adding processes to multiple-cpu tasks not yet implemented");
 }
 
 bool AbstractTask::handle_message(const Process& master,int tag)

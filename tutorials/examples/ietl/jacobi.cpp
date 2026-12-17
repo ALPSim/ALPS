@@ -43,7 +43,6 @@
 #include <ietl/iteration.h>
 
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
 
 #include <cmath>
 #include <limits>

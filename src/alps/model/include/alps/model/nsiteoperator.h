@@ -41,7 +41,6 @@
 #include <alps/expression.h>
 #include <alps/parameter.h>
 #include <boost/lexical_cast.hpp>
-#include <boost/throw_exception.hpp>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -229,8 +228,8 @@ private:
   void refuse_random(const std::string& name) const
   {
     if (name == "random" || name == "gaussian_random" || name == "normal_random" || name == "integer_random")
-      boost::throw_exception(std::runtime_error("n-site term " + term_ + ": " + name + "() is not supported; "
-        "n-site terms cannot carry disorder"));
+      throw std::runtime_error("n-site term " + term_ + ": " + name + "() is not supported; "
+        "n-site terms cannot carry disorder");
   }
 
   int role(const expression::Expression<T>& arg) const
@@ -262,8 +261,8 @@ expression::Expression<T> NSiteOperatorSplitter<I, T>::partial_evaluate_function
     // Replaced by its sign, an operator inside another function such as
     // sqrt(n(i)) would enter the table as n(i) itself.
     if (isarg)
-      boost::throw_exception(std::runtime_error("n-site term: the site operator " + name + "("
-        + boost::lexical_cast<std::string>(arg) + ") is the argument of another function, which is not supported"));
+      throw std::runtime_error("n-site term: the site operator " + name + "("
+        + boost::lexical_cast<std::string>(arg) + ") is the argument of another function, which is not supported");
     ops_[r] = expression::Function<T>(name, arg) * ops_[r];
     used_[r] = true;
     double sign = 1.;
@@ -424,8 +423,8 @@ std::vector<nsite_product<T> > NSiteOperator::split(const std::vector<SiteBasisD
 
   const std::size_t n = num_sites();
   if (b.size() != n)
-    boost::throw_exception(std::runtime_error("n-site term with " + boost::lexical_cast<std::string>(n)
-      + " sites applied to a group of " + boost::lexical_cast<std::string>(b.size()) + " sites"));
+    throw std::runtime_error("n-site term with " + boost::lexical_cast<std::string>(n)
+      + " sites applied to a group of " + boost::lexical_cast<std::string>(b.size()) + " sites");
 
   std::vector<SiteBasisDescriptor<I> > bases(b);
   Parameters parms(p);
@@ -458,9 +457,9 @@ std::vector<nsite_product<T> > NSiteOperator::split(const std::vector<SiteBasisD
     term.simplify();
     if (!numeric::is_nonzero(term))
       continue;
-    if (boost::is_arithmetic<T>::value || is_complex<T>::value)
+    if (std::is_arithmetic<T>::value || is_complex<T>::value)
       if (!can_evaluate(boost::lexical_cast<std::string>(term)))
-        boost::throw_exception(std::runtime_error("Cannot evaluate expression " + boost::lexical_cast<std::string>(term)));
+        throw std::runtime_error("Cannot evaluate expression " + boost::lexical_cast<std::string>(term));
     nsite_product<T> prod;
     prod.coef = evaluate<T>(term);
     if (!numeric::is_nonzero(prod.coef))
@@ -501,10 +500,10 @@ nsite_matrix<T> NSiteOperator::matrix(const std::vector<SiteBasisDescriptor<I> >
       std::string d;
       for (std::size_t q = 0; q < n; ++q)
         d += (q ? " x " : "") + boost::lexical_cast<std::string>(mat.dims[q]);
-      boost::throw_exception(std::runtime_error("n-site term on " + boost::lexical_cast<std::string>(n)
+      throw std::runtime_error("n-site term on " + boost::lexical_cast<std::string>(n)
         + " sites: the number of local configurations (" + d + ") does not fit in a "
         + boost::lexical_cast<std::string>(std::numeric_limits<std::size_t>::digits)
-        + "-bit index. Write the term on n-site groups with fewer sites."));
+        + "-bit index. Write the term on n-site groups with fewer sites.");
     }
     configurations *= mat.dims[r];
   }
@@ -549,8 +548,8 @@ nsite_matrix<T> NSiteOperator::matrix(const std::vector<SiteBasisDescriptor<I> >
     if (zero)
       continue;
     if (products[t].odd)
-      boost::throw_exception(std::runtime_error("n-site term contains an odd number of fermion operators: "
-                                                + products[t].text));
+      throw std::runtime_error("n-site term contains an odd number of fermion operators: "
+                                                + products[t].text);
     for (std::map<std::string, half_integer<int> >::const_iterator c = change.begin(); c != change.end(); ++c)
       if (c->second != half_integer<int>(0))
         mat.nonconserved.insert(c->first);

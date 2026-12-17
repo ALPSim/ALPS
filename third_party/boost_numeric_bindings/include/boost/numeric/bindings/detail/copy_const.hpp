@@ -10,8 +10,7 @@
 #define BOOST_NUMERIC_BINDINGS_DETAIL_COPY_CONST_HPP
 
 #include <boost/mpl/if.hpp>
-#include <boost/type_traits/add_const.hpp>
-#include <boost/type_traits/is_const.hpp>
+#include <type_traits>
 
 namespace boost {
 namespace numeric {
@@ -20,8 +19,8 @@ namespace detail {
 
 template< typename Source, typename Target >
 struct copy_const {
-    typedef typename mpl::if_< is_const<Source>,
-        typename add_const<Target>::type, Target >::type type;
+    typedef typename mpl::if_< std::is_const<Source>,
+        typename std::add_const<Target>::type, Target >::type type;
 };
 
 } // namespace detail

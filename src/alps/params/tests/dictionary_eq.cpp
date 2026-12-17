@@ -15,7 +15,6 @@
 #include "./dict_values_test.hpp"
 //#include <boost/integer_traits.hpp>
 
-using boost::integer_traits;
 namespace ap=alps::params_ns;
 namespace apt=ap::testing;
 namespace de=ap::exception;

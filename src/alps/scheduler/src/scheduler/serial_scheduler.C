@@ -35,8 +35,8 @@ SerialScheduler::SerialScheduler(const NoJobfileOptions& opt,const Factory& p)
   : MasterScheduler(opt,p)
 {
   if(min_cpus!=1)
-    boost::throw_exception(std::invalid_argument("cannot do more than one run on a single process"
-));
+    throw std::invalid_argument("cannot do more than one run on a single process"
+);
 }
 
 
@@ -44,7 +44,7 @@ SerialScheduler::SerialScheduler(const Options& opt,const Factory& p)
   : MasterScheduler(opt,p)
 {
   if(min_cpus!=1)
-    boost::throw_exception(std::invalid_argument("cannot do more than one run on a single process"));
+    throw std::invalid_argument("cannot do more than one run on a single process");
  }
 
 int SerialScheduler::run()
@@ -63,7 +63,7 @@ int SerialScheduler::run()
             (taskstatus[i]==TaskHalted)) {
       unsigned int n=tasks[i]->cpus();
       if(n<1)
-        boost::throw_exception(std::logic_error("at least one node required for a run!"));
+        throw std::logic_error("at least one node required for a run!");
       if(n>processes.size())
         std::cout  << "Task " << i+1 << " needs more nodes than available and will not run.\n";
       else {
@@ -73,7 +73,7 @@ int SerialScheduler::run()
       }
     }
     else
-      boost::throw_exception( std::logic_error("In SerialScheduler::start: illegal Task status"));
+      throw std::logic_error("In SerialScheduler::start: illegal Task status");
     if(taskstatus[i]==TaskNotStarted || taskstatus[i]==TaskRunning || (taskstatus[i]==TaskHalted)) { 
       // do work with this Task
       taskstatus[i] = TaskRunning;

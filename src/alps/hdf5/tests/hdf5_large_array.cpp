@@ -12,7 +12,7 @@
 #include <alps/testing/temporary_directory.hpp>
 #include <alps/hdf5/archive.hpp>
 #include <alps/hdf5/multi_array.hpp>
-#include <boost/scoped_ptr.hpp>
+#include <memory>
 
 #include <iostream>
 #include <algorithm>
@@ -42,7 +42,7 @@ TEST_F(TestHDF5Large, MultiarrayReadWrite)
 {
     typedef float value_type;
     typedef boost::multi_array<value_type,2> data_type;
-    typedef boost::scoped_ptr<data_type> ptr_type;
+    typedef std::unique_ptr<data_type> ptr_type;
     const std::size_t dim=(1UL<<15);
     const std::size_t sz=(dim)*(dim+1);
     

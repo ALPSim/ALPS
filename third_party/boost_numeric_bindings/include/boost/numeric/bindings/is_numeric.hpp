@@ -12,14 +12,14 @@
 #include <boost/mpl/or.hpp>
 #include <boost/numeric/bindings/is_real.hpp>
 #include <boost/numeric/bindings/is_complex.hpp>
-#include <boost/type_traits/is_integral.hpp>
+#include <type_traits>
 
 namespace boost {
 namespace numeric {
 namespace bindings {
 
 template< typename T >
-struct is_numeric: mpl::or_< is_real<T>, is_complex<T>, is_integral<T> > {};
+struct is_numeric: mpl::or_< is_real<T>, is_complex<T>, std::is_integral<T> > {};
 
 } // namespace bindings
 } // namespace numeric

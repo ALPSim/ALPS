@@ -23,6 +23,7 @@
 #include "model.h"
 #include "measurement.h"
 #include "sse_alg.h"
+#include <cstdint>
 
 class SSE_run : public QMCRun<> {    
 public:
@@ -40,12 +41,12 @@ public:
         algorithm(lattice, model, *this, params)
     {
         nsweeps = params.defined("SWEEPS") ?
-            boost::uint64_t(params["SWEEPS"]) : (params.defined("MCS") ? 
-                boost::uint64_t(params["MCS"]) : boost::uint64_t(params["Steps"]));
+            std::uint64_t(params["SWEEPS"]) : (params.defined("MCS") ? 
+                std::uint64_t(params["MCS"]) : std::uint64_t(params["Steps"]));
         
         nthermalization = params.defined("THERMALIZATION") ?
-                boost::uint64_t(params["THERMALIZATION"]) : (params.defined("thermalization") ?
-                boost::uint64_t(params["thermalization"]) : nsweeps / 10);
+                std::uint64_t(params["THERMALIZATION"]) : (params.defined("thermalization") ?
+                std::uint64_t(params["thermalization"]) : nsweeps / 10);
                 
         measurements_skip = parms.value_or_default("SKIP", 1);
 
@@ -101,14 +102,14 @@ public:
     
     bool change_parameter(std::string const& name, alps::StringValue const& value)
     {
-        boost::uint64_t new_nsweeps = 0;
+        std::uint64_t new_nsweeps = 0;
         
         if (name == "SWEEPS")
-            new_nsweeps = boost::uint64_t(value);
+            new_nsweeps = std::uint64_t(value);
         if (name == "MCS")
-            new_nsweeps = boost::uint64_t(value);
+            new_nsweeps = std::uint64_t(value);
         if (name == "Steps")
-            new_nsweeps = boost::uint64_t(value);
+            new_nsweeps = std::uint64_t(value);
 
         if (new_nsweeps > 0) {
             nsweeps = new_nsweeps;
@@ -214,9 +215,9 @@ private:
     model_type model;
     algorithm_type algorithm;
     
-    boost::uint64_t nsweeps;
-    boost::uint64_t nthermalization;
-    boost::uint64_t sweeps_done;
+    std::uint64_t nsweeps;
+    std::uint64_t nthermalization;
+    std::uint64_t sweeps_done;
     unsigned measurements_skip;
     unsigned measurements_done;
 };

@@ -14,7 +14,7 @@
 #ifndef ALPS_RESIZABLE_MATRIX_CONCEPT_CHECK_HPP
 #define ALPS_RESIZABLE_MATRIX_CONCEPT_CHECK_HPP
 #include <boost/concept_check.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 #include <stdexcept>
 #include <alps/numeric/matrix/matrix_concept_check.hpp>
 
@@ -28,7 +28,7 @@ namespace alps {
         public:
         BOOST_CONCEPT_USAGE(ResizableMatrix)
         {
-            typename boost::remove_const<X>::type x(1,1);
+            typename std::remove_const<X>::type x(1,1);
 
             // Resize
             resize(x,2,2);

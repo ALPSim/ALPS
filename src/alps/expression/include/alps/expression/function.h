@@ -64,7 +64,7 @@ Function<T>::Function(std::istream& in,const std::string& name)
         throw std::runtime_error("missing ) at end of function argument list");
     } while (c==',');
     if (c!=')')
-      boost::throw_exception(std::runtime_error(std::string("received ") + c + " instead of ) at end of function argument list"));
+      throw std::runtime_error(std::string("received ") + c + " instead of ) at end of function argument list");
   }
 }
 

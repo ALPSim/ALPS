@@ -22,7 +22,7 @@ struct has_linear_array: mpl::false_ {};
 template< typename T >
 struct has_linear_array<
         T,
-        typename boost::enable_if< detail::is_adaptable<T> >::type >:
+        typename std::enable_if< detail::is_adaptable<T>::value >::type >:
     detail::is_same_at< T, tag::data_structure, tag::linear_array > {};
 
 } // namespace bindings

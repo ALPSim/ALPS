@@ -233,7 +233,7 @@ void EstGradFitter::initialize(std::ifstream& is)
   FittingParam fp;
   if (tag.type == alps::XMLTag::SINGLE) {
     std::cout << "Invalid checkpoint file: No variable parameters.\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   } else {
     variable_params.clear();
     tag = alps::parse_tag(is,true);
@@ -765,7 +765,7 @@ void EstGradFitter::prepare_jacobi_approx(alps::ParameterList list)
   if (num_variable_params == 0) {
     tracefile << "\nNO VARIABLE PARAMETERS FOUND !!!!\n\n";
     std::cerr << "\nno variable parameters found !!!!\n\n";
-    boost::throw_exception(std::runtime_error("no variable parameters found"));
+    throw std::runtime_error("no variable parameters found");
   }
   tracefile << " There are " << num_variable_params << " variable parameters\n";
   FitterParamList tmp;
@@ -887,8 +887,8 @@ void EstGradFitter::compute_gauss_newton_step()
     if (param_delta == 0.0) {
       std::cerr << "cannot compute gradient with no difference in the "
                 << "parameter values\n";
-      boost::throw_exception(std::runtime_error(
-               "invalid parameter values for gradient approximation"));
+      throw std::runtime_error(
+               "invalid parameter values for gradient approximation");
     }
     for (int row=0; row<result_count; row++) {
       r_here = residuum_history[last_genuine].res_vals[row].mean;
@@ -1035,7 +1035,7 @@ void EstGradFitter::do_step(alps::ParameterList& plist)
                 << std::boolalpha << variable_params[i].limit.validmin
                 << "," << std::boolalpha << variable_params[i].limit.validmax
                 << ")).\nThe simulation is ended.\n";
-      boost::throw_exception(std::runtime_error("value out of range"));
+      throw std::runtime_error("value out of range");
     } else
       plist = update_parameters(param_name, new_param, plist);
   }

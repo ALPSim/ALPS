@@ -15,6 +15,7 @@
 #ifndef ALPS_APPLICATIONS_QMC_H
 #define ALPS_APPLICATIONS_QMC_H
 
+#include <cstdint>
 #include <utility> // Boost.Math 1.76 includes this inside a namespace.
 #include <boost/math/constants/constants.hpp>
 #include <alps/scheduler/montecarlo.h>
@@ -22,9 +23,9 @@
 #include <alps/alea.h>
 
 #include <boost/optional.hpp>
-#include <boost/assert.hpp>
+#include <cassert>
 
-template <class G=typename alps::scheduler::LatticeModelMCRun<>::graph_type, class StateType = boost::uint8_t>
+template <class G=typename alps::scheduler::LatticeModelMCRun<>::graph_type, class StateType = std::uint8_t>
 class QMCRun : public alps::scheduler::LatticeModelMCRun<G> 
              , public alps::MeasurementOperators
 {
@@ -112,8 +113,7 @@ QMCRun<G,StateType>::QMCRun(const alps::ProcessList& w, const alps::Parameters& 
     
 
   if(beta<0)
-    boost::throw_exception(
-         std::out_of_range("negative inverse temperature beta is illegal"));
+    throw std::out_of_range("negative inverse temperature beta is illegal");
          
 }
 
@@ -516,7 +516,7 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
         this->measurements["Local Density * Global Density"] << local_density;
       }
       if (measure_site_compressibility_) {
-        BOOST_ASSERT (local_density.size() == localint.size());
+        assert(local_density.size() == localint.size());
         local_density=localint*sign;
         this->measurements["Integrated Local Density Correlations"] << local_density;
       }
@@ -528,7 +528,7 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
   // custom average measurements
   
   typedef std::pair<std::string,std::string> string_pair_type;
-  BOOST_FOREACH(string_pair_type const& x, this->average_expressions) {
+  for (string_pair_type const& x : this->average_expressions) {
     std::vector<std::vector<double> > const& matrix_element = diagonal_matrix_element[x.second];
     double ave=0.;
     for (unsigned int i=0;i<this->num_sites();++i)
@@ -537,7 +537,7 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
   }
 
   // custom local measurements
-  BOOST_FOREACH(string_pair_type const& x, this->local_expressions) {
+  for (string_pair_type const& x : this->local_expressions) {
     std::vector<std::vector<double> > const& matrix_element = diagonal_matrix_element[x.second];
     std::valarray<double> local(this->num_sites());
     for (unsigned int i=0;i<this->num_sites();++i)
@@ -548,7 +548,7 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
 
   // custom correlation measurements
   typedef std::pair<std::string,std::pair<std::string,std::string> > string_pair_pair_type;
-  BOOST_FOREACH(string_pair_pair_type const& x, this->correlation_expressions) {
+  for (string_pair_pair_type const& x : this->correlation_expressions) {
     std::vector<std::vector<double> > const& matrix_element_a = diagonal_matrix_element[x.second.first];
     std::vector<std::vector<double> > const& matrix_element_b = diagonal_matrix_element[x.second.second];
     std::valarray<double> corr(this->num_distances());
@@ -562,7 +562,7 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
     for (int i1=0;i1<this->num_sites();++i1)
       for (int i2=0;i2<this->num_sites();++i2) {
         typename super_type::size_type d = this->distance(i1,i2);
-        BOOST_ASSERT(d>=0 && d<corr.size());
+        assert(d>=0 && d<corr.size());
         corr[this->distance(i1,i2)] += local_a[i1]*local_b[i2];
       }
     for (int i=0;i<corr.size();++i)
@@ -586,7 +586,7 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
       for (int i1=0;i1<this->num_sites();++i1)
         for (int i2=0;i2<this->num_sites();++i2) {
           typename super_type::size_type d = this->distance(i1,i2);
-          BOOST_ASSERT(d>=0 && d< corr.size());
+          assert(d>=0 && d< corr.size());
           corr[this->distance(i1,i2)] += local[i1]*local[i2];
         }
       for (int i=0;i<corr.size();++i)
@@ -599,7 +599,7 @@ bool QMCRun<G,StateType>::do_common_measurements(double sign, const std::vector<
   // Structure factor measurements
   
   // custom structure factor measurements
-  BOOST_FOREACH(string_pair_pair_type const& x, this->structurefactor_expressions) {
+  for (string_pair_pair_type const& x : this->structurefactor_expressions) {
     std::vector<std::vector<double> > const& matrix_element_a = diagonal_matrix_element[x.second.first];
     std::vector<std::vector<double> > const& matrix_element_b = diagonal_matrix_element[x.second.second];
     std::vector<double> str;

@@ -13,8 +13,7 @@
 #define LOOPER_TEMPERATURE_H
 
 #include <alps/input/looper.hpp>
-#include <boost/next_prior.hpp>
-#include <boost/throw_exception.hpp>
+#include <iterator>
 #include <stdexcept>
 
 namespace looper {
@@ -47,7 +46,7 @@ public:
     if (seq_.size() == 1) {
       final_ = 1 / beta;
     } else {
-      boost::throw_exception(std::invalid_argument("can not reset inverse temperature"));
+      throw std::invalid_argument("can not reset inverse temperature");
     }
   }
 
@@ -56,12 +55,12 @@ public:
   int annealing_steps() const { return seq_.back().first - 1; }
   double operator()(int step = 0) const {
     if (final_ < 0)
-      boost::throw_exception(std::logic_error("temperature is not initialized"));
+      throw std::logic_error("temperature is not initialized");
     if (step <= 0) {
       if (seq_.size() == 1) {
         return final_;
       } else {
-        boost::throw_exception(std::invalid_argument("invalid MCS"));
+        throw std::invalid_argument("invalid MCS");
       }
     }
     std::vector<std::pair<int, double> >::const_iterator itr =
@@ -69,8 +68,8 @@ public:
     if (itr == seq_.begin()) {
       return itr->second;
     } else if (itr != seq_.end()) {
-      return boost::prior(itr)->second + (step - boost::prior(itr)->first) *
-        (itr->second - boost::prior(itr)->second) / (itr->first - boost::prior(itr)->first);
+      return std::prev(itr)->second + (step - std::prev(itr)->first) *
+        (itr->second - std::prev(itr)->second) / (itr->first - std::prev(itr)->first);
     } else {
       return final_;
     }

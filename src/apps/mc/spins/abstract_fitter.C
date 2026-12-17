@@ -14,6 +14,7 @@
 
 #include "fitter.h"
 #include "fitting_scheduler.h"
+#include <cstdint>
 
 alps::oxstream& operator<< (alps::oxstream& oxs, const FitterParamList list) {
   oxs << list.parms;
@@ -29,7 +30,7 @@ std::ifstream& operator>> (std::ifstream& is, FitterParamList& list) {
   alps::XMLTag tag = alps::parse_tag(is,true);
   if (tag.name != "PARAMETERLIST") {
     std::cerr << "An error occured while parsing the checkpoint file\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   }
   tag = alps::parse_tag(is,true);
   while (tag.name != "/PARAMETERLIST") {
@@ -64,7 +65,7 @@ std::ifstream& operator>> (std::ifstream& is, ResidualType& residual) {
   alps::XMLTag tag = alps::parse_tag(is,true);
   if (tag.name != "RESIDUAL") {
     std::cerr << "An error occured while parsing the checkpoint file\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   }
   // read temperature
   tag = alps::parse_tag(is,true);
@@ -97,7 +98,7 @@ std::ifstream& operator>> (std::ifstream& is, ResHistElementType& reshist) {
   alps::XMLTag tag = alps::parse_tag(is,true);
   if (tag.name != "RESIDUAL") {
     std::cerr << "An error occured while parsing the checkpoint file\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   }
   while (tag.name != "ELEMENT") {
     ResidualType rt;
@@ -143,7 +144,7 @@ std::ifstream& operator>> (std::ifstream& is, alps::scheduler::ResultType& res) 
   alps::XMLTag tag =  alps::parse_tag(is,true);
   if (tag.name != "RESULT") {
     std::cerr << "An error occured while parsing the checkpoint file\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   }
   tag = alps::parse_tag(is,true);
   res.T =  alps::evaluate<double>(alps::parse_content(is));
@@ -175,7 +176,7 @@ std::ifstream& operator>> (std::ifstream& is,
   alps::XMLTag tag =  alps::parse_tag(is,true);
   if (tag.name != "RESULTS") {
     std::cerr << "An error occured while parsing the checkpoint file\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   }
   tag = alps::parse_tag(is,true);
   while (tag.name != "/RESULTS") {
@@ -219,7 +220,7 @@ std::ifstream& operator>> (std::ifstream& is, Limit& limit)
   alps::XMLTag tag = alps::parse_tag(is,true);
   if (tag.name != "LIMIT") {
     std::cerr << "An error occured while parsing the checkpoint file\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   }
   tag = alps::parse_tag(is,true);
   // read min
@@ -255,7 +256,7 @@ std::ifstream& operator>> (std::ifstream& is, FittingParam& fp)
   alps::XMLTag tag = alps::parse_tag(is,true);
   if (tag.name != "FITTING_PARAM") {
     std::cerr << "An error occured while parsing the checkpoint file\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   }
   tag = alps::parse_tag(is,true);
   fp.name = alps::parse_content(is);
@@ -286,7 +287,7 @@ AbstractFitter::AbstractFitter(const std::string& fit_file_name)
   // read the simulation parameter file
   alps::Parameters fit_param = alps::read_parameter_file(fit_file_name);
   // handle the time limit
-  long time_limit = static_cast<boost::int64_t>
+  long time_limit = static_cast<std::int64_t>
                (fit_param.value_or_default("TIME_LIMIT",-1l));
   start_time = boost::posix_time::second_clock::local_time();
   end_time = start_time + boost::posix_time::seconds(time_limit);
@@ -308,7 +309,7 @@ AbstractFitter::AbstractFitter(const std::string& fit_file_name)
   // check for the observable to be fitted for
   if (!fit_param.defined("FIT_OBSERVABLE")) {
     std::cerr << "No observable to fit defined, returning\n";
-    boost::throw_exception(std::runtime_error("no observable to fit"));
+    throw std::runtime_error("no observable to fit");
   }
   fit_obs_name = fit_param["FIT_OBSERVABLE"];
 
@@ -319,13 +320,13 @@ AbstractFitter::AbstractFitter(const std::string& fit_file_name)
   if (num_variable_params == 0) {
     std::cerr << "No variable parameters found.\n"
               << "Cannot do a fitting without variable parameters!!\n";
-    boost::throw_exception(std::runtime_error("no variable parameters"));
+    throw std::runtime_error("no variable parameters");
   }
 
   // check for the target file name
   if (!fit_param.defined("TARGET_FILE_NAME")) {
     std::cerr << "No target file name is given, aborting\n";
-    boost::throw_exception(std::runtime_error("no target file name"));
+    throw std::runtime_error("no target file name");
   }
 
   // read for the target file
@@ -336,7 +337,7 @@ AbstractFitter::AbstractFitter(const std::string& fit_file_name)
   if (!fit_param.defined("PARAMETER_FILE")) {
     // later : produce a default init file
     std::cerr << "No initial parameter file given, aborting\n";
-    boost::throw_exception(std::runtime_error("no parameter file"));
+    throw std::runtime_error("no parameter file");
   }
   filenamebase = fit_param["PARAMETER_FILE"];
   srand(time(NULL));
@@ -381,7 +382,7 @@ void AbstractFitter::initialize(std::ifstream& is)
   tag = alps::parse_tag(is, true);
   if (tag.type == alps::XMLTag::SINGLE) {
     std::cerr << "Invalid checkpoint file: No current parameters.\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   } else {
     is >> current_params;
     tag = alps::parse_tag(is, true);
@@ -412,7 +413,7 @@ void AbstractFitter::initialize(std::ifstream& is)
   all_exp_res.clear();
   if (tag.type == alps::XMLTag::SINGLE) {
     std::cerr << "Invalid checkpoint file: No experimental results.\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   } else {
     is >> all_exp_res;
     std::cout << "read full set of experimental results.\n";
@@ -489,7 +490,7 @@ void AbstractFitter::read_target(const std::string file_name)
   myFile = fopen(file_name.c_str(),"r"); 
   if (NULL == myFile) {
     std::cerr << "File could not be opened, returning ...\n";
-    boost::throw_exception(std::runtime_error("could not read file"));
+    throw std::runtime_error("could not read file");
   }
   char currentLine[256];
   std::string name_string;
@@ -678,9 +679,9 @@ std::string AbstractFitter::print_to_file(alps::ParameterList list) const
   int bits = 31;
   for (int n = 1; n < list.size(); n<<=1, --bits);
 
-  boost::uint32_t baseseed;
+  std::uint32_t baseseed;
   if (list[0].defined("BASESEED")) {
-	  baseseed = boost::lexical_cast<boost::uint32_t>(list[0]["BASESEED"]);
+	  baseseed = boost::lexical_cast<std::uint32_t>(list[0]["BASESEED"]);
   } else {
     baseseed =
       boost::posix_time::microsec_clock::local_time().time_of_day().
@@ -811,13 +812,13 @@ std::vector<ResidualType> AbstractFitter::get_residuum(unsigned int pos,
                const alps::scheduler::ResultsType exp_res) const
 {
   if (pos >= sim_results.size()) {
-    boost::throw_exception(std::runtime_error(
-               "invalid index to compute residuum"));
+    throw std::runtime_error(
+               "invalid index to compute residuum");
   }
   if (exp_res.empty()) {
     std::cerr << "No experimental data available, thus no residuum can be "
               << "computed.\ncomputation is aborted\n";
-    boost::throw_exception(std::runtime_error("no experimental data given"));
+    throw std::runtime_error("no experimental data given");
   }
 
   alps::scheduler::ResultsType eff_res = 
@@ -1273,7 +1274,7 @@ std::vector<FittingParam> AbstractFitter::find_variable_parms
     limits_size = limitHelper.elemcount();
     if ((limits_size % 3) != 0) {
       std::cerr << parms["LIMITS"] << " is an invalid limit set.\n";
-      boost::throw_exception(std::runtime_error("Invalid parameter input"));
+      throw std::runtime_error("Invalid parameter input");
     } else {
       for (int i=0; i<limits_size; i+=3) {
         tmp = limitHelper.getNextString();
@@ -1300,7 +1301,7 @@ std::vector<FittingParam> AbstractFitter::find_variable_parms
             std::cerr << "Invalid limit value for " << res[pos].name << "!\n"
                       << "minimum " << res[pos].limit.min
                       << " larger than maximum " << res[pos].limit.max << "\n";
-            boost::throw_exception(std::runtime_error("Invalid limits"));
+            throw std::runtime_error("Invalid limits");
           }
         }
       }
@@ -1342,7 +1343,7 @@ alps::ParameterList AbstractFitter::adjust_parameters(
 {
   if (list.size() == 0) {
     std::cerr << "Initial parameter list has no elements, aborting.\n";
-    boost::throw_exception(std::runtime_error("invalid parameter file"));
+    throw std::runtime_error("invalid parameter file");
   }
 
   alps::ParameterList res;

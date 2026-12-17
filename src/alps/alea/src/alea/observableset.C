@@ -173,7 +173,7 @@ Observable& ObservableSet::operator[](const std::string& name)
 {
   base_type::iterator it = base_type::find(name);
   if(it == base_type::end())
-    boost::throw_exception(std::out_of_range("No Observable found with the name: "+name));
+    throw std::out_of_range("No Observable found with the name: "+name);
   return *((*it).second);
 }
 
@@ -181,7 +181,7 @@ const Observable& ObservableSet::operator[](const std::string& name) const
 {
   base_type::const_iterator it = base_type::find(name);
   if(it == base_type::end())
-    boost::throw_exception(std::out_of_range("No Observable found with the name: "+name));
+    throw std::out_of_range("No Observable found with the name: "+name);
   return *((*it).second);
 }
 
@@ -193,7 +193,7 @@ bool ObservableSet::has(const std::string& name) const
 
 void ObservableSet::reset(bool why)
 {
-  do_for_all(boost::bind2nd(boost::mem_fun_ref(&Observable::reset),why));
+  do_for_all([why](Observable& o) { o.reset(why); });
 }
 
 void ObservableSet::addObservable(Observable* obs)
@@ -232,7 +232,7 @@ void ObservableSet::removeObservable(const std::string& name)
 {
   base_type::iterator it=base_type::find(name);
   if (it == base_type::end())
-    boost::throw_exception(std::out_of_range("No Observable found with the name: "+name));
+    throw std::out_of_range("No Observable found with the name: "+name);
 
   // delete where this is sign
   for (signmap::iterator is=signs_.lower_bound(name);
@@ -346,7 +346,7 @@ void ObservableSet::read_xml(std::istream& infile, const XMLTag& intag)
     else if (tag.name == "HISTOGRAM")
      operator<< (HistogramObservableEvaluator<double>(tag.attributes["name"],infile,tag));
     else
-      boost::throw_exception(std::runtime_error("Cannot parse tag " + tag.name + " in <" + intag.name + ">"));
+      throw std::runtime_error("Cannot parse tag " + tag.name + " in <" + intag.name + ">");
     tag = parse_tag(infile);
   }
 }
@@ -372,16 +372,16 @@ void ObsValueXMLHandler::start_element(const std::string& name, const XMLAttribu
   xml::tag_type type) {
   if (type == xml::element) {
     if (name != basename())
-      boost::throw_exception(std::runtime_error(
-        "ObsValueXMLHandler::start_element: unknown start tag <" + name + ">"));
+      throw std::runtime_error(
+        "ObsValueXMLHandler::start_element: unknown start tag <" + name + ">");
     if (started_)
-      boost::throw_exception(std::runtime_error(
-        "ObsValueXMLHandler::start_element: encountered nested start tags <" + name + ">"));
+      throw std::runtime_error(
+        "ObsValueXMLHandler::start_element: encountered nested start tags <" + name + ">");
     if (!attr_.empty()) {
       if (!attributes.defined(attr_))
-        boost::throw_exception(std::runtime_error(
+        throw std::runtime_error(
           "ObsValueXMLHandler::start_element: attribute \"" + attr_ +
-          "\" not defined in <" + name + "> tag"));
+          "\" not defined in <" + name + "> tag");
       value_ = text_to_double(attributes[attr_]);
     }
     started_ = true;
@@ -391,11 +391,11 @@ void ObsValueXMLHandler::start_element(const std::string& name, const XMLAttribu
 void ObsValueXMLHandler::end_element(const std::string& name, xml::tag_type type) {
   if (type == xml::element) {
     if (name != "" && name != basename())
-      boost::throw_exception(std::runtime_error(
-        "ObsValueXMLHandler::end_element: unknown end tag </" + name + ">"));
+      throw std::runtime_error(
+        "ObsValueXMLHandler::end_element: unknown end tag </" + name + ">");
     if (!started_)
-      boost::throw_exception(std::runtime_error(
-        "ObsValueXMLHandler::end_element: unbalanced end tag </" + basename() + ">"));
+      throw std::runtime_error(
+        "ObsValueXMLHandler::end_element: unbalanced end tag </" + basename() + ">");
     if (attr_.empty()) {
       value_ = text_to_double(buffer_);
       buffer_.clear();
@@ -431,7 +431,7 @@ void RealObsevaluatorValueXMLHandler::start_element(std::string const& /* name *
 void RealObsevaluatorValueXMLHandler::end_element(std::string const& /* name */,
   xml::tag_type /* type */) {
   if (!found_value_)
-    boost::throw_exception(std::runtime_error("value not found"));
+    throw std::runtime_error("value not found");
 }
 
 void RealObsevaluatorValueXMLHandler::text(std::string const& text) {
@@ -562,7 +562,7 @@ void RealHistogramObservableXMLHandler::end_child(std::string const& name, xml::
   if (type == xml::element && name == "ENTRY") {
     if (obs_.size()) {
       if (obs_.count_ != count_)
-        boost::throw_exception(std::runtime_error("RealHistogramObservableXMLHandler::end_child"));
+        throw std::runtime_error("RealHistogramObservableXMLHandler::end_child");
     } else {
       obs_.count_ = count_;
     }
