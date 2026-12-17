@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_LAPACK_COMPUTATIONAL_GETRF_HPP
 #define BOOST_NUMERIC_BINDINGS_LAPACK_COMPUTATIONAL_GETRF_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/data_order.hpp>
 #include <boost/numeric/bindings/is_mutable.hpp>
@@ -22,9 +22,7 @@
 #include <boost/numeric/bindings/size.hpp>
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for getrf is selected by defining a pre-processor
@@ -110,7 +108,7 @@ template< typename Order >
 inline std::ptrdiff_t getrf( Order, const fortran_int_t m,
         const fortran_int_t n, float* a, const fortran_int_t lda,
         fortran_int_t* ipiv ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_SGETRF( &m, &n, a, &lda, ipiv, &info );
     return info;
@@ -125,7 +123,7 @@ template< typename Order >
 inline std::ptrdiff_t getrf( Order, const fortran_int_t m,
         const fortran_int_t n, double* a, const fortran_int_t lda,
         fortran_int_t* ipiv ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_DGETRF( &m, &n, a, &lda, ipiv, &info );
     return info;
@@ -140,7 +138,7 @@ template< typename Order >
 inline std::ptrdiff_t getrf( Order, const fortran_int_t m,
         const fortran_int_t n, std::complex<float>* a,
         const fortran_int_t lda, fortran_int_t* ipiv ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_CGETRF( &m, &n, a, &lda, ipiv, &info );
     return info;
@@ -155,7 +153,7 @@ template< typename Order >
 inline std::ptrdiff_t getrf( Order, const fortran_int_t m,
         const fortran_int_t n, std::complex<double>* a,
         const fortran_int_t lda, fortran_int_t* ipiv ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_ZGETRF( &m, &n, a, &lda, ipiv, &info );
     return info;
@@ -183,16 +181,16 @@ struct getrf_impl {
     static std::ptrdiff_t invoke( MatrixA& a, VectorIPIV& ipiv ) {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixA >::type order;
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< MatrixA >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorIPIV >::value) );
-        BOOST_ASSERT( bindings::size(ipiv) >= std::min<
+        static_assert(bindings::is_mutable< MatrixA >::value);
+        static_assert(bindings::is_mutable< VectorIPIV >::value);
+        assert( bindings::size(ipiv) >= std::min<
                 std::ptrdiff_t >(bindings::size_row(a),
                 bindings::size_column(a)) );
-        BOOST_ASSERT( bindings::size_column(a) >= 0 );
-        BOOST_ASSERT( bindings::size_minor(a) == 1 ||
+        assert( bindings::size_column(a) >= 0 );
+        assert( bindings::size_minor(a) == 1 ||
                 bindings::stride_minor(a) == 1 );
-        BOOST_ASSERT( bindings::size_row(a) >= 0 );
-        BOOST_ASSERT( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
+        assert( bindings::size_row(a) >= 0 );
+        assert( bindings::stride_major(a) >= std::max< std::ptrdiff_t >(1,
                 bindings::size_row(a)) );
         return detail::getrf( order(), bindings::size_row(a),
                 bindings::size_column(a), bindings::begin_value(a),

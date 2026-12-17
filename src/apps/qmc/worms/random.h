@@ -13,7 +13,7 @@
 /* $Id$ */
 
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
+#include <limits>
 #include <cmath>
 
 #ifndef ALPS_APPLICATIONS_WORM_RANDOM_H

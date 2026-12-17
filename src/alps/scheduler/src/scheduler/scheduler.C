@@ -99,7 +99,7 @@ int Scheduler::run() // a slave scheduler
             break;
  
           default:
-            boost::throw_exception( std::logic_error("received invalid message in Scheduler::run()"));
+            throw std::logic_error("received invalid message in Scheduler::run()");
         }                
       }
       else {
@@ -289,7 +289,7 @@ int Scheduler::check_signals()
       return SignalHandler::TERMINATE;
       
     default:
-      boost::throw_exception ( std::logic_error( "default on switch reached in MasterScheduler::check_signals()"));
+      throw std::logic_error( "default on switch reached in MasterScheduler::check_signals()");
     }
   return SignalHandler::NOSIGNAL;
 }

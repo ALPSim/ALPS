@@ -33,7 +33,7 @@
 #include <boost/numeric/ublas/io.hpp>
 #include <ietl/interface/ublas.h>
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
+#include <limits>
 #include <chrono>
 
 #include <cassert>

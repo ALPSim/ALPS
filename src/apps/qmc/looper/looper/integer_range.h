@@ -17,7 +17,6 @@
 #include <boost/call_traits.hpp>
 #include <boost/spirit/include/classic_actor.hpp>
 #include <boost/spirit/include/classic_core.hpp>
-#include <boost/throw_exception.hpp>
 #include <iosfwd>
 #include <limits>
 #include <stdexcept>
@@ -39,7 +38,7 @@ public:
   explicit integer_range(param_type v) : mi_(v), ma_(v) {}
   explicit integer_range(param_type vmin, param_type vmax) : mi_(vmin), ma_(vmax) {
     if (mi_ > ma_)
-      boost::throw_exception(std::runtime_error("integer_range: range error"));
+      throw std::runtime_error("integer_range: range error");
   }
   integer_range(integer_range const& r) : mi_(r.mi_), ma_(r.ma_) {}
   integer_range(std::string const& str) :
@@ -72,7 +71,7 @@ public:
       else
         ma_ = static_cast<value_type>(x * ma_);
     } else {
-      boost::throw_exception(std::runtime_error("integer_range: multiplier should be positive"));
+      throw std::runtime_error("integer_range: multiplier should be positive");
     }
     return *this;
   }
@@ -107,14 +106,14 @@ protected:
         | (+(anychar_p-'['-':'-']'))[assign_a(mi_str)][assign_a(ma_str)]
         >> end_p,
       space_p).full)
-      boost::throw_exception(std::runtime_error("integer_range: parse error: " + str));
+      throw std::runtime_error("integer_range: parse error: " + str);
     if (mi_str.empty()) {
       mi_ = std::numeric_limits<value_type>::min();
     } else {
       double v = alps::evaluate(mi_str, p);
       if (v < std::numeric_limits<value_type>::min() ||
           v > std::numeric_limits<value_type>::max())
-        boost::throw_exception(std::runtime_error("integer_range: range error"));
+        throw std::runtime_error("integer_range: range error");
       mi_ = static_cast<value_type>(v);
       // Note: boost::numeric_cast<value_type>(v) does not work for intel C++ for x86_64
     }
@@ -124,12 +123,12 @@ protected:
       double v = alps::evaluate(ma_str, p);
       if (v < std::numeric_limits<value_type>::min() ||
           v > std::numeric_limits<value_type>::max())
-        boost::throw_exception(std::runtime_error("integer_range: range error"));
+        throw std::runtime_error("integer_range: range error");
       ma_ = static_cast<value_type>(v);
       // Note: boost::numeric_cast<value_type>(v) does not work for intel C++ for x86_64
     }
     if (mi_ > ma_)
-      boost::throw_exception(std::runtime_error("integer_range: range error"));
+      throw std::runtime_error("integer_range: range error");
   }
 
 private:

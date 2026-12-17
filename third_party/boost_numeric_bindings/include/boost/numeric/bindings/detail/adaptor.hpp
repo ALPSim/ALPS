@@ -13,8 +13,7 @@
 #include <boost/numeric/bindings/detail/copy_const.hpp>
 #include <boost/numeric/bindings/is_numeric.hpp>
 #include <boost/numeric/bindings/tag.hpp>
-#include <boost/type_traits/remove_const.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 
 namespace boost {
 namespace numeric {
@@ -30,15 +29,15 @@ struct adaptor {
 
 template< typename T >
 struct is_adaptable: is_numeric< typename mpl::at<
-        typename adaptor< typename boost::remove_const<T>::type, T >::property_map,
+        typename adaptor< typename std::remove_const<T>::type, T >::property_map,
         tag::value_type >::type > {};
 
 template< typename T, typename Enable = void >
 struct adaptor_access {};
 
 template< typename T >
-struct adaptor_access< T, typename boost::enable_if< is_adaptable<T> >::type >:
-    adaptor< typename boost::remove_const<T>::type, T > {};
+struct adaptor_access< T, typename std::enable_if< is_adaptable<T>::value >::type >:
+    adaptor< typename std::remove_const<T>::type, T > {};
 
 } // namespace detail
 } // namespace bindings

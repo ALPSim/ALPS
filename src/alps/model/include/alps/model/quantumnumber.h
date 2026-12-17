@@ -46,37 +46,37 @@ public:
 
   bool valid(value_type x) const
   {
-    return (x >= min BOOST_PREVENT_MACRO_SUBSTITUTION ()) &&
-      (x <= max BOOST_PREVENT_MACRO_SUBSTITUTION ()); 
+    return (x >= min()) &&
+      (x <= max()); 
   }
 
   const std::string min_expression() const { return min_string_; }
   const std::string max_expression() const { return max_string_; }
   
-  value_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const
+  value_type min() const
   {
     if (!valid_ && !evaluate())
-      boost::throw_exception(std::runtime_error("Cannot evaluate expression " +
-                                                min_string_ + "in QuantumNumberDescriptor::min()"));
+      throw std::runtime_error("Cannot evaluate expression " +
+                                                min_string_ + "in QuantumNumberDescriptor::min()");
     return min_;
   }
   
-  value_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const
+  value_type max() const
   {
     if (!valid_ && !evaluate())
-      boost::throw_exception(std::runtime_error("Cannot evaluate expression " +
-                                                max_string_  + "in QuantumNumberDescriptor::max()"));
+      throw std::runtime_error("Cannot evaluate expression " +
+                                                max_string_  + "in QuantumNumberDescriptor::max()");
     return max_;
   }
   
   value_type global_max() const 
   {
-    return global_max_ ? global_max_.get() : max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    return global_max_ ? global_max_.get() : max();
   }
 
   value_type global_min() const 
   {
-    return global_min_ ? global_min_.get() : min BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    return global_min_ ? global_min_.get() : min();
   }
 
   value_type global_increment() const 
@@ -92,8 +92,8 @@ public:
   
   I levels() const
   {
-    return (max BOOST_PREVENT_MACRO_SUBSTITUTION ().distance(min BOOST_PREVENT_MACRO_SUBSTITUTION ())==std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) ?
-      std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION () : (max BOOST_PREVENT_MACRO_SUBSTITUTION ().distance(min BOOST_PREVENT_MACRO_SUBSTITUTION ()) + 1);
+    return (max().distance(min())==std::numeric_limits<I>::max()) ?
+      std::numeric_limits<I>::max() : (max().distance(min()) + 1);
   }
   
   const std::string& name() const { return name_; }
@@ -120,7 +120,7 @@ public:
 
   void update_limits()
   {
-    value_type m = min BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    value_type m = min();
     if (global_min_) {
       if (global_min_.get().is_even() != m.is_even())
         increment_=0.5;
@@ -129,7 +129,7 @@ public:
     }
     else
       global_min_ = m;
-    m = max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    m = max();
     if (global_max_) {
       if (global_max_.get().is_even() != m.is_even())
         increment_=0.5;
@@ -196,9 +196,9 @@ const QuantumNumberDescriptor<I>& QuantumNumberDescriptor<I>::operator+=(const Q
 
   Parameters p;
   if(dependency_.size()!=rhs.dependency_.size())
-    boost::throw_exception(std::runtime_error("Adding quantum numbers that do not depend on the same quantum numbers: " + name() + " + " + rhs.name()));
+    throw std::runtime_error("Adding quantum numbers that do not depend on the same quantum numbers: " + name() + " + " + rhs.name());
   for(typename std::set<QuantumNumberDescriptor<I> >::const_iterator it=dependency_.begin();it!=dependency_.end();++it) {
-    if(!rhs.depends_on(*it)) boost::throw_exception(std::runtime_error("Adding quantum numbers that do not both depend on quantum number " + it->name() + ": " + name() + " + " + rhs.name()));
+    if(!rhs.depends_on(*it)) throw std::runtime_error("Adding quantum numbers that do not both depend on quantum number " + it->name() + ": " + name() + " + " + rhs.name());
     p[it->name()]=0;
   }
 
@@ -210,19 +210,19 @@ const QuantumNumberDescriptor<I>& QuantumNumberDescriptor<I>::operator+=(const Q
   min_string_ = boost::lexical_cast<std::string>(min_exp+Expression(rhs.min_string_));
   max_string_ = boost::lexical_cast<std::string>(max_exp+Expression(rhs.max_string_));
   if (valid_) {
-    if (min BOOST_PREVENT_MACRO_SUBSTITUTION () != 
-        value_type::min BOOST_PREVENT_MACRO_SUBSTITUTION () &&
-        rhs.min BOOST_PREVENT_MACRO_SUBSTITUTION () !=
-        value_type::min BOOST_PREVENT_MACRO_SUBSTITUTION ())
+    if (min() != 
+        value_type::min() &&
+        rhs.min() !=
+        value_type::min())
       min_ += rhs.min_;
-    if (max BOOST_PREVENT_MACRO_SUBSTITUTION () !=
-        value_type::max BOOST_PREVENT_MACRO_SUBSTITUTION () &&
-        rhs.max BOOST_PREVENT_MACRO_SUBSTITUTION () !=
-        value_type::max BOOST_PREVENT_MACRO_SUBSTITUTION ())
+    if (max() !=
+        value_type::max() &&
+        rhs.max() !=
+        value_type::max())
       max_ += rhs.max_;
   }
   if (fermionic() != rhs.fermionic())
-    boost::throw_exception(std::runtime_error("Adding fermionic and bosonic quantum numbers: " + name() + " + " + rhs.name()));
+    throw std::runtime_error("Adding fermionic and bosonic quantum numbers: " + name() + " + " + rhs.name());
   reset_limits();
   return *this;
 }
@@ -244,10 +244,10 @@ QuantumNumberDescriptor<I>::QuantumNumberDescriptor(const XMLTag& intag, std::is
   fermionic_ = tag.attributes["type"]=="fermionic";
   min_string_=tag.attributes["min"];
   if (min_string_=="")
-    boost::throw_exception(std::runtime_error("min attribute missing in QUANTUMNUMBER element"));
+    throw std::runtime_error("min attribute missing in QUANTUMNUMBER element");
   max_string_=tag.attributes["max"];
   if (max_string_=="")
-    boost::throw_exception(std::runtime_error("max attribute missing in QUANTUMNUMBER element"));
+    throw std::runtime_error("max attribute missing in QUANTUMNUMBER element");
   reset_limits();
 }
 
@@ -286,7 +286,7 @@ bool QuantumNumberDescriptor<I>::evaluate(const Parameters& p) const
   // once.
   static bool warned=false;
   if (min_exp_==" - infinity")
-    min_ = value_type::min BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    min_ = value_type::min();
   else if (min_exp_.can_evaluate(eval)) {
     double x = alps::evaluate<double>(min_exp_);
     if (!warned)
@@ -295,7 +295,7 @@ bool QuantumNumberDescriptor<I>::evaluate(const Parameters& p) const
   }
   else valid_=false;
   if (max_exp_=="infinity")
-    max_ = value_type::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    max_ = value_type::max();
   else if (max_exp_.can_evaluate(eval)) {
     double x = alps::evaluate<double>(max_exp_);
     if (!warned)
@@ -304,7 +304,7 @@ bool QuantumNumberDescriptor<I>::evaluate(const Parameters& p) const
   }
   else valid_=false;
   if(valid_ && min_>max_)
-    boost::throw_exception(std::runtime_error("min > max in QUANTUMNUMBER element"));
+    throw std::runtime_error("min > max in QUANTUMNUMBER element");
   return valid_;
 }
 

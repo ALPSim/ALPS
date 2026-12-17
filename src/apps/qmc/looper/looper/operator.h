@@ -16,7 +16,6 @@
 #include "type.h"
 
 #include <boost/call_traits.hpp>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 
 // workaround for SuSE 11.4, which defines macro TIME in pyconfig.h
@@ -27,9 +26,9 @@
 namespace looper {
 
 struct local_operator_type {
-  BOOST_STATIC_CONSTANT(int, diagonal    = 0 /* 00 */);
-  BOOST_STATIC_CONSTANT(int, offdiagonal = 1 /* 01 */);
-  BOOST_STATIC_CONSTANT(int, identity    = 2 /* 10 */);
+  static const int diagonal    = 0 /* 00 */;
+  static const int offdiagonal = 1 /* 01 */;
+  static const int identity    = 2 /* 10 */;
 };
 
 

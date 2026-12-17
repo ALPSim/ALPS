@@ -20,14 +20,13 @@
 
 #include <alps/numeric/matrix/entity.hpp>
 #include <complex>
-#include <boost/type_traits/is_fundamental.hpp>
-#include <boost/static_assert.hpp>
+#include <type_traits>
 
 namespace alps { namespace numeric {
 
 
 template <class T>
-typename boost::enable_if<boost::is_fundamental<T>,T>::type conj (T x)
+typename std::enable_if<std::is_fundamental<T>::value,T>::type conj (T x)
 { 
   return x;
 }
@@ -35,14 +34,14 @@ typename boost::enable_if<boost::is_fundamental<T>,T>::type conj (T x)
 // if std::complex<T> is used std::conj will be called by argument dependent look-up
 
 template <class T>
-typename boost::enable_if<boost::is_fundamental<T>,void>::type conj_inplace(T& t, tag::scalar)
+typename std::enable_if<std::is_fundamental<T>::value,void>::type conj_inplace(T& t, tag::scalar)
 {
 }
 
 template <class T>
 void conj_inplace(std::complex<T>& x, tag::scalar)
 {
-  BOOST_STATIC_ASSERT((boost::is_fundamental<T>::value));
+  static_assert(std::is_fundamental<T>::value);
   using std::conj;
   x = conj(x);
 }

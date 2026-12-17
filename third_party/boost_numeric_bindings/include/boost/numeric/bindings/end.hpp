@@ -77,7 +77,7 @@ namespace result_of {
 
 template< typename T, typename Tag = tag::addressing_index<1> >
 struct end {
-    BOOST_STATIC_ASSERT( (is_tag<Tag>::value) );
+    static_assert(is_tag<Tag>::value);
     typedef typename detail::end_impl<T,Tag>::result_type type;
 };
 
@@ -107,14 +107,14 @@ end( const T& t, Tag ) {
 // if their minimal_rank is at most 1.
 
 template< typename T >
-typename boost::enable_if< mpl::less< rank<T>, mpl::int_<2> >,
+typename std::enable_if< mpl::less< rank<T>, mpl::int_<2> >::value,
     typename result_of::end< T, tag::addressing_index<1> >::type >::type
 end( T& t ) {
     return detail::end_impl<T,tag::addressing_index<1> >::invoke( t );
 }
 
 template< typename T >
-typename boost::enable_if< mpl::less< rank<T>, mpl::int_<2> >,
+typename std::enable_if< mpl::less< rank<T>, mpl::int_<2> >::value,
     typename result_of::end< const T >::type >::type
 end( const T& t ) {
     return detail::end_impl<const T, tag::addressing_index<1> >::invoke( t );

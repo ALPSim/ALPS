@@ -17,9 +17,7 @@
 #include <alps/utilities/signal.hpp>
 #include <alps/utilities/stacktrace.hpp>
 
-#include <boost/scoped_array.hpp>
 #include <filesystem>
-#include <boost/noncopyable.hpp>
 
 #include <hdf5.h>
 
@@ -244,7 +242,9 @@ namespace alps {
                 return 0;
             }
 
-            struct ALPS_HDF5_DECL archivecontext : boost::noncopyable {
+            struct ALPS_HDF5_DECL archivecontext {
+                archivecontext(archivecontext const&) = delete;
+                archivecontext& operator=(archivecontext const&) = delete;
 
                 archivecontext(std::string const & filename, bool write, bool replace, bool compress, bool large, bool memory)
                     : compress_(compress)
@@ -947,7 +947,7 @@ namespace alps {
                 H5Tequal(detail::type_type(detail::value_type(native_id)), detail::type_type(detail::get_native_type(alps::detail::type_wrapper< U >::type())))                    \
             ) > 0) {                                                                                                                                                    \
                 std::size_t len = std::accumulate(chunk.begin(), chunk.end(), std::size_t(1), std::multiplies<std::size_t>());                                          \
-                boost::scoped_array<U> raw(                                                                                                                             \
+                std::unique_ptr<U[]> raw(                                                                                                                             \
                     new alps::detail::type_wrapper< U >::type[len]                                                                                                      \
                 );                                                                                                                                                      \
                 if (std::equal(chunk.begin(), chunk.end(), data_size.begin())) {                                                                                        \
@@ -967,7 +967,7 @@ namespace alps {
                 H5Tequal(detail::type_type(detail::value_type(native_id)), detail::type_type(detail::get_native_type(alps::detail::type_wrapper< U >::type())))                    \
             ) > 0) {                                                                                                                                                    \
                 std::size_t len = std::accumulate(chunk.begin(), chunk.end(), std::size_t(1), std::multiplies<std::size_t>());                                          \
-                boost::scoped_array<U> raw(                                                                                                                             \
+                std::unique_ptr<U[]> raw(                                                                                                                             \
                     new alps::detail::type_wrapper< U >::type[len]                                                                                                      \
                 );                                                                                                                                                      \
                 if (std::equal(chunk.begin(), chunk.end(), data_size.begin())) {                                                                                        \
@@ -1006,7 +1006,7 @@ namespace alps {
                             throw std::logic_error("multidimensional dataset of fixed string datas is not implemented (" + path + ")" + ALPS_STACKTRACE);               \
                         else if (H5Tget_class(native_id) == H5T_STRING) {                                                                                               \
                             std::size_t len = std::accumulate(chunk.begin(), chunk.end(), std::size_t(1), std::multiplies<std::size_t>());                              \
-                            boost::scoped_array<char *> raw(                                                                                                            \
+                            std::unique_ptr<char *[]> raw(                                                                                                            \
                                 new char * [len]                                                                                                                        \
                             );                                                                                                                                          \
                             if (std::equal(chunk.begin(), chunk.end(), data_size.begin())) {                                                                            \
@@ -1044,7 +1044,7 @@ namespace alps {
                             throw std::logic_error("multidimensional dataset of fixed string datas is not implemented (" + path + ")" + ALPS_STACKTRACE);               \
                         else if (H5Tget_class(native_id) == H5T_STRING) {                                                                                               \
                             std::size_t len = std::accumulate(chunk.begin(), chunk.end(), std::size_t(1), std::multiplies<std::size_t>());                              \
-                            boost::scoped_array<char *> raw(                                                                                                            \
+                            std::unique_ptr<char *[]> raw(                                                                                                            \
                                 new char * [len]                                                                                                                        \
                             );                                                                                                                                          \
                             if (std::equal(chunk.begin(), chunk.end(), data_size.begin())) {                                                                            \
@@ -1225,7 +1225,7 @@ namespace alps {
                         if (data_id < 0) {                                                                                                                              \
                             detail::property_type prop_id(H5Pcreate(H5P_DATASET_CREATE));                                                                               \
                             detail::check_error(H5Pset_attr_creation_order(prop_id, (H5P_CRT_ORDER_TRACKED | H5P_CRT_ORDER_INDEXED)));                                  \
-                            if (boost::is_same< T , std::string>::value)                                                                                                \
+                            if (std::is_same< T , std::string>::value)                                                                                                \
                                 detail::check_error(data_id = H5Dcreate2(                                                                                               \
                                       context_->file_id_                                                                                                                \
                                     , path.c_str()                                                                                                                      \

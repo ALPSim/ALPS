@@ -47,7 +47,7 @@ inline T solve_llsp(
 
   int const m = bindings::size_row(a);
   int const n = bindings::size_column(a);
-  int const min_mn = std::min BOOST_PREVENT_MACRO_SUBSTITUTION (m, n);
+  int const min_mn = std::min(m, n);
 
   // temporary storage
   matrix_type at(a);

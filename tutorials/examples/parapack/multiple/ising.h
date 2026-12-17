@@ -66,7 +66,7 @@ public:
     else
       loclen_ = length_ / comm_.size();
     if (loclen_ < 2)
-      boost::throw_exception(std::runtime_error("too small system size"));
+      throw std::runtime_error("too small system size");
 
     // configuration
     spins_.resize(loclen_);

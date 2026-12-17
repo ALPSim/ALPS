@@ -20,14 +20,14 @@
 #define ALPS_NUEMRIC_SET_NEGATIVE_0_HPP
 
 #include <alps/type_traits/is_sequence.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 #include <complex>
 
 
 namespace alps { namespace numeric {
 
 template <class T>
-inline typename boost::disable_if<is_sequence<T>,void>::type
+inline typename std::enable_if<!is_sequence<T>::value,void>::type
 set_negative_0(T& x)
 {
   if (x<T()) 
@@ -42,7 +42,7 @@ inline void set_negative_0(std::complex<T>& x)
 }
 
 template <class T>
-inline typename boost::enable_if<is_sequence<T>,void>::type
+inline typename std::enable_if<is_sequence<T>::value,void>::type
 set_negative_0(T& a) 
 {
   for(std::size_t i=0; i!=a.size(); ++i)

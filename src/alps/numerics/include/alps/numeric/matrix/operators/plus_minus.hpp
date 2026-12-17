@@ -14,7 +14,7 @@
 #define ALPS_NUMERIC_MATRIX_OPERATORS_PLUS_MINUS_HPP
 
 #include <alps/numeric/matrix/entity.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 namespace alps {
 namespace numeric {
@@ -28,8 +28,8 @@ struct plus_minus_return_type
 template <typename T1, typename T2>
 struct plus_minus_return_type_helper
 : plus_minus_return_type<
-      typename boost::remove_const<T1>::type
-    , typename boost::remove_const<T2>::type
+      typename std::remove_const<T1>::type
+    , typename std::remove_const<T2>::type
     , typename get_entity<T1>::type
     , typename get_entity<T2>::type
 > {

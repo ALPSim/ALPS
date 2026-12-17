@@ -14,7 +14,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_BLAS_LEVEL2_TPSV_HPP
 #define BOOST_NUMERIC_BINDINGS_BLAS_LEVEL2_TPSV_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/numeric/bindings/begin.hpp>
 #include <boost/numeric/bindings/blas/detail/default_order.hpp>
 #include <boost/numeric/bindings/diag_tag.hpp>
@@ -25,9 +25,7 @@
 #include <boost/numeric/bindings/trans_tag.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The BLAS-backend is selected by defining a pre-processor variable,
@@ -125,7 +123,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void tpsv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const int n, const float* ap, float* x,
         const int incx ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasStpsv( blas_option< UpLo >::value, blas_option< Trans >::value,
             blas_option< Diag >::value, n, ap, x, incx );
 }
@@ -139,7 +137,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void tpsv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const int n, const double* ap, double* x,
         const int incx ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -152,7 +150,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void tpsv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const int n, const std::complex<float>* ap,
         std::complex<float>* x, const int incx ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasCtpsv( blas_option< UpLo >::value, blas_option< Trans >::value,
             blas_option< Diag >::value, n, ap, x, incx );
 }
@@ -166,7 +164,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void tpsv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const int n, const std::complex<double>* ap,
         std::complex<double>* x, const int incx ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -180,7 +178,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void tpsv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const fortran_int_t n, const float* ap, float* x,
         const fortran_int_t incx ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_STPSV( &blas_option< UpLo >::value, &blas_option< Trans >::value,
             &blas_option< Diag >::value, &n, ap, x, &incx );
 }
@@ -194,7 +192,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void tpsv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const fortran_int_t n, const double* ap, double* x,
         const fortran_int_t incx ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_DTPSV( &blas_option< UpLo >::value, &blas_option< Trans >::value,
             &blas_option< Diag >::value, &n, ap, x, &incx );
 }
@@ -208,7 +206,7 @@ template< typename Order, typename UpLo, typename Trans, typename Diag >
 inline void tpsv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const fortran_int_t n, const std::complex<float>* ap,
         std::complex<float>* x, const fortran_int_t incx ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_CTPSV( &blas_option< UpLo >::value, &blas_option< Trans >::value,
             &blas_option< Diag >::value, &n, ap, x, &incx );
 }
@@ -223,7 +221,7 @@ inline void tpsv( const Order order, const UpLo uplo, const Trans trans,
         const Diag diag, const fortran_int_t n,
         const std::complex<double>* ap, std::complex<double>* x,
         const fortran_int_t incx ) {
-    BOOST_STATIC_ASSERT( (is_same<Order, tag::column_major>::value) );
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_ZTPSV( &blas_option< UpLo >::value, &blas_option< Trans >::value,
             &blas_option< Diag >::value, &n, ap, x, &incx );
 }
@@ -255,11 +253,11 @@ struct tpsv_impl {
         typedef typename result_of::trans_tag< MatrixAP, order >::type trans;
         typedef typename result_of::uplo_tag< MatrixAP, trans >::type uplo;
         typedef typename result_of::diag_tag< MatrixAP >::type diag;
-        BOOST_STATIC_ASSERT( (is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixAP >::type >::type,
-                typename remove_const< typename bindings::value_type<
-                VectorX >::type >::type >::value) );
-        BOOST_STATIC_ASSERT( (bindings::is_mutable< VectorX >::value) );
+                typename std::remove_const< typename bindings::value_type<
+                VectorX >::type >::type >::value);
+        static_assert(bindings::is_mutable< VectorX >::value);
         detail::tpsv( order(), uplo(), trans(), diag(),
                 bindings::size_column_op(ap, trans()),
                 bindings::begin_value(ap), bindings::begin_value(x),

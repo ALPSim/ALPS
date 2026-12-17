@@ -19,8 +19,7 @@
     static_cast<void>(x)
 
 #include <boost/concept_check.hpp>
-#include <boost/type_traits/remove_const.hpp>
-#include <boost/type_traits/add_const.hpp>
+#include <type_traits>
 
 namespace alps {
 namespace numeric {
@@ -41,10 +40,10 @@ struct Matrix : boost::Assignable<X>
     BOOST_CONCEPT_USAGE(Matrix)
     {
         // Constructor
-        typename boost::remove_const<X>::type x(1,1);
+        typename std::remove_const<X>::type x(1,1);
         // Copy constructor
         const X y(x);
-        typename boost::remove_const<X>::type z = x;
+        typename std::remove_const<X>::type z = x;
 
         // Swap
         swap(x,z);
@@ -99,8 +98,8 @@ struct DiagonalIteratableMatrix : Matrix<X>
         BOOST_CONCEPT_ASSERT((boost::InputIterator<const_diagonal_iterator>));
     BOOST_CONCEPT_USAGE(DiagonalIteratableMatrix)
     {
-        typename boost::remove_const<X>::type x(1,1);
-        typename boost::add_const<X>::type y(1,1);
+        typename std::remove_const<X>::type x(1,1);
+        typename std::add_const<X>::type y(1,1);
 
         std::pair<diagonal_iterator,diagonal_iterator>              diagonal_range = diagonal(x);
         std::pair<const_diagonal_iterator,const_diagonal_iterator>  const_diagonal_range = diagonal(y);
@@ -125,8 +124,8 @@ struct IteratableMatrix : DiagonalIteratableMatrix<X>
 
     BOOST_CONCEPT_USAGE(IteratableMatrix)
     {
-        typename boost::remove_const<X>::type x(1,1);
-        typename boost::add_const<X>::type y(1,1);
+        typename std::remove_const<X>::type x(1,1);
+        typename std::add_const<X>::type y(1,1);
         // Iterator functions
         std::pair<row_element_iterator,row_element_iterator>                    row_range = row(x,0);
         std::pair<col_element_iterator,col_element_iterator>                    col_range = col(x,0);

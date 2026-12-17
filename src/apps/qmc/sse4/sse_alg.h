@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 #include <limits>
 
@@ -145,7 +146,7 @@ public:
                 } else {
                     // adjust nworms
                     double len1 = 0.0;
-                    boost::uint64_t nworms_therm2 = 0;
+                    std::uint64_t nworms_therm2 = 0;
                     do {
                         ++nworms_therm2;
                         len1 += worm_update();
@@ -200,8 +201,8 @@ private:
     
     unsigned nworms;
     
-    boost::uint64_t nworms_therm;
-    boost::uint64_t count_therm;
+    std::uint64_t nworms_therm;
+    std::uint64_t count_therm;
     
     unsigned nsites;
     
@@ -318,7 +319,7 @@ private:
                     "well above the typical expansion order.");
     }
     
-    boost::uint64_t worm_update()
+    std::uint64_t worm_update()
     {
         unsigned start_site, start_level, start_vertex, start_leg;
         
@@ -367,7 +368,7 @@ private:
             worm_weight = gf_start(head_op, start_site, start_site_type,
                 start_leg, vertex);
 
-        boost::uint64_t len = 0;
+        std::uint64_t len = 0;
 
         unsigned cur_leg = start_leg;
         unsigned cur_vertex = start_vertex;

@@ -12,7 +12,7 @@
 
 #include <boost/numeric/bindings/detail/adaptor.hpp>
 #include <boost/numeric/ublas/storage.hpp>
-#include <boost/type_traits/is_base_of.hpp>
+#include <type_traits>
 
 namespace boost {
 namespace numeric {
@@ -20,7 +20,7 @@ namespace bindings {
 namespace detail {
 
 template< typename T, typename Id >
-struct adaptor< T, Id, typename boost::enable_if< boost::is_base_of< ublas::storage_array<T>, T> >::type > {
+struct adaptor< T, Id, typename std::enable_if< std::is_base_of< ublas::storage_array<T>, T>::value >::type > {
 
     typedef typename copy_const< Id, typename T::value_type >::type value_type;
     typedef mpl::map<

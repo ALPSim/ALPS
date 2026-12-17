@@ -43,12 +43,12 @@ namespace alps {
             if(a.size() == 0)
                 detail::resize_same_as(a, b);
             else if(a.size() != b.size())
-                boost::throw_exception(std::runtime_error("vectors must have the same size!" + ALPS_STACKTRACE));
+                throw std::runtime_error("vectors must have the same size!" + ALPS_STACKTRACE);
         }
 
         template<typename T, typename U, std::size_t N, std::size_t M>
         inline void check_size(boost::array<T, N> & a, boost::array<U, M> const & b) {
-            boost::throw_exception(std::runtime_error("boost::array s must have the same size!" + ALPS_STACKTRACE));
+            throw std::runtime_error("boost::array s must have the same size!" + ALPS_STACKTRACE);
         }
 
         template<typename T, typename U, std::size_t N>

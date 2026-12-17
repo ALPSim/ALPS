@@ -502,7 +502,7 @@ void BaseIncrFitter::initialize(std::ifstream& is)
   exp_results.clear();
   if (tag.type == alps::XMLTag::SINGLE) {
     std::cerr << "Invalid checkpoint file: No experimental results.\n";
-    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    throw std::runtime_error("Invalid checkpoint file");
   } else {
     is >> exp_results;
     std::cout << "read full set of experimental results.\n";
@@ -536,7 +536,7 @@ void BaseIncrFitter::initialize(std::ifstream& is)
                                                                                 
   tag = alps::parse_tag(is,true);
   if (tag.type == alps::XMLTag::SINGLE) {
-    std::cerr<<"Invalid checkpoint file: Remaining curvature sum is missing.\n";    boost::throw_exception(std::runtime_error("Invalid checkpoint file"));
+    std::cerr<<"Invalid checkpoint file: Remaining curvature sum is missing.\n";    throw std::runtime_error("Invalid checkpoint file");
   } else {
     remaining_curv_sum = alps::evaluate<double>(alps::parse_content(is));
     tag = alps::parse_tag(is,true);

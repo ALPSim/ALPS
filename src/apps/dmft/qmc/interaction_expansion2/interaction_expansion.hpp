@@ -24,6 +24,7 @@
 
 #include <alps/alea.h>
 #include <cmath>
+#include <cstdint>
 #include "green_function.h"
 #include "alps_solver.h"
 #include "types.h"
@@ -284,7 +285,7 @@ protected:
   const itime_index_t n_tau;                        //number of imag time slices
   const itime_t n_tau_inv;                        //the inverse of n_tau
   const frequency_t n_self;                        //number of self energy (W) binning points
-  const boost::uint64_t mc_steps;                        
+  const std::uint64_t mc_steps;                        
   const unsigned long therm_steps;                
   const double max_time_in_seconds;
   

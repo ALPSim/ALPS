@@ -147,7 +147,7 @@ clone::clone(std::filesystem::path const& basedir, alps::parapack::option opt, t
   if (is_new) worker_->init_observables(params_, measurements_);
 
   if (is_new && worker_->is_thermalized()) { // no thermalization steps
-    BOOST_FOREACH(alps::ObservableSet& m, measurements_) { m.reset(true); }
+    for (alps::ObservableSet& m : measurements_) { m.reset(true); }
   }
 
   if (is_new || worker_->progress() < 1)
@@ -170,7 +170,7 @@ void clone::run() {
     double progress = worker_->progress();
     worker_->run(measurements_);
     if (!thermalized && worker_->is_thermalized()) {
-      BOOST_FOREACH(alps::ObservableSet& m, measurements_) m.reset(true);
+      for (alps::ObservableSet& m : measurements_) m.reset(true);
       info_.stop();
       info_.start("running");
     }
@@ -264,14 +264,14 @@ void clone::suspend() {
 
 void clone::do_halt() {
   if (info_.progress() < 1)
-    boost::throw_exception(std::logic_error("clone is not finished"));
+    throw std::logic_error("clone is not finished");
   this->save();
   worker_.reset();
 }
 
 void clone::output() const{
   std::cout << params_;
-  BOOST_FOREACH(ObservableSet const& m, measurements_) std::cout << m;
+  for (ObservableSet const& m : measurements_) std::cout << m;
 }
 
 #ifdef ALPS_HAVE_MPI
@@ -321,7 +321,7 @@ clone_mpi::clone_mpi(alps::mpi::communicator const& ctrl, alps::mpi::communicato
   if (is_new) worker_->init_observables(params_, measurements_);
 
   if (is_new && worker_->is_thermalized()) { // no thermalization steps
-    BOOST_FOREACH(alps::ObservableSet& m, measurements_) { m.reset(true); }
+    for (alps::ObservableSet& m : measurements_) { m.reset(true); }
   }
 
   if (is_new || info_.progress() < 1)
@@ -359,7 +359,7 @@ void clone_mpi::run() {
       double progress = worker_->progress();
       worker_->run(measurements_);
       if (!thermalized && worker_->is_thermalized()) {
-        BOOST_FOREACH(alps::ObservableSet& m, measurements_) m.reset(true);
+        for (alps::ObservableSet& m : measurements_) m.reset(true);
         if (work_.rank() == 0) {
           info_.stop();
           info_.start("running");
@@ -438,7 +438,7 @@ void clone_mpi::do_suspend() {
 void clone_mpi::do_halt() {
   if (work_.rank() == 0 && info_.progress() < 1) {
     std::cerr << "clone is not finished\n";
-    boost::throw_exception(std::logic_error("clone is not finished"));
+    throw std::logic_error("clone is not finished");
   }
   this->save();
   work_.barrier();
@@ -521,7 +521,7 @@ void clone_mpi::save(hdf5::archive & ar) const {
 
 void clone_mpi::output() const{
   std::cout << params_;
-  BOOST_FOREACH(ObservableSet const& m, measurements_) std::cout << m;
+  for (ObservableSet const& m : measurements_) std::cout << m;
 }
 
 void clone_mpi::send_info(mcmp_tag_t tag) {

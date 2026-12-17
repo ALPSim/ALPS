@@ -15,8 +15,8 @@
 #define PARAPACK_FOOTPRINT_H
 
 #include <alps/config.h>
-#include <boost/type_traits.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
+#include <type_traits>
 
 #include <string>
 #include <vector>
@@ -24,12 +24,12 @@
 namespace alps {
 
 template<typename T>
-std::size_t footprint(T const& t, typename boost::enable_if<boost::is_pod<T> >::type* = 0) {
+std::size_t footprint(T const& t, typename std::enable_if<std::is_trivial<T>::value && std::is_standard_layout<T>::value >::type* = 0) {
   return sizeof(T);
 }
 
 template<typename T>
-std::size_t footprint(T const& t, typename boost::disable_if<boost::is_pod<T> >::type* = 0) {
+std::size_t footprint(T const& t, typename std::enable_if<!(std::is_trivial<T>::value && std::is_standard_layout<T>::value) >::type* = 0) {
   return t.footprint();
 }
 

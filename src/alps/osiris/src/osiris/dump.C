@@ -15,7 +15,6 @@
 /* $Id$ */
 
 #include <alps/osiris/dump.h>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 
 namespace alps {
@@ -154,11 +153,11 @@ void IDump::read_string(std::string& s)
     char* t = new char[sz+1];
     read_string(sz+1,t);
     if(t[sz]!=char(0))
-      boost::throw_exception(std::runtime_error("string on dump not terminating with '\\0'"));
+      throw std::runtime_error("string on dump not terminating with '\\0'");
         s=t;
     delete[] t;
     if(s.length()!=sz)
-      boost::throw_exception(std::runtime_error("string on dump has incorrect length"));
+      throw std::runtime_error("string on dump has incorrect length");
   } 
   else
     s="";
