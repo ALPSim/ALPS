@@ -18,13 +18,8 @@
 #define ALPS_MODEL_HALF_INTEGER_H
 
 #include <boost/config.hpp>
-#include <boost/mpl/and.hpp>
-#include <boost/mpl/not.hpp>
 #include <boost/type.hpp>
-#include <boost/type_traits/is_float.hpp>
-#include <boost/type_traits/is_integral.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 #include <boost/cast.hpp>
 #include <cassert>
 #include <cmath>
@@ -50,14 +45,14 @@ public:
 #ifndef BOOST_NO_SFINAE
   template <typename J>
   half_integer(J x, typename
-    boost::enable_if<boost::is_integral<J> >::type* = 0)
+    std::enable_if<std::is_integral<J>::value >::type* = 0)
     : val_(2*boost::numeric_cast<I>(x)) {}
   template <typename J>
-  half_integer(J x, typename boost::enable_if<
-                  boost::mpl::and_<
-                     boost::is_float<J>,
-                     boost::mpl::not_<boost::is_same<J,double> > 
-                  > >::type* = 0)
+  half_integer(J x, typename std::enable_if<
+                  std::conjunction<
+                     std::is_floating_point<J>,
+                     std::negation<std::is_same<J,double> > 
+                  >::value >::type* = 0)
      : val_(integer_type(std::floor(2*x+0.5))) {}
 #else
   half_integer(int x) : val_(2*boost::numeric_cast<I>(x)) {}

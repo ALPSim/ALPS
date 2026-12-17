@@ -17,7 +17,6 @@
 #define ALPS_FIXED_CAPACITY_UNINITIALIZED_ARRAY_HPP
 
 #include <boost/config.hpp>
-#include <boost/type_traits/alignment_traits.hpp>
 #include <cstddef>
 
 namespace alps {
@@ -58,11 +57,7 @@ public:
 private:
   static_assert(N > 0);
 
-  union {
-    char buffer_[N * sizeof(T)];
-    typename boost::type_with_alignment<boost::alignment_of<T>::value>::type
-      dummy_;
-  };
+  alignas(T) char buffer_[N * sizeof(T)];
 
 }; // uninitialized_array
 

@@ -27,7 +27,6 @@
 #include <alps/alea/value_with_error.hpp>
 
 #include <boost/shared_ptr.hpp>
-#include <boost/lambda/lambda.hpp>
 #include <boost/accumulators/numeric/functional/vector.hpp>
 #include <boost/parameter.hpp>
 
@@ -280,7 +279,7 @@ mctimeseries_view<typename TimeseriesType::value_type > cut_head_limit (const Ti
   mctimeseries_view<typename TimeseriesType::value_type > OUT(timeseries);  
   int cutoff(0);
   limit = limit * *OUT.begin();  
-  (void)std::find_if(OUT.begin(), OUT.end(), ( ++boost::lambda::var(cutoff), boost::lambda::_1 <= limit ));
+  (void)std::find_if(OUT.begin(), OUT.end(), [&cutoff, limit](auto const& x) { ++cutoff; return x <= limit; });
   OUT.cut_head(cutoff);  
   return OUT;  
 }
@@ -289,7 +288,7 @@ mctimeseries_view<typename TimeseriesType::value_type > cut_tail_limit (const Ti
   mctimeseries_view<typename TimeseriesType::value_type > OUT(timeseries);  
   int cutoff(0);
   limit = limit * *OUT.begin();  
-  (void)std::find_if(OUT.begin(), OUT.end(), ( ++boost::lambda::var(cutoff), boost::lambda::_1 <= limit ));
+  (void)std::find_if(OUT.begin(), OUT.end(), [&cutoff, limit](auto const& x) { ++cutoff; return x <= limit; });
   cutoff = OUT.size() - cutoff;
   OUT.cut_tail(cutoff);  
   return OUT;  
@@ -401,7 +400,7 @@ mctimeseries< typename average_type< typename TimeseriesType::value_type >::type
     }
     tmp = tmp / ( _variance * (_size - i) );
     OUT.push_back(tmp);
-    if ( alps::numeric::at_least_one( tmp, limit * (*range_begin(OUT)) , (boost::lambda::_1 < boost::lambda::_2) )  ) break;
+    if ( alps::numeric::at_least_one( tmp, limit * (*range_begin(OUT)) , [](auto const& a, auto const& b) { return a < b; } )  ) break;
     ++i;
   }
   return OUT;
@@ -440,8 +439,8 @@ std::pair<typename average_type<typename TimeseriesType::value_type >::type, typ
   std::size_t from_int(0);
   std::size_t to_int(0);
 
-  (void)std::find_if(autocorrelation.begin(), autocorrelation.end(), ( ++boost::lambda::var(from_int), boost::lambda::_1 <= max ));
-  (void)std::find_if(autocorrelation.begin(), autocorrelation.end(), ( ++boost::lambda::var(to_int), boost::lambda::_1 <= min ));
+  (void)std::find_if(autocorrelation.begin(), autocorrelation.end(), [&from_int, max](auto const& x) { ++from_int; return x <= max; });
+  (void)std::find_if(autocorrelation.begin(), autocorrelation.end(), [&to_int, min](auto const& x) { ++to_int; return x <= min; });
 
   if ( (to_int - 1) < from_int) std::cout << "Warning: Invalid Range! If you want to fit a positive exponential, exchange min and max.\n";
 

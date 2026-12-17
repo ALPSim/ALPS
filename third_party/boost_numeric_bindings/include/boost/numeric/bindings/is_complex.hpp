@@ -9,14 +9,21 @@
 #ifndef BOOST_NUMERIC_BINDINGS_IS_COMPLEX_HPP
 #define BOOST_NUMERIC_BINDINGS_IS_COMPLEX_HPP
 
-#include <boost/type_traits/is_complex.hpp>
+#include <complex>
+#include <type_traits>
 
 namespace boost {
 namespace numeric {
 namespace bindings {
 
+namespace detail {
+template< typename T > struct is_complex_impl: std::false_type {};
+template< typename T > struct is_complex_impl< std::complex<T> >: std::true_type {};
+}
+
+// ALPS: as boost::is_complex, true for cv-qualified std::complex too.
 template< typename T >
-struct is_complex: boost::is_complex<T> {};
+struct is_complex: detail::is_complex_impl< typename std::remove_cv<T>::type > {};
 
 } // namespace bindings
 } // namespace numeric

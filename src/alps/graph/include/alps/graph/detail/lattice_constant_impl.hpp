@@ -15,6 +15,7 @@
 #ifndef ALPS_GRAPH_DETAIL_LATTICE_CONSTANT_IMPL_HPP
 #define ALPS_GRAPH_DETAIL_LATTICE_CONSTANT_IMPL_HPP
 
+#include <type_traits>
 #include <alps/utilities/stacktrace.hpp>
 
 #include <alps/lattice.h>
@@ -170,7 +171,7 @@ namespace alps {
 
                 static void create_vertex_part(VertexDataType * const vertices_entry, std::vector<std::size_t> & index_of_subgraph_vertex, std::vector< boost::tuple<std::uint16_t, VertexDataType, unsigned int> > const& embedding_data)
                 {
-                    static_assert(boost::is_same<VertexDataType,std::uint16_t>::value || boost::is_same<VertexDataType,std::uint32_t>::value || boost::is_same<VertexDataType, std::uint64_t>::value);
+                    static_assert(std::is_same<VertexDataType,std::uint16_t>::value || std::is_same<VertexDataType,std::uint32_t>::value || std::is_same<VertexDataType, std::uint64_t>::value);
                     index_of_subgraph_vertex.clear();
                     index_of_subgraph_vertex.resize(embedding_data.size());
                     enum { orbit_number = 0 , compressed_embedding_data = 1 , subgraph_vertex = 2 };
@@ -466,7 +467,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::edge_descriptor const & g_e
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::true_
+                , std::true_type
                 ) const {
                     return get(alps::edge_type_t(), S)[s_e] == get(alps::edge_type_t(), G)[g_e];
                 }
@@ -477,7 +478,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::edge_descriptor const & g_e
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::false_
+                , std::false_type
                 ) const {
                     return true;
                 }
@@ -490,7 +491,7 @@ namespace alps {
                 , Subgraph const & S
                 , Graph const & G
                 ) const {
-                    return impl(s_e,g_e,S,G,boost::mpl::bool_<has_property<alps::edge_type_t,Subgraph>::edge_property>());
+                    return impl(s_e,g_e,S,G,std::bool_constant<has_property<alps::edge_type_t,Subgraph>::edge_property>());
                 }
 
             };
@@ -528,7 +529,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::vertex_descriptor const & g_v
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::true_
+                , std::true_type
                 ) const {
                     return get(alps::vertex_type_t(), S)[s_v] == get(alps::vertex_type_t(), G)[g_v];
                 }
@@ -539,7 +540,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::vertex_descriptor const & g_v
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::false_
+                , std::false_type
                 ) const {
                     return true;
                 }
@@ -552,7 +553,7 @@ namespace alps {
                 , Subgraph const & S
                 , Graph const & G
                 ) const {
-                    return impl(s_v,g_v,S,G,boost::mpl::bool_<has_property<alps::vertex_type_t,Subgraph>::vertex_property>());
+                    return impl(s_v,g_v,S,G,std::bool_constant<has_property<alps::vertex_type_t,Subgraph>::vertex_property>());
                 }
             };
 
@@ -649,13 +650,13 @@ namespace alps {
                 , EmbeddingFoundPolicy& embedding_found_policy
             ) {
                 // Assume the vertex desciptor is an unsigned integer type (since we want to use it as an index for a vector)
-                static_assert(boost::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value);
+                static_assert(std::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value);
                 assert(num_vertices(S) > 0);
                 // if larger, extend the space
                 assert(num_vertices(S) < 21);
                 assert(num_edges(S) < 21);
 
-                static_assert(boost::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value);
+                static_assert(std::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value);
                 assert(num_vertices(G) > 0);
 
                 // make sure, that a distance in one direction fits in a std::uint8_t
@@ -713,13 +714,13 @@ namespace alps {
                 , typename boost::graph_traits<Subgraph>::vertex_descriptor breaking_vertex
             ) {
                 // Assume the vertex desciptor is an unsigned integer type (since we want to use it as an index for a vector)
-                static_assert(boost::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value);
+                static_assert(std::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value);
                 assert(num_vertices(S) > 0);
                 // if larger, extend the space
                 assert(num_vertices(S) < 21);
                 assert(num_edges(S) < 21);
 
-                static_assert(boost::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value);
+                static_assert(std::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value);
                 assert(num_vertices(G) > 0);
 
                 // make sure, that a distance in one direction fits in a std::uint8_t

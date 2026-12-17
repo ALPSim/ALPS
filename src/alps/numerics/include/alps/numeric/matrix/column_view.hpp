@@ -23,8 +23,7 @@
 #include <alps/numeric/matrix/detail/print_vector.hpp>
 #include <alps/numeric/matrix/detail/column_view_adaptor.hpp>
 #include <alps/numeric/matrix/vector.hpp>
-#include <boost/mpl/if.hpp>
-#include <boost/type_traits/is_const.hpp>
+#include <type_traits>
 
 namespace alps {
 namespace numeric {
@@ -38,9 +37,7 @@ class column_view {
     typedef typename Matrix::size_type          size_type;        // Unsigned integer type that represents the dimensions of the matrix
     typedef typename Matrix::difference_type    difference_type;  // Signed integer type to represent the distance of two elements in the memory
     typedef typename Matrix::const_col_element_iterator const_iterator;
-    typedef typename boost::mpl::if_<
-                  boost::is_const<Matrix>
-                , const_iterator
+    typedef typename std::conditional<std::is_const<Matrix>::value, const_iterator
                 , typename Matrix::col_element_iterator
                 >::type                                 iterator;
 

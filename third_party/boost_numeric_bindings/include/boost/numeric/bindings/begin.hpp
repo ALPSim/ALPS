@@ -113,14 +113,14 @@ begin( const T& t, Tag ) {
 // if their minimal_rank is at most 1.
 
 template< typename T >
-typename boost::enable_if< mpl::less< rank<T>, mpl::int_<2> >,
+typename std::enable_if< mpl::less< rank<T>, mpl::int_<2> >::value,
     typename result_of::begin< T >::type >::type
 begin( T& t ) {
     return detail::begin_impl< T, tag::addressing_index<1> >::invoke( t );
 }
 
 template< typename T >
-typename boost::enable_if< mpl::less< rank<T>, mpl::int_<2> >,
+typename std::enable_if< mpl::less< rank<T>, mpl::int_<2> >::value,
     typename result_of::begin< const T >::type >::type
 begin( const T& t ) {
     return detail::begin_impl< const T, tag::addressing_index<1> >::invoke( t );

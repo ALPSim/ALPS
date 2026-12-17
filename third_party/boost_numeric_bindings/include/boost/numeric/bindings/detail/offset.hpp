@@ -9,7 +9,7 @@
 #ifndef BOOST_NUMERIC_BINDINGS_DETAIL_OFFSET_HPP
 #define BOOST_NUMERIC_BINDINGS_DETAIL_OFFSET_HPP
 
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 #include <boost/mpl/and.hpp>
 #include <boost/numeric/bindings/is_column_major.hpp>
 #include <boost/numeric/bindings/has_linear_array.hpp>
@@ -25,7 +25,7 @@ template< typename T, typename Enable = void >
 struct offset_impl {};
 
 template< typename T >
-struct offset_impl< T, typename boost::enable_if< has_linear_array< T > >::type > {
+struct offset_impl< T, typename std::enable_if< has_linear_array< T >::value >::type > {
 
     static std::ptrdiff_t invoke( const T& t, std::ptrdiff_t i1 ) {
         return i1 * bindings::stride1( t );
@@ -40,12 +40,10 @@ struct offset_impl< T, typename boost::enable_if< has_linear_array< T > >::type 
 
 template< typename T >
 struct offset_impl< T,
-        typename boost::enable_if<
-            mpl::and_<
+        typename std::enable_if< mpl::and_<
                 has_band_array< T >,
                 is_column_major< T >
-            >
-        >::type > {
+            >::value >::type > {
 
     static std::ptrdiff_t invoke( const T& t, std::ptrdiff_t i1, std::ptrdiff_t i2 ) {
         return i1 * bindings::stride1( t ) + 

@@ -439,8 +439,8 @@ class subgraph_generator
         : base_type(supergraph,possible_pins)
     {
         // We assume undirected graphs
-        static_assert(boost::is_same<typename graph_traits<subgraph_type>::directed_category, boost::undirected_tag>::value);
-        static_assert(boost::is_same<typename graph_traits<supergraph_type>::directed_category, boost::undirected_tag>::value);
+        static_assert(std::is_same<typename graph_traits<subgraph_type>::directed_category, boost::undirected_tag>::value);
+        static_assert(std::is_same<typename graph_traits<supergraph_type>::directed_category, boost::undirected_tag>::value);
     }
 
     /**

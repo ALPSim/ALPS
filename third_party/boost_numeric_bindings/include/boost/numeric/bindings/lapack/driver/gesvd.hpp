@@ -27,9 +27,7 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/traits/detail/utils.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for gesvd is the netlib-compatible backend.
@@ -127,7 +125,7 @@ struct gesvd_impl {};
 // This implementation is enabled if Value is a real type.
 //
 template< typename Value >
-struct gesvd_impl< Value, typename boost::enable_if< is_real< Value > >::type > {
+struct gesvd_impl< Value, typename std::enable_if< is_real< Value >::value >::type > {
 
     typedef Value value_type;
     typedef typename remove_imaginary< Value >::type real_type;
@@ -146,17 +144,17 @@ struct gesvd_impl< Value, typename boost::enable_if< is_real< Value > >::type > 
         static_assert(bindings::is_column_major< MatrixA >::value);
         static_assert(bindings::is_column_major< MatrixU >::value);
         static_assert(bindings::is_column_major< MatrixVT >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 VectorS >::type >::type >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixU >::type >::type >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixVT >::type >::type >::value);
         static_assert(bindings::is_mutable< MatrixA >::value);
         static_assert(bindings::is_mutable< VectorS >::value);
@@ -266,7 +264,7 @@ struct gesvd_impl< Value, typename boost::enable_if< is_real< Value > >::type > 
 // This implementation is enabled if Value is a complex type.
 //
 template< typename Value >
-struct gesvd_impl< Value, typename boost::enable_if< is_complex< Value > >::type > {
+struct gesvd_impl< Value, typename std::enable_if< is_complex< Value >::value >::type > {
 
     typedef Value value_type;
     typedef typename remove_imaginary< Value >::type real_type;
@@ -285,13 +283,13 @@ struct gesvd_impl< Value, typename boost::enable_if< is_complex< Value > >::type
         static_assert(bindings::is_column_major< MatrixA >::value);
         static_assert(bindings::is_column_major< MatrixU >::value);
         static_assert(bindings::is_column_major< MatrixVT >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixU >::type >::type >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixVT >::type >::type >::value);
         static_assert(bindings::is_mutable< MatrixA >::value);
         static_assert(bindings::is_mutable< VectorS >::value);
@@ -438,7 +436,7 @@ struct gesvd_impl< Value, typename boost::enable_if< is_complex< Value > >::type
 //
 template< typename MatrixA, typename VectorS, typename MatrixU,
         typename MatrixVT, typename Workspace >
-inline typename boost::enable_if< detail::is_workspace< Workspace >,
+inline typename std::enable_if< detail::is_workspace< Workspace >::value,
         std::ptrdiff_t >::type
 gesvd( const char jobu, const char jobvt, MatrixA& a, VectorS& s,
         MatrixU& u, MatrixVT& vt, Workspace work ) {
@@ -452,7 +450,7 @@ gesvd( const char jobu, const char jobvt, MatrixA& a, VectorS& s,
 //
 template< typename MatrixA, typename VectorS, typename MatrixU,
         typename MatrixVT >
-inline typename boost::disable_if< detail::is_workspace< MatrixVT >,
+inline typename std::enable_if< !detail::is_workspace< MatrixVT >::value,
         std::ptrdiff_t >::type
 gesvd( const char jobu, const char jobvt, MatrixA& a, VectorS& s,
         MatrixU& u, MatrixVT& vt ) {

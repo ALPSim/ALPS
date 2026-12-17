@@ -25,8 +25,7 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/traits/detail/utils.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for orglq is the netlib-compatible backend.
@@ -93,9 +92,9 @@ struct orglq_impl {
             detail::workspace1< WORK > work ) {
         namespace bindings = ::boost::numeric::bindings;
         static_assert(bindings::is_column_major< MatrixA >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 VectorTAU >::type >::type >::value);
         static_assert(bindings::is_mutable< MatrixA >::value);
         assert( bindings::size(tau) >= bindings::size(tau) );
@@ -175,7 +174,7 @@ struct orglq_impl {
 // * User-defined workspace
 //
 template< typename MatrixA, typename VectorTAU, typename Workspace >
-inline typename boost::enable_if< detail::is_workspace< Workspace >,
+inline typename std::enable_if< detail::is_workspace< Workspace >::value,
         std::ptrdiff_t >::type
 orglq( MatrixA& a, const VectorTAU& tau, Workspace work ) {
     return orglq_impl< typename bindings::value_type<
@@ -187,7 +186,7 @@ orglq( MatrixA& a, const VectorTAU& tau, Workspace work ) {
 // * Default workspace-type (optimal)
 //
 template< typename MatrixA, typename VectorTAU >
-inline typename boost::disable_if< detail::is_workspace< VectorTAU >,
+inline typename std::enable_if< !detail::is_workspace< VectorTAU >::value,
         std::ptrdiff_t >::type
 orglq( MatrixA& a, const VectorTAU& tau ) {
     return orglq_impl< typename bindings::value_type<

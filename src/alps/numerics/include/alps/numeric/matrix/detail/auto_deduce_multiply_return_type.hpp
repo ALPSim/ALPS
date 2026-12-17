@@ -14,7 +14,7 @@
 #ifndef ALPS_NUMERIC_MATRIX_DETAIL_AUTO_DEDUCE_MULTIPLY_RETURN_TYPE_HPP
 #define ALPS_NUMERIC_MATRIX_DETAIL_AUTO_DEDUCE_MULTIPLY_RETURN_TYPE_HPP
 
-#include <boost/mpl/if.hpp>
+#include <type_traits>
 
 namespace alps {
 namespace numeric {
@@ -29,14 +29,14 @@ struct auto_deduce_multiply_return_type
         static one test(T1 t) {return one();}
         static two test(T2 t) {return two();}
     public:
-        typedef boost::mpl::bool_<(sizeof(test(T1()*T2())) == sizeof(one))> select_first;
-        typedef typename boost::mpl::if_<select_first,T1,T2>::type type;
+        typedef std::bool_constant<(sizeof(test(T1()*T2())) == sizeof(one))> select_first;
+        typedef typename std::conditional<select_first::value,T1,T2>::type type;
 };
 
 template <typename T>
 struct auto_deduce_multiply_return_type<T,T>
 {
-    typedef boost::mpl::bool_<true> select_first;
+    typedef std::bool_constant<true> select_first;
     typedef T type;
 };
 

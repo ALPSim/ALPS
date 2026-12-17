@@ -25,7 +25,6 @@
 #include <alps/parser/parser.h>
 
 #include <algorithm>
-#include <boost/functional.hpp>
 
 #include <iostream>
 

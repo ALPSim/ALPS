@@ -19,7 +19,6 @@
 #include <alps/numeric/matrix/detail/auto_deduce_multiply_return_type.hpp>
 #include <alps/type_traits/element_type.hpp>
 #include <alps/functional.h>
-#include <boost/utility/enable_if.hpp>
 #include <boost/mpl/and.hpp>
 //
 // FIXME: not needed right now, since blas is dispatch is deactivated (see below) 

@@ -50,9 +50,6 @@
 #include <alps/ngs/numeric/array.hpp>
 
 #include <boost/config.hpp>
-#include <boost/functional.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/lambda.hpp>
 #include <boost/optional/optional.hpp>
 
 #include <vector>
@@ -168,9 +165,9 @@ namespace alps {
                     if (rhs.tau_opt_)
                         tau_opt_ = slice_value(*(rhs.tau_opt_), s);
                     values_.reserve(rhs.values_.size());
-                    std::transform(rhs.values_.begin(), rhs.values_.end(), std::back_inserter(values_), boost::bind2nd(slice_it<X>(), s));
+                    std::transform(rhs.values_.begin(), rhs.values_.end(), std::back_inserter(values_), [&s](auto const& v) { return slice_it<X>()(v, s); });
                     if (rhs.jacknife_bins_valid_)
-                        std::transform(rhs.jack_.begin(), rhs.jack_.end(), std::back_inserter(jack_), boost::bind2nd(slice_it<X>(), s));
+                        std::transform(rhs.jack_.begin(), rhs.jack_.end(), std::back_inserter(jack_), [&s](auto const& v) { return slice_it<X>()(v, s); });
                 }
 
                 template <typename X, typename S> mcdata(mcdata<X> const & rhs, S from, S to)
@@ -587,7 +584,7 @@ namespace alps {
                 }
 
                 template <typename X> bool operator==(mcdata<X> const & rhs) const {
-                    return boost::is_same<T, X>::value
+                    return std::is_same<T, X>::value
                         && count_ == rhs.count_
                         && binsize_ == rhs.binsize_
                         && max_bin_number_ == rhs.max_bin_number_
@@ -600,10 +597,10 @@ namespace alps {
                 }
 
                 template <typename X> bool operator==(mcdata<std::vector<X> > const & rhs) const {
-                    bool match = (boost::is_same<T, X>::value && values_.size() == rhs.values_.size());
+                    bool match = (std::is_same<T, X>::value && values_.size() == rhs.values_.size());
                     for (typename std::vector<value_type>::const_iterator it = values_.begin(), jt = rhs.values_.begin(); match && it != values_.end(); ++it, ++jt)
                         match = std::equal(it->begin(), it->end(), jt->begin());
-                    return boost::is_same<T, X>::value
+                    return std::is_same<T, X>::value
                         && count_ == rhs.count_
                         && binsize_ == rhs.binsize_
                         && max_bin_number_ == rhs.max_bin_number_
@@ -661,13 +658,13 @@ namespace alps {
 
                 template <typename X> mcdata<T> & operator+=(X const & rhs) {
                     using boost::numeric::operators::operator+;
-                    transform_linear(boost::lambda::bind(alps::numeric::plus<T, X, T>(), boost::lambda::_1, rhs), error_, variance_opt_);
+                    transform_linear([rhs](auto const& v) { return alps::numeric::plus<T, X, T>()(v, rhs); }, error_, variance_opt_);
                     return *this;
                 }
 
                 template <typename X> mcdata<T> & operator-=(X const & rhs) {
                     using boost::numeric::operators::operator-;
-                    transform_linear(boost::lambda::bind(alps::numeric::minus<T, X, T>(), boost::lambda::_1, rhs), error_, variance_opt_);
+                    transform_linear([rhs](auto const& v) { return alps::numeric::minus<T, X, T>()(v, rhs); }, error_, variance_opt_);
                     return *this;
                 }
 
@@ -675,7 +672,7 @@ namespace alps {
                     using std::abs;
                     using alps::numeric::abs;
                     using boost::numeric::operators::operator*;
-                    transform_linear(boost::lambda::bind(alps::numeric::multiplies<T, X, T>(), boost::lambda::_1, rhs), abs(error_ * rhs), variance_opt_ ? boost::optional<result_type>(*variance_opt_ * rhs * rhs) : boost::none);
+                    transform_linear([rhs](auto const& v) { return alps::numeric::multiplies<T, X, T>()(v, rhs); }, abs(error_ * rhs), variance_opt_ ? boost::optional<result_type>(*variance_opt_ * rhs * rhs) : boost::none);
                     return *this;
                 }
 
@@ -684,7 +681,7 @@ namespace alps {
                     using alps::numeric::abs;
                     using boost::numeric::operators::operator/;
                     using boost::numeric::operators::operator*;
-                    transform_linear(boost::lambda::bind(alps::numeric::divides<T, X, T>(), boost::lambda::_1, rhs), abs(error_ / rhs), variance_opt_ ? boost::optional<result_type>(*variance_opt_ / ( rhs * rhs )) : boost::none);
+                    transform_linear([rhs](auto const& v) { return alps::numeric::divides<T, X, T>()(v, rhs); }, abs(error_ / rhs), variance_opt_ ? boost::optional<result_type>(*variance_opt_ / ( rhs * rhs )) : boost::none);
                     return (*this);
                 }
 
@@ -700,7 +697,7 @@ namespace alps {
 
                 template <typename X> void subtract_from(X const & x) {
                     using boost::numeric::operators::operator-;
-                    transform_linear(boost::lambda::bind(alps::numeric::minus<X, X, X>(), x, boost::lambda::_1), error_, variance_opt_);
+                    transform_linear([x](auto const& v) { return alps::numeric::minus<X, X, X>()(x, v); }, error_, variance_opt_);
                 }
 
                 template <typename X> void divide(X const & x) {
@@ -712,8 +709,8 @@ namespace alps {
                     fill_jack();
                     cannot_rebin_ = true;
                     mean_ = x / mean_;
-                    std::transform(values_.begin(), values_.end(), values_.begin(), boost::lambda::bind(alps::numeric::divides<T, X, T>(), x * bin_size() * bin_size(), boost::lambda::_1));
-                    std::transform(jack_.begin(), jack_.end(), jack_.begin(), boost::lambda::bind(alps::numeric::divides<T, X, T>(), x, boost::lambda::_1));
+                    std::transform(values_.begin(), values_.end(), values_.begin(), [xbb = x * bin_size() * bin_size()](auto const& v) { return alps::numeric::divides<T, X, T>()(xbb, v); });
+                    std::transform(jack_.begin(), jack_.end(), jack_.begin(), [x](auto const& v) { return alps::numeric::divides<T, X, T>()(x, v); });
                 }
 
                 template <typename OP> void transform_linear(OP op, value_type const & error, boost::optional<result_type> variance_opt = boost::none) {
@@ -1026,9 +1023,8 @@ namespace alps {
                 using alps::numeric::abs;
                 using boost::numeric::operators::operator-;
                 using boost::numeric::operators::operator*;
-                rhs.transform(boost::lambda::bind<T>(static_cast<
-                    typename mcdata<T>::value_type(*)(typename mcdata<T>::value_type, typename mcdata<T>::element_type)
-                >(&pow), boost::lambda::_1, exponent), abs(exponent * pow(rhs.mean(), exponent - 1.) * rhs.error()));
+                typename mcdata<T>::value_type(*power)(typename mcdata<T>::value_type, typename mcdata<T>::element_type) = &pow;
+                rhs.transform([power, exponent](typename mcdata<T>::value_type const & v) -> T { return power(v, exponent); }, abs(exponent * pow(rhs.mean(), exponent - 1.) * rhs.error()));
                 return rhs;
             }
         }

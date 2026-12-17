@@ -14,8 +14,7 @@
 #ifndef ALPS_RANDOM_CHOICE_HPP
 #define ALPS_RANDOM_CHOICE_HPP
 
-#include <boost/type_traits.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 #include <cmath>
 #include <limits>
 #include <numeric>
@@ -37,7 +36,7 @@ inline bool check_table(WVEC const& weights,
   tol *= n;
   double norm = m / std::accumulate(weights.begin(), weights.end(), double(0));
   double nm = 1;
-  if (boost::is_integral<CutoffType>::value) nm /= (std::numeric_limits<CutoffType>::max)();
+  if (std::is_integral<CutoffType>::value) nm /= (std::numeric_limits<CutoffType>::max)();
   for (IndexType i = 0; i < n; ++i) {
     double p = nm * table[i].first;
     for (IndexType j = 0; j < m; ++j)
@@ -50,8 +49,8 @@ inline bool check_table(WVEC const& weights,
 // Initialization routine with complexity O(N)
 template<typename WVEC, typename CutoffType, typename IndexType>
 inline void fill_ft2009(WVEC const& weights, std::vector<std::pair<CutoffType, IndexType> >& table,
-  typename boost::enable_if<boost::is_float<CutoffType> >::type* = 0,
-  typename boost::enable_if<boost::is_integral<IndexType> >::type* = 0) {
+  typename std::enable_if<std::is_floating_point<CutoffType>::value >::type* = 0,
+  typename std::enable_if<std::is_integral<IndexType>::value >::type* = 0) {
   
   if (weights.size() == 0)
     throw std::invalid_argument("fill_ft2009");
@@ -99,8 +98,8 @@ inline void fill_ft2009(WVEC const& weights, std::vector<std::pair<CutoffType, I
   
 template<typename WVEC, typename CutoffType, typename IndexType>
 inline void fill_ft2009(WVEC const& weights, std::vector<std::pair<CutoffType, IndexType> >& table,
-  typename boost::enable_if<boost::is_integral<CutoffType> >::type* = 0,
-  typename boost::enable_if<boost::is_integral<IndexType> >::type* = 0) {
+  typename std::enable_if<std::is_integral<CutoffType>::value >::type* = 0,
+  typename std::enable_if<std::is_integral<IndexType>::value >::type* = 0) {
   if (weights.size() == 0)
     throw std::range_error("fill_ft2009");
   std::size_t n = weights.size();
@@ -154,8 +153,8 @@ inline void fill_ft2009(WVEC const& weights, std::vector<std::pair<CutoffType, I
 template<typename WVEC, typename CutoffType, typename IndexType>
 inline void fill_walker1977(WVEC const& weights,
   std::vector<std::pair<CutoffType, IndexType> >& table, CutoffType tol = 1.0e-10,
-  typename boost::enable_if<boost::is_float<CutoffType> >::type* = 0,
-  typename boost::enable_if<boost::is_integral<IndexType> >::type* = 0) {
+  typename std::enable_if<std::is_floating_point<CutoffType>::value >::type* = 0,
+  typename std::enable_if<std::is_integral<IndexType>::value >::type* = 0) {
 
   if (weights.size() == 0)
     throw std::invalid_argument("fill_walker1977");

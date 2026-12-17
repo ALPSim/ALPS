@@ -18,8 +18,7 @@
 #define ALPS_NUMERIC_IS_EQUAL_HPP
 
 #include <alps/config.h>
-#include <boost/type_traits.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 #include <algorithm>
 #include <complex>
 #include <vector>
@@ -34,23 +33,23 @@ namespace alps { namespace numeric {
 
 template<unsigned int N, class T, class U>
 inline bool is_equal(T x, U y,
-  typename boost::enable_if<boost::is_integral<T> >::type* = 0,
-  typename boost::enable_if<boost::is_integral<U> >::type* = 0)
+  typename std::enable_if<std::is_integral<T>::value >::type* = 0,
+  typename std::enable_if<std::is_integral<U>::value >::type* = 0)
 { return x == y; }
 template<unsigned int N, class T, class U>
 inline bool is_equal(T x, U y,
-  typename boost::enable_if<boost::is_float<T> >::type* = 0,
-  typename boost::enable_if<boost::is_float<U> >::type* = 0)
+  typename std::enable_if<std::is_floating_point<T>::value >::type* = 0,
+  typename std::enable_if<std::is_floating_point<U>::value >::type* = 0)
 { return is_zero<N>(x) ? is_zero<N>(y) : is_zero<N>((x-y)/x); }
 template<unsigned int N, class T, class U>
 inline bool is_equal(T x, U y,
-  typename boost::enable_if<boost::is_float<T> >::type* = 0,
-  typename boost::enable_if<boost::is_integral<U> >::type* = 0)
+  typename std::enable_if<std::is_floating_point<T>::value >::type* = 0,
+  typename std::enable_if<std::is_integral<U>::value >::type* = 0)
 { return is_equal<N>(x, T(y)); }
 template<unsigned int N, class T, class U>
 inline bool is_equal(T x, U y,
-  typename boost::enable_if<boost::is_integral<T> >::type* = 0,
-  typename boost::enable_if<boost::is_float<U> >::type* = 0)
+  typename std::enable_if<std::is_integral<T>::value >::type* = 0,
+  typename std::enable_if<std::is_floating_point<U>::value >::type* = 0)
 { return is_equal<N>(y, x); }
 
 namespace detail {
@@ -59,10 +58,10 @@ template<unsigned int N, class T, class U>
 struct is_equal_helper
 {
   static bool result(const T& x, const U& y,
-    typename boost::disable_if<boost::is_arithmetic<U> >::type* = 0)
+    typename std::enable_if<!std::is_arithmetic<U>::value >::type* = 0)
   { return x == y; }
   static bool result(const T& x, U y,
-    typename boost::enable_if<boost::is_arithmetic<U> >::type* = 0)
+    typename std::enable_if<std::is_arithmetic<U>::value >::type* = 0)
   { return x == y; }
 };
 template<unsigned int N, class T, class U>
@@ -75,10 +74,10 @@ template<unsigned int N, class T, class U>
 struct is_equal_helper<N, std::complex<T>, U>
 {
   static bool result(const std::complex<T>& x, const U& y,
-    typename boost::disable_if<boost::is_arithmetic<U> >::type* = 0)
+    typename std::enable_if<!std::is_arithmetic<U>::value >::type* = 0)
   { return x == y; }
   static bool result(const std::complex<T>& x, U y,
-    typename boost::enable_if<boost::is_arithmetic<U> >::type* = 0)
+    typename std::enable_if<std::is_arithmetic<U>::value >::type* = 0)
   { return is_equal<N>(x.real(), y) && is_zero<N>(x.imag()); }
 };
 
@@ -86,65 +85,65 @@ struct is_equal_helper<N, std::complex<T>, U>
 
 template<unsigned int N, class T, class U>
 inline bool is_equal(const T& x, const U& y,
-  typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0,
-  typename boost::disable_if<boost::is_arithmetic<U> >::type* = 0)
+  typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0,
+  typename std::enable_if<!std::is_arithmetic<U>::value >::type* = 0)
 { return detail::is_equal_helper<N, T, U>::result(x, y); }
 template<unsigned int N, class T, class U>
 inline bool is_equal(const T& x, U y,
-  typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0,
-  typename boost::enable_if<boost::is_arithmetic<U> >::type* = 0)
+  typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0,
+  typename std::enable_if<std::is_arithmetic<U>::value >::type* = 0)
 { return detail::is_equal_helper<N, T, U>::result(x, y); }
 template<unsigned int N, class T, class U>
 inline bool is_equal(T x, const U& y,
-  typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0,
-  typename boost::disable_if<boost::is_arithmetic<U> >::type* = 0)
+  typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0,
+  typename std::enable_if<!std::is_arithmetic<U>::value >::type* = 0)
 { return detail::is_equal_helper<N, U, T>::result(y, x); }
 
 template<class T, class U>
 inline bool is_equal(T x, U y,
-  typename boost::enable_if<boost::is_integral<T> >::type* = 0,
-  typename boost::enable_if<boost::is_integral<U> >::type* = 0)
+  typename std::enable_if<std::is_integral<T>::value >::type* = 0,
+  typename std::enable_if<std::is_integral<U>::value >::type* = 0)
 { return x == y; }
 template<class T, class U>
 inline bool is_equal(T x, U y,
-  typename boost::enable_if<boost::is_float<T> >::type* = 0,
-  typename boost::enable_if<boost::is_float<U> >::type* = 0)
+  typename std::enable_if<std::is_floating_point<T>::value >::type* = 0,
+  typename std::enable_if<std::is_floating_point<U>::value >::type* = 0)
 { return is_zero(x) ? is_zero(y) : is_zero((x-y)/x); }
 template<class T, class U>
 inline bool is_equal(T x, U y,
-  typename boost::enable_if<boost::is_float<T> >::type* = 0,
-  typename boost::enable_if<boost::is_integral<U> >::type* = 0)
+  typename std::enable_if<std::is_floating_point<T>::value >::type* = 0,
+  typename std::enable_if<std::is_integral<U>::value >::type* = 0)
 { return is_equal(x, T(y)); }
 template<class T, class U>
 inline bool is_equal(T x, U y,
-  typename boost::enable_if<boost::is_integral<T> >::type* = 0,
-  typename boost::enable_if<boost::is_float<U> >::type* = 0)
+  typename std::enable_if<std::is_integral<T>::value >::type* = 0,
+  typename std::enable_if<std::is_floating_point<U>::value >::type* = 0)
 { return is_equal(U(x), y); }
 template<class T, class U>
 inline bool is_equal(const T& x, const U& y,
-  typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0,
-  typename boost::disable_if<boost::is_arithmetic<U> >::type* = 0)
+  typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0,
+  typename std::enable_if<!std::is_arithmetic<U>::value >::type* = 0)
 { return x == y; }
 template<class T, class U>
 inline bool is_equal(const T& x, U y,
-  typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0,
-  typename boost::enable_if<boost::is_arithmetic<U> >::type* = 0)
+  typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0,
+  typename std::enable_if<std::is_arithmetic<U>::value >::type* = 0)
 { return x == y; }
 template<class T, class U>
 inline bool is_equal(T x, const U& y,
-  typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0,
-  typename boost::disable_if<boost::is_arithmetic<U> >::type* = 0)
+  typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0,
+  typename std::enable_if<!std::is_arithmetic<U>::value >::type* = 0)
 { return x == y; }
 template<class T, class U>
 inline bool is_equal(const std::complex<T>& x, const std::complex<U>& y)
 { return is_equal(x.real(), y.real()) && is_equal(x.imag(), y.imag()); }
 template<class T, class U>
 inline bool is_equal(const std::complex<T>& x, U y,
-  typename boost::enable_if<boost::is_arithmetic<U> >::type* = 0)
+  typename std::enable_if<std::is_arithmetic<U>::value >::type* = 0)
 { return is_equal(x.real(), y) && is_zero(x.imag()); }
 template<class T, class U>
 inline bool is_equal(T x, const std::complex<U>& y,
-  typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0)
 { return is_equal(y, x); }
 
 } } // end namespace alps::numeric

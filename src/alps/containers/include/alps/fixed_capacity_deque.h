@@ -17,7 +17,7 @@
 #define ALPS_FIXED_CAPACITY_DEQUE_H
 
 #include <boost/config.hpp>
-#include <boost/type_traits/arithmetic_traits.hpp>
+#include <type_traits>
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
@@ -168,7 +168,7 @@ public:
     first_ = last_ = base();
     // dispatch depending on whether InputIterator is a integral type or not
     insert_dispatch(end(), first, last,
-                    bool_type< ::boost::is_integral<InputIterator>::value>());
+                    bool_type< ::std::is_integral<InputIterator>::value>());
   }
   fixed_capacity_deque(const fixed_capacity_deque& x) {
     first_ = last_ = base();
@@ -225,7 +225,7 @@ public:
     clear();
     // dispatch depending on whether InputIterator is a integral type or not
     insert_dispatch(first_, first, last,
-                    bool_type< ::boost::is_integral<InputIterator>::value>());
+                    bool_type< ::std::is_integral<InputIterator>::value>());
   }
   
   // iterators:
@@ -334,7 +334,7 @@ public:
   void insert(iterator pos, InputIterator first, InputIterator last) {
     // dispatch depending on whether InputIterator is a integral type or not
     insert_dispatch(pos, first, last,
-                    bool_type< ::boost::is_integral<InputIterator>::value>());
+                    bool_type< ::std::is_integral<InputIterator>::value>());
   }
   iterator erase(iterator pos) {
     if (pos == end()) {

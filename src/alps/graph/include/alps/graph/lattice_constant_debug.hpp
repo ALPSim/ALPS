@@ -12,6 +12,7 @@
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #ifdef USE_LATTICE_CONSTANT_2D
+#include <type_traits>
 #include <alps/graph/lattice_constant_2d.hpp>
 #define ALPS_GRAPH_LATTICE_CONSTANT
 #endif // USE_LATTICE_CONSTANT_2D
@@ -428,7 +429,7 @@ namespace alps {
                 , std::vector<typename boost::graph_traits<Graph>::vertex_descriptor> const & pinning
                 , typename partition_type<Subgraph>::type const & subgraph_orbit
                 , std::size_t unit_cell_size
-                , boost::mpl::true_
+                , std::true_type
             ) {
                 throw embedding_found();
             }
@@ -452,7 +453,7 @@ namespace alps {
                 , typename partition_type<Subgraph>::type const & subgraph_orbit
                 , std::size_t unit_cell_size
                 // TODO: make argument, to pass SubVertexNum and CoordNum, so no explicit call is needed ...
-                , boost::mpl::false_
+                , std::false_type
             ) {
 
 #ifdef USE_COMPRESSED_EMBEDDING2
@@ -783,7 +784,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::vertex_descriptor const & g
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::true_
+                , std::true_type
             ) {
                 return get(alps::vertex_type_t(), S)[s] == get(alps::vertex_type_t(), G)[g];
             } 
@@ -793,7 +794,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::edge_descriptor const & g_e
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::true_
+                , std::true_type
             ) {
                 return get(alps::edge_type_t(), S)[s_e] == get(alps::edge_type_t(), G)[g_e];
             }
@@ -803,7 +804,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::vertex_descriptor const & g
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::false_
+                , std::false_type
             ) {
                 return true;
             }
@@ -813,7 +814,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::edge_descriptor const & g_e
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::false_
+                , std::false_type
             ) {
                 return true;
             }
@@ -948,13 +949,13 @@ namespace alps {
                 , ExitOnMatch exit_on_match
             ) {
                 // Assume the vertex desciptor is an unsigned integer type (since we want to use it as an index for a vector)
-                static_assert(boost::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value);
+                static_assert(std::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value);
                 assert(num_vertices(S) > 0);
                 // if larger, extend the space
                 assert(num_vertices(S) < 21);
                 assert(num_edges(S) < 21);
 
-                static_assert(boost::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value);
+                static_assert(std::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value);
                 assert(num_vertices(G) > 0);
                 
                 // make sure, that a distance in one direction fits in a std::uint8_t
@@ -1056,7 +1057,7 @@ namespace alps {
             for(unsigned v = 0; v < unit_cell_size; ++v)
                 V.push_back(cell_id * unit_cell_size + v);
 
-            return detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, unit_cell_size, boost::mpl::false_());
+            return detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, unit_cell_size, std::false_type());
         }
 
         template<typename Subgraph, typename Graph> bool is_embeddable(
@@ -1069,7 +1070,7 @@ namespace alps {
 
             try {
                 std::vector<typename boost::graph_traits<Graph>::vertex_descriptor> V(1, v);
-                detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, 1, boost::mpl::true_());
+                detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, 1, std::true_type());
                 return false;
             } catch (detail::embedding_found e) {
                 return true;
@@ -1087,7 +1088,7 @@ namespace alps {
                 typename boost::graph_traits<Graph>::vertex_iterator vt, ve;
                 for (boost::tie(vt, ve) = vertices(G); vt != ve; ++vt) {
                     std::vector<typename boost::graph_traits<Graph>::vertex_descriptor> V(1, *vt);
-                    detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, 1, boost::mpl::true_());
+                    detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, 1, std::true_type());
                 }
                 return false;
             } catch (detail::embedding_found e) {

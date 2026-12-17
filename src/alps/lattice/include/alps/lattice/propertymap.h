@@ -17,11 +17,11 @@
 #ifndef ALPS_LATTICE_PROPERTYMAP_H
 #define ALPS_LATTICE_PROPERTYMAP_H
 
+#include <type_traits>
 #include <alps/config.h>
 #include <boost/pending/property.hpp>
 #include <boost/graph/graph_traits.hpp>
 #include <boost/version.hpp>
-#include <boost/mpl/if.hpp>
 #include <boost/any.hpp>
 
 
@@ -137,8 +137,8 @@ struct has_property<P, boost::adjacency_list<s1,s2,s3,VP,EP,GP,s4>, D>
   typedef typename detail::found_property_type_or_default<VP,P,D>::type vertex_property_type;
   typedef typename detail::found_property_type_or_default<EP,P,D>::type edge_property_type;
   typedef typename detail::found_property_type_or_default<GP,P,D>::type graph_property_type;
-  typedef typename boost::mpl::if_c<edge_property,edge_property_type,
-    typename boost::mpl::if_c<vertex_property,vertex_property_type,
+  typedef typename std::conditional<edge_property,edge_property_type,
+    typename std::conditional<vertex_property,vertex_property_type,
     graph_property_type>::type>::type property_type;
   typedef property_type type;
   typedef vertex_property_type site_property_type;
@@ -172,8 +172,8 @@ struct has_property<P, const boost::adjacency_list<s1,s2,s3,VP,EP,GP,s4>, D>
   typedef typename detail::found_property_type_or_default<VP,P,D>::type vertex_property_type;
   typedef typename detail::found_property_type_or_default<EP,P,D>::type edge_property_type;
   typedef typename detail::found_property_type_or_default<GP,P,D>::type graph_property_type;
-  typedef typename boost::mpl::if_c<edge_property,edge_property_type,
-    typename boost::mpl::if_c<vertex_property,vertex_property_type,
+  typedef typename std::conditional<edge_property,edge_property_type,
+    typename std::conditional<vertex_property,vertex_property_type,
     graph_property_type>::type>::type property_type;
   typedef property_type type;
   typedef vertex_property_type site_property_type;
@@ -198,7 +198,7 @@ struct property_map
 {
   typedef typename boost::mpl::eval_if_c<
       has_property<P,G>::graph_property
-    , boost::add_reference<typename boost::graph_property<G,P>::type>
+    , std::add_lvalue_reference<typename boost::graph_property<G,P>::type>
     , boost::mpl::eval_if_c<
           has_property<P,G>::any_property
         , boost::property_map<G,P>
@@ -208,7 +208,7 @@ struct property_map
 
   typedef typename boost::mpl::eval_if_c<
       has_property<P,G>::graph_property
-    , boost::add_reference<typename boost::graph_property<G,P>::type const>
+    , std::add_lvalue_reference<typename boost::graph_property<G,P>::type const>
     , boost::mpl::eval_if_c<
           has_property<P,G>::any_property
         , detail::get_const_type_member< boost::property_map<G,P> >
@@ -222,7 +222,7 @@ struct property_map<P, const G, Default>
 {
   typedef typename boost::mpl::eval_if_c<
       has_property<P,G>::graph_property
-    , boost::add_reference<typename boost::graph_property<G,P>::type const>
+    , std::add_lvalue_reference<typename boost::graph_property<G,P>::type const>
     , boost::mpl::eval_if_c<
           has_property<P,G>::any_property
         , detail::get_const_type_member< boost::property_map<G,P> >

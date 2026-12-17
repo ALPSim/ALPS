@@ -23,8 +23,7 @@
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/uplo_tag.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The BLAS-backend is selected by defining a pre-processor variable,
@@ -131,7 +130,7 @@ inline void symm( const Order order, const Side side, const UpLo uplo,
         const int m, const int n, const float alpha, const float* a,
         const int lda, const float* b, const int ldb, const float beta,
         float* c, const int ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasSsymm( blas_option< Side >::value, blas_option< UpLo >::value, m, n,
             alpha, a, lda, b, ldb, beta, c, ldc );
 }
@@ -146,7 +145,7 @@ inline void symm( const Order order, const Side side, const UpLo uplo,
         const int m, const int n, const double alpha, const double* a,
         const int lda, const double* b, const int ldb, const double beta,
         double* c, const int ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasDsymm( blas_option< Side >::value, blas_option< UpLo >::value, m, n,
             alpha, a, lda, b, ldb, beta, c, ldc );
 }
@@ -163,7 +162,7 @@ inline void symm( const Order order, const Side side, const UpLo uplo,
         const std::complex<float>* b, const int ldb,
         const std::complex<float> beta, std::complex<float>* c,
         const int ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     cublasCsymm( blas_option< Side >::value, blas_option< UpLo >::value, m, n,
             alpha, a, lda, b, ldb, beta, c, ldc );
 }
@@ -180,7 +179,7 @@ inline void symm( const Order order, const Side side, const UpLo uplo,
         const std::complex<double>* b, const int ldb,
         const std::complex<double> beta, std::complex<double>* c,
         const int ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     // NOT FOUND();
 }
 
@@ -196,7 +195,7 @@ inline void symm( const Order order, const Side side, const UpLo uplo,
         const float* a, const fortran_int_t lda, const float* b,
         const fortran_int_t ldb, const float beta, float* c,
         const fortran_int_t ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_SSYMM( &blas_option< Side >::value, &blas_option< UpLo >::value, &m,
             &n, &alpha, a, &lda, b, &ldb, &beta, c, &ldc );
 }
@@ -212,7 +211,7 @@ inline void symm( const Order order, const Side side, const UpLo uplo,
         const double* a, const fortran_int_t lda, const double* b,
         const fortran_int_t ldb, const double beta, double* c,
         const fortran_int_t ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_DSYMM( &blas_option< Side >::value, &blas_option< UpLo >::value, &m,
             &n, &alpha, a, &lda, b, &ldb, &beta, c, &ldc );
 }
@@ -229,7 +228,7 @@ inline void symm( const Order order, const Side side, const UpLo uplo,
         const fortran_int_t lda, const std::complex<float>* b,
         const fortran_int_t ldb, const std::complex<float> beta,
         std::complex<float>* c, const fortran_int_t ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_CSYMM( &blas_option< Side >::value, &blas_option< UpLo >::value, &m,
             &n, &alpha, a, &lda, b, &ldb, &beta, c, &ldc );
 }
@@ -246,7 +245,7 @@ inline void symm( const Order order, const Side side, const UpLo uplo,
         const fortran_int_t lda, const std::complex<double>* b,
         const fortran_int_t ldb, const std::complex<double> beta,
         std::complex<double>* c, const fortran_int_t ldc ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     BLAS_ZSYMM( &blas_option< Side >::value, &blas_option< UpLo >::value, &m,
             &n, &alpha, a, &lda, b, &ldb, &beta, c, &ldc );
 }
@@ -279,13 +278,13 @@ struct symm_impl {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixA >::type order;
         typedef typename result_of::uplo_tag< MatrixA >::type uplo;
-        static_assert(is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixB >::type >::type >::value);
-        static_assert(is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixC >::type >::type >::value);
         static_assert(bindings::is_mutable< MatrixC >::value);
         assert( bindings::size_minor(a) == 1 ||

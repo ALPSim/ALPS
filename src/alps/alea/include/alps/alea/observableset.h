@@ -33,7 +33,6 @@
 #include <alps/xml.h>
 #include <alps/alea.h>
 
-#include <boost/functional.hpp>
 #include <filesystem>
 #include <map>
 
@@ -213,7 +212,7 @@ namespace alps {
 /// output all observables in an ObservableSet
 inline std::ostream& operator<<(std::ostream& out,const alps::ObservableSet& obs)
 {
-  obs.do_for_all(boost::bind2nd(boost::mem_fun_ref(&alps::Observable::output),out));
+  obs.do_for_all([&out](alps::Observable const& o) { o.output(out); });
   return out;
 }
 

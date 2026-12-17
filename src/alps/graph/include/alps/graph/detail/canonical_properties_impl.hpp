@@ -35,7 +35,7 @@
 #ifndef ALPS_GRAPH_DETAIL_CANONICAL_PROPERTIES_IMPL_HPP
 #define ALPS_GRAPH_DETAIL_CANONICAL_PROPERTIES_IMPL_HPP
 
-#include <boost/mpl/not.hpp>
+#include <type_traits>
 #include <boost/tuple/tuple_io.hpp>
 #include <boost/graph/properties.hpp>
 #include <boost/tuple/tuple_comparison.hpp>
@@ -256,7 +256,7 @@ namespace alps {
             template<typename Graph> void initial_partition(
                   Graph const & G
                 , typename partition_type<Graph>::type & pi
-                , boost::mpl::false_
+                , std::false_type
             ) {
                 pi.resize(1);
                 typename boost::graph_traits<Graph>::vertex_iterator it, end;
@@ -268,7 +268,7 @@ namespace alps {
             template<typename Graph> void initial_partition(
                   Graph const & G
                 , typename partition_type<Graph>::type & pi
-                , boost::mpl::true_
+                , std::true_type
             ) {
                 boost::container::flat_set<typename boost::property_map<Graph, alps::vertex_type_t>::type::value_type> color_set;
                 typename boost::graph_traits<Graph>::vertex_iterator it, end;
@@ -284,7 +284,7 @@ namespace alps {
                   Graph const & G
                 , typename partition_type<Graph>::type & pi
                 , typename boost::graph_traits<Graph>::vertex_descriptor v
-                , boost::mpl::false_
+                , std::false_type
             ) {
                 pi.resize(2);
                 pi.back().push_back(v);
@@ -299,7 +299,7 @@ namespace alps {
                   Graph const & G
                 , typename partition_type<Graph>::type & pi
                 , typename boost::graph_traits<Graph>::vertex_descriptor v
-                , boost::mpl::true_
+                , std::true_type
             ) {
                 boost::container::flat_set<typename boost::property_map<Graph, alps::vertex_type_t>::type::value_type> color_set;
                 typename boost::graph_traits<Graph>::vertex_iterator it, end;

@@ -37,10 +37,10 @@ struct size_impl {
 
 template< typename T, typename AddressingIndex >
 struct size_impl< T, AddressingIndex,
-        typename boost::enable_if< typename mpl::and_<
+        typename std::enable_if< mpl::and_<
             mpl::greater< AddressingIndex, rank<T> >,
             is_same_at< T, tag::size_type<1>, std::ptrdiff_t >
-        >::type >::type > {
+        >::type::value >::type > {
 
     typedef std::ptrdiff_t result_type;
 
@@ -52,10 +52,10 @@ struct size_impl< T, AddressingIndex,
 
 template< typename T, typename AddressingIndex >
 struct size_impl< T, AddressingIndex,
-        typename boost::enable_if< typename mpl::and_<
+        typename std::enable_if< mpl::and_<
             mpl::greater< AddressingIndex, rank<T> >,
             mpl::not_< is_same_at< T, tag::size_type<1>, std::ptrdiff_t > >
-        >::type >::type > {
+        >::type::value >::type > {
 
     typedef typename mpl::min<
         typename detail::property_at< T, tag::size_type<1> >::type,
@@ -96,7 +96,7 @@ size( const T& t, Tag ) {
 // if their minimal_rank is at most 1.
 
 template< typename T >
-typename boost::enable_if< mpl::less< rank<T>, mpl::int_<2> >,
+typename std::enable_if< mpl::less< rank<T>, mpl::int_<2> >::value,
     typename result_of::size< const T >::type >::type
 size( const T& t ) {
     return detail::size_impl< const T, tag::addressing_index<1> >::invoke( t );

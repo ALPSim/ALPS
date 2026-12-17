@@ -18,7 +18,7 @@ namespace bindings {
 namespace detail {
 
 template< typename T, typename Id >
-struct adaptor< T, Id, typename boost::enable_if< is_numeric<T> >::type > {
+struct adaptor< T, Id, typename std::enable_if< is_numeric<T>::value >::type > {
 
     typedef typename copy_const< Id, T >::type value_type;
     typedef mpl::map<
@@ -35,7 +35,7 @@ struct adaptor< T, Id, typename boost::enable_if< is_numeric<T> >::type > {
 };
 
 template< typename T, std::size_t N, typename Id >
-struct adaptor< T[N], Id, typename boost::enable_if< is_numeric<T> >::type > {
+struct adaptor< T[N], Id, typename std::enable_if< is_numeric<T>::value >::type > {
 
     typedef typename copy_const< Id, T >::type value_type;
     typedef mpl::map<
@@ -57,7 +57,7 @@ struct adaptor< T[N], Id, typename boost::enable_if< is_numeric<T> >::type > {
 };
 
 template< typename T, std::size_t M, std::size_t N, typename Id >
-struct adaptor< T[M][N], Id, typename boost::enable_if< is_numeric<T> >::type > {
+struct adaptor< T[M][N], Id, typename std::enable_if< is_numeric<T>::value >::type > {
 
     typedef typename copy_const< Id, T >::type value_type;
     typedef mpl::map<

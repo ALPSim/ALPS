@@ -43,12 +43,12 @@ struct numeric_cast_helper<U, std::complex<T> > {
 
 #ifndef BOOST_NO_SFINAE
 template<typename U, typename T>
-U numeric_cast(T x, typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0)
+U numeric_cast(T x, typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0)
 {
   return numeric_cast_helper<U,T>::value(x);
 }
 template<typename U, typename T>
-U numeric_cast(const T& x, typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0)
+U numeric_cast(const T& x, typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0)
 {
   return numeric_cast_helper<U,T>::value(x);
 }

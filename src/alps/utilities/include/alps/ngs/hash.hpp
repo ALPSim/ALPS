@@ -11,22 +11,17 @@
  *                                                                                 *
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <boost/mpl/or.hpp>
 #include <boost/integer.hpp>
 #include <boost/functional/hash.hpp>
-#include <boost/utility/enable_if.hpp>
-#include <boost/type_traits/is_pointer.hpp>
-#include <boost/type_traits/is_integral.hpp>
-#include <boost/type_traits/is_arithmetic.hpp>
-#include <boost/type_traits/is_floating_point.hpp>
+#include <type_traits>
 
 #include <cstdint>
 #include <functional>
 
 namespace alps {
 
-    template <typename T> inline typename boost::enable_if_c<
-        boost::is_integral<T>::value, std::size_t
+    template <typename T> inline typename std::enable_if<
+        std::is_integral<T>::value, std::size_t
     >::type hash_value(T v) {
         // True random matrix from http://www.random.org/
         static std::uint64_t const M[] = {
@@ -70,16 +65,16 @@ namespace alps {
         return hash_value(*reinterpret_cast<boost::uint_t<8 * sizeof(double)>::exact *>(&v));
     }
 
-    template <typename T> inline typename boost::enable_if_c<
-        boost::is_pointer<T>::value, std::size_t
+    template <typename T> inline typename std::enable_if<
+        std::is_pointer<T>::value, std::size_t
     >::type hash_value(T v) {
         return hash_value(reinterpret_cast<boost::uint_t<8 * sizeof(void *)>::exact>(v));
     }
 
-    template <typename T> inline typename boost::disable_if<typename boost::mpl::or_<
-          typename boost::is_arithmetic<T>::type
-        , typename boost::is_pointer<T>::type
-    >::type, T>::type hash_value(T v) {
+    template <typename T> inline typename std::enable_if<!std::disjunction<
+          typename std::is_arithmetic<T>::type
+        , typename std::is_pointer<T>::type
+    >::value, T>::type hash_value(T v) {
         boost::hash<T> hasher;
         return hasher(v);
     }

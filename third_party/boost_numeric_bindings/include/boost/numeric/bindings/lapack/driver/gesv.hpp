@@ -23,8 +23,7 @@
 #include <boost/numeric/bindings/size.hpp>
 #include <boost/numeric/bindings/stride.hpp>
 #include <boost/numeric/bindings/value_type.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/type_traits/remove_const.hpp>
+#include <type_traits>
 
 //
 // The LAPACK-backend for gesv is selected by defining a pre-processor
@@ -112,7 +111,7 @@ template< typename Order >
 inline std::ptrdiff_t gesv( Order, const fortran_int_t n,
         const fortran_int_t nrhs, float* a, const fortran_int_t lda,
         fortran_int_t* ipiv, float* b, const fortran_int_t ldb ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_SGESV( &n, &nrhs, a, &lda, ipiv, b, &ldb, &info );
     return info;
@@ -127,7 +126,7 @@ template< typename Order >
 inline std::ptrdiff_t gesv( Order, const fortran_int_t n,
         const fortran_int_t nrhs, double* a, const fortran_int_t lda,
         fortran_int_t* ipiv, double* b, const fortran_int_t ldb ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_DGESV( &n, &nrhs, a, &lda, ipiv, b, &ldb, &info );
     return info;
@@ -143,7 +142,7 @@ inline std::ptrdiff_t gesv( Order, const fortran_int_t n,
         const fortran_int_t nrhs, std::complex<float>* a,
         const fortran_int_t lda, fortran_int_t* ipiv, std::complex<float>* b,
         const fortran_int_t ldb ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_CGESV( &n, &nrhs, a, &lda, ipiv, b, &ldb, &info );
     return info;
@@ -159,7 +158,7 @@ inline std::ptrdiff_t gesv( Order, const fortran_int_t n,
         const fortran_int_t nrhs, std::complex<double>* a,
         const fortran_int_t lda, fortran_int_t* ipiv, std::complex<double>* b,
         const fortran_int_t ldb ) {
-    static_assert(is_same<Order, tag::column_major>::value);
+    static_assert(std::is_same<Order, tag::column_major>::value);
     fortran_int_t info(0);
     LAPACK_ZGESV( &n, &nrhs, a, &lda, ipiv, b, &ldb, &info );
     return info;
@@ -188,9 +187,9 @@ struct gesv_impl {
         namespace bindings = ::boost::numeric::bindings;
         typedef typename result_of::data_order< MatrixA >::type order;
         static_assert(bindings::is_column_major< MatrixB >::value);
-        static_assert(boost::is_same< typename remove_const<
+        static_assert(std::is_same< typename std::remove_const<
                 typename bindings::value_type< MatrixA >::type >::type,
-                typename remove_const< typename bindings::value_type<
+                typename std::remove_const< typename bindings::value_type<
                 MatrixB >::type >::type >::value);
         static_assert(bindings::is_mutable< MatrixA >::value);
         static_assert(bindings::is_mutable< VectorIPIV >::value);

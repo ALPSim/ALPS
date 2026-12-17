@@ -15,7 +15,7 @@
 #include <boost/mpl/insert.hpp>
 #include <boost/mpl/vector.hpp>
 #include <boost/numeric/bindings/detail/adaptor.hpp>
-#include <boost/type_traits/is_same.hpp>
+#include <type_traits>
 
 namespace boost {
 namespace numeric {
@@ -37,7 +37,7 @@ struct property_map_of {
 
 
 template< typename T, typename Key, typename Value >
-struct is_same_at: is_same< typename property_at< T, Key >::type, Value > {};
+struct is_same_at: std::is_same< typename property_at< T, Key >::type, Value > {};
 
 //
 // Meta-function to insert multiple pairs into a map by using fold. Using the 
@@ -57,7 +57,7 @@ struct property_insert {
         pair_vector,
         properties,
         mpl::if_<
-            is_same< mpl::_2, mpl::void_ >,
+            std::is_same< mpl::_2, mpl::void_ >,
             mpl::_1,
             mpl::insert< mpl::_1, mpl::_2 >
         >
