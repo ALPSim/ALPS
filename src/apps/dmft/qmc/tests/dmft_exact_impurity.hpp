@@ -10,7 +10,7 @@
 #ifndef ALPS_DMFT_EXACT_IMPURITY_HPP
 #define ALPS_DMFT_EXACT_IMPURITY_HPP
 
-#include "dmft_hypothesis.hpp"
+#include "alps/testing/mc_hypothesis.hpp"
 
 #include <alps/config.h>  // ALPS_HAVE_MPI, for is_master()
 
