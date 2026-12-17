@@ -28,12 +28,26 @@
 
 // All eigenvalues of the Hermitian matrix m (upper triangle), in ascending
 // order in w; with jobz = 'V' the columns of m become the eigenvectors.
+// low_memory selects LAPACK's QR routines (syev, heev), which need no
+// workspace beyond the matrix, instead of divide and conquer.
+inline void diagonalize_qr(char jobz, int n, double* a, int lda, double* w)
+{
+  alps::numeric::lapack::syev(jobz, 'U', n, a, lda, w);
+}
+inline void diagonalize_qr(char jobz, int n, std::complex<double>* a, int lda, double* w)
+{
+  alps::numeric::lapack::heev(jobz, 'U', n, a, lda, w);
+}
 template <class Matrix, class Vector>
-void diagonalize_hermitian(const char jobz, Matrix& m, Vector& w)
+void diagonalize_hermitian(const char jobz, Matrix& m, Vector& w, bool low_memory)
 {
   namespace lapack = alps::numeric::lapack;
-  lapack::eigh(jobz, 'U', lapack::to_int(num_rows(m)), &m(0,0),
-               lapack::to_int(m.stride2()), &w[0]);
+  int const n = lapack::to_int(num_rows(m));
+  int const lda = lapack::to_int(m.stride2());
+  if (low_memory)
+    diagonalize_qr(jobz, n, &m(0,0), lda, &w[0]);
+  else
+    lapack::eigh(jobz, 'U', n, &m(0,0), lda, &w[0]);
 }
 
 template <class T>
@@ -55,6 +69,8 @@ public:
   // settings, if given, are the parameters already read by read_parameters
   FullDiagMatrix (const alps::ProcessList& where , const std::filesystem::path& p,
                   const alps::params* settings = 0);
+  /// Defines the parameters a FullDiagMatrix reads, with their defaults
+  static void define_parameters(alps::params& parameters);
   void evaluate(const alps::Parameters&, const std::string&) const;
   void print_eigenvectors(std::ostream& os) const;
   void append_eigenvectors(std::vector<value_type>& v) const;
@@ -84,6 +100,14 @@ private:
   // a few definitions to allow changing the coupling to the conserved quantity
   mutable std::string conserved_name;
 };
+
+template <class T>
+void FullDiagMatrix<T>::define_parameters(alps::params& parameters)
+{
+  super_type::define_parameters(parameters);
+  parameters.define<bool>("LOW_MEMORY_DIAGONALIZATION", false,
+                          "with eigenvectors, use LAPACK's QR routines: slower, but with no workspace beyond the matrix");
+}
 
 template <class T>
 FullDiagMatrix<T>::FullDiagMatrix (const alps::ProcessList& where , const std::filesystem::path& p,
@@ -537,7 +561,8 @@ void FullDiagMatrix<T>::do_subspace()
   this->build();
   if (this->dimension()) {
     mag_vector_type eigenvalues(this->dimension());
-    diagonalize_hermitian(this->calc_vectors() ? 'V' : 'N',this->matrix(),eigenvalues);
+    diagonalize_hermitian(this->calc_vectors() ? 'V' : 'N',this->matrix(),eigenvalues,
+                          this->settings()["LOW_MEMORY_DIAGONALIZATION"].template as<bool>());
     this->perform_measurements();
     copy(eigenvalues.begin(),eigenvalues.end(),std::back_inserter(this->measurements_.rbegin()->average_values["Energy"]));
     this->eigenvalues_.push_back(eigenvalues);
