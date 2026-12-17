@@ -26,6 +26,7 @@
 #include <alps/osiris/std/vector.h>
 
 #include <Eigen/Core>
+#include <alps/numeric/lapack_declarations.hpp>
 
 #include <stack>
 #include <queue>
@@ -105,10 +106,9 @@ void update_single_spin(RNG & rng, dense_matrix & Green_up, dense_matrix & Green
       uj_dn[i]=Green_down(site, i);
     }
     // rank-1 updates G += alpha * v * u^T
-    Green_up.noalias()
-      += alpha_up*Eigen::Map<Eigen::VectorXd>(vi_up,N)*Eigen::Map<Eigen::VectorXd>(uj_up,N).transpose();
-    Green_down.noalias()
-      += alpha_dn*Eigen::Map<Eigen::VectorXd>(vi_dn,N)*Eigen::Map<Eigen::VectorXd>(uj_dn,N).transpose();
+    const int one=1;
+    ::dger_(&N,&N,&alpha_up,vi_up,&one,uj_up,&one,Green_up.data(),&N);
+    ::dger_(&N,&N,&alpha_dn,vi_dn,&one,uj_dn,&one,Green_down.data(),&N);
     // update spin
     spins[site] = -spins[site];
     delete[] vi_up;
