@@ -13,6 +13,7 @@ User-facing changes and migration notes are recorded here, starting with the bui
 - The result files of `fulldiag` and `sparsediag` carry a layout version (`/spectrum/version`, 1.0) and give every sector's fixed quantum numbers as numbers (`/spectrum/sectors/<n>/sector/<QN>`). That includes runs that fix the sector with a parameter such as `Nup_total`, which had no label in the file.
 - `pyalps.loadEigenvectors(files, sectors={'Sz': 0})` reads only the matching sectors, and gives each sector's labels in `props['sector']`.
 - `fulldiag` and `sparsediag` parameter `EIGENVECTOR_FILES=sector` writes each sector's basis and eigenvectors to a file of its own (`parm.task1.sector0.h5`, ...) as soon as the sector is done, instead of keeping all of them in memory until the end of the run. The result file links to these files, so `pyalps.loadEigenvectors` and other HDF5 readers see the same layout (version 1.1). The default, `single`, is unchanged.
+- The MPS that `dmrg` writes with `SAVE_MPS=1` says what it is: `/mps/form` is `mixed-canonical` and `/mps/storage_order` is `row-major`, the order of the flattened tensors in `/mps/tensors/<i>/values`. `pyalps.loadMPS` gives both in `props` and reshapes the tensors in that order.
 - `alps::hdf5::archive::set_deflate(level)` compresses the numeric datasets written after it with gzip (deflate) and HDF5's shuffle filter, which every HDF5 reader decodes. The existing `c` mode uses szip, which many HDF5 builds and readers lack.
 
 ### Changed

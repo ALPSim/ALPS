@@ -94,3 +94,12 @@ if(TARGET dmrg)
       TIMEOUT 120 PROCESSORS 4)
   endif()
 endif()
+
+# The form and storage order of the SAVE_MPS output hold for its tensors.
+if(TARGET dmrg)
+  add_executable(dmrg_mps_metadata dmrg_mps_metadata.cpp)
+  target_link_libraries(dmrg_mps_metadata PRIVATE ALPS::alps)
+  target_compile_definitions(dmrg_mps_metadata PRIVATE DMRG_EXECUTABLE="$<TARGET_FILE:dmrg>")
+  add_dependencies(dmrg_mps_metadata dmrg)
+  alps_add_gtest(dmrg_mps_metadata COMPONENT dmrg LABELS cli)
+endif()
