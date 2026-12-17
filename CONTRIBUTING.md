@@ -24,14 +24,7 @@ Contributions at every level — from a one-line bug report to a new simulation 
 
 ## Ways to contribute
 
-Contributions fall into four broad levels. You do not need to start at the bottom — jump in wherever your skills fit.
-
-| Level | What this looks like |
-|---|---|
-| **1 — Feedback** | Install ALPS, try a tutorial, open an issue when something is unclear or broken |
-| **2 — Documentation & tutorials** | Improve or extend tutorials on the [ALPS website](https://alps.comp-phys.org), fix documentation errors, add examples |
-| **3 — Maintenance** | Fix bugs, improve tests, update dependencies, respond to community questions on Discord |
-| **4 — New code** | Contribute a new algorithm, library, or simulation application |
+Contributions range from feedback and tutorials to maintenance and new simulation codes. The [Contributing page](https://alps.comp-phys.org/govern/contribute/) on the ALPS website describes the levels, where to start, and whom to contact for a new code. This file covers working on the code.
 
 All contributions require agreeing to release your work under the [MIT License](LICENSE.txt).
 For third-party material, also follow the [provenance guidance](#provenance-and-scientific-credit) below.
@@ -472,9 +465,7 @@ If you are contributing a new simulation application or library, the Governing C
 
 ## Recognition
 
-ALPS releases are accompanied by a publication in a peer-reviewed journal. **Active contributors are added as co-authors.** The Governing Council decides the author list for each release, taking into account contributions to code, documentation, tutorials, testing, and community support.
-
-Contributing documentation, tutorials, or code (Level 2 — improving or extending tutorials and website documentation — or above) with sustained effort is the typical threshold for co-authorship consideration.
+How contributors are credited, including co-authorship on ALPS release publications, is described on the [Contributing page](https://alps.comp-phys.org/govern/contribute/#recognition) on the ALPS website.
 
 ---
 
