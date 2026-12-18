@@ -27,6 +27,7 @@
 
 #include <complex>
 #include <cstddef>
+#include <iostream>
 #include <limits>
 #include <new>
 #include <stdexcept>
@@ -155,13 +156,21 @@ inline void heev(char jobz, char uplo, int n, std::complex<double>* a, int lda, 
     detail::check_info("zheev", info);
 }
 
+namespace detail {
+inline void note_fallback(int n)
+{
+    std::cerr << "Note: no workspace for the divide-and-conquer eigensolver for " << n
+              << " states; using the slower QR routine (syev/heev) instead.\n";
+}
+} // namespace detail
+
 // All eigenvalues, and with jobz = 'V' all eigenvectors, of a real symmetric
 // or complex Hermitian matrix, with the arguments of syevd and heevd. The
 // divide-and-conquer solver is several times faster than the QR solver, but
 // with eigenvectors it needs about twice the memory of the matrix as
 // workspace. If that cannot be allocated, or exceeds LAPACK's 32-bit sizes
-// (beyond about 32000 rows), the QR solver does the job. The matrix is
-// untouched until the workspace exists.
+// (beyond about 32000 rows), the QR solver does the job, with a note on
+// stderr. The matrix is untouched until the workspace exists.
 inline void eigh(char jobz, char uplo, int n, double* a, int lda, double* w)
 {
     try {
@@ -170,6 +179,7 @@ inline void eigh(char jobz, char uplo, int n, double* a, int lda, double* w)
     } catch (std::bad_alloc const&) {
     } catch (std::length_error const&) {
     }
+    detail::note_fallback(n);
     syev(jobz, uplo, n, a, lda, w);
 }
 
@@ -181,6 +191,7 @@ inline void eigh(char jobz, char uplo, int n, std::complex<double>* a, int lda, 
     } catch (std::bad_alloc const&) {
     } catch (std::length_error const&) {
     }
+    detail::note_fallback(n);
     heev(jobz, uplo, n, a, lda, w);
 }
 
