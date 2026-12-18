@@ -37,6 +37,7 @@
 #include <cmath>
 #include <complex>
 #include <iostream>
+#include <limits>
 #include <numeric>
 #include <stdexcept>
 #include <vector>
@@ -131,7 +132,8 @@ namespace ietl {
                     }
 
                 normw = ietl::two_norm(w);
-                const bool invariant = !(normw > 0);
+                // relative to H: rounding leaves a tiny w in an invariant space
+                const bool invariant = !(normw > 10 * std::numeric_limits<magnitude_type>::epsilon() * H.norm());
                 
                 if (j+1 >= nev || invariant) {
                     detail::arnoldi_values values;
