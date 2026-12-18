@@ -640,10 +640,11 @@ inline summary export_fcidump(const alps::Parameters& parms, const std::string& 
 //   E_core = <0|H|0>,   h_PQ = <P|H|Q> - E_core delta_PQ,
 //   W(PR,QS) = <PR|H|QS> - (E_core and h parts),   |PR> = a+_P a+_R|0>, P<R.
 //
-// The N = 2 sector fixes only the combination g_PQRS - g_PSRQ = W(PR,QS);
-// the file holds g_PQRS = g_RSPQ = -g_PSRQ = -g_RQPS = W(PR,QS)/2, which is the
-// same operator. A spin-independent interaction therefore appears in this
-// antisymmetrized form, not as (pq|rs) repeated over spins.
+// The N = 2 sector fixes only the combination g_PQRS - g_PSRQ = W(PR,QS), and
+// g_PQRS, g_RSPQ, -g_PSRQ and -g_RQPS are the same operator. The file holds
+// each two-body term once, as g_PQRS = 2 W(PR,QS) with P < R and Q < S, and
+// zero for the other orderings. A spin-independent interaction therefore
+// appears in this form, not as (pq|rs) repeated over spins.
 //
 // The sectors are fixed by N_total alone when the BASIS can do that (e.g.
 // "alternative fermion" with Nup_total, Ndown_total and Sz_total unset), as
@@ -652,11 +653,24 @@ inline summary export_fcidump(const alps::Parameters& parms, const std::string& 
 // that leaves them, so such a model has no spin mixing.
 //
 // The file is in the general-spin FCIDUMP layout of block2 (IGENERAL=1 and
-// ITGENERAL=1): NORB is the number of spin orbitals, and every nonzero g_PQRS
-// and h_PQ is listed with no permutation folding, followed by E_core. Without
-// ITGENERAL, block2 folds h as h_PQ = h_QP, which breaks a complex Hermitian
-// h. With a complex integral, every line holds "re im p q r s"; otherwise
-// "value p q r s".
+// ITGENERAL=1): NORB is the number of spin orbitals, and the nonzero g_PQRS
+// (P < R, Q < S) and h_PQ are listed, followed by E_core if it is nonzero.
+// Without ITGENERAL, block2 folds h as h_PQ = h_QP, which breaks a complex
+// Hermitian h. A line holds "re im p q r s" if its value is complex and
+// "value p q r s" if it is real; block2 reads both in one file. A real or
+// imaginary part of magnitude at most the cutoff is written as 0.
+//
+// A Hamiltonian that conserves Nup and Ndown separately (spin-dependent
+// hopping phases or fields along z, but nothing that flips a spin) can be
+// written instead in block2's unrestricted layout (IUHF=1, IGENERAL=1,
+// ITGENERAL=1): NORB is the number of sites, and the file holds, each
+// section ended by a line "0 0 0 0 0",
+//
+//   v^aa_ijkl, v^bb_ijkl   as g above, within one spin
+//   v^ab_ijkl              H gets v^ab_ijkl a+_{i up} a+_{k dn} a_{l dn} a_{j up}
+//   h^a_ij, h^b_ij         one-body terms within each spin
+//
+// and E_core last. A term that changes Nup is refused.
 
 typedef std::complex<double> complex_type;
 // Sparse storage for ALPS's Hamiltonian, with what hamiltonian_matrix uses:
@@ -840,7 +854,9 @@ struct general_integrals {
   std::size_t n;   // spin orbitals
   double ecore;
   std::vector<complex_type> h;   // n*n
-  std::vector<complex_type> g;   // n^4, g_PQRS at ((P*n+Q)*n+R)*n+S
+  // n^4: W(PR,QS) at ((P*n+Q)*n+R)*n+S for P < R and Q < S, zero elsewhere;
+  // the two-body part of H is sum W(PR,QS) a+_P a+_R a_S a_Q over those.
+  std::vector<complex_type> g;
   complex_type& H(std::size_t p, std::size_t q) { return h[p * n + q]; }
   complex_type H(std::size_t p, std::size_t q) const { return h[p * n + q]; }
   complex_type& G(std::size_t p, std::size_t q, std::size_t r, std::size_t s)
@@ -903,11 +919,9 @@ inline general_integrals extract_general(general_extractor& x, double tol)
           if (p == q) w -= I.H(r, s);
           if (p == s) w += I.H(r, q);
           if (r == q) w += I.H(p, s);
-          I.G(p, q, r, s) = I.G(r, s, p, q) = 0.5 * w;
-          I.G(p, s, r, q) = I.G(r, q, p, s) = -0.5 * w;
+          I.G(p, q, r, s) = w;
         }
     }
-  // With P < R and Q < S, G(P,Q,R,S) = W(PR,QS)/2 and G(Q,P,S,R) = W(QS,PR)/2.
   for (std::size_t p = 0; p < n; ++p)
     for (std::size_t r = p + 1; r < n; ++r)
       for (std::size_t q = 0; q < n; ++q)
@@ -916,40 +930,160 @@ inline general_integrals extract_general(general_extractor& x, double tol)
             std::ostringstream o;
             o << std::setprecision(12) << "the two-body element <" << spin_orbital(p) << ","
               << spin_orbital(r) << "|H|" << spin_orbital(q) << "," << spin_orbital(s) << "> = "
-              << 2. * I.G(p, q, r, s) << " is not the conjugate of <" << spin_orbital(q) << ","
+              << I.G(p, q, r, s) << " is not the conjugate of <" << spin_orbital(q) << ","
               << spin_orbital(s) << "|H|" << spin_orbital(p) << "," << spin_orbital(r) << "> = "
-              << 2. * I.G(q, p, s, r) << "; the Hamiltonian is not Hermitian";
+              << I.G(q, p, s, r) << "; the Hamiltonian is not Hermitian";
             throw std::runtime_error(o.str());
           }
   return I;
 }
 
-// The nonzero spin-orbital integrals, listed by the orbitals they annihilate.
+// One line of an FCIDUMP: a value and four indices, 1-based, 0 for none.
+struct fcidump_line {
+  complex_type v;
+  int p, q, r, s;
+};
+
+// Append the line unless its value is 0 once parts of magnitude at most
+// cutoff are set to 0.
+inline void add_line(std::vector<fcidump_line>& lines, complex_type v, double cutoff,
+                     int p, int q, int r, int s)
+{
+  v = complex_type(std::abs(v.real()) > cutoff ? v.real() : 0.,
+                   std::abs(v.imag()) > cutoff ? v.imag() : 0.);
+  if (v != complex_type(0.)) {
+    fcidump_line l = {v, p, q, r, s};
+    lines.push_back(l);
+  }
+}
+
+// The lines of the general-spin layout (see "Spin-orbital export").
+inline std::vector<fcidump_line> general_lines(const general_integrals& I, double cutoff)
+{
+  std::vector<fcidump_line> lines;
+  const int n = I.n;
+  for (int p = 0; p < n; ++p)
+    for (int q = 0; q < n; ++q)
+      for (int r = p + 1; r < n; ++r)
+        for (int s = q + 1; s < n; ++s)
+          add_line(lines, 2. * I.G(p, q, r, s), cutoff, p + 1, q + 1, r + 1, s + 1);
+  for (int p = 0; p < n; ++p)
+    for (int q = 0; q < n; ++q)
+      add_line(lines, I.H(p, q), cutoff, p + 1, q + 1, 0, 0);
+  add_line(lines, I.ecore, cutoff, 0, 0, 0, 0);
+  return lines;
+}
+
+// The lines of the unrestricted layout (see "Spin-orbital export"). Refuses
+// a term larger than tol that changes Nup.
+inline std::vector<fcidump_line> unrestricted_lines(const general_integrals& I, double cutoff,
+                                                    double tol)
+{
+  const int n = I.n;
+  for (int p = 0; p < n; ++p)
+    for (int q = 0; q < n; ++q)
+      if (p % 2 != q % 2 && std::abs(I.H(p, q)) > tol) {
+        std::ostringstream o;
+        o << std::setprecision(12) << "h(" << spin_orbital(p) << "," << spin_orbital(q)
+          << ") = " << I.H(p, q) << " flips a spin; an unrestricted FCIDUMP needs a "
+          << "Hamiltonian that conserves Nup and Ndown (use --general)";
+        throw std::runtime_error(o.str());
+      }
+  for (int p = 0; p < n; ++p)
+    for (int q = 0; q < n; ++q)
+      for (int r = p + 1; r < n; ++r)
+        for (int s = q + 1; s < n; ++s)
+          if ((p % 2) + (r % 2) != (q % 2) + (s % 2) && std::abs(I.G(p, q, r, s)) > tol) {
+            std::ostringstream o;
+            o << std::setprecision(12) << "the two-body element <" << spin_orbital(p) << ","
+              << spin_orbital(r) << "|H|" << spin_orbital(q) << "," << spin_orbital(s)
+              << "> = " << I.G(p, q, r, s) << " changes Nup; an unrestricted FCIDUMP needs a "
+              << "Hamiltonian that conserves Nup and Ndown (use --general)";
+            throw std::runtime_error(o.str());
+          }
+
+  std::vector<fcidump_line> lines;
+  const fcidump_line end = {0., 0, 0, 0, 0};
+  // v^aa, then v^bb: all four orbitals up (spin 0), then all down.
+  for (int spin = 0; spin < 2; ++spin) {
+    for (int p = spin; p < n; p += 2)
+      for (int q = spin; q < n; q += 2)
+        for (int r = p + 2; r < n; r += 2)
+          for (int s = q + 2; s < n; s += 2)
+            add_line(lines, 2. * I.G(p, q, r, s), cutoff, p / 2 + 1, q / 2 + 1, r / 2 + 1,
+                     s / 2 + 1);
+    lines.push_back(end);
+  }
+  // v^ab: W(PR,QS) a+_P a+_R a_S a_Q with one up and one down orbital in
+  // {P,R} and in {Q,S}, reordered to a+_{i up} a+_{k dn} a_{l dn} a_{j up}.
+  for (int p = 0; p < n; ++p)
+    for (int q = 0; q < n; ++q)
+      for (int r = p + 1; r < n; ++r)
+        for (int s = q + 1; s < n; ++s) {
+          if (p % 2 == r % 2 || q % 2 == s % 2) continue;
+          const int i = p % 2 ? r : p, k = p % 2 ? p : r;   // created: up, down
+          const int j = q % 2 ? s : q, l = q % 2 ? q : s;   // annihilated: up, down
+          const double sign = (p % 2 ? -1. : 1.) * (s % 2 ? 1. : -1.);
+          add_line(lines, sign * I.G(p, q, r, s), cutoff, i / 2 + 1, j / 2 + 1, k / 2 + 1,
+                   l / 2 + 1);
+        }
+  lines.push_back(end);
+  for (int spin = 0; spin < 2; ++spin) {
+    for (int p = spin; p < n; p += 2)
+      for (int q = spin; q < n; q += 2)
+        add_line(lines, I.H(p, q), cutoff, p / 2 + 1, q / 2 + 1, 0, 0);
+    lines.push_back(end);
+  }
+  // The layout always ends with E_core.
+  fcidump_line ecore = {std::abs(I.ecore) > cutoff ? I.ecore : 0., 0, 0, 0, 0};
+  lines.push_back(ecore);
+  return lines;
+}
+
+// The operator the lines describe, as block2 reads them, listed by the
+// orbitals each term annihilates. n is the number of spin orbitals.
 struct general_terms {
   std::size_t n;
   double ecore;
   std::vector<std::vector<std::pair<int, complex_type> > > one;   // Q: (P, h_PQ)
-  // Q*n+S: (P, R, g_PQRS/2)
+  // Q*n+S: (P, R, c) for c a+_P a+_R a_S a_Q
   std::vector<std::vector<std::pair<std::pair<int, int>, complex_type> > > two;
 
-  explicit general_terms(const general_integrals& I)
-    : n(I.n), ecore(I.ecore), one(n), two(n * n)
+  general_terms(const std::vector<fcidump_line>& lines, std::size_t orbitals, bool unrestricted)
+    : n(orbitals), ecore(0.), one(n), two(n * n)
   {
-    for (std::size_t q = 0; q < n; ++q)
-      for (std::size_t p = 0; p < n; ++p)
-        if (I.H(p, q) != complex_type(0.))
-          one[q].push_back(std::make_pair(int(p), I.H(p, q)));
-    for (std::size_t p = 0; p < n; ++p)
-      for (std::size_t q = 0; q < n; ++q)
-        for (std::size_t r = 0; r < n; ++r)
-          for (std::size_t s = 0; s < n; ++s)
-            if (I.G(p, q, r, s) != complex_type(0.))
-              two[q * n + s].push_back(std::make_pair(std::make_pair(int(p), int(r)),
-                                                      0.5 * I.G(p, q, r, s)));
+    int section = 0;   // unrestricted: aa, bb, ab, a, b, then E_core
+    for (std::size_t k = 0; k < lines.size(); ++k) {
+      const fcidump_line& l = lines[k];
+      if (l.p == 0) {
+        if (unrestricted && section < 5) ++section;
+        else ecore += l.v.real();
+        continue;
+      }
+      if (!unrestricted) {
+        if (l.r) two_body(l.p - 1, l.q - 1, l.r - 1, l.s - 1, 0.5 * l.v);
+        else one[l.q - 1].push_back(std::make_pair(l.p - 1, l.v));
+        continue;
+      }
+      const int i = 2 * (l.p - 1), j = 2 * (l.q - 1), a = 2 * (l.r - 1), b = 2 * (l.s - 1);
+      switch (section) {
+        case 0: two_body(i, j, a, b, 0.5 * l.v); break;
+        case 1: two_body(i + 1, j + 1, a + 1, b + 1, 0.5 * l.v); break;
+        case 2: two_body(i, j, a + 1, b + 1, l.v); break;
+        case 3: one[j].push_back(std::make_pair(i, l.v)); break;
+        case 4: one[j + 1].push_back(std::make_pair(i + 1, l.v)); break;
+      }
+    }
+  }
+
+private:
+  void two_body(int p, int q, int r, int s, complex_type c)
+  {
+    two[q * n + s].push_back(std::make_pair(std::make_pair(p, r), c));
   }
 };
 
-// H|d> from the integrals, as {basis index: amplitude} in sector s.
+// H|d> from the terms, as {basis index: amplitude} in sector s.
 inline void apply_integrals(const general_terms& T, const det& d, const general_sector& s,
                             std::map<std::size_t, complex_type>& out)
 {
@@ -962,7 +1096,7 @@ inline void apply_integrals(const general_terms& T, const det& d, const general_
       det e = d; int sign = 1;
       if (apply(ops, e, sign)) out[s.index.at(e)] += double(sign) * T.one[d[a]][k].second;
     }
-  // 1/2 g_PQRS a+_P a+_R a_S a_Q
+  // c a+_P a+_R a_S a_Q, for every ordered pair (Q,S) of occupied orbitals
   ops.resize(4);
   for (std::size_t a = 0; a < d.size(); ++a)
     for (std::size_t b = 0; b < d.size(); ++b) {
@@ -979,12 +1113,11 @@ inline void apply_integrals(const general_terms& T, const det& d, const general_
     }
 }
 
-// Compare ALPS's H with the integrals' H in every sector with at most
-// max_electrons electrons. Returns the largest difference.
-inline double verify(general_extractor& x, const general_integrals& I, int max_electrons, double tol)
+// Compare ALPS's H with the H of the file's lines in every sector with at
+// most max_electrons electrons. Returns the largest difference.
+inline double verify(general_extractor& x, const general_terms& T, int max_electrons, double tol)
 {
   double worst = 0.;
-  const general_terms T(I);
   for (int ne = 0; ne <= max_electrons; ++ne) {
     const general_sector& s = x.build(ne);
     for (std::size_t j = 0; j < s.dets.size(); ++j) {
@@ -1009,48 +1142,31 @@ inline double verify(general_extractor& x, const general_integrals& I, int max_e
   return worst;
 }
 
-inline bool has_complex(const general_integrals& I, double cutoff)
+inline void write_line(std::ostream& out, const fcidump_line& l)
 {
-  for (std::size_t k = 0; k < I.h.size(); ++k)
-    if (std::abs(I.h[k].imag()) > cutoff) return true;
-  for (std::size_t k = 0; k < I.g.size(); ++k)
-    if (std::abs(I.g[k].imag()) > cutoff) return true;
-  return false;
+  out << std::setw(24) << l.v.real() + 0.;   // + 0. writes -0 as 0
+  if (l.v.imag() != 0.)
+    out << std::setw(24) << l.v.imag();
+  out << std::setw(5) << l.p << std::setw(5) << l.q << std::setw(5) << l.r << std::setw(5) << l.s
+      << "\n";
 }
 
-inline void write_line(std::ostream& out, complex_type v, bool complex_values,
-                       std::size_t p, std::size_t q, std::size_t r, std::size_t s)
-{
-  out << std::setw(24) << v.real() + 0.;   // + 0. writes -0 as 0
-  if (complex_values)
-    out << std::setw(24) << v.imag() + 0.;
-  out << std::setw(5) << p << std::setw(5) << q << std::setw(5) << r << std::setw(5) << s << "\n";
-}
-
-// As write, in block2's general-spin layout (see "Spin-orbital export").
-inline void write(const general_integrals& I, const std::string& file, int nelec, int ms2,
-                  double cutoff, bool complex_values)
+// As write, in block2's general-spin or unrestricted layout (see
+// "Spin-orbital export"); norb is NORB.
+inline void write(const std::vector<fcidump_line>& lines, const std::string& file, int norb,
+                  int nelec, int ms2, bool unrestricted)
 {
   const std::string tmp = file + ".tmp";
   std::ofstream out(tmp.c_str());
   if (!out)
     throw std::runtime_error("cannot write " + file);
-  const std::size_t n = I.n;
-  out << " &FCI NORB=" << n << ",NELEC=" << nelec << ",MS2=" << ms2 << ",\n  ORBSYM=";
-  for (std::size_t p = 0; p < n; ++p) out << "1,";
-  out << "\n  ISYM=1,\n  IGENERAL=1,\n  ITGENERAL=1,\n &END\n";
+  out << " &FCI NORB=" << norb << ",NELEC=" << nelec << ",MS2=" << ms2 << ",\n  ORBSYM=";
+  for (int p = 0; p < norb; ++p) out << "1,";
+  out << "\n  ISYM=1,\n" << (unrestricted ? "  IUHF=1,\n" : "")
+      << "  IGENERAL=1,\n  ITGENERAL=1,\n &END\n";
   out << std::scientific << std::setprecision(16);
-  for (std::size_t p = 0; p < n; ++p)
-    for (std::size_t q = 0; q < n; ++q)
-      for (std::size_t r = 0; r < n; ++r)
-        for (std::size_t s = 0; s < n; ++s)
-          if (std::abs(I.G(p, q, r, s)) > cutoff)
-            write_line(out, I.G(p, q, r, s), complex_values, p + 1, q + 1, r + 1, s + 1);
-  for (std::size_t p = 0; p < n; ++p)
-    for (std::size_t q = 0; q < n; ++q)
-      if (std::abs(I.H(p, q)) > cutoff)
-        write_line(out, I.H(p, q), complex_values, p + 1, q + 1, 0, 0);
-  write_line(out, I.ecore, complex_values, 0, 0, 0, 0);
+  for (std::size_t k = 0; k < lines.size(); ++k)
+    write_line(out, lines[k]);
   out.close();
   std::error_code ec;
   if (out)
@@ -1061,12 +1177,14 @@ inline void write(const general_integrals& I, const std::string& file, int nelec
   }
 }
 
-// As export_fcidump, over spin orbitals (see "Spin-orbital export"). NELEC
-// comes from N_total, or Nup_total + Ndown_total, or half filling; MS2 from
-// Sz_total or Nup_total - Ndown_total if set (the file's H need not conserve
+// As export_fcidump, over spin orbitals (see "Spin-orbital export"), or with
+// unrestricted over sites in the unrestricted layout. NELEC comes from
+// N_total, or Nup_total + Ndown_total, or half filling; MS2 from Sz_total or
+// Nup_total - Ndown_total if set (the general-spin file's H need not conserve
 // it), otherwise NELEC mod 2.
 inline summary export_general_fcidump(const alps::Parameters& parms, const std::string& file,
-                                      int check = 4, double tol = 1e-10, double cutoff = 1e-14)
+                                      int check = 4, double tol = 1e-10, double cutoff = 1e-14,
+                                      bool unrestricted = false)
 {
   alps::Parameters p(parms);
   if (p.defined("TOTAL_MOMENTUM"))
@@ -1128,12 +1246,16 @@ inline summary export_general_fcidump(const alps::Parameters& parms, const std::
     throw std::runtime_error(o.str());
   }
 
+  const std::vector<fcidump_line> lines =
+      unrestricted ? unrestricted_lines(I, cutoff, tol) : general_lines(I, cutoff);
   summary s;
   s.checked = std::min(check, n);
-  s.worst = verify(x, I, s.checked, tol);
-  s.complex_values = has_complex(I, cutoff);
-  write(I, file, nelec, int(twice_sz), cutoff, s.complex_values);
-  s.orbitals = n;
+  s.worst = verify(x, general_terms(lines, n, unrestricted), s.checked, tol);
+  s.complex_values = false;
+  for (std::size_t k = 0; k < lines.size(); ++k)
+    if (lines[k].v.imag() != 0.) s.complex_values = true;
+  s.orbitals = unrestricted ? n / 2 : n;
+  write(lines, file, s.orbitals, nelec, int(twice_sz), unrestricted);
   s.nelec = nelec;
   s.ms2 = int(twice_sz);
   s.ecore = I.ecore;

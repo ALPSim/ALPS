@@ -40,6 +40,10 @@ void usage(std::ostream& os)
         "  --general    write spin orbitals (block2's IGENERAL=1 layout), for models\n"
         "               that mix or split the spins (spin-orbit coupling, fields),\n"
         "               with real or complex couplings. NELEC comes from N_total.\n"
+        "  --unrestricted  write one orbital per site with separate up and down\n"
+        "               integrals (block2's IUHF=1 layout), for models that\n"
+        "               conserve Nup and Ndown but need not treat them alike\n"
+        "               (spin-dependent phases, fields along z), real or complex\n"
         "  --check N    compare ALPS's matrix with the integrals in every sector\n"
         "               with at most N electrons (default 4, minimum 2)\n"
         "  --tol X      largest allowed difference (default 1e-10)\n"
@@ -53,13 +57,14 @@ int main(int argc, char** argv)
 {
   try {
     int check = 4;
-    bool general = false;
+    bool general = false, unrestricted = false;
     double tol = 1e-10, cutoff = 1e-14;
     std::vector<std::string> files;
     for (int k = 1; k < argc; ++k) {
       std::string a = argv[k];
       if (a == "--help" || a == "-h") { usage(std::cout); return 0; }
       else if (a == "--general") general = true;
+      else if (a == "--unrestricted") unrestricted = true;
       else if (a == "--check" && k + 1 < argc) check = boost::lexical_cast<int>(argv[++k]);
       else if (a == "--tol" && k + 1 < argc) tol = boost::lexical_cast<double>(argv[++k]);
       else if (a == "--cutoff" && k + 1 < argc) cutoff = boost::lexical_cast<double>(argv[++k]);
@@ -88,12 +93,16 @@ int main(int argc, char** argv)
       throw std::runtime_error(p.defined("Nup_total")
           ? "Nup_total is set without Ndown_total; set both, or neither for half filling"
           : "Ndown_total is set without Nup_total; set both, or neither for half filling");
-    alps::fcidump::summary s = general
-        ? alps::fcidump::export_general_fcidump(p, target, check, tol, cutoff)
+    if (general && unrestricted)
+      throw std::runtime_error("--general and --unrestricted are two layouts; give one");
+    alps::fcidump::summary s = general || unrestricted
+        ? alps::fcidump::export_general_fcidump(p, target, check, tol, cutoff, unrestricted)
         : alps::fcidump::export_fcidump(p, target, check, tol, cutoff);
+    const char* kind = s.complex_values ? " (complex)" : " (real)";
     std::cout << "Wrote " << target << ": " << s.orbitals
-              << (general ? (s.complex_values ? " spin orbitals (complex)" : " spin orbitals (real)")
-                          : " orbitals")
+              << (general ? " spin orbitals" : " orbitals")
+              << (unrestricted ? ", unrestricted" : "")
+              << (general || unrestricted ? kind : "")
               << ", NELEC=" << s.nelec
               << ", MS2=" << s.ms2 << ", E_core=" << std::setprecision(12) << s.ecore
               << "\nChecked all sectors with up to " << s.checked
