@@ -197,9 +197,9 @@ TYPED_TEST(IetlSolvers, JacobiDavidsonHarmonicInterior) {
   typedef ietl::vectorspace<V> VS;
   dense_operator<T> a = rectangle<T>();
   std::vector<double> exact = dense_eigenvalues(a.a);
+  // eigensystem_harmonic finds the eigenvalues closest to tau from above
   const double tau = 3.1;
-  std::sort(exact.begin(), exact.end(),
-            [tau](double x, double y) { return std::abs(x - tau) < std::abs(y - tau); });
+  exact.erase(exact.begin(), std::upper_bound(exact.begin(), exact.end(), tau));
   const int k = 2;
   VS vs(a.a.rows());
   std::mt19937 engine(3);
@@ -238,7 +238,9 @@ TYPED_TEST(IetlSolvers, JacobiDavidsonSingleEigenpair) {
   {
     ietl::basic_iteration<double> iter(200, tolerance, tolerance);
     ietl::jacobi_davidson<dense_operator<T>, VS> jd(a, vs, ietl::Largest);
-    ietl::jcd_left_preconditioner<M, VS> prec(a.a, vs, 0);
+    M k = a.a;  // a preconditioner close to A
+    k.diagonal() *= T(1.05);
+    ietl::jcd_left_preconditioner<M, VS> prec(k, vs, 0);
     std::pair<double, V> r = jd.calculate_eigenvalue(gen, prec, iter);
     EXPECT_EQ(iter.error_code(), 0);
     EXPECT_NEAR(r.first, exact[n - 1], 1e-7);
@@ -339,6 +341,14 @@ TYPED_TEST(IetlSolvers, GmresSolvesLinearSystem) {
   x = ietl::ietl_gmres(n)(low_rank, b, x0, 1e-12);
   for (int i = 0; i < n; ++i) xx(i) = x[i];
   EXPECT_LT((low_rank.a * xx - bb).norm(), 1e-10 * bb.norm());
+
+  // a random matrix, which needs all n Krylov vectors
+  dense_operator<T> random{M(n, n)};
+  for (int i = 0; i < n; ++i)
+    for (int j = 0; j < n; ++j) random.a(i, j) = random_value<T>(engine);
+  x = ietl::ietl_gmres(n)(random, b, x0, 1e-12);
+  for (int i = 0; i < n; ++i) xx(i) = x[i];
+  EXPECT_LT((random.a * xx - bb).norm(), 1e-10 * bb.norm());
 }
 
 }  // namespace

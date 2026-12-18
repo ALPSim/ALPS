@@ -52,9 +52,10 @@ namespace ietl
         typedef typename vectorspace_traits<VS>::scalar_type scalar_type;
         typedef typename ietl::number_traits<scalar_type>::magnitude_type magnitude_type;
         
-        // K is a dense matrix close to A, with elements K(i,j); A itself
-        // gives the exact correction. max_iter is not used: the correction
-        // equation is solved directly with K - theta.
+        // K is a dense matrix close to A, with elements K(i,j). max_iter is
+        // not used: the correction equation is solved directly with K - theta.
+        // K = A makes this Rayleigh quotient iteration, which can converge to
+        // an interior eigenvalue instead of the extreme one.
         jcd_left_preconditioner(const MATRIX& matrix, const VS& vec, const int& max_iter);
         void operator()(const vector_type& u, const magnitude_type& theta, const vector_type& r, vector_type& t, const magnitude_type& rel_tol);
         

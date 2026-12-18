@@ -16,9 +16,12 @@
 /* $Id: bandlanczos.h,v 1.14 2003/09/05 08:12:38 troyer Exp $ */
 
 // Band (block) Lanczos of Freund for the lowest or highest eigenvalues of a
-// Hermitian matrix, with p starting vectors, which also detects eigenvalues of
-// multiplicity up to p. No reorthogonalization: calculate_eigenvectors repeats
-// the recurrence.
+// Hermitian matrix, with p starting vectors. Ritz values within ghost_tol count
+// as one eigenvalue; their number is its multiplicity, which is reliable only up
+// to p and before copies from lost orthogonality appear (ghost_discarding
+// removes those of single eigenvalues). No reorthogonalization:
+// calculate_eigenvectors repeats the recurrence. Throws when it does not
+// converge within max_iter iterations.
 #ifndef IETL_BANDLANCZOS_H
 #define IETL_BANDLANCZOS_H
 
@@ -268,6 +271,7 @@ namespace ietl {
     
     // start iteration until max_iterations reached or pc=0
     dim_ = 0;
+    bool converged = false;
     for (j=0;( (j<=iter.max_iter()) && (pc>0) );j++) {
       ++iter;
       
@@ -348,10 +352,15 @@ namespace ietl {
       std::vector<magnitude_type> candidate_norms(pc);
       for (int q=0;q<pc;q++)
         candidate_norms[q] = ietl::two_norm(v[index.cnv(j+1+q)]);
-      if ( convergence_test(j+1, pc, candidate_norms, iter.evs(), iter.dep_tol(), iter.ghost_tol(), iter.ghost_discarding(), iter.low()) == true )
+      if ( convergence_test(j+1, pc, candidate_norms, iter.evs(), iter.dep_tol(), iter.ghost_tol(), iter.ghost_discarding(), iter.low()) == true ) {
+        converged = true;
         break;
+      }
       index.next();
     } // END OF for (j=0;....)
+    // pc = 0: the Krylov space is exhausted, and its eigenvalues are exact
+    if (!converged && pc > 0)
+      throw std::runtime_error("bandlanczos: no convergence within the maximum number of iterations");
     calc_approx_eigenvalues(dim_, iter.evs(), iter.ghost_tol(), iter.ghost_discarding(), iter.low());
     // can be used for debugging, this returns ALL computed eigenvalues, even when not converged...
     // calc_approx_eigenvalues(iter.iterations()+1, -1, iter.ghost_tol(), iter.ghost_discarding(), iter.low());
