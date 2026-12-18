@@ -110,7 +110,9 @@ int main () {
 
     ietl::jd_iteration<double> iter(max_iter, m_min, m_max, rel_tol, abs_tol);
     ietl::jd_iteration<double> iter3(max_iter, m_min, m_max, rel_tol, abs_tol);
-    ietl::jd_iteration<double> iter2(max_iter, m_min, m_max, 0.1, abs_tol);
+    // a rough eigenvalue for the preconditioner's shift; with a tolerance of
+    // 0.1 it is too far off for the preconditioner to help
+    ietl::jd_iteration<double> iter2(max_iter, m_min, m_max, 0.01, abs_tol);
 
     std::cout.precision(10);  
 

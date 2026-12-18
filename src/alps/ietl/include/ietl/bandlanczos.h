@@ -15,16 +15,23 @@
 
 /* $Id: bandlanczos.h,v 1.14 2003/09/05 08:12:38 troyer Exp $ */
 
+// Band (block) Lanczos of Freund for the lowest or highest eigenvalues of a
+// Hermitian matrix, with p starting vectors, which also detects eigenvalues of
+// multiplicity up to p. No reorthogonalization: calculate_eigenvectors repeats
+// the recurrence.
 #ifndef IETL_BANDLANCZOS_H
 #define IETL_BANDLANCZOS_H
 
 #include <vector>
 #include <algorithm>
+#include <functional>
+#include <stdexcept>
+#include <ietl/complex.h>
 #include <ietl/fmatrix.h>
 #include <ietl/traits.h>
 #include <ietl/iteration.h>
-#include <boost/numeric/bindings/lapack/driver/syev.hpp>
-#include <boost/numeric/bindings/lapack/driver/heev.hpp>
+#include <Eigen/Core>
+#include <Eigen/Eigenvalues>
 
 namespace ietl {  
   
@@ -64,12 +71,9 @@ namespace ietl {
     const std::vector<magnitude_type>& eigenvalues();
     
     private:
-    bool convergence_test(const int dim, int pc, int evs, magnitude_type dep_tol, magnitude_type ghost_tol, bool ghost_discarding, bool low);
+    bool convergence_test(const int dim, int pc, const std::vector<magnitude_type>& candidate_norms, int evs, magnitude_type dep_tol, magnitude_type ghost_tol, bool ghost_discarding, bool low);
     int calc_approx_eigenvalues(const int& dim, int evs, magnitude_type ghost_tol, bool ghost_discarding, bool low); // store evs eigenvalues, if evs==-1, store all of them
-    void getev_(const fortran_int_t dim, double w[], fortran_int_t info, double type);
-    void getev_(const fortran_int_t dim, float w[], fortran_int_t info, float type);
-    void getev_(const fortran_int_t dim, double w[], fortran_int_t info, std::complex<double> type);
-    void getev_(const fortran_int_t dim, float w[], fortran_int_t info, std::complex<float> type);
+    void getev_(const int dim, magnitude_type w[]);
     
     const MATRIX& matrix_;
     VS vecspace_;
@@ -81,6 +85,8 @@ namespace ietl {
     mutable std::vector<eigenvec_type> eigenvecs;
     mutable std::vector<int> multiplicity;
     std::vector<vector_type> v;
+    std::vector<vector_type> start_;  // the p starting vectors, reused for the eigenvectors
+    int dim_;  // the dimension of the band matrix of the last calculate_eigenvalues
    };      
   
   // C L A S S :   I N D E X E R /////////////////////////////////////////////  
@@ -120,8 +126,8 @@ namespace ietl {
   template <class MATRIX, class VS>
     bandlanczos<MATRIX, VS>::bandlanczos(const MATRIX& matrix,const VS& vec,
                                          const int& p) : matrix_(matrix), p_(p), 
-    vecspace_(vec),v(2*p+1),tmat(1,1),Tjpr(1,1) {
-    n_ = vecspace_.vec_dimension();
+    vecspace_(vec),v(2*p+1),tmat(1,1),Tjpr(1,1),dim_(0) {
+    n_ = vec_dimension(vecspace_);
   }      
   template <class MATRIX, class VS>
     bandlanczos<MATRIX, VS>::~bandlanczos() { }
@@ -156,12 +162,16 @@ namespace ietl {
     v = std::vector<vector_type>(2*p_+1);
     for (i=0;i<(2*p_+1);i++)
       v[i] = new_vector(vecspace_);
+    // the starting vectors of calculate_eigenvalues, which the eigenvectors in
+    // the Krylov basis refer to
+    if (start_.size() != std::size_t(p_))
+      throw std::logic_error("bandlanczos: call calculate_eigenvalues before calculate_eigenvectors");
     for (int x=0;x<p_;x++)
-      ietl::generate(v[x],gen);
+      v[x] = start_[x];
     
     // set I={}
     std::vector<int> I;
-    for (j=0;(j<=iter.iterations() && pc>0);j++) {
+    for (j=0;(j<dim_ && pc>0);j++) {
       
       // compute |v_j|_2
       rnorm=ietl::two_norm(v[index.cnv(j)]);
@@ -239,19 +249,25 @@ namespace ietl {
     scalar_type cnorm;
     int j,k,k0,i;
     tmat.resize(iter.max_iter()+1, iter.max_iter()+1);
+    std::fill(tmat.data(), tmat.data() + (iter.max_iter()+1)*(iter.max_iter()+1), scalar_type(0));
     
     // set v_k starting vectors for k=1,...,p
     indexer index(p_);
     for (i=0;i<(2*p_+1);i++)
       v[i] = new_vector(vecspace_);
+    // generate from one copy of gen, so that the p starting vectors differ
+    // also for a generator that is copied by value
+    GEN g(gen);
     for (int x=0;x<p_;x++)
-      ietl::generate(v[x],gen);
+      ietl::generate(v[x],std::ref(g));
+    start_.assign(v.begin(), v.begin()+p_);
          
     // set p_c = p  and I = {}
     int pc=p_;
     std::vector<int> I;
     
     // start iteration until max_iterations reached or pc=0
+    dim_ = 0;
     for (j=0;( (j<=iter.max_iter()) && (pc>0) );j++) {
       ++iter;
       
@@ -305,7 +321,7 @@ namespace ietl {
       k0 = ( (j-pc) > 0 ? j-pc : 0 );
       for (k=k0;k<j;k++) {               
               // set t_{k,j} = \bar{t_{j,k}} and v_{j+p_c} = v_{j+p_c} - v_k t_{k,j}
-        tmat(k,j) = tmat(j,k);
+        tmat(k,j) = ietl::conj(tmat(j,k));
         v[index.cnv(j+pc)] -= tmat(k,j) * v[index.cnv(k)];
       }
       
@@ -323,40 +339,42 @@ namespace ietl {
       for (i=0;i<I.size();i++) {               
         // set t_{j,k} = \bar{t_{k,j}}
         k=I[i];
-        tmat(j,k) = tmat(k,j);
+        tmat(j,k) = ietl::conj(tmat(k,j));
       }
       
-      // test for convergence
-      if ( convergence_test(j+1, pc, iter.evs(), iter.dep_tol(), iter.ghost_tol(), iter.ghost_discarding(), iter.low()) == true )
+      // test for convergence. Column j-pc+1+q of A V_j adds the candidate
+      // vector v_{j+1+q} to V_j T_j, for q = 0, ..., pc-1.
+      dim_ = j+1;
+      std::vector<magnitude_type> candidate_norms(pc);
+      for (int q=0;q<pc;q++)
+        candidate_norms[q] = ietl::two_norm(v[index.cnv(j+1+q)]);
+      if ( convergence_test(j+1, pc, candidate_norms, iter.evs(), iter.dep_tol(), iter.ghost_tol(), iter.ghost_discarding(), iter.low()) == true )
         break;
       index.next();
     } // END OF for (j=0;....)
-    calc_approx_eigenvalues(iter.iterations()+1, iter.evs(), iter.ghost_tol(), iter.ghost_discarding(), iter.low());
+    calc_approx_eigenvalues(dim_, iter.evs(), iter.ghost_tol(), iter.ghost_discarding(), iter.low());
     // can be used for debugging, this returns ALL computed eigenvalues, even when not converged...
     // calc_approx_eigenvalues(iter.iterations()+1, -1, iter.ghost_tol(), iter.ghost_discarding(), iter.low());
   }
   
+  // Converged when every wanted Ritz pair (theta, V_j s) has a residual
+  // |A V_j s - theta V_j s| <= sum_q |s_{dim-pc+q}| |v_{dim+q}| below dep_tol.
   template <class MATRIX, class VS>
-    bool bandlanczos<MATRIX, VS>::convergence_test(const int dim, int pc, int evs, magnitude_type dep_tol, magnitude_type ghost_tol, bool ghost_discarding, bool low) {
+    bool bandlanczos<MATRIX, VS>::convergence_test(const int dim, int pc, const std::vector<magnitude_type>& candidate_norms, int evs, magnitude_type dep_tol, magnitude_type ghost_tol, bool ghost_discarding, bool low) {
     if (dim<evs)  // cannot have converged, because dim of tridiagonal matrix is smaller than #wanted ev 
       return false;
     int num_evs = calc_approx_eigenvalues(dim,-1, ghost_tol,ghost_discarding,low);
     if (num_evs < evs)        // cannot have converged, we have less eigenvalues than wanted
       return false;
-    if ( multiplicity[evs-1]>1 )        // converged, since eigenvectors are multiple
-      return true;
     magnitude_type norm=0;
-    magnitude_type vnorm=0;
-    for (int i=1;i<=evs;i++) {
-      vnorm = 0;
-      for (int j=1;j<=pc;j++)
-        vnorm += std::abs(eigenvecs[evs-i][dim-j]);// * std::abs(eigenvecs[evs-i][dim-j]);
-      norm = ( vnorm > norm ? vnorm : norm );
+    for (int i=0;i<evs;i++) {
+      magnitude_type resid = 0;
+      for (int q=0;q<pc;q++)
+        if (dim-pc+q >= 0)
+          resid += std::abs(eigenvecs[i][dim-pc+q]) * candidate_norms[q];
+      norm = ( resid > norm ? resid : norm );
     }
-    if ( (norm <= dep_tol) ) 
-      return true;
-    else
-      return false;
+    return norm <= dep_tol;
   }
    
   template<class MATRIX, class VS>
@@ -369,9 +387,7 @@ namespace ietl {
     for (int i=0;i<dim;i++) for (int j=0;j<=i;j++)
       Tjpr(j,i) = tmat(j,i);
     magnitude_type* w = new magnitude_type[dim];
-    int info=0;
-    scalar_type type=0;
-    getev_(dim, w, info, type);
+    getev_(dim, w);
     int* mult = new int[dim];
     int* evpl = new int[dim];// Stores the index of w, where the eigenvals are (second ev is at place 7 -> evpl[7]=2)
     // bool ghost[dim];
@@ -406,7 +422,7 @@ namespace ietl {
         for (int j=1;j<=i;j++)
           Tjpr(j-1,i-1) = tmat(j,i);
       magnitude_type* w2 = new magnitude_type[dim-1];
-      getev_(dim-1,w2,info,type);
+      getev_(dim-1,w2);
       for (int i=0;i<num_evs;i++) {
         if (mult[i]==1) {
           for (int j=0;j<dim-1;j++) {
@@ -468,53 +484,27 @@ namespace ietl {
       return discarded;       
   }
       
+  // Eigenvalues (ascending) of the Hermitian matrix whose upper triangle is in
+  // Tjpr; Tjpr is overwritten with the eigenvectors, as LAPACK's syev/heev did.
   template<class MATRIX, class VS>
-    void bandlanczos<MATRIX, VS>::getev_(const fortran_int_t dim, double w[], fortran_int_t info, double type) {
-    char jobz='V';
-    char uplo='U';
-    const fortran_int_t in=dim;
-    fortran_int_t lda=dim;
-    const fortran_int_t lwork=4*in; 
-    double* work = new double[lwork];
-    LAPACK_DSYEV(jobz, uplo, in, Tjpr.data(), lda, w, work, lwork, info);
-    delete[] work;
+    void bandlanczos<MATRIX, VS>::getev_(const int dim, magnitude_type w[]) {
+    typedef Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic> dense_matrix;
+    dense_matrix T(dim, dim);
+    for (int i=0;i<dim;i++)
+      for (int j=0;j<=i;j++) {
+        T(j,i) = Tjpr(j,i);
+        T(i,j) = ietl::conj(Tjpr(j,i));
+      }
+    Eigen::SelfAdjointEigenSolver<dense_matrix> solver(T);
+    if (solver.info() != Eigen::Success)
+      throw std::runtime_error("bandlanczos: the eigenproblem of the band matrix failed");
+    for (int i=0;i<dim;i++) {
+      w[i] = solver.eigenvalues()(i);
+      for (int j=0;j<dim;j++)
+        Tjpr(j,i) = solver.eigenvectors()(j,i);
+    }
   }
   
-  template<class MATRIX, class VS>
-    void bandlanczos<MATRIX, VS>::getev_(const fortran_int_t dim, float w[], fortran_int_t info, float type){
-    char jobz='V';
-    char uplo='U';
-    int in=dim;
-    int lda=dim;
-    int lwork=4*in;
-    float* work = new float[lwork];
-    LAPACK_SSYEV(jobz, uplo, in, Tjpr.data(), lda, w, work, lwork, info);
-    delete[] work;
-  }
-  
-  template<class MATRIX, class VS>
-    void bandlanczos<MATRIX, VS>::getev_(const fortran_int_t dim, double w[], fortran_int_t info, std::complex<double> type) {
-    char jobz='V';
-    char uplo='U';
-    fortran_int_t in=dim;
-    fortran_int_t lda=dim;
-    fortran_int_t lwork=4*in;
-    std::complex<double> work[lwork];
-    double rwork[lwork];
-    LAPACK_ZHEEV(jobz, uplo, in, Tjpr.data(), lda, w, work, lwork, rwork, info);
-  }
-      
-  template<class MATRIX, class VS>
-    void bandlanczos<MATRIX, VS>::getev_(const fortran_int_t dim, float w[], fortran_int_t info, std::complex<float> type) {
-    char jobz='V';
-    char uplo='U';
-    fortran_int_t in=dim;
-    fortran_int_t lda=dim;
-    fortran_int_t lwork=4*in;
-    std::complex<float> work[lwork];
-    float rwork[lwork];
-    LAPACK_CHEEV(jobz, uplo, in, Tjpr.data(), lda, w, work, lwork, rwork, info);
-  }  
   // E N D   O F   C L A S S   B A N D L A N C Z O S /////////////////////////
 }
 #endif

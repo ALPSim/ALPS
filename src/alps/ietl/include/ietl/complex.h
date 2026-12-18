@@ -33,7 +33,7 @@ namespace ietl {
   template <class T> T real (T x) { return x;}
   template <class T> T real (std::complex<T> x) { return x.real();}
   template <class T> T conj (T x) { return x;}
-  template <class T> T conj (std::complex<T> x) { return std::conj(x);}
+  template <class T> std::complex<T> conj (std::complex<T> x) { return std::conj(x);}
 }
 #endif
 
