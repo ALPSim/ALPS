@@ -131,3 +131,10 @@ if(TARGET ALPS::cthyb_segment)
     alps_add_mpi_gtest(dmft_cthyb_segment_exact COMPONENT dmft RANKS 2 LABELS regression TIMEOUT 300)
   endif()
 endif()
+
+# Runs of the dmft program: a parameter file it cannot rewrite, the cases the
+# imaginary-time loop refuses, and the MAX_ORDER warning.
+add_executable(dmft_runs dmft_runs.C)
+target_compile_definitions(dmft_runs PRIVATE DMFT_EXECUTABLE="$<TARGET_FILE:dmft>")
+add_dependencies(dmft_runs dmft)
+alps_add_gtest(dmft_runs COMPONENT dmft LABELS cli TIMEOUT 240)

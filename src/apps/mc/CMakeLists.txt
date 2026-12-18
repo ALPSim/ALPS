@@ -19,3 +19,7 @@
 
 add_subdirectory(simple)
 add_subdirectory(spins)
+
+if(ALPS_BUILD_TESTING)
+  add_subdirectory(tests)
+endif()
