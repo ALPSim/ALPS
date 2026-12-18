@@ -86,7 +86,7 @@ void SpinFactory::produceError(const alps::input::spinmc_model_parameters& input
             << "Cannot produce model " << input.model << " with strings "
             << required_text(input.anisotropy,"D") << " for D and " << required_text(input.coupling,"J")
             << " for J.\nAborting\n";
-  boost::throw_exception(std::runtime_error("invalid parameters"));
+  throw std::runtime_error("invalid parameters");
   std::exit(-5);
 }
 
@@ -152,8 +152,8 @@ alps::scheduler::Worker* SpinFactory::make_worker(
   else if (input.model=="Potts") {
     // the Potts field h favours color 0; with two numbers the first was silently ignored
     if (input.field && countElements(*input.field) != 1)
-      boost::throw_exception(std::runtime_error(
-        "The Potts model takes one value for h, the field on color 0; got h=\"" + *input.field + "\"."));
+      throw std::runtime_error(
+        "The Potts model takes one value for h, the field on color 0; got h=\"" + *input.field + "\".");
     switch (input.q) {
     case 3:
       return new SpinSim< PottsMoment<3>, MIdMatrix<double,2> >(where,parms,node);
@@ -162,12 +162,12 @@ alps::scheduler::Worker* SpinFactory::make_worker(
     case 10:
       return new SpinSim< PottsMoment<10>, MIdMatrix<double,2> >(where,parms,node);
     default:
-      boost::throw_exception(std::runtime_error(std::to_string(input.q)
-            + "-state Potts model not implemented in file factory.C"));
+      throw std::runtime_error(std::to_string(input.q)
+            + "-state Potts model not implemented in file factory.C");
     }
   }
   else 
-    boost::throw_exception(std::runtime_error(input.model
-              + " model not implemented in file factory.C"));
+    throw std::runtime_error(input.model
+              + " model not implemented in file factory.C");
   return 0;
 }

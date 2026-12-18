@@ -21,10 +21,9 @@
 #include <boost/property_map/vector_property_map.hpp>
 
 #include <alps/model/sign.h>
-#include <boost/tuple/tuple.hpp>
-#include <boost/tuple/tuple_comparison.hpp>
 #include "matrices.h"
 #include <cmath>
+#include <tuple>
 
 typedef alps::uint64_t uint64_t;
 
@@ -128,10 +127,10 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
   has_magnetic_field_ = h_normalized.get_length2()>1.e-10;
 
   if (!(beta_ > 0.) || !std::isfinite(beta_))
-    boost::throw_exception(std::runtime_error("The temperature T must be positive and finite (beta > 0)."));
+    throw std::runtime_error("The temperature T must be positive and finite (beta > 0).");
 
   if (inhomogeneous())
-    boost::throw_exception(std::runtime_error("Disordered lattices not supported by the classical Monte Carlo program.\n"));
+    throw std::runtime_error("Disordered lattices not supported by the classical Monte Carlo program.\n");
 
   std::map <int,bool> bond_type_visited;
   std::map <int,bool> site_type_visited;
@@ -139,17 +138,16 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
   use_error_limit = input_.error_variable.has_value();
 
   if (has_magnetic_field_ && quantum_convention_) 
-    boost::throw_exception(
-      std::runtime_error("Cannot use quantum convention with nonzero magnetic field ."));
+    throw std::runtime_error("Cannot use quantum convention with nonzero magnetic field .");
 
 
   // the run files list UPDATE, empty if it is not given
   parms["UPDATE"] = input_.update;
 
   if (input_.update=="cluster" && has_magnetic_field_)
-    {boost::throw_exception(std::runtime_error("Illegal update type " 
+    {throw std::runtime_error("Illegal update type " 
                + input_.update
-               + " with magnetic field not set to zero."));}
+               + " with magnetic field not set to zero.");}
 
   for (site_iterator si = sites().first; si!=sites().second; si++) {
     int type = site_type(*si);
@@ -172,12 +170,12 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
       selfinteraction_[*si] = selfinteraction_[*si]*spinvalue*spinvalue;
       
       if (!selfinteraction_[*si].is_symmetric())
-         boost::throw_exception(std::runtime_error("Invalid matrix for D"));
+         throw std::runtime_error("Invalid matrix for D");
     }
   }
 
   bool cluster_impossible = false;
-  typedef boost::tuple<int,int,int> bond_tuple_type;
+  typedef std::tuple<int,int,int> bond_tuple_type;
   std::map<bond_tuple_type,int> new_bond_type;
   int num_bond_types=0;
 
@@ -214,8 +212,8 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
   }
 
   if (input_.update=="cluster" && cluster_impossible)
-    boost::throw_exception(std::runtime_error(
-      "Cluster updates are not possible for a Potts model with an antiferromagnetic coupling; use UPDATE=\"local\"."));
+    throw std::runtime_error(
+      "Cluster updates are not possible for a Potts model with an antiferromagnetic coupling; use UPDATE=\"local\".");
   if (input_.update=="cluster") {
     if (MAT::allow_cluster_update)
       cluster_updates_=true;
@@ -226,7 +224,7 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
                 << "reducing to a\nsingle element (these are diagonal matrices "
                 << "with always the same\nelement on the diagonal). For this "
                 << "case, give one single value\nin the parameter file.\n";
-      boost::throw_exception(std::runtime_error("wrong parameter submitted"));
+      throw std::runtime_error("wrong parameter submitted");
     }
   }
   else if (input_.update=="local")
@@ -235,7 +233,7 @@ AbstractSpinSim<MAT>::AbstractSpinSim(const alps::ProcessList& w,
     // the cluster update ignores the field, so it is only a default without one
     cluster_updates_ = !has_magnetic_field_ && !cluster_impossible && !alps::is_frustrated(graph(),couplings_det);
   else
-    boost::throw_exception(std::runtime_error("Illegal update type " + input_.update));
+    throw std::runtime_error("Illegal update type " + input_.update);
 
   cluster_updates_ = cluster_updates_ && MAT::allow_cluster_update;
 
@@ -289,17 +287,13 @@ double AbstractSpinSim<MAT>::work_done() const {
     error_checked_at_ = sweeps_done_;
     wd_error_cached_ = 0.;
     alps::RealObservable myObs;
-#ifndef BOOST_NO_EXCEPTIONS
     try {
-#endif
       myObs = measurements.template get<alps::RealObservable>(input_.error_variable->c_str());
-#ifndef BOOST_NO_EXCEPTIONS
     }
     catch (std::exception& e) {
       std::cerr << "Caught exception: " << e.what() << "\n";
       std::exit(-5);
    }
-#endif
     if (myObs.count() == 0)
       return 0.;
 

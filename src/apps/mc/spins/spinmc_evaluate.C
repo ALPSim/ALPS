@@ -67,9 +67,7 @@ int main(int argc, char** argv)
   int i;
   char write_xml_flag[]="--write-xml";
   bool write_xml;
-#ifndef BOOST_NO_EXCEPTIONS
 try {
-#endif
   if (alps::handle_cli_information(argc, argv, "spinmc", [&] {
     std::cout << "Usage: " << argv[0] << " [--write-xml] inputfile [inputfile ...]\n"
               << "\"Binder Cumulant\" is the moment ratio <m^4>/<m^2>^2, \"Binder Cumulant U2\" is\n"
@@ -104,12 +102,10 @@ try {
     evaluate(p,write_xml);
    }
 
-#ifndef BOOST_NO_EXCEPTIONS
 }
 catch (std::exception& e)
 {
   std::cerr << "Caught exception: " << e.what() << "\n";
   std::exit(-5);
 }
-#endif
 }

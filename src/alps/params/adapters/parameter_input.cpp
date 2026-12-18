@@ -6,8 +6,6 @@
 #include <alps/input/toml.hpp>
 #include <alps/ngs/make_parameters_from_file.hpp>
 
-#include <boost/throw_exception.hpp>
-
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -39,20 +37,20 @@ namespace alps {
 
         void require_readable(std::filesystem::path const & filename) {
             if (!std::filesystem::exists(filename) || std::filesystem::is_directory(filename))
-                boost::throw_exception(std::runtime_error("Cannot open parameter file: " + filename.string()));
+                throw std::runtime_error("Cannot open parameter file: " + filename.string());
         }
 
         std::string read_file(std::filesystem::path const & filename) {
             std::ifstream in(filename, std::ios::binary);
             if (!in.is_open())
-                boost::throw_exception(std::runtime_error("Cannot open parameter file: " + filename.string()));
+                throw std::runtime_error("Cannot open parameter file: " + filename.string());
             return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
         }
 
         Parameters read_text(std::filesystem::path const & filename) {
             std::ifstream in(filename);
             if (!in.is_open())
-                boost::throw_exception(std::runtime_error("Cannot open parameter file: " + filename.string()));
+                throw std::runtime_error("Cannot open parameter file: " + filename.string());
             Parameters parameters;
             in >> parameters;
             return parameters;
@@ -61,7 +59,7 @@ namespace alps {
         Parameters read_xml(std::filesystem::path const & filename) {
             std::ifstream in(filename);
             if (!in.is_open())
-                boost::throw_exception(std::runtime_error("Cannot open parameter file: " + filename.string()));
+                throw std::runtime_error("Cannot open parameter file: " + filename.string());
             Parameters parameters;
             parameters.extract_from_xml(in);
             return parameters;
@@ -113,8 +111,8 @@ namespace alps {
                 bool const printable = std::all_of(value.begin(), value.end(),
                     [](unsigned char c) { return std::isprint(c); });
                 if (!printable || (value.find('"') != std::string::npos && value.find('\'') != std::string::npos))
-                    boost::throw_exception(std::runtime_error("Parameter " + p.key()
-                        + " cannot be written as parameter text to " + filename.string()));
+                    throw std::runtime_error("Parameter " + p.key()
+                        + " cannot be written as parameter text to " + filename.string());
             }
         }
 
@@ -162,7 +160,7 @@ namespace alps {
             require_text_representable(parameters, filename);
             std::ofstream out(filename);
             if (!out.is_open())
-                boost::throw_exception(std::runtime_error("Cannot write parameter file: " + filename.string()));
+                throw std::runtime_error("Cannot write parameter file: " + filename.string());
             out << parameters;
         }
     }

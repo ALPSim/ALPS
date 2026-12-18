@@ -17,11 +17,10 @@
 #include <alps/parser/xslt_path.h>
 #include <alps/parameter.h>
 #include <alps/parameter_input.hpp>
-#include <boost/date_time/posix_time/posix_time.hpp>
-#include <filesystem>
-#include <boost/lexical_cast.hpp>
-#include <boost/throw_exception.hpp>
 #include <cctype>
+#include <charconv>
+#include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -30,13 +29,13 @@ void convert_params(const std::string& inname, const std::string& basename,
                     const alps::Parameters& params_add)
 {
   alps::ParameterList list = alps::read_parameter_list(inname);
-  BOOST_FOREACH(alps::Parameters& params, list) {
-    BOOST_FOREACH(alps::Parameter const& padd, params_add) {
+  for (alps::Parameters& params : list) {
+    for (alps::Parameter const& padd : params_add) {
       std::string key = padd.key();
       if (params.defined(key)) {
         if (params[key] != padd.value()) {
           std::cerr << "Error: parameter " << key << " is already defined\n";
-          boost::throw_exception(std::invalid_argument("convert_params"));
+          throw std::invalid_argument("convert_params");
         }
       } else {
         params[key] = padd.value();
@@ -52,17 +51,20 @@ void convert_params(const std::string& inname, const std::string& basename,
 
   alps::uint32_t baseseed;
   if (list[0].defined("BASESEED")) {
-    baseseed = boost::lexical_cast<alps::uint32_t>(list[0]["BASESEED"]);
+    std::string const text = list[0]["BASESEED"];
+    auto const [end, error] = std::from_chars(text.data(), text.data() + text.size(), baseseed);
+    if (error != std::errc() || end != text.data() + text.size())
+      throw std::invalid_argument("BASESEED must be an unsigned 32-bit integer, not \"" + text + "\"");
   } else {
-    baseseed =
-      boost::posix_time::microsec_clock::local_time().time_of_day().total_microseconds();
+    baseseed = static_cast<alps::uint32_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+      std::chrono::system_clock::now().time_since_epoch()).count());
     baseseed = ((baseseed << 10) | (baseseed >> 22));
   }
 
   std::string sim_name = list[0].value_or_default("SIMULATION_NAME", "");
-  BOOST_FOREACH(alps::Parameters& p, list) {
+  for (alps::Parameters& p : list) {
     if (p.value_or_default("SIMULATION_NAME", "") != sim_name)
-      boost::throw_exception(std::invalid_argument("inconsistent SIMULATION_NAME parameter"));
+      throw std::invalid_argument("inconsistent SIMULATION_NAME parameter");
     if (p.defined("SIMULATION_NAME")) p.erase("SIMULATION_NAME");
   }
 
@@ -87,7 +89,7 @@ void convert_params(const std::string& inname, const std::string& basename,
 
   for (int i = 0; i < list.size(); ++i) {
     std::string taskname =
-      basename+".task"+boost::lexical_cast<std::string,int>(i+1);
+      basename+".task"+std::to_string(i+1);
 
     if (!list[i].defined("SEED")) {
       alps::uint32_t seed = baseseed;
@@ -122,9 +124,7 @@ void convert_params(const std::string& inname, const std::string& basename,
 
 int main(int argc, char** argv)
 {
-#ifndef BOOST_NO_EXCEPTIONS
 try {
-#endif
 
   if (argc < 2) {
     std::cerr << "Usage: " << argv[0] << " [-f] inputfile [outputbasename] [[NAME=value]...]\n";
@@ -191,13 +191,11 @@ try {
 
   return 0;
 
-#ifndef BOOST_NO_EXCEPTIONS
 }
 catch (std::exception& e)
 {
   std::cerr << "Caught exception: " << e.what() << "\n";
   std::exit(-5);
 }
-#endif
 
 }
