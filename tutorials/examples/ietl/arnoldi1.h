@@ -17,15 +17,14 @@
 #include <boost/random.hpp>
 #include <limits>
 
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/io.hpp>
+#include <Eigen/Core>
 #include <Eigen/Eigenvalues>
 #include <algorithm>
 #include <iterator>
 #include <vector>
 
 
-#include <ietl/interface/ublas.h>
+#include <ietl/interface/eigen.h>
 #include <ietl/simple_arnoldi.h>
 #include <ietl/vectorspace.h>
 
@@ -39,8 +38,8 @@ template<class R> std::complex<double> Trand(R& gen, std::complex<double>) { ret
 
 template<class T>
 void arnoldi1() {
-    typedef boost::numeric::ublas::matrix<T, boost::numeric::ublas::column_major> Matrix; 
-    typedef boost::numeric::ublas::vector<T> Vector;
+    typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> Matrix;
+    typedef Eigen::Matrix<T, Eigen::Dynamic, 1> Vector;
 
     boost::lagged_fibonacci607 gen;
 
@@ -63,11 +62,7 @@ void arnoldi1() {
 
     // Check with a dense diagonalization
     {
-        Eigen::MatrixXcd dense(N,N);
-        for(int i=0;i<N;i++)
-            for(int j=0;j<N;j++)
-                dense(i,j) = mat(i,j);
-        Eigen::ComplexEigenSolver<Eigen::MatrixXcd> solver(dense, false);
+        Eigen::ComplexEigenSolver<Eigen::MatrixXcd> solver(mat.template cast<std::complex<double> >(), false);
         std::vector<std::complex<double> > evals(solver.eigenvalues().data(), solver.eigenvalues().data() + N);
 
         std::sort(evals.begin(), evals.end(), cmp);

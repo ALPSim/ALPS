@@ -15,10 +15,8 @@
 // with a magnetic flux (complex Hermitian) and with a convection term (not
 // symmetric).
 
-#include <boost/numeric/ublas/vector.hpp>
-#include <ietl/interface/ublas.h>
-
 #include <Eigen/Dense>
+#include <ietl/interface/eigen.h>
 
 #include <algorithm>
 #include <cmath>
@@ -34,7 +32,7 @@ typedef std::complex<double> complex_t;
 
 template <class T> struct test_types {
   typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> matrix;
-  typedef boost::numeric::ublas::vector<T> vector;
+  typedef Eigen::Matrix<T, Eigen::Dynamic, 1> vector;
 };
 
 // A dense matrix, applied to IETL vectors with element access.
