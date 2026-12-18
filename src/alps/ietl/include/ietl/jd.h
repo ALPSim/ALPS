@@ -13,7 +13,8 @@
  *****************************************************************************/
 // Jacobi-Davidson QR (JDQR) for several eigenpairs of a Hermitian matrix:
 // the lowest or highest ones (eigensystem), optionally with a left
-// preconditioner, or those closest to a target (eigensystem_harmonic). With
+// preconditioner, or those closest to a target tau from above
+// (eigensystem_harmonic). With
 // restart and deflation of the accepted eigenpairs.
 #ifndef JACOBI_DAVIDSON_H
 #define JACOBI_DAVIDSON_H
@@ -215,7 +216,7 @@ namespace solver {
         // Q_ holds the accepted eigenvectors and, last, the current Ritz
         // vector, which changes every iteration: K Q_ is kept for the others.
         const std::size_t m = Q_.size();
-        const std::size_t m_old = std::min(Q_hat_.size(), m > 0 ? m-1 : 0);
+        const std::size_t m_old = Q_hat_.empty() ? 0 : std::min(Q_hat_.size()-1, m > 0 ? m-1 : 0);
         double abs_tol = iter.absolute_tolerance();
         abs_tol *= abs_tol;
 
@@ -490,7 +491,7 @@ namespace solver {
 
                 if(++k == k_max) return;
 
-                if(m < 1)
+                if(m <= 1)
                     throw std::runtime_error("search space is depleted, try a different generator.");
 
                 --m;
@@ -622,25 +623,10 @@ namespace solver {
             for(size_t i=0; i < m; ++i)
                 M(i,m-1) = ietl::dot(W[i],V.back());
             
-            //eigendecomposition M = S THETA S*, eigenvectors in columns of S.
-            //Theta approximates 1/(lambda - tau): order it by magnitude, so that
-            //the last column belongs to the eigenvalue closest to tau, on
-            //either side
+            //eigendecomposition M = S THETA S*, eigenvectors in columns of S,
+            //ascending. Theta approximates 1/(lambda - tau), so the last column
+            //belongs to the eigenvalue closest to tau from above.
             detail::hermitian_eigensystem(M, Theta, S);
-            {
-                std::vector<std::size_t> order(m);
-                for (std::size_t i = 0; i < m; ++i) order[i] = i;
-                std::stable_sort(order.begin(), order.end(),
-                    [&Theta](std::size_t a, std::size_t b) { return std::abs(Theta[a]) < std::abs(Theta[b]); });
-                real_set_type sorted(m);
-                matrix_type S_sorted(S.rows(), S.cols());
-                for (std::size_t i = 0; i < m; ++i) {
-                    sorted[i] = Theta[order[i]];
-                    S_sorted.col(i) = S.col(order[i]);
-                }
-                Theta.swap(sorted);
-                S.swap(S_sorted);
-            }
 
             vector_type u_tilde = V[0] * S(0,m-1);
             for(size_t i=1; i < m; ++i)
@@ -670,7 +656,7 @@ namespace solver {
 
                 if(++k == k_max) return;
 
-                if(m < 1)
+                if(m <= 1)
                     throw std::runtime_error("search space is depleted, try a different generator.");
                 --m;
                 M = matrix_type::Zero(m,m);
@@ -740,9 +726,9 @@ namespace solver {
                 for(size_t i = 1; i < iter.m_min(); ++i)
                     std::swap(W[i],tempvs[i]);
 
-                Theta.resize(iter.m_min());
                 for(size_t i = 0; i < iter.m_min(); ++i)
                     M(i,i) = Theta[m-1-i];
+                Theta.resize(iter.m_min());
 
                 W[0] = w_tilde;
                 V[0] = u_tilde;
