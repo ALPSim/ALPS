@@ -22,7 +22,7 @@
 #include <alps/hdf5/complex.hpp>
 #include <alps/hdf5/valarray.hpp>
 #include <alps/hdf5/multi_array.hpp>
-#include <alps/hdf5/matrix.hpp>
+#include <alps/hdf5/eigen.hpp>
 #include <alps/hdf5/shared_array.hpp>
 
 #include <deque>
@@ -34,6 +34,9 @@
 #include <filesystem>
 #include <boost/lexical_cast.hpp>
 #include <boost/tuple/tuple_comparison.hpp>
+
+// The Eigen matrices these tests store: dynamic size, column by column.
+template<typename T> using eigen_matrix = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>;
 
 template<class T> class custom_allocator : public std::allocator<T> {
     protected:
@@ -573,19 +576,16 @@ template<typename T, typename U> bool equal(                                    
             return false;                                                                          \
     return true;                                                                                   \
 }                                                                                                  \
-template<typename T> struct creator< C < alps::numeric::matrix<T> > > {                            \
-    typedef C < alps::numeric::matrix<T> > base_type;                                              \
+template<typename T> struct creator< C < eigen_matrix<T> > > {                                   \
+    typedef C < eigen_matrix<T> > base_type;                                                       \
     static base_type random() {                                                                    \
         base_type value(                                                                           \
-            VECTOR_SIZE, alps::numeric::matrix<T>(MATRIX_SIZE, MATRIX_SIZE)                        \
+            VECTOR_SIZE, eigen_matrix<T>(MATRIX_SIZE, MATRIX_SIZE)                                 \
         );                                                                                         \
         for (std::size_t i = 0; i < VECTOR_SIZE; ++i)                                              \
             for (std::size_t j = 0; j < MATRIX_SIZE; ++j)                                          \
                 for (std::size_t k = 0; k < MATRIX_SIZE; ++k)                                      \
-                    if (std::is_scalar<T>::value)                                                \
-                        initialize(value[i](j, k));                                                \
-                    else                                                                           \
-                        value[i](j, k) = creator<T>::random();                                     \
+                    initialize(value[i](j, k));                                                    \
         return value;                                                                              \
     }                                                                                              \
     static base_type empty() { return base_type(); }                                               \
@@ -811,26 +811,23 @@ template<typename T, typename U> bool equal(std::pair<T *, std::vector<U> > cons
 HDF5_DEFINE_MULTI_ARRAY_TYPE(boost)
 HDF5_DEFINE_MULTI_ARRAY_TYPE(alps)
 
-template<typename T> struct creator<alps::numeric::matrix<T> > {
-    typedef alps::numeric::matrix<T> base_type;
+template<typename T> struct creator<eigen_matrix<T> > {
+    typedef eigen_matrix<T> base_type;
     static base_type random() {
         base_type value (MATRIX_SIZE, MATRIX_SIZE);
         for (std::size_t i = 0; i < MATRIX_SIZE; ++i)
             for (std::size_t j = 0; j < MATRIX_SIZE; ++j)
-                if (std::is_scalar<T>::value)
-                    initialize(value(i, j));
-                else
-                    value(i, j) = creator<T>::random();
+                initialize(value(i, j));
         return value;
     }
     static base_type empty() { return base_type(); }
     static base_type special() { return base_type(); }
-    template<typename X> static base_type random(X const &) { return base_type(MATRIX_SIZE, MATRIX_SIZE); }
+    template<typename X> static base_type random(X const &) { return base_type::Zero(MATRIX_SIZE, MATRIX_SIZE); }
     template<typename X> static base_type empty(X const &) { return base_type(); }
     template<typename X> static base_type special(X const &) { return base_type(); }
 };
-template<typename T> bool equal(alps::numeric::matrix<T> const & a, alps::numeric::matrix<T> const & b) {
-    return a == b;
+template<typename T> bool equal(eigen_matrix<T> const & a, eigen_matrix<T> const & b) {
+    return a.rows() == b.rows() && a.cols() == b.cols() && a == b;
 }
 
 #define HDF5_DEFINE_VECTOR_VECTOR_TYPE(C, D)                                                       \

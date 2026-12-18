@@ -21,7 +21,7 @@
 #include <alps/lattice.h>
 #include <alps/numeric/vector_functions.hpp>
 #include <alps/graph/canonical_properties.hpp>
-#include <alps/numeric/matrix.hpp>
+#include <Eigen/Core>
 #include <alps/graph/detail/shared_queue.hpp>
 #include <alps/graph/detail/helper_functions.hpp>
 #include <alps/graph/detail/assert_helpers.hpp>
@@ -361,7 +361,7 @@ namespace alps {
                     , Graph const& G
                     , Lattice const& L
                     , typename partition_type<subgraph_type>::type const & subgraph_orbit
-                    , alps::numeric::matrix<unsigned int> & orbit_mapping_matrix
+                    , Eigen::Matrix<unsigned int, Eigen::Dynamic, Eigen::Dynamic> & orbit_mapping_matrix
                     , typename boost::graph_traits<subgraph_type>::vertex_descriptor breaking_vertex
                 )
                 : orbit_of_( build_vertex_to_partition_index_map(subgraph_orbit,S) )
@@ -442,7 +442,7 @@ namespace alps {
                 std::vector< boost::tuple<std::uint16_t, std::uint64_t, unsigned int> > embedding_data_buffer_; // TODO: this calls for bad alignment...
                 embeddings_set<std::uint64_t>                                 matches_;
                 std::size_t const                                               unit_cell_size_;
-                alps::numeric::matrix<unsigned int> &                           orbit_mapping_matrix_;
+                Eigen::Matrix<unsigned int, Eigen::Dynamic, Eigen::Dynamic> &                           orbit_mapping_matrix_;
                 typename boost::graph_traits<subgraph_type>::vertex_descriptor const  breaking_vertex_;
             };
 

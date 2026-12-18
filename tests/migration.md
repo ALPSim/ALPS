@@ -10,7 +10,7 @@ and test conventions are in [the testing guide](README.md).
 | Area | Reference contract |
 | --- | --- |
 | Matrix algorithms | Preserve the original scalar types, mixed-type pairs and shape combinations. The former Boost percentage tolerance of `1e-6` is a relative bound of `1e-8`; identity residuals use an absolute `1e-6` bound. Seed 3 makes inputs independent of execution order. |
-| Matrix archives | Retain the immutable `matrix_deprecated_hdf5_format_test` input, all stored entries, dimensions and capacity. Decimal comparisons allow the former fixture's six-significant-digit rounding. Current-writer tests separately check disk axes, complex layout and empty matrices. |
+| Matrix archives | Retain the immutable historical input (`eigen_hdf5_historical_layout.h5`), all stored entries and dimensions. Decimal comparisons allow the former fixture's six-significant-digit rounding. Current-writer tests separately check disk axes, complex layout and empty matrices. |
 | Containers | Compare modifier operations and seeded operation traces against standard containers. Non-POD lifetime checks track live addresses without reading uninitialized objects. |
 | Alea | Numerical tables come from the pre-migration stdout fixtures, not newly generated implementation output. Tolerances reflect historical print precision: six significant digits in the observable tests and ten in `mcdata2`. They establish deterministic compatibility, not statistical acceptance intervals. |
 | Parameters and expressions | Preserve grammar, ordering, substitution, seeded evaluation and canonical symbolic strings. Analytic values supplement decimal references. HDF5 and XDR cases check decoded values as well as serialization. |
