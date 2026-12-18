@@ -156,3 +156,47 @@ the sectors the integrals are read from.
 A worked example (one 2x2 plaquette followed through the local table and the
 matrix fill), the benchmarks against QDK CASCI and exact results, and the
 scripts that produced them are in [`n_body_terms/`](n_body_terms/README.md).
+
+### Spin-orbital FCIDUMP
+
+`alps2fcidump --general` writes models that the restricted file refuses
+because they mix or split the two spins (spin-orbit coupling, Zeeman and
+transverse fields, spin-dependent hopping or `U`), with real or complex
+couplings (`I` is the imaginary unit in model expressions):
+
+```
+H = E_core + sum_PQ h_PQ a+_P a_Q + 1/2 sum_PQRS g_PQRS a+_P a+_R a_S a_Q
+```
+
+over the 2n spin orbitals `P = 2*(site-1) + spin + 1` (up before down, 1-based).
+The file uses block2's general-spin layout: `IGENERAL=1` and `ITGENERAL=1`,
+`NORB` = 2n, the nonzero `g_PQRS` and `h_PQ`, then `E_core` if it is nonzero.
+A complex value is written `re im p q r s` and a real one `value p q r s`, in
+the same file; a real or imaginary part at or below `--cutoff` counts as 0.
+block2 reads it in its `SGF` (real) and `SGFCPX` (complex) modes.
+
+A model that mixes the spins needs a `BASIS` that fixes `N` alone, e.g.
+`<CONSTRAINT quantumnumber="N" value="N_total"/>` on the `"alternative
+fermion"` site basis; `N_total` gives `NELEC`. A basis that fixes `Nup` and
+`Ndown` (`"fermion"`) is also accepted, for models that keep each spin
+(ALPS refuses to build a term that leaves those sectors).
+
+The integrals are read off ALPS's complex matrix with N = 0, 1 and 2
+electrons. Two electrons fix only `g_PQRS - g_PSRQ`, and `g_PQRS`, `g_RSPQ`,
+`-g_PSRQ` and `-g_RQPS` are the same operator, so the file holds each term
+once, with `P < R` and `Q < S`. A spin-independent interaction therefore does
+not appear as `(pq|rs)` repeated over the spins. A non-Hermitian one- or two-body part is refused.
+The check is the same as above, over N-electron sectors, but here the sector
+with four electrons has all C(2n,4) states. For a chain of 30 sites (60 spin
+orbitals) the export takes about 13 s and 1.5 GB, almost all of it that
+sector; with `--check 3` it takes about 4 s and 0.3 GB.
+
+`alps2fcidump --unrestricted` writes a model that conserves `Nup` and `Ndown`
+separately but need not treat the two spins alike (spin-dependent hopping
+phases, fields along z), real or complex, in block2's unrestricted layout:
+`IUHF=1`, `IGENERAL=1`, `ITGENERAL=1`, `NORB` = n sites, and the sections
+`v^aa`, `v^bb`, `v^ab`, `h^a`, `h^b`, each ended by `0 0 0 0 0`, then `E_core`.
+The `v^ab` line `i j k l` stands for `v a+_{i up} a+_{k dn} a_{l dn} a_{j up}`.
+block2 reads it in its `SZ` mode (with `CPX` for a complex file), which keeps
+`Nup` and `Ndown` fixed. A term that flips a spin is refused. Either `BASIS`
+above works.
