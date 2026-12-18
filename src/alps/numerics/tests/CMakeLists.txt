@@ -28,7 +28,8 @@ foreach(
   accumulate_if
   vector_functions
   vector_valarray_conversion
-  real_tests)
+  real_tests
+  lapack)
   add_executable(${name} ${name}.C)
 
   target_link_libraries(${name} PRIVATE ALPS::numerics)

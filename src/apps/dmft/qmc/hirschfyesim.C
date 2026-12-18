@@ -25,9 +25,9 @@
 #include <cmath>
 #include <alps/numeric/matrix.hpp>
 
-#include <alps/config.h> // needed to set up correct bindings
 #include <filesystem>
-#include <boost/numeric/bindings/lapack/driver/gesv.hpp>
+#include <Eigen/LU>
+#include <stdexcept>
 using namespace std;
 using namespace alps;
 
@@ -70,11 +70,13 @@ void update_from_zero(dense_matrix & Green, dense_matrix & Green0, std::vector<i
     }
     a(i,i) += e_ls[i]; 
   }
-  // solve a*Green=Green0
-  // gesv solves A*X=B, input for B is Green0, output (=solution X) is Green   
-  Green = Green0; 
-  boost::numeric::ublas::vector<fortran_int_t> ipivot(N);
-  boost::numeric::bindings::lapack::gesv(a,ipivot, Green);
+  // solve a*Green=Green0; the matrices are stored column by column
+  Eigen::PartialPivLU<Eigen::MatrixXd> lu(Eigen::Map<Eigen::MatrixXd>(&a(0,0), N, N));
+  if (lu.matrixLU().diagonal().cwiseAbs().minCoeff() == 0.)
+    throw std::runtime_error("Hirsch-Fye: the matrix 1 + (1-G0)(exp(V)-1) is singular");
+  const Eigen::MatrixXd solution = lu.solve(Eigen::Map<const Eigen::MatrixXd>(&Green0(0,0), N, N));
+  Green.resize(N, N, false);
+  Eigen::Map<Eigen::MatrixXd>(&Green(0,0), N, N) = solution;
 }
 
 

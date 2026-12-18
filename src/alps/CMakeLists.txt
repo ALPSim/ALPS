@@ -34,8 +34,6 @@ set_target_properties(alps_configuration PROPERTIES EXPORT_NAME configuration)
 target_compile_features(alps_configuration INTERFACE cxx_std_17)
 target_compile_features(alps PRIVATE c_std_11)
 target_link_libraries(alps_configuration INTERFACE Boost::headers)
-target_include_directories(alps_configuration INTERFACE
-  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/boost_numeric_bindings/include>)
 target_link_libraries(alps PUBLIC alps_headers HDF5::HDF5 Threads::Threads
                                   ${ALPS_BLAS_TARGET} ${ALPS_LAPACK_TARGET})
 if(ALPS_ENABLE_MPI)
@@ -122,18 +120,15 @@ target_sources(alps_configuration INTERFACE
         "${PROJECT_BINARY_DIR}/generated/include/alps/version.h"
         "${PROJECT_BINARY_DIR}/generated/include/alps/export.h")
 
-# Some components copied from ALPSCore need Eigen, which the rest of ALPS does
-# not. They are built only when Eigen 3.3 or newer is found. The lookup names no
+# ALPS uses Eigen 3.3 or newer for its linear algebra. The lookup names no
 # version: Eigen 5's version file rejects a "3.3" request, and Eigen 3's rejects
 # a range reaching past 3.x. ALPSConfig.cmake repeats it for consumers.
 set_property(GLOBAL PROPERTY ALPS_EIGEN_COMPONENT_NAMES aleav2 gf)
-find_package(Eigen3 CONFIG QUIET)
-if(Eigen3_FOUND AND NOT Eigen3_VERSION VERSION_LESS 3.3)
-  set(ALPS_HAVE_EIGEN TRUE)
-else()
-  set(ALPS_HAVE_EIGEN FALSE)
-  message(STATUS "Eigen 3.3 or newer not found: ALPS::aleav2 and ALPS::gf are not built")
+find_package(Eigen3 CONFIG REQUIRED)
+if(Eigen3_VERSION VERSION_LESS 3.3)
+  message(FATAL_ERROR "ALPS requires Eigen 3.3 or newer (found ${Eigen3_VERSION})")
 endif()
+set(ALPS_HAVE_EIGEN TRUE)
 
 # Install a component copied from ALPSCore with its own export, ALPS<Name>Targets,
 # so that only consumers asking for it need Eigen, and with ALPSCore's notices.
@@ -222,22 +217,16 @@ foreach(target IN LISTS ALPS_SDK_TARGETS)
     ${header_install_args})
 endforeach()
 
+# The Boost Software License of the ALPS files that carry it.
 install(
-  DIRECTORY "${PROJECT_SOURCE_DIR}/third_party/boost_numeric_bindings/include/boost"
-  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-  COMPONENT headers
-  FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp" PATTERN "*.ipp"
-  PATTERN "resources" EXCLUDE)
+  FILES "${CMAKE_CURRENT_SOURCE_DIR}/utilities/LICENSE_1_0.txt"
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/alps/licenses/boost
+  COMPONENT headers)
 
 install(
   FILES "${PROJECT_SOURCE_DIR}/third_party/xdr/LICENSE"
   DESTINATION ${CMAKE_INSTALL_DATADIR}/alps/licenses/xdr
   COMPONENT libraries)
-
-install(
-  FILES "${PROJECT_SOURCE_DIR}/third_party/boost_numeric_bindings/LICENSE_1_0.txt"
-  DESTINATION ${CMAKE_INSTALL_DATADIR}/alps/licenses/boost_numeric_bindings
-  COMPONENT headers)
 
 install(
   DIRECTORY resources/

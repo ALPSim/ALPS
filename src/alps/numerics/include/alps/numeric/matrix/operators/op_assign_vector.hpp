@@ -15,8 +15,7 @@
 
 #include <alps/numeric/matrix/detail/debug_output.hpp>
 #include <alps/numeric/matrix/is_blas_dispatchable.hpp>
-#include <boost/numeric/bindings/blas/level1/axpy.hpp>
-#include <boost/numeric/bindings/blas/level1/scal.hpp>
+#include <alps/numeric/matrix/eigen_map.hpp>
 
 namespace alps {
 namespace numeric {
@@ -44,22 +43,22 @@ namespace numeric {
     template <typename Vector1, typename Vector2>
     void plus_assign_impl(Vector1& lhs, Vector2 const& rhs, tag::vector tag1, tag::vector tag2, boost::mpl::true_)
     {
-        ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using blas axpy for " << typeid(lhs).name() << " " << typeid(rhs).name() );
-        boost::numeric::bindings::blas::axpy(1., rhs, lhs);
+        ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using Eigen axpy for " << typeid(lhs).name() << " " << typeid(rhs).name() );
+        eigen_map(lhs) += eigen_map(rhs);
     }
 
     template <typename Vector1, typename Vector2>
     void minus_assign_impl(Vector1& lhs, Vector2 const& rhs, tag::vector tag1, tag::vector tag2, boost::mpl::true_)
     {
-        ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using blas axpy for " << typeid(lhs).name() << " " << typeid(rhs).name() );
-        boost::numeric::bindings::blas::axpy(-1., rhs, lhs);
+        ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using Eigen axpy for " << typeid(lhs).name() << " " << typeid(rhs).name() );
+        eigen_map(lhs) -= eigen_map(rhs);
     }
 
     template <typename Vector, typename T2>
     void multiplies_assign_impl(Vector& lhs, T2 lambda, tag::vector tag1, tag::scalar tag2, boost::mpl::true_)
     {
-        ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using blas scal for " << typeid(lhs).name() << " " << typeid(lambda).name() );
-        boost::numeric::bindings::blas::scal(lambda, lhs);
+        ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using Eigen scal for " << typeid(lhs).name() << " " << typeid(lambda).name() );
+        eigen_map(lhs) *= lambda;
     }
 
     } // end namespace impl
