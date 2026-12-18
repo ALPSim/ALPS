@@ -48,6 +48,8 @@ User-facing changes and migration notes are recorded here, starting with the bui
 ### Removed
 
 - `alps/lambda.hpp`, the Boost.Lambda return-type rules for `std::valarray` operands. ALPS no longer uses Boost.Lambda; write C++ lambdas instead.
+- `<alps/numeric/matrix/algorithms.hpp>` (`svd`, `qr`, `lq`, `inverse`, `exp`, `heev`, `syev`, `kron`, and helpers such as `trace`, `adjoint` and `is_hermitian` for `alps::numeric::matrix`). No ALPS program used it. Eigen provides these operations.
+- The classes `blas::vector`, `blas::matrix` and `blas::general_matrix` of `<alps/numeric/detail/deprecated/*.hpp>`, deprecated in 3.1. Use `alps::numeric::vector` and `alps::numeric::matrix`. A matrix that `blas::matrix` saved to HDF5 loads transposed into `alps::numeric::matrix`: the two store rows and columns in opposite order.
 - The deprecated ALPS 3.0 include spellings and names, and the `ALPS_LEGACY_API` option that installed them (on by default in 3.1): `<alps/ngs/{cast,stacktrace,signal,stringify,short_print}.hpp>` and `<alps/ngs/detail/{remove_cvr,type_wrapper}.hpp>` (use `<alps/utilities/...>` with the same file name), `<alps/utility/...>` (use `<alps/utilities/...>`, `<alps/numeric/numeric_cast.hpp>` or `<alps/cli.hpp>`), the unused `<alps/utility/bitops.hpp>` (use C++20 `<bit>`) and `<alps/utility/generator.hpp>` (no replacement), and `alps::ngs::signal`, `alps::ngs::stacktrace()` and `ALPS_NGS_STRINGIFY` (use `alps::signal`, `alps::stacktrace()` and `ALPS_STRINGIFY`). They were deprecated in 3.1; the 3.1.0 Migration table lists each replacement. Setting `ALPS_LEGACY_API` now prints a warning. `<alps/utility/assign.hpp>` and `<alps/utility/set_zero.hpp>` stay; they belong to ALEA.
 
 ### Migration

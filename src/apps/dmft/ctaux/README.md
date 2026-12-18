@@ -56,7 +56,7 @@ it builds against the ALPSCore libraries in ALPS and the cluster library of
   single-precision branches. They moved from the namespaces `blas` and
   `lapack` to `ctaux_blas` and `ctaux_lapack`, with their own include guards,
   so that they cannot be mixed up with the different deprecated classes of the
-  same names in `alps/numeric/detail/deprecated/`. `matrix::resize_nocopy` and
+  same names that ALPS shipped in `alps/numeric/detail/deprecated/` up to 3.1. `matrix::resize_nocopy` and
   `rsvector::resize` no longer leak the old buffer after a resize to size 0.
 - A failed matrix inversion (`dgesv`) and parameters outside their range
   (U < 0, `ctaux.K` ≤ 0, `ctaux.KMAX` < 2, `ctaux.RECOMPUTE_INTERVAL` < 1,
