@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Exact thermal averages of a spin-1/2 XXZ chain, the reference of check_qmc_exact.py.
+"""Exact thermal averages of a spin-1/2 XXZ chain, the reference of qmc_exact.cpp.
 
     H = sum_<ij> [Jz Sz_i Sz_j + Jxy/2 (S+_i S-_j + S-_i S+_j)] - h sum_i Sz_i
 
