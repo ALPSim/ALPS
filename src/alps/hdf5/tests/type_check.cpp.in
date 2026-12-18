@@ -198,11 +198,6 @@ template<typename T> struct skip_attribute<std::vector<std::vector<T> > >: publi
 template<typename T> struct skip_attribute<std::valarray<std::vector<T> > >: public std::true_type {};
 template<typename T> struct skip_attribute<std::vector<std::valarray<T> > >: public std::true_type {};
 template<typename T> struct skip_attribute<std::valarray<std::valarray<T> > >: public std::true_type {};
-template<typename T> struct skip_attribute<boost::numeric::ublas::vector<boost::numeric::ublas::vector<T> > >: public std::true_type {};
-template<typename T> struct skip_attribute<std::valarray<boost::numeric::ublas::vector<T> > >: public std::true_type {};
-template<typename T> struct skip_attribute<std::vector<boost::numeric::ublas::vector<T> > >: public std::true_type {};
-template<typename T> struct skip_attribute<boost::numeric::ublas::vector<std::vector<T> > >: public std::true_type {};
-template<typename T> struct skip_attribute<boost::numeric::ublas::vector<std::valarray<T> > >: public std::true_type {};
 
 template<typename T, std::size_t N> struct skip_attribute<boost::array<std::vector<T>, N> >: public std::true_type {};
 

@@ -24,7 +24,6 @@ foreach(
   matrix_transpose_view
   matrix_hdf5
   matrix_deprecated_hdf5_format_test
-  matrix_ublas_sparse_functions
   accumulate_if
   vector_functions
   vector_valarray_conversion

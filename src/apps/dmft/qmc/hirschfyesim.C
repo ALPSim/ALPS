@@ -33,30 +33,11 @@ using namespace alps;
 
 /// compute largest element of a matrix
 double norm_max(dense_matrix & m) {
-  
-  double max(0);
-  for (dense_matrix::const_iterator1 it = m.begin1(); it != m.end1(); ++it)
-    if (std::fabs((*it)) > max)
-      max = std::fabs((*it));
-  
-  return max;
-  
-}
-
-// TODO remove once dense_matrix is removed
-alps::numeric::matrix<double> alps_matrix_from_dense_matrix(dense_matrix const& m) {
-    alps::numeric::matrix<double> r(m.size1(),m.size2());
-    // Matrices are column major
-    for(std::size_t j=0; j < m.size2(); ++j)
-        for(std::size_t i=0; i < m.size1(); ++i)
-            r(i,j) = m(i,j);
-    return r;
+  return m.size() ? m.cwiseAbs().maxCoeff() : 0.;
 }
 
 /// compute Green's function for given spin configuration from Green0
 void update_from_zero(dense_matrix & Green, dense_matrix & Green0, std::vector<int> & spins, double l) {
-  
-  alps::numeric::matrix<double> M(alps_matrix_from_dense_matrix(Green)); // for sign problem cases: figure out determinant...
   int N(spins.size());
   std::vector<double> e_ls(N);
   for(int i=0;i<N;++i){
@@ -70,13 +51,11 @@ void update_from_zero(dense_matrix & Green, dense_matrix & Green0, std::vector<i
     }
     a(i,i) += e_ls[i]; 
   }
-  // solve a*Green=Green0; the matrices are stored column by column
-  Eigen::PartialPivLU<Eigen::MatrixXd> lu(Eigen::Map<Eigen::MatrixXd>(&a(0,0), N, N));
+  // solve a*Green=Green0
+  Eigen::PartialPivLU<dense_matrix> lu(a);
   if (lu.matrixLU().diagonal().cwiseAbs().minCoeff() == 0.)
     throw std::runtime_error("Hirsch-Fye: the matrix 1 + (1-G0)(exp(V)-1) is singular");
-  const Eigen::MatrixXd solution = lu.solve(Eigen::Map<const Eigen::MatrixXd>(&Green0(0,0), N, N));
-  Green.resize(N, N, false);
-  Eigen::Map<Eigen::MatrixXd>(&Green(0,0), N, N) = solution;
+  Green = lu.solve(Green0);
 }
 
 
@@ -228,7 +207,7 @@ void HirschFyeRun::dostep()
 #ifdef FOURPOINT
   throw std::logic_error("do you know what you're doing? This is the fourpoint measurement...");
   if(is_thermalized() && measure_fourpoint && (sweeps %fp_interval==0)){
-    int s=Green_up.size1();
+    int s=Green_up.rows();
     int s3=s*s*s;
     int s2=s*s;
     static alps::numeric::vector<double> G_ijkl_uu(s*s*s, 0);
@@ -380,8 +359,8 @@ std::pair<matsubara_green_function_t, itime_green_function_t>HirschFyeSim::get_r
 void HirschFyeRun::green_matrix_from_vector(const itime_green_function_t & bare_green_function,\
                                             dense_matrix & green_matrix_up, dense_matrix & green_matrix_down)const{
   
-  green_matrix_up  .clear();
-  green_matrix_down.clear();
+  green_matrix_up  .setZero();
+  green_matrix_down.setZero();
   for (int s1=0; s1<n_site; s1++) {
     for (int s2=0; s2<n_site; s2++) {	  
       for (int i=0; i<N; i++) {

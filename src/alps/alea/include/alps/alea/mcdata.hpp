@@ -50,6 +50,7 @@
 #include <alps/ngs/numeric/array.hpp>
 
 #include <boost/config.hpp>
+#include <boost/operators.hpp>
 #include <boost/optional/optional.hpp>
 
 #include <vector>

@@ -25,8 +25,7 @@
 #include <alps/osiris/dump.h>
 #include <alps/osiris/std/vector.h>
 
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/io.hpp>
+#include <Eigen/Core>
 #include <alps/numeric/lapack_declarations.hpp>
 
 #include <stack>
@@ -36,14 +35,14 @@
 #include <algorithm>
 #include <cmath>
 
-typedef boost::numeric::ublas::matrix<double,boost::numeric::ublas::column_major> dense_matrix;
+typedef Eigen::MatrixXd dense_matrix;
 ///@brief Save a matrix
 ///@parm odump Alps dump
 ///@parm m The dense matrix to be stored
 inline alps::ODump& operator << (alps::ODump& odump, const dense_matrix& m) {
-  odump << m.size1() << m.size2();
-  for (unsigned int i=0; i<m.size1(); i++) {
-    for (unsigned int j=0; j<m.size2(); j++) {
+  odump << std::size_t(m.rows()) << std::size_t(m.cols());
+  for (unsigned int i=0; i<m.rows(); i++) {
+    for (unsigned int j=0; j<m.cols(); j++) {
       odump << m(i,j);
     }
   }
@@ -58,8 +57,8 @@ inline alps::IDump& operator >> (alps::IDump& idump, dense_matrix& m) {
   idump >> size1;
   idump >> size2;
   m.resize(size1, size2);
-  for (unsigned int i=0; i<m.size1(); i++) {
-    for (unsigned int j=0; j<m.size2(); j++) {
+  for (unsigned int i=0; i<m.rows(); i++) {
+    for (unsigned int j=0; j<m.cols(); j++) {
       idump >> m(i,j);
     }
   }  
@@ -106,10 +105,10 @@ void update_single_spin(RNG & rng, dense_matrix & Green_up, dense_matrix & Green
       uj_up[i]=Green_up  (site, i);
       uj_dn[i]=Green_down(site, i);
     }
-    // rank-1 updates G += alpha * v * u^T on the column-major storage
+    // rank-1 updates G += alpha * v * u^T
     const int one=1;
-    ::dger_(&N,&N,&alpha_up,vi_up,&one,uj_up,&one,&(Green_up  (0,0)),&N);
-    ::dger_(&N,&N,&alpha_dn,vi_dn,&one,uj_dn,&one,&(Green_down(0,0)),&N);
+    ::dger_(&N,&N,&alpha_up,vi_up,&one,uj_up,&one,Green_up.data(),&N);
+    ::dger_(&N,&N,&alpha_dn,vi_dn,&one,uj_dn,&one,Green_down.data(),&N);
     // update spin
     spins[site] = -spins[site];
     delete[] vi_up;
