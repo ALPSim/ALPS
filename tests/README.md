@@ -41,7 +41,7 @@ Python. Python suites, after the editable install in CONTRIBUTING.md:
 ```sh
 python -m pytest python/pyalps/tests -q -rs
 python -m pytest tests/cmake -q -rs                            # installed-library consumers; needs ALPS_DIR
-ALPS_XML_BUILD="$PWD/_build/default" python -m pytest tests/cli -q   # XML CLI; needs xsltproc
+ALPS_XML_BUILD="$PWD/_build/default" python -m pytest tests/cli -q   # legacy XML CLI tests; needs xsltproc
 python -m pytest tests/ci tests/packaging -q                   # workflow and release helpers; Python >= 3.11
 python -m pytest tests/tutorials -q                            # standalone numerical tutorials; numpy only
 ```
@@ -74,6 +74,12 @@ another case's output. Use GoogleTest assertions, not `assert()`, which Release
 builds compile out. Textual contracts use `StreamFixture`
 (`tests/support`) and compare inside the test, not by diffing printed output.
 
+A test that runs an application gets the program's path as a compile
+definition, `"$<TARGET_FILE:...>"`, as the `dca` tests do. The Python and
+`cmake -P` tests that check C++ programs, in `tests/cli` (the pytest files and
+the `check_*.py` scripts CTest runs) and `src/apps/maxent/tests`, are legacy:
+they are being converted to GoogleTest and are not a pattern for new tests.
+
 MPI tests use `alps_add_mpi_gtest` and run as complete rank topologies; every
 rank must reach the same collectives even after a non-fatal assertion failure.
 See [mpi.md](mpi.md).
@@ -94,14 +100,14 @@ See [mpi.md](mpi.md).
   bar, not with a fixed tolerance tuned on a few seeds: a fixed tolerance
   misses a bias of a few error bars and fails when statistics shrink. Use a
   two-sided test with all comparisons of one test sharing a stated level
-  (`tests/cli/mc_hypothesis.py`, after
+  (`alps/testing/mc_hypothesis.hpp` in `tests/support`, after
   [Wallerberger and Gull](https://doi.org/10.1103/PhysRevE.96.053303)), and
   choose the sweeps so that the bias the test is for is several error bars.
   For vector data such as G(tau) the points are correlated; test them with
   their covariance (ALEA v2 `alps::alea::test_mean`) when they are ALEA v2
   results. Applications that write only means and errors are tested at a few
   well-separated points within the shared level, which holds however the
-  points are correlated (`src/apps/dmft/qmc/tests/dmft_hypothesis.hpp`).
+  points are correlated (`mc_hypothesis::family`).
 - Fixture changes carry provenance and a behavioural explanation in the PR.
 - Skip with a named reason when an optional capability is missing. Do not add
   permanently disabled tests; a quarantine names the reason, issue and owner.
