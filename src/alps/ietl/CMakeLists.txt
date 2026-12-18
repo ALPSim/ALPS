@@ -3,6 +3,7 @@ target_sources(alps_headers INTERFACE
   FILE_SET ietl_headers TYPE HEADERS
   BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/include"
   FILES
+    include/ietl/bandlanczos.h
     include/ietl/bicgstabl.h
     include/ietl/cg.h
     include/ietl/complex.h
@@ -16,11 +17,18 @@ target_sources(alps_headers INTERFACE
     include/ietl/interface/valarray.h
     include/ietl/inverse.h
     include/ietl/iteration.h
+    include/ietl/jacobi.h
+    include/ietl/jd.h
     include/ietl/krylov_wrapper.h
     include/ietl/lanczos.h
     include/ietl/matrix.h
     include/ietl/power.h
     include/ietl/rayleigh.h
+    include/ietl/simple_arnoldi.h
     include/ietl/tmatrix.h
     include/ietl/traits.h
     include/ietl/vectorspace.h)
+
+if(ALPS_BUILD_TESTING)
+  add_subdirectory(tests)
+endif()

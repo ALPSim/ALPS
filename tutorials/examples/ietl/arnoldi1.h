@@ -1,0 +1,72 @@
+/*****************************************************************************
+*
+* ALPS Project: Algorithms and Libraries for Physics Simulations
+*
+* ALPS Libraries
+*
+* Copyright (C) 2010 by Bela Bauer <troyer@comp-phys.org>
+*
+* ALPS Project: https://alps.comp-phys.org/
+* SPDX-License-Identifier: MIT
+*
+*****************************************************************************/
+
+#include <iostream>
+#include <complex>
+
+#include <boost/random.hpp>
+#include <limits>
+
+#include <Eigen/Core>
+#include <Eigen/Eigenvalues>
+#include <algorithm>
+#include <iterator>
+#include <vector>
+
+
+#include <ietl/interface/eigen.h>
+#include <ietl/simple_arnoldi.h>
+#include <ietl/vectorspace.h>
+
+inline bool cmp(std::complex<double> a, std::complex<double> b)
+{
+    return real(a) > real(b);
+}
+
+template<class R> double Trand(R& gen, double) { return gen(); }
+template<class R> std::complex<double> Trand(R& gen, std::complex<double>) { return std::complex<double>(gen(), gen()); }
+
+template<class T>
+void arnoldi1() {
+    typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> Matrix;
+    typedef Eigen::Matrix<T, Eigen::Dynamic, 1> Vector;
+
+    boost::lagged_fibonacci607 gen;
+
+    int N = 10;
+    Matrix mat(N, N);
+    for(int i=0;i<N;i++)
+        for(int j=0;j<N;j++)
+            mat(i,j) = Trand(gen, T());
+
+    ietl::vectorspace<Vector> vs(N);
+
+    unsigned int nvals = 5;
+    ietl::arnoldi_iteration<double> iter(50, nvals, 1e-8, 1e-8);
+
+    ietl::simple_arnoldi<Matrix, ietl::vectorspace<Vector>, boost::lagged_fibonacci607> arni(mat, vs, gen);
+    arni.calculate_eigenvalues(iter, true);
+
+    for (unsigned int i = 0; i < nvals; ++i)
+       std::cout << "Eigenvalue " << i << ": " << arni.get_eigenvalue(i) << std::endl;
+
+    // Check with a dense diagonalization
+    {
+        Eigen::ComplexEigenSolver<Eigen::MatrixXcd> solver(mat.template cast<std::complex<double> >(), false);
+        std::vector<std::complex<double> > evals(solver.eigenvalues().data(), solver.eigenvalues().data() + N);
+
+        std::sort(evals.begin(), evals.end(), cmp);
+        std::copy(evals.begin(), evals.end(), std::ostream_iterator<std::complex<double> >(std::cout, " "));
+        std::cout << std::endl;
+    }
+}
