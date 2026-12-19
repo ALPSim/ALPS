@@ -1,8 +1,8 @@
 # Command-line tools
 
 Each directory owns its command sources and installation rules. C++ commands
-install in the `tools` component; `alps-xml`, its aliases and the deprecated
-XML helpers install in `xml`. `pconfig` links
+install in the `tools` component; `alps-xml`, its aliases, the deprecated
+XML helpers and the XML resources install in `xml`. `pconfig` links
 `ALPS::utilities`; other C++ commands use `ALPS::alps`.
 
 Parameter tools retain the legacy `alps::Parameters` grammar, job generation and
@@ -24,9 +24,9 @@ alps-xml convert html simulation.out.xml --output results.html
 alps-xml extract text plot-definition.xml task*.out.xml --output measurements.txt
 ```
 
-Plot/extraction formats are `text`, `html`, `gnuplot`, `matplotlib` and `grace`; conversion supports `text` and `html`. The `xml` installation component includes the command and resources. Python wheels provide the same `alps-xml` command without requiring `xsltproc`.
+Plot/extraction formats are `text`, `html`, `gnuplot`, `matplotlib` and `grace`; conversion supports `text` and `html`. Python wheels provide the same `alps-xml` command without requiring `xsltproc`.
 
-The historical command names remain installed in the same `xml` component as aliases of `alps-xml`, with identical output. New scripts and documentation should use `alps-xml`.
+The historical command names remain installed as aliases of `alps-xml`, with identical output. New scripts and documentation should use `alps-xml`.
 
 | Historical name | `alps-xml` command |
 | --- | --- |
@@ -45,8 +45,7 @@ Two shell helpers have no `alps-xml` equivalent. They still work, but each print
 
 `archivecat` has been removed; `alps-xml extract` reads task files directly.
 
-Application builds also retain the archive-producing commands in the `tools`
-installation component:
+Application builds also install the archive-producing commands:
 
 ```sh
 txt2archive --xaxis T --yaxis Energy --with-error measurements.txt > results.archive.xml

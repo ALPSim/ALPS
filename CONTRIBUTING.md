@@ -30,7 +30,7 @@ export ALPS_DIR="$PWD/_build/default/install/share/alps"
 export PATH="$PWD/_build/default/install/bin:$PATH"
 ```
 
-The preset selects Release and installs into `_build/default/install`, without administrator privileges. `ALPS_DIR` selects that SDK for Python and downstream CMake builds. Keep these exports in each development shell. Two parallel compile jobs are a conservative starting point; adjust to your available memory.
+This is a Release build installed into `_build/default/install`, so it needs no administrator rights. `ALPS_DIR` points Python and downstream CMake builds at that SDK; set both exports in every development shell. Raise `--parallel` if you have the memory.
 
 To work on pyalps, install it in editable mode against this SDK; C++-only work can skip this:
 
@@ -45,17 +45,15 @@ Each rerun recompiles the bindings. For faster rebuilds, see [editable developme
 - **Python source:** edits take effect in a new interpreter without reinstalling.
 - **SDK or application C++:** rerun the SDK build and install commands, then the pip install if you use Python.
 - **Binding C++, package resources or build configuration:** rerun the pip install.
-- **Compiler or dependency change:** reconfigure with `cmake --preset default --fresh`. Do not reuse objects from an incompatible toolchain.
+- **Compiler or dependency change:** reconfigure with `cmake --preset default --fresh`.
 
-Reuse build directories for ordinary edits. Machine-specific CMake settings belong in an untracked `CMakeUserPresets.json`. For a focused native rebuild, use `cmake --build --preset default --target <target> --parallel 2`.
+To rebuild a single target, add `--target <target>` to the build command. Machine-specific CMake settings belong in an untracked `CMakeUserPresets.json`.
 
 ### Run the tests
 
-The Python suite needs the editable install above.
-
 ```sh
 ctest --preset default                       # native suite
-python -m pytest python/pyalps/tests -q -rs  # Python suite
+python -m pytest python/pyalps/tests -q -rs  # Python suite; needs the editable install
 ```
 
 [tests/README.md](tests/README.md) is the testing guide: presets and labels, the other suites, and how to write a test.
@@ -96,7 +94,7 @@ provenance while making the change, when the sources are known.
 
 ## Submitting a pull request
 
-Open the pull request against `master` of `ALPSim/ALPS` and fill in the template. CI reports one aggregate `CI` check and runs only the affected areas; see [change detection](.github/scripts/ci/README.md).
+Open the pull request against `master` of `ALPSim/ALPS` and fill in the template. CI reports one aggregate `CI` check and runs only the affected areas; see [CI workflows](.github/scripts/ci/README.md#workflows).
 
 ## Review process
 
