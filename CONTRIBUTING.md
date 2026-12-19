@@ -56,7 +56,7 @@ Build and install the C++ SDK with CMake, then build the Python package against 
 
 ### Prerequisites
 
-Install the dependencies, CMake and Ninja as in the first step of [Build from source](https://alps.comp-phys.org/start/source/#install-the-dependencies) on the ALPS website, which covers Ubuntu/Debian, Rocky/RHEL, Homebrew, MacPorts and HPC clusters. On Windows, use a Linux distribution inside WSL.
+Install the dependencies, CMake and Ninja as in the first step of [Build from source](https://alps.comp-phys.org/start/source/#install-the-dependencies) on the ALPS website. On Windows, use a Linux distribution inside WSL.
 
 That page builds the last release; `master` may need newer versions. Its minimum requirements are:
 
