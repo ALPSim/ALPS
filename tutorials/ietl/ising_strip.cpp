@@ -105,6 +105,8 @@ int main()
         const double f = std::log(r.lambda) / L;
         std::printf("%4d  %.10f  %.10f  %5u  %.5f\n", L, f, exact_free_energy(L, Kc), r.steps,
                     6 * L * L / pi * (f - bulk));
+        if (std::abs(f - exact_free_energy(L, Kc)) > 1e-8)
+            throw std::runtime_error("the free energy differs from the exact one");
     }
 
     std::printf("\n# L = 10, steps and correlation length\n");

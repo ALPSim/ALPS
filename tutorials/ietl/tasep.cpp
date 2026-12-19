@@ -93,6 +93,8 @@ int main()
             else std::printf("      ");
             std::printf("    %.6f\n", q > 0 ? 1 - std::cos(2 * pi / L) : gap * std::pow(L, 1.5));
             previous = gap;
+            if (std::abs(e[0]) > 1e-8 || (q > 0 && std::abs(gap - 1 + std::cos(2 * pi / L)) > 1e-6))
+                throw std::runtime_error("the eigenvalues differ from the exact ones");
         }
         std::printf("\n");
     }

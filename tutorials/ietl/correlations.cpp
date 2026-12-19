@@ -52,6 +52,8 @@ int main()
             c[r] += psi[k] * psi[k] * sum / (4. * L);
         }
     std::printf("# 3 C(1) = %.9f, E0/L = %.9f\n\n", 3 * c[1], levels[0] / L);
+    if (std::abs(3 * c[1] - levels[0] / L) > 1e-8)
+        throw std::runtime_error("the correlations do not give the energy");
 
     std::printf("#  r  C(r)\n");
     for (int r = 0; r <= L / 2; ++r)

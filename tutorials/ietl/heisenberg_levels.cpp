@@ -42,6 +42,8 @@ int main()
         const double c = (bulk - singlet.energy / L) * 6 * L * L / (pi * pi / 2);
         std::printf("%4d  %9u  %5u  %.9f  %.0e  %.6f  %.4f  %.6f  %.4f\n", L, singlet.dimension,
                     singlet.steps, singlet.energy, singlet.error, singlet.energy / L, c, gap, L * gap);
+        if (L == 4 && std::abs(singlet.energy + 2) + std::abs(gap - 1) > 1e-9) // exact: -2 and 1
+            throw std::runtime_error("the levels differ from the exact ones");
     }
     std::printf("# exact for an infinite chain: E0/L = %.6f, c = 1, gap = 0\n", bulk);
 }

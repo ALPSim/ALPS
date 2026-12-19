@@ -108,8 +108,12 @@ int main()
         std::printf("%5.1f  %5u", B, steps);
         for (double x : e) std::printf("  %.5f", x);
         std::printf("\n%12s", "");
-        for (double x : exact_levels(B, n)) std::printf("  %.5f", x);
+        const std::vector<double> exact = exact_levels(B, n);
+        for (double x : exact) std::printf("  %.5f", x);
         std::printf("\n");
+        for (unsigned i = 0; i < n; ++i)
+            if (std::abs(e[i] - exact[i]) > 0.05) // the grid error, see below
+                throw std::runtime_error("the levels differ from the exact ones");
     }
 
     std::printf("\n# B = 1: grid error of the ground state\n#  N  spacing  steps  error\n");

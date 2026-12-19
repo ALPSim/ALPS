@@ -23,8 +23,7 @@ plt.rcParams.update({
 
 def run(name):
     """The output of a program, one list of table rows for each block."""
-    env = dict(os.environ, OPENBLAS_NUM_THREADS="1")
-    out = subprocess.run([os.path.join(sys.argv[1], name)], env=env, check=True,
+    out = subprocess.run([os.path.join(sys.argv[1], name)], check=True,
                          capture_output=True, text=True).stdout
     blocks = []
     for block in out.split("\n\n"):

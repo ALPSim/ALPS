@@ -20,7 +20,6 @@ With an installed ALPS SDK:
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/alps
 cmake --build build
-export OPENBLAS_NUM_THREADS=1   # the LAPACK problems are small: threads slow them down
 build/ising_strip
 python plot.py build            # figures of IETL-01, 04, 05 and 08
 ```
