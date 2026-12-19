@@ -22,7 +22,7 @@ spinmc --write-xml simulation.in.in.xml
 alps-xml convert text simulation.in.task1.out.xml > results.txt
 ```
 
-The wheel's `alps-xml` accepts the same commands as the SDK's (see [XML tools](../../CONTRIBUTING.md#xml-resources-and-tools)), but uses lxml instead of an external `xsltproc`. The older names `convert2text`, `plot2text`, `plot2gp`, and `plot2xmgr` remain as aliases of `alps-xml convert text`, `alps-xml plot text`, `alps-xml plot gnuplot`, and `alps-xml plot grace`.
+The wheel's `alps-xml` accepts the same commands as the SDK's (see [XML tools](../../src/tools/README.md#xml-resources-and-tools)), but uses lxml instead of an external `xsltproc`. The older names `convert2text`, `plot2text`, `plot2gp`, and `plot2xmgr` remain as aliases of `alps-xml convert text`, `alps-xml plot text`, `alps-xml plot gnuplot`, and `alps-xml plot grace`.
 
 Download inputs from the [ALPS tutorials](https://alps.comp-phys.org/tutorials/); they are not included in wheels. Set `ALPS_XML_PATH` only to override the bundled XML resources.
 

@@ -1,58 +1,10 @@
 # Contributing to ALPS
 
-Thank you for your interest in ALPS (Algorithms and Libraries for Physics Simulations).
-ALPS is a community-driven, open-source ecosystem for numerical simulations of correlated quantum systems.
-Contributions at every level — from a one-line bug report to a new simulation method — are welcome and valued.
-
-## Table of contents
-
-- [Ways to contribute](#ways-to-contribute)
-- [Reporting bugs and requesting features](#reporting-bugs-and-requesting-features)
-- [Getting started with the code](#getting-started-with-the-code)
-- [Making a change](#making-a-change)
-- [Provenance and scientific credit](#provenance-and-scientific-credit)
-- [Submitting a pull request](#submitting-a-pull-request)
-- [Build reference](#build-reference)
-- [CI coverage](#ci-coverage)
-- [Preparing a release](#preparing-a-release)
-- [Review process](#review-process)
-- [Code style](#code-style)
-- [Recognition](#recognition)
-- [Getting help](#getting-help)
-
----
-
-## Ways to contribute
-
-Contributions range from feedback and tutorials to maintenance and new simulation codes. The [Contributing page](https://alps.comp-phys.org/govern/contribute/) on the ALPS website describes the levels, where to start, and whom to contact for a new code. This file covers working on the code.
-
-All contributions require agreeing to release your work under the [MIT License](LICENSE.txt).
-For third-party material, also follow the [provenance guidance](#provenance-and-scientific-credit) below.
-
----
-
-## Reporting bugs and requesting features
-
-Open an issue on the [GitHub issue tracker](https://github.com/ALPSim/ALPS/issues) and pick the template that fits. Please search existing issues first to avoid duplicates.
-
----
+This file covers working on the ALPS code. Ways to contribute, recognition and whom to contact for a new code are on the [Contributing page](https://alps.comp-phys.org/govern/contribute/) of the ALPS website. Contributions are released under the [MIT License](LICENSE.txt); for third-party material, see [provenance](#provenance-and-scientific-credit).
 
 ## Getting started with the code
 
-Build and install the C++ SDK with CMake, then build the Python package against it with pip. The workflow below includes applications and tests, uses one SDK installation, and requires no environment manager. Run commands from the repository root unless stated otherwise.
-
-### Fork and clone
-
-1. Fork the repository on GitHub.
-2. Clone your fork locally:
-   ```bash
-   git clone https://github.com/<your-username>/ALPS.git
-   cd ALPS
-   ```
-3. Add the upstream remote so you can stay up to date:
-   ```bash
-   git remote add upstream https://github.com/ALPSim/ALPS.git
-   ```
+Fork [ALPSim/ALPS](https://github.com/ALPSim/ALPS), clone your fork and run all commands from the repository root.
 
 ### Prerequisites
 
@@ -66,21 +18,11 @@ python -m pip install pytest numpy h5py
 
 ### Build
 
-Citation metadata and application rules live in `CITATION.cff` and `CITATIONS.yaml`.
-See [citation maintenance](.github/scripts/citations/README.md) for generation and validation.
-Native builds use checked-in generated citation data and do not require Python.
-Editing that data requires Python ≥ 3.9 with `PyYAML` and `jsonschema`:
-`python -m pip install -r .github/scripts/citations/requirements.txt`, then
-`python .github/scripts/generate_citations.py --regenerate`. Commit the generated files
-alongside the authorities; CI checks that they agree. For the optional citation
-tests, select an interpreter with `-DALPS_CITATION_PYTHON=/path/to/python`.
-
-Build, test and install the shared SDK and applications:
+Build and install the SDK and applications:
 
 ```sh
 cmake --preset default
 cmake --build --preset default --parallel 2
-ctest --preset default
 cmake --install _build/default
 export ALPS_DIR="$PWD/_build/default/install/share/alps"
 export PATH="$PWD/_build/default/install/bin:$PATH"
@@ -92,13 +34,13 @@ For Python development, continue in your active Python environment:
 
 ```sh
 python -m pip install "scikit-build-core>=1.0" "nanobind==3.1.0" \
-  "patchelf>=0.14; sys_platform == 'linux'"
+  "patchelf==0.19.3.0; sys_platform == 'linux'"
 CMAKE_BUILD_PARALLEL_LEVEL=2 python -m pip install --no-build-isolation -e python/pyalps \
   --config-setting "build-dir=$PWD/_build/python"
 python -c "import pyalps; print(pyalps.__file__)"
 ```
 
-This editable installation reuses `_build/python` for binding builds. `--no-build-isolation` requires the build dependencies installed above; the nanobind pin must match the package's [build requirements](python/pyalps/pyproject.toml). The default bindings include solver modules and bundled programs, so they require a shared SDK with applications enabled, as built here. The [Python package guide](python/pyalps/README.md) covers wheels and smaller core-only builds; its `distribution` preset is an alternative SDK build, not an additional prerequisite for this workflow.
+This editable installation reuses `_build/python` for binding builds. `--no-build-isolation` needs the build dependencies installed first; they must match `[build-system] requires` in [pyproject.toml](python/pyalps/pyproject.toml). The default bindings include solver modules and bundled programs, so they require a shared SDK with applications enabled, as built here. The [Python package guide](python/pyalps/README.md) covers wheels and core-only builds.
 
 ### Edit, rebuild and rerun
 
@@ -113,42 +55,20 @@ Reuse build directories for ordinary edits. Machine-specific CMake settings belo
 
 ```sh
 ctest --preset default                       # native suite
-python -m pytest python/pyalps/tests -q -rs  # after the editable install above
+python -m pytest python/pyalps/tests -q -rs  # Python suite
 ```
 
-[tests/README.md](tests/README.md) is the testing guide: presets and labels,
-the installed-library, CLI and packaging suites, and how to write a test.
+[tests/README.md](tests/README.md) is the testing guide: presets and labels, the other suites, and how to write a test.
 
-All tests must pass before submitting a pull request.
+### Build options
 
----
+The presets (MPI, OpenMP, debug, sanitizers, ...) are in [CMakePresets.json](CMakePresets.json) and the options are the `option()` lines in [CMakeLists.txt](CMakeLists.txt). Each preset has its own build and install directory under `_build/`. BLAS and LAPACK must use LP64 (32-bit) integers and lowercase symbols with a trailing underscore; `BLA_VENDOR` selects a provider. When ALPS is embedded with `add_subdirectory`, applications and tests default to `OFF`.
 
 ## Making a change
 
-1. **Sync with upstream** before starting work:
-   ```bash
-   git fetch upstream
-   git checkout master
-   git merge upstream/master
-   ```
+Branch from `master`. Keep commits focused, with messages in the imperative mood (`fix: prevent overflow in alea accumulator`). Add the test the change needs, following [when to add a test](tests/README.md#when-to-add-a-test). Add exported headers to the owning target's CMake `HEADERS` file set, and keep subsystem tests beside their owner and cross-module tests under `tests/`.
 
-2. **Create a branch** named after what you are doing:
-   ```bash
-   git checkout -b fix/alea-overflow
-   git checkout -b feature/dmrg-excited-states
-   git checkout -b docs/tutorial-heisenberg
-   ```
-
-3. **Make your changes.** Keep commits focused and self-contained. Write commit messages in the imperative mood:
-   ```
-   fix: prevent integer overflow in alea accumulator
-   feat: add excited-state targeting to DMRG
-   docs: add Heisenberg chain tutorial
-   ```
-
-4. **Add the test the change needs**, following [when to add a test](tests/README.md#when-to-add-a-test).
-
----
+For new simulation applications, new libraries or significant API changes, open an issue first to get early feedback.
 
 ## Provenance and scientific credit
 
@@ -174,266 +94,28 @@ provenance while making the change, when the sources are known.
 - Do not invent attribution or claim independent implementation without
   evidence. State what is known and flag gaps for review.
 
-Maintainers review provenance and citation changes as part of normal pull
-request review.
-
----
-
 ## Submitting a pull request
 
-1. Push your branch to your fork:
-   ```bash
-   git push origin fix/alea-overflow
-   ```
-
-2. Open a pull request against the `master` branch of `ALPSim/ALPS`.
-
-3. Fill in the pull request template. It asks only for what a reviewer cannot
-   see in the diff.
-
-4. Ensure CI passes (build + tests on Linux and macOS).
-
-For substantial changes — new simulation applications, new libraries, significant API modifications — we encourage you to **open an issue or start a discussion first** to get early feedback before investing significant time.
-
----
-
-## Build reference
-
-### Repository layout
-
-- `src/alps/`: C++ components, public headers and module-local tests; see the [module map and library boundaries](src/alps/README.md).
-- `src/apps/` and `src/tools/`: simulation applications, shared solver implementations and [command-line tools](src/tools/README.md).
-- `python/pyalps/`: Python sources, bindings, packaging and extension example.
-- `tutorials/`: tutorials and [standalone library examples](tutorials/examples/README.md).
-- `tests/`: cross-module integration, Python, SDK, CLI, build-helper and packaging tests.
-- `third_party/`: [Numeric Bindings headers](third_party/boost_numeric_bindings/README.md) and [XDR serialization](third_party/xdr/README.md). [ALEA v2](src/alps/aleav2/README.md), [GF](src/alps/gf/README.md), the [accumulators](src/alps/accumulators/README.md) and the [parameters](src/alps/params/README.md) with iniparser, copied from ALPSCore, live in `src/alps/aleav2/`, `src/alps/gf/`, `src/alps/accumulators/` and `src/alps/params/` with their licenses. ALPSCore's numeric headers are recorded in the [numerics](src/alps/numerics/README.md) README. ALPSCore's MPI wrapper and test helpers are recorded in the [utilities](src/alps/utilities/README.md) and [test support](tests/support/README.md) READMEs.
-- `cmake/` and `.github/`: shared build configuration, generated-header templates, version file, CI and release helpers.
-
-Add exported headers to the owning target's CMake `HEADERS` file set. Public `<alps/...>` and `<ietl/...>` include names are independent of the physical source directory. Keep subsystem tests beside their owner and cross-module tests under `tests/`.
-
-### Build options
-
-| Option | Default for a top-level build | Purpose |
-| --- | --- | --- |
-| `ALPS_BUILD_TESTING` | `ON` | Build and register native ALPS tests, independently of a parent's `BUILD_TESTING` |
-| `ALPS_BUILD_APPLICATIONS` | `ON` | Build simulation applications, solver libraries and command-line tools |
-| `BUILD_SHARED_LIBS` | `ON` when unset | Shared libraries; required for Python bindings |
-| `ALPS_ENABLE_MPI` | `OFF` | Enable MPI; requires an MPI installation |
-| `ALPS_ENABLE_OPENMP` | `OFF` | Enable OpenMP, including worker scheduling |
-| `ALPS_BUILD_EXTENSIVE_TESTS` | `OFF` | Add expensive graph, HDF5 type-matrix and CT-AUX two-particle tests when testing is enabled |
-
-Choose a release preset for the parallel capabilities you need:
-
-| Preset | MPI | OpenMP |
-| --- | --- | --- |
-| `default` | OFF | OFF |
-| `mpi` | ON | OFF |
-| `openmp` | OFF | ON |
-| `mpi-openmp` | ON | ON |
-
-Each has matching configure, build and test presets and its own build and install
-directories. For example:
-
-```sh
-cmake --preset mpi-openmp
-cmake --build --preset mpi-openmp --parallel 2
-ctest --preset mpi-openmp
-cmake --install _build/mpi-openmp
-export ALPS_DIR="$PWD/_build/mpi-openmp/install/share/alps"
-```
-
-MPI presets require an MPI installation; OpenMP presets
-require compiler/runtime support for OpenMP. These options enable capabilities
-in supported applications. Choose MPI ranks and OpenMP threads when running
-the application; `--parallel` above controls compilation jobs only.
-
-The `sdk` preset disables applications and tests; `distribution` disables tests and its build preset installs automatically. Both inherit the MPI/OpenMP-disabled default. When embedding ALPS with `add_subdirectory`, applications and tests default to `OFF`. MPI remains opt-in. Headers and the C++ Fortran bridge are always part of the SDK; building that bridge needs no Fortran compiler.
-
-Examples build separately against an installed SDK; see the [C++ and Fortran example instructions](tutorials/examples/README.md). Fortran tutorials that call OpenMP also need a Fortran OpenMP runtime. To install tutorial sources under `share/alps/tutorials`, run `cmake --install _build/default --component tutorials` after installing the SDK.
-
-### Numerical libraries
-
-Both BLAS and LAPACK are required, with LP64 (32-bit) integers and lowercase symbols ending in an underscore. ILP64 and alternate symbol spellings are unsupported. `BLA_VENDOR` and `BLA_STATIC` select a provider or static numerical libraries through CMake's finders. Keep this ABI consistent when building downstream consumers; installing the SDK does not supply the external numerical libraries.
-
-### Consuming the C++ SDK
-
-Use the installed `ALPS_DIR` from the build instructions, or add the SDK installation prefix to `CMAKE_PREFIX_PATH`, alongside dependency prefixes:
-
-```cmake
-cmake_minimum_required(VERSION 3.27)
-project(my_simulation LANGUAGES C CXX)
-find_package(ALPS CONFIG REQUIRED)
-add_executable(my_simulation main.cpp)
-target_link_libraries(my_simulation PRIVATE ALPS::alps)
-```
-
-The imported target carries headers, C++17 requirements, compile definitions and transitive dependencies. Use a compiler and configuration compatible with the SDK's ABI. `ALPS::headers` exposes the compile interface without linking; `ALPS::fortran` supplies the C++ Fortran bridge and its GNU Fortran compatibility flag. Programs using only utilities can request `find_package(ALPS CONFIG REQUIRED COMPONENTS utilities)` and link `ALPS::utilities`. Archive-only programs can similarly request the `hdf5` component and link `ALPS::hdf5`, which also owns archive signal cleanup. Typed parameter programs can request the `params` component and link `ALPS::params`, which reads INI files and HDF5 groups. XML parsing/output and command-line parsing are available through the `xml` and `cli` components and targets `ALPS::xml` and `ALPS::cli`. Reading ALPS parameter and XML files (`make_parameters_from_file`, `make_parameters_from_xml`) and converting to the older `Parameters` still require `ALPS::alps`. Package discovery still checks the SDK's complete dependency set; component-specific configuration is future work.
-
-Use `ALPS::containers` for array storage and `ALPS::numerics` for matrix/vector algorithms and array mathematics, including the existing `<alps/multi_array.hpp>` umbrella. Numerical archive consumers link `ALPS::numeric_io` and explicitly include `<alps/hdf5/matrix.hpp>` or `<alps/hdf5/numeric_vector.hpp>`. For example:
-
-```cmake
-find_package(ALPS CONFIG REQUIRED COMPONENTS numeric_io)
-target_link_libraries(my_simulation PRIVATE ALPS::numeric_io)
-```
-
-`<alps/numeric/matrix.hpp>` no longer includes its HDF5 adapter automatically. See the [migration notes](CHANGELOG.md#migration) for this include requirement and the `<alps/xml/matrix.hpp>` adapter retaining matrix XML output.
-
-An SDK built with applications also exports executable targets such as `ALPS::spinmc` and the solver libraries `ALPS::maxent`, `ALPS::cthyb` and `ALPS::ctint`. Require them with `find_package(ALPS CONFIG REQUIRED COMPONENTS applications solvers)`. The solver API is in `<alps/solvers.hpp>`. Python extensions that share ALPS objects with pyalps use its separate [downstream CMake package](python/pyalps/README.md#downstream-native-extensions).
-
-Installation follows `GNUInstallDirs`. Unix SDKs continue to need their external Boost, HDF5 and numerical libraries after relocation. Redistributable Python wheels need auditwheel/delocate repair, as described in the [Python runtime guide](python/pyalps/README.md#downstream-native-extensions).
-
-### XML resources and tools
-
-Installed programs use `share/alps/xml`. CTest supplies the source resources automatically; when running an uninstalled native program directly, set `ALPS_XML_PATH` to the absolute path of `src/alps/resources/`.
-
-Unix application builds install `alps-xml`, which requires Python 3 and `xsltproc` on `PATH`. With the SDK's `bin` directory on `PATH`, use `alps-xml --help`, or, with your own result files:
-
-```sh
-alps-xml plot text results.plot.xml
-alps-xml convert html simulation.out.xml --output results.html
-alps-xml extract text plot-definition.xml task*.out.xml --output measurements.txt
-```
-
-Plot/extraction formats are `text`, `html`, `gnuplot`, `matplotlib` and `grace`; conversion supports `text` and `html`. The `xml` installation component includes the command and resources. Python wheels provide the same `alps-xml` command without requiring `xsltproc`.
-
-The historical command names remain installed in the same `xml` component as aliases of `alps-xml`, with identical output. New scripts and documentation should use `alps-xml`.
-
-| Historical name | `alps-xml` command |
-| --- | --- |
-| `plot2text`, `plot2html`, `plot2gp`, `plot2mpl`, `plot2xmgr` | `alps-xml plot text`, `html`, `gnuplot`, `matplotlib`, `grace` |
-| `convert2text`, `convert2html` | `alps-xml convert text`, `html` |
-| `extracttext`, `extracthtml`, `extractgp`, `extractmpl`, `extractxmgr` | `alps-xml extract text`, `html`, `gnuplot`, `matplotlib`, `grace`. The earlier shell versions of these exited successfully with empty output |
-
-Wheels install `plot2text`, `plot2gp`, `plot2xmgr` and `convert2text` as aliases in the same way.
-
-Two shell helpers have no `alps-xml` equivalent. They still work, but each prints a deprecation warning, and they will be removed in a future release:
-
-| Deprecated helper | Replacement |
-| --- | --- |
-| `xslttransform` | `xsltproc stylesheet.xsl input.xml` |
-| `use_local_stylesheet` | `alps-xml convert html` writes viewable HTML. Default task output already refers to a local `ALPS.xsl` |
-
-`archivecat` has been removed; `alps-xml extract` reads task files directly.
-
-Application builds also retain the archive-producing commands in the `tools`
-installation component:
-
-```sh
-txt2archive --xaxis T --yaxis Energy --with-error measurements.txt > results.archive.xml
-xml2archive simulation.in.xml > results.archive.xml
-```
-
-`txt2archive` reads x/y columns, with an optional third error column;
-`xml2archive` collects a master JOB XML file's task results. These operations
-produce archive XML rather than render it. If SQLite development headers and
-libraries are available at configure time, the `archive` tool is also built.
-It retains its existing SQLite schema and `install`, `append`, `rebuild`, `list`
-and `plot` commands; existing databases can be reopened without conversion.
-Use `archive --help` for its options. The SDK libraries do not depend on SQLite.
-
----
-
-## CI coverage
-
-Pull requests and master pushes report an aggregate `CI` check; a master run superseded by a newer push is cancelled and reports none. The [PR workflow](.github/workflows/ci.yml) selects affected areas: static/helper checks, Linux native and editable Python tests, MPI integration, macOS native tests and SDK consumers, a Debug build of library and applications with assertions enabled, native sanitizers, and Linux wheel packaging. It uses binary dependency packages where available and compiler caches to reduce repeated builds.
-
-Each area fingerprints its source, tests, build configuration and runner image. A successful matching fingerprint can skip a repeated check; missing history, unknown paths or uncertain parsing cause checks to run. Citation metadata and generated snapshots invalidate all areas. Use the workflow's manual `force` input to run every area regardless of recorded passes. See [change detection](.github/scripts/ci/README.md) for details.
-
-The [Compatibility workflow](.github/workflows/compatibility.yml) runs weekly and on demand. It checks minimum supported dependencies, extensive C++20/OpenMP tests, C++23, MPI-enabled Python, additional macOS platforms, installed tutorials, and the full manylinux/musllinux/macOS wheel matrix on CPython 3.10–3.15. PR packaging builds manylinux wheels and tests Python 3.10, 3.11, 3.12, 3.14 and 3.15; SDK consumers compile once per wheel platform, while newer interpreters check the reused abi3 artifact. Fresh-runner wheel imports and two-rank MPI adapter tests remain separate checks.
-
-Release tags run Compatibility before publication through the [release workflow](.github/workflows/build_wheels.yml). Its existing filename is retained for the PyPI trusted publisher. Manual release validation does not publish. Local editable tests do not replace repaired-wheel or platform validation.
-
----
-
-## Preparing a release
-
-`cmake/ALPS_VERSION.txt` holds the numeric `X.Y.Z` version shared by the C++
-SDK and the Python package. Update it before creating a release tag, and move
-the Unreleased entries in [CHANGELOG.md](CHANGELOG.md) under the new version.
-For a final release the tag must be `vX.Y.Z`. For a prerelease such as
-`vX.Y.Z-beta.1`, keep the file at `X.Y.Z`; the Python version `X.Y.Zb1` is
-derived from the tag. The other supported tag suffixes are `alpha.N`, `rc.N`,
-and `dev.N`.
-
-Validate the intended tag locally using Python 3.11 or newer:
-
-```bash
-python -m pip install packaging
-python .github/scripts/check_release_version.py --ref refs/tags/vX.Y.Z
-```
-
-The packaging workflow checks these versions before building and checks every
-wheel and source distribution, including its embedded metadata, before upload.
-Tag pushes publish the full release to PyPI, including the CPython 3.10/3.11 and
-3.12+ abi3 wheels. Publication also requires the repository's `pypi`
-environment and trusted-publisher configuration; manual validation runs do not
-publish. Merge and validate the release commit before tagging it. Keep tags
-fixed once their release has been published.
-
-If a published tag contains the wrong version, rerunning its workflow will
-rebuild the same incorrect artifacts. Correct the version file first. If
-the intended version has no distributions on PyPI, maintainers can approve
-resetting the tag to the validated correction and publishing that version.
-If the intended version already has distributions, prepare a new patch
-release instead: PyPI does not allow replacing uploaded filenames. Do not
-use `skip-existing` to hide a version mismatch.
-
----
+Open the pull request against `master` of `ALPSim/ALPS` and fill in the template. CI reports one aggregate `CI` check and runs only the affected areas; see [change detection](.github/scripts/ci/README.md).
 
 ## Review process
 
 [REVIEW.md](REVIEW.md) lists what reviewers look for in this repository and how
 findings are reported. The [maintainers table](https://alps.comp-phys.org/govern/maintainers/)
 on the ALPS website says who maintains each part of the code and who the core
-maintainers are. Reviewer time is the scarcest resource ALPS has, so how much
-review a change needs depends on what it touches:
+maintainers are. How much review a change needs depends on what it touches:
 
 - **Changes that cannot alter results** (documentation, tutorials, `CHANGELOG.md`, CI helper scripts, test-only changes, packaging metadata) need green CI and one approval from anyone with write access.
 - **Everything else** needs green CI and two approvals, at least one from a core maintainer. The maintainer of the affected code is requested as a reviewer and their comments are addressed; if they have not responded within two weeks, their silence does not block the merge.
 - A pull request with no reviewer activity for **six weeks** may be merged by a core maintainer if CI is green and no objections were raised.
 - Controversial changes can be escalated to the [Governing Council](https://alps.comp-phys.org/govern/).
 
-Core maintainers are responsible for validating that code compiles, tests pass, and results are physically correct. Please be responsive to review comments; PRs with no author activity for eight weeks may be closed.
-
-If you are contributing a new simulation application or library, the Governing Council will discuss a maintenance commitment with you — typically a few hours per month for bug fixes, dependency updates, and community support.
-
----
+PRs with no author activity for eight weeks may be closed.
 
 ## Code style
 
-### C++
+- **C++:** match the surrounding code; there is no single formatter. New code should compile cleanly with `-Wall -Wextra` on GCC and Clang; CI does not enforce this yet, so check locally. Prefer the standard library; use Boost only where C++17 has no equivalent.
+- **Python:** [PEP 8](https://peps.python.org/pep-0008/); type annotations are welcome on new public functions.
+- **CMake:** target-based commands (`target_link_libraries`, `target_include_directories`). Examples and tests must not set their own optimization flags.
 
-- Target C++17.
-- Match the style of the surrounding code. ALPS does not enforce a single formatter, but keeps consistent conventions within each subdirectory.
-- Avoid undefined behaviour and compiler warnings. New code should compile cleanly with `-Wall -Wextra` on GCC and Clang; CI does not yet enforce this, so check locally when touching C++.
-- Prefer the standard library. Use Boost only where C++17 has no equivalent, and don't hand-roll either.
-
-### Python
-
-- Follow [PEP 8](https://peps.python.org/pep-0008/).
-- Type annotations are encouraged for new public functions.
-
-### CMake
-
-- CMake ≥ 3.27 features are acceptable.
-- Use target-based linking (`target_link_libraries`, `target_include_directories`) rather than directory-level commands.
-- Let the CMake build configuration or caller select optimization flags; examples and tests must not impose custom optimization settings.
-
----
-
-## Recognition
-
-How contributors are credited, including co-authorship on ALPS release publications, is described on the [Contributing page](https://alps.comp-phys.org/govern/contribute/#recognition) on the ALPS website.
-
----
-
-## Getting help
-
-| Channel | Use it for |
-|---|---|
-| [Discord](https://discord.gg/JRNWnnva9g) | Questions about using ALPS, development discussion, meeting the community |
-| [GitHub Issues](https://github.com/ALPSim/ALPS/issues) | Bug reports, feature requests, concrete problems with the code |
-| [ALPS website](https://alps.comp-phys.org) | Documentation, tutorials, governance, events |
-| [Governing Council](https://alps.comp-phys.org/govern/) | Onboarding for new simulation codes, co-authorship, major contributions |
-
-We look forward to your contribution!
+Questions: [Discord](https://discord.gg/JRNWnnva9g) or [GitHub Issues](https://github.com/ALPSim/ALPS/issues).

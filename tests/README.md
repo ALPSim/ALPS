@@ -121,6 +121,6 @@ pending a consolidation decision, and the per-component inventories are in
 ## CI
 
 Pull requests report one aggregate `CI` check that selects the affected areas
-(see [CI coverage](../CONTRIBUTING.md#ci-coverage)); weekly and release runs
+(see [CI workflows](../.github/scripts/ci/README.md#workflows)); weekly and release runs
 cover the compatibility matrix. Timing programs are not correctness gates and
 shared-runner wall times are not regression thresholds.
