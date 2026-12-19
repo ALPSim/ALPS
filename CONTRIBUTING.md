@@ -33,14 +33,7 @@ For third-party material, also follow the [provenance guidance](#provenance-and-
 
 ## Reporting bugs and requesting features
 
-Use the [GitHub issue tracker](https://github.com/ALPSim/ALPS/issues). Choose the template that best fits:
-
-- **Bug report** — something is broken or produces wrong results
-- **Feature request** — you would like new functionality
-- **Simulation help** — you need help setting up a specific model, lattice, or method
-- **Website help** — problems with the alps.comp-phys.org website
-
-Before opening a new issue, please search existing issues to avoid duplicates.
+Open an issue on the [GitHub issue tracker](https://github.com/ALPSim/ALPS/issues) and pick the template that fits. Please search existing issues first to avoid duplicates.
 
 ---
 
