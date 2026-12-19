@@ -34,8 +34,6 @@ The historical command names remain installed as aliases of `alps-xml`, with ide
 | `convert2text`, `convert2html` | `alps-xml convert text`, `html` |
 | `extracttext`, `extracthtml`, `extractgp`, `extractmpl`, `extractxmgr` | `alps-xml extract text`, `html`, `gnuplot`, `matplotlib`, `grace`. The earlier shell versions of these exited successfully with empty output |
 
-Wheels install `plot2text`, `plot2gp`, `plot2xmgr` and `convert2text` as aliases in the same way.
-
 Two shell helpers have no `alps-xml` equivalent. They still work, but each prints a deprecation warning, and they will be removed in a future release:
 
 | Deprecated helper | Replacement |

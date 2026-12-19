@@ -8,7 +8,7 @@ Fork [ALPSim/ALPS](https://github.com/ALPSim/ALPS), clone your fork and run all 
 
 ### Prerequisites
 
-Install the dependencies, CMake and Ninja as in the first step of [Build from source](https://alps.comp-phys.org/start/source/#install-the-dependencies) on the ALPS website. On Windows, use a Linux distribution inside WSL.
+Install the dependencies, CMake and Ninja as in the first step of [Build from source](https://alps.comp-phys.org/start/source/#install-the-dependencies) on the ALPS website.
 
 <!-- List here only requirements that master adds beyond the last release, until that release. None at the moment. -->
 
@@ -64,7 +64,7 @@ The presets (MPI, OpenMP, debug, sanitizers, ...) are in [CMakePresets.json](CMa
 
 ## Making a change
 
-Branch from `master`. Keep commits focused, with messages in the imperative mood (`fix: prevent overflow in alea accumulator`). Add the test the change needs, following [when to add a test](tests/README.md#when-to-add-a-test). Add exported headers to the owning target's CMake `HEADERS` file set, and keep subsystem tests beside their owner and cross-module tests under `tests/` (see [source ownership](src/alps/README.md#source-ownership)).
+Branch from `master`. Keep commits focused, with messages in the imperative mood (`Prevent overflow in the ALEA accumulator`). Add the test the change needs, following [when to add a test](tests/README.md#when-to-add-a-test). Add exported headers to the owning target's CMake `HEADERS` file set, and keep subsystem tests beside their owner and cross-module tests under `tests/` (see [source ownership](src/alps/README.md#source-ownership)).
 
 For new simulation applications, new libraries or significant API changes, open an issue first to get early feedback.
 
