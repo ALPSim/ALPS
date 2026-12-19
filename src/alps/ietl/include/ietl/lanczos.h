@@ -108,6 +108,9 @@ private:
     template <class IT> void generate_tmatrix(IT& iter);     
     // T matrix generator, Used in eigenvalues & eigenvectors calculation.
 
+    // beta = 0: the Krylov space is an invariant subspace, T is exact and cannot grow.
+    bool exhausted() const {return !super_type::beta.empty() && super_type::beta.back() == 0;}
+
     const MATRIX& matrix_; 
     const VS vecspace_;
     vector_type startvector;
@@ -191,6 +194,11 @@ private:
           if(ma > super_type::alpha.size()) { // size of T matrix is to be increased.
             ietl::fixed_lanczos_iteration<magnitude_type> iter_temp(ma);
             generate_tmatrix(iter_temp,gen_);
+            if(ma > super_type::alpha.size()) { // T is exact and stays smaller
+              ma = super_type::alpha.size();
+              eval.resize(ma);
+              z.resize(ma,ma);
+            }
           }
         count++;
         int info = ietl2lapack::stev(super_type::alpha, super_type::beta, eval, z, ma);
@@ -256,7 +264,8 @@ private:
     while(eigenvectors_itr !=  eigvectors.end()) {
       if(!Tvectors_itr->empty()) {
         *eigenvectors_itr = (*Tvectors_itr)[0]*startvector;
-        *eigenvectors_itr += (*Tvectors_itr)[1]*vec2; 
+        if(Tvectors_itr->size() > 1)
+          *eigenvectors_itr += (*Tvectors_itr)[1]*vec2; 
       }
       eigenvectors_itr++;
       Tvectors_itr++;
@@ -300,7 +309,7 @@ private:
   template <class MATRIX, class VS> template <class IN>
   void lanczos<MATRIX, VS>::find_m1m2(IN in_eigvals_start,  IN in_eigvals_end) {
     int info,  m2counter = 0;
-    unsigned int n = 1;
+    unsigned int n = super_type::alpha.size() > 1 ? 1 : 0;
     IN in_eigvals = in_eigvals_start;
     M1.resize(in_eigvals_end - in_eigvals_start,0);
     M2.resize(in_eigvals_end - in_eigvals_start,0);
@@ -362,7 +371,7 @@ private:
     if(super_type::alpha.size() == 0) 
       throw std::runtime_error("T matrix error, size of T matrix is zero, more_eigenvalues() cannot be called.");        
     
-    while(!iter.finished(*this)) {          
+    while(!exhausted() && !iter.finished(*this)) {          
       a_and_b = make_step(n,vec3);
       if (n==super_type::alpha.size()) 
         Tmatrix<VS>::push_back(a_and_b); // member of T-matrix class 
@@ -385,7 +394,7 @@ private:
     a =  ietl::real(ietl::dot(startvector,vec2));
     vec2-=a*startvector;
     b =  ietl::two_norm(vec2);   
-    vec2/=b;
+    if(b != 0) vec2/=b;
     return std::make_pair(a,b);
   }  
     
@@ -399,7 +408,7 @@ private:
     vec3-=a*vec2;
     vec3-=b*startvector;
     b = ietl::two_norm(vec3);
-    vec3/=b;
+    if(b != 0) vec3/=b;
     std::swap(vec2,startvector); 
     std::swap(vec3,vec2);
     return std::make_pair(a,b);

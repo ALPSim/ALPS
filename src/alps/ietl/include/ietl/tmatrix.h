@@ -16,9 +16,15 @@
 
 #ifndef IETL_TMATRIX_H
 #define IETL_TMATRIX_H
+#include <ietl/fmatrix.h>
+#include <ietl/ietl2lapack.h>
 #include <ietl/vectorspace.h>
-#include <stdexcept>
+#include <algorithm>
+#include <cmath>
 #include <limits>
+#include <stdexcept>
+#include <utility>
+#include <vector>
 
 namespace ietl {
   template <class VS>
@@ -29,7 +35,8 @@ namespace ietl {
     typedef typename vectorspace_traits<VS>::magnitude_type magnitude_type;
     typedef typename vectorspace_traits<VS>::size_type size_type;
     
-    Tmatrix() : error_tol(pow(std::numeric_limits<magnitude_type>::epsilon(),2./3.)) {}
+    Tmatrix() : error_tol(pow(std::numeric_limits<magnitude_type>::epsilon(),2./3.)),
+                computed(false) {}
     
     inline void push_back(magnitude_type a, magnitude_type b);
     inline void push_back(std::pair<magnitude_type,magnitude_type> a_and_b)
@@ -73,6 +80,10 @@ namespace ietl {
       void load(Archive& ar)
       {
         ar >> alpha >> beta >>  error_tol >> alpha_max >> beta_max >> beta_min;
+        // older archives hold the largest signed alpha
+        alpha_max = 0;
+        for (magnitude_type a : alpha)
+          alpha_max = std::max(alpha_max, std::abs(a));
         computed = false;
       }
 
@@ -92,7 +103,7 @@ namespace ietl {
     mutable std::vector<magnitude_type> eigval_distinct_noghost; // distinct eigen values.  
     mutable std::vector<int> multiplicty; 
     mutable std::vector<int> multiplicty_noghost;
-    magnitude_type alpha_max;
+    magnitude_type alpha_max; // largest |alpha|
     magnitude_type beta_max;
     magnitude_type beta_min;     
   }; // end of class Tmatrix.
@@ -105,12 +116,11 @@ namespace ietl {
     alpha.push_back(a);
     beta.push_back(b);
     if(alpha.size() == 1) {
-      alpha_max = a;
+      alpha_max = std::abs(a);
       beta_min = beta_max = b;
     }
     else {
-      if(a > alpha_max)
-              alpha_max = a;
+      alpha_max = std::max(alpha_max, std::abs(a));
       if(b > beta_max) beta_max = b; 
       if(b < beta_min) beta_min = b;
     } 
@@ -144,9 +154,11 @@ namespace ietl {
     if (info > 0)
       throw std::runtime_error("LAPACK error, stev function failed.");
     
-    // tolerance values:
+    // tolerance values. They scale with the norm of T, so they must not depend
+    // on the sign of the spectrum:
     multol = std::max(alpha_max,beta_max) * 2 * std::numeric_limits<magnitude_type>::epsilon() * (10000 + n); 
-    thold = std::max(eval[0],eval[n-1]);
+    multol = std::max(multol, std::numeric_limits<magnitude_type>::min()); // T = 0
+    thold = std::max(std::abs(eval[0]),std::abs(eval[n-1]));
     thold = std::max(error_tol * thold, 5 * multol);
     
     // error estimates of eigen values starts:    
@@ -187,6 +199,9 @@ namespace ietl {
     // the unique eigen values selection, their multiplicities and corresponding errors calculation ends.
     
     // ghosts calculations starts:
+    // The largest eigenvalue of the reduced matrix is not tested (j < n-2).
+    // Testing it would discard the top level of the matrix when the start
+    // vector hardly overlaps with it.
     std::vector<magnitude_type> beta_g(alpha.size() - 1);
     std::vector<magnitude_type> alpha_g(alpha.size() - 1);
     
