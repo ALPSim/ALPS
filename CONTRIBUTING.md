@@ -10,7 +10,9 @@ Fork [ALPSim/ALPS](https://github.com/ALPSim/ALPS), clone your fork and run all 
 
 Install the dependencies, CMake and Ninja as in the first step of [Build from source](https://alps.comp-phys.org/start/source/#install-the-dependencies) on the ALPS website. On Windows, use a Linux distribution inside WSL.
 
-Requirements that `master` adds beyond the last release go here until that release; there are none at the moment. For the tests, also install pytest, NumPy and h5py into your Python environment:
+<!-- List here only requirements that master adds beyond the last release, until that release. None at the moment. -->
+
+For the tests, also install pytest, NumPy and h5py into your Python environment:
 
 ```sh
 python -m pip install pytest numpy h5py
@@ -28,7 +30,7 @@ export ALPS_DIR="$PWD/_build/default/install/share/alps"
 export PATH="$PWD/_build/default/install/bin:$PATH"
 ```
 
-The preset selects Release and installs into `_build/default/install`, without administrator privileges. `ALPS_DIR` selects that SDK for Python and downstream CMake builds; it does not replace `CMAKE_PREFIX_PATH` for dependencies in non-system locations. Keep these exports in each development shell. Two parallel compile jobs are a conservative starting point; adjust to your available memory.
+The preset selects Release and installs into `_build/default/install`, without administrator privileges. `ALPS_DIR` selects that SDK for Python and downstream CMake builds. Keep these exports in each development shell. Two parallel compile jobs are a conservative starting point; adjust to your available memory.
 
 For Python development, continue in your active Python environment:
 
@@ -40,7 +42,7 @@ CMAKE_BUILD_PARALLEL_LEVEL=2 python -m pip install --no-build-isolation -e pytho
 python -c "import pyalps; print(pyalps.__file__)"
 ```
 
-This editable installation reuses `_build/python` for binding builds. `--no-build-isolation` needs the build dependencies installed first; they must match `[build-system] requires` in [pyproject.toml](python/pyalps/pyproject.toml). The default bindings include solver modules and bundled programs, so they require a shared SDK with applications enabled, as built here. The [Python package guide](python/pyalps/README.md) covers wheels and core-only builds.
+This editable installation reuses `_build/python` for binding builds. `--no-build-isolation` needs the build dependencies installed first; they must match `[build-system] requires` in [pyproject.toml](python/pyalps/pyproject.toml). The [Python package guide](python/pyalps/README.md) covers wheels and core-only builds.
 
 ### Edit, rebuild and rerun
 
@@ -53,6 +55,8 @@ Reuse build directories for ordinary edits. Machine-specific CMake settings belo
 
 ### Run the tests
 
+The Python suite needs the editable install above.
+
 ```sh
 ctest --preset default                       # native suite
 python -m pytest python/pyalps/tests -q -rs  # Python suite
@@ -62,11 +66,11 @@ python -m pytest python/pyalps/tests -q -rs  # Python suite
 
 ### Build options
 
-The presets (MPI, OpenMP, debug, sanitizers, ...) are in [CMakePresets.json](CMakePresets.json) and the options are the `option()` lines in [CMakeLists.txt](CMakeLists.txt). Each preset has its own build and install directory under `_build/`. BLAS and LAPACK must use LP64 (32-bit) integers and lowercase symbols with a trailing underscore; `BLA_VENDOR` selects a provider. When ALPS is embedded with `add_subdirectory`, applications and tests default to `OFF`.
+The presets (MPI, OpenMP, debug, sanitizers, ...) are in [CMakePresets.json](CMakePresets.json) and the options are the `option()` lines in [CMakeLists.txt](CMakeLists.txt). Each preset has its own build and install directory under `_build/`. BLAS and LAPACK must use LP64 (32-bit) integers and lowercase symbols with a trailing underscore.
 
 ## Making a change
 
-Branch from `master`. Keep commits focused, with messages in the imperative mood (`fix: prevent overflow in alea accumulator`). Add the test the change needs, following [when to add a test](tests/README.md#when-to-add-a-test). Add exported headers to the owning target's CMake `HEADERS` file set, and keep subsystem tests beside their owner and cross-module tests under `tests/`.
+Branch from `master`. Keep commits focused, with messages in the imperative mood (`fix: prevent overflow in alea accumulator`). Add the test the change needs, following [when to add a test](tests/README.md#when-to-add-a-test). Add exported headers to the owning target's CMake `HEADERS` file set, and keep subsystem tests beside their owner and cross-module tests under `tests/` (see [source ownership](src/alps/README.md#source-ownership)).
 
 For new simulation applications, new libraries or significant API changes, open an issue first to get early feedback.
 

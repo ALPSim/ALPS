@@ -12,12 +12,6 @@ seeding. CLI integration tests and fixtures live in `tests/cli/`.
 command. `xml/` provides `alps-xml` for plotting, conversion and extraction;
 see [XML resources and tools](#xml-resources-and-tools).
 
-`xml/` also installs the historical command names as aliases of `alps-xml`,
-generated from `xml/legacy-alias.in`. It also installs two deprecated helpers
-without an `alps-xml` equivalent: `xslttransform` and
-`use_local_stylesheet`. They warn on standard error; remove them once the
-deprecation period ends.
-
 ## XML resources and tools
 
 Installed programs use `share/alps/xml`. CTest supplies the source resources automatically; when running an uninstalled native program directly, set `ALPS_XML_PATH` to the absolute path of `src/alps/resources/`.
