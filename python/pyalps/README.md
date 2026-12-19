@@ -67,7 +67,14 @@ The package version comes from `cmake/ALPS_VERSION.txt`. For local prereleases, 
 
 ## Editable development
 
-After installing the matching SDK and build dependencies, use `python -m pip install --no-build-isolation -e python/pyalps`. Python edits take effect in a new interpreter; rebuild after native changes. Installed runtime resources are located through `runtime.json`, separately from editable Python sources. See [contributor setup](../../CONTRIBUTING.md#build).
+With the matching SDK installed, `python -m pip install -e python/pyalps` builds the bindings from scratch each time. For faster rebuilds, install the `[build-system] requires` from [pyproject.toml](pyproject.toml) into your environment and reuse a build directory:
+
+```sh
+python -m pip install --no-build-isolation -e python/pyalps \
+  --config-setting "build-dir=$PWD/_build/python"
+```
+
+After a compiler, SDK or dependency change, add `--config-setting cmake.args=--fresh` once to clear stale binding discovery. Python edits take effect in a new interpreter; rebuild after native changes. Installed runtime resources are located through `runtime.json`, separately from editable Python sources. See [contributor setup](../../CONTRIBUTING.md#build).
 
 `PYALPS_BUILD_SOLVERS=OFF` disables MaxEnt, CT-HYB and CT-INT bindings independently of bundling executables. Pass it as `--config-setting cmake.define.PYALPS_BUILD_SOLVERS=OFF`; use the `PYALPS_BUNDLE_APPLICATIONS=OFF` environment setting when building against an SDK without applications. Solver bindings otherwise link the installed SDK libraries without recompiling their implementations.
 

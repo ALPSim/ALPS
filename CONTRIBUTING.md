@@ -32,24 +32,20 @@ export PATH="$PWD/_build/default/install/bin:$PATH"
 
 The preset selects Release and installs into `_build/default/install`, without administrator privileges. `ALPS_DIR` selects that SDK for Python and downstream CMake builds. Keep these exports in each development shell. Two parallel compile jobs are a conservative starting point; adjust to your available memory.
 
-For Python development, continue in your active Python environment:
+To work on pyalps, install it in editable mode against this SDK; C++-only work can skip this:
 
 ```sh
-python -m pip install "scikit-build-core>=1.0" "nanobind==3.1.0" \
-  "patchelf==0.19.3.0; sys_platform == 'linux'"
-CMAKE_BUILD_PARALLEL_LEVEL=2 python -m pip install --no-build-isolation -e python/pyalps \
-  --config-setting "build-dir=$PWD/_build/python"
-python -c "import pyalps; print(pyalps.__file__)"
+python -m pip install -e python/pyalps
 ```
 
-This editable installation reuses `_build/python` for binding builds. `--no-build-isolation` needs the build dependencies installed first; they must match `[build-system] requires` in [pyproject.toml](python/pyalps/pyproject.toml). The [Python package guide](python/pyalps/README.md) covers wheels and core-only builds.
+Each rerun recompiles the bindings. For faster rebuilds, see [editable development](python/pyalps/README.md#editable-development).
 
 ### Edit, rebuild and rerun
 
 - **Python source:** edits take effect in a new interpreter without reinstalling.
-- **SDK or application C++:** rerun the SDK build and install commands, then the editable pip command if using Python. The Python installation contains copies of native runtime files.
-- **Binding C++, package resources or build configuration:** rerun the editable pip command.
-- **Compiler, SDK or dependency-provider change:** reconfigure the SDK deliberately and add `--config-setting cmake.args=--fresh` to the next editable install to clear stale binding discovery. Do not reuse objects from an incompatible toolchain.
+- **SDK or application C++:** rerun the SDK build and install commands, then the pip install if you use Python.
+- **Binding C++, package resources or build configuration:** rerun the pip install.
+- **Compiler or dependency change:** reconfigure with `cmake --preset default --fresh`. Do not reuse objects from an incompatible toolchain.
 
 Reuse build directories for ordinary edits. Machine-specific CMake settings belong in an untracked `CMakeUserPresets.json`. For a focused native rebuild, use `cmake --build --preset default --target <target> --parallel 2`.
 
