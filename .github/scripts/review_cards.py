@@ -118,6 +118,21 @@ def marker(repo, pr, login):
     return f"<!-- review-card {OWNER}/{repo}#{pr} @{login} -->"
 
 
+def change_card(card, query, **variables):
+    """Run a mutation on a card, given by the ID it is looked up with, and skip
+    it if the card is gone.
+
+    Another run can remove a card after this one read the board: the run for a
+    merge or a review of one PR can overlap the one that updates every PR."""
+    try:
+        graphql(query, **variables)
+    except subprocess.CalledProcessError as e:
+        # Only the card may be missing; a missing field or project is an error.
+        if f"Could not resolve to a node with the global id of '{card}'" not in e.output + e.stderr:
+            raise
+        print("  already removed")
+
+
 def set_text(project, item, field, value):
     """Set a text field on a card unless it already holds value."""
     if (item[field] or {}).get("text") != value and not DRY_RUN:
@@ -125,9 +140,15 @@ def set_text(project, item, field, value):
 
 
 def set_field(project, item, field, value):
-    graphql("""mutation($project: ID!, $item: ID!, $field: ID!, $value: ProjectV2FieldValue!) {
+    change_card(item, """mutation($project: ID!, $item: ID!, $field: ID!, $value: ProjectV2FieldValue!) {
         updateProjectV2ItemFieldValue(input: {projectId: $project, itemId: $item, fieldId: $field, value: $value}) {
           projectV2Item { id } } }""", project=project["id"], item=item, field=field, value=value)
+
+
+def set_title(draft, title):
+    change_card(draft, """mutation($draft: ID!, $title: String!) {
+        updateProjectV2DraftIssue(input: {draftIssueId: $draft, title: $title}) { draftIssue { id } } }""",
+                draft=draft, title=title)
 
 
 def owner_option(project, login):
@@ -206,16 +227,9 @@ def remove(project, card, why):
     print(f"  removing {why}")
     if DRY_RUN:
         return
-    try:
-        graphql("""mutation($project: ID!, $item: ID!) {
-            deleteProjectV2Item(input: {projectId: $project, itemId: $item}) { deletedItemId } }""",
+    change_card(card["id"], """mutation($project: ID!, $item: ID!) {
+        deleteProjectV2Item(input: {projectId: $project, itemId: $item}) { deletedItemId } }""",
                 project=project["id"], item=card["id"])
-    except subprocess.CalledProcessError as e:
-        # Another run removed it after this one read the board: the run for a
-        # merge or a review of one PR can overlap the one that updates every PR.
-        if "NOT_FOUND" not in e.output + e.stderr and "Could not resolve to" not in e.output + e.stderr:
-            raise
-        print("  already removed")
 
 
 def pr_state(pr):
@@ -307,9 +321,7 @@ def main():
                 if card["content"]["title"] != title:
                     print(f"  title of {login}'s card: {title}")
                     if not DRY_RUN:
-                        graphql("""mutation($draft: ID!, $title: String!) {
-                            updateProjectV2DraftIssue(input: {draftIssueId: $draft, title: $title}) { draftIssue { id } } }""",
-                                draft=card["content"]["id"], title=title)
+                        set_title(card["content"]["id"], title)
                 continue
             print(f"  card for reviewer {login}")
             if DRY_RUN:
