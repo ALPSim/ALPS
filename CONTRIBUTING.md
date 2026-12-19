@@ -63,48 +63,19 @@ Build and install the C++ SDK with CMake, then build the Python package against 
 
 ### Prerequisites
 
+Install the dependencies, CMake and Ninja as in the first step of [Build from source](https://alps.comp-phys.org/start/source/#install-the-dependencies) on the ALPS website, which covers Ubuntu/Debian, Rocky/RHEL, Homebrew, MacPorts and HPC clusters. On Windows, use a Linux distribution inside WSL.
+
+That page builds the last release; `master` may need newer versions. Its minimum requirements are:
+
 - CMake ≥ 3.27, Ninja for the bundled presets, and C++17/C11 compilers such as GCC or Clang.
 - Boost ≥ 1.76 headers and CMake package (no compiled Boost libraries), HDF5 ≥ 1.10.5 (C library), and LP64 BLAS/LAPACK. Use serial HDF5 for the default MPI-disabled build; see [numerical libraries](#numerical-libraries).
 - For Python development: GIL-enabled CPython ≥ 3.10 in a writable Python environment. Pip installs NumPy, SciPy and Matplotlib with pyalps. Free-threaded Python is unsupported.
 - Eigen ≥ 3.3 for the applications, which need it for MaxEnt. Library-only builds (`ALPS_BUILD_APPLICATIONS=OFF`) can do without it; they then leave out the components copied from ALPSCore that need it, such as [ALEA v2](src/alps/aleav2/README.md).
 - Optional: MPI for `ALPS_ENABLE_MPI=ON`; an OpenMP runtime for `ALPS_ENABLE_OPENMP=ON`; a Fortran compiler for the Fortran examples.
 
-Use existing dependencies or your preferred package manager. Keep the compiler, architecture and native dependency stack consistent between the SDK, bindings and downstream extensions.
+The tests also need NumPy and h5py in your Python environment (`python -m pip install numpy h5py`). Both CMake and CTest must be at least 3.27; `command -v cmake` shows which installation your shell finds.
 
-For example, on Ubuntu 24.04:
-
-```sh
-sudo apt-get update
-sudo apt-get install build-essential libboost-dev libhdf5-dev libblas-dev liblapack-dev libeigen3-dev
-```
-
-On macOS, install Apple's Command Line Tools with `xcode-select --install` if needed. If you use Homebrew:
-
-```sh
-brew install boost hdf5 openblas eigen
-export CMAKE_PREFIX_PATH="$(brew --prefix boost):$(brew --prefix hdf5):$(brew --prefix openblas):$(brew --prefix eigen)"
-```
-
-These are optional provider examples. For another non-system installation, set the `CMAKE_PREFIX_PATH` environment variable to its dependency prefixes, separated by colons on Linux/macOS. Keep it set for both SDK and Python builds. The CMake command-line form instead uses semicolons: `-DCMAKE_PREFIX_PATH="/prefix/one;/prefix/two"`.
-
-### Windows users
-
-On Windows, use a Linux distribution inside WSL and follow the Linux instructions here.
-
-### Install CMake and Ninja
-
-Check `cmake --version`, `ctest --version` and `ninja --version`. Reuse suitable tools and an existing Python environment. If you need a Python environment and build tools, one option is:
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install "cmake>=3.27" ninja numpy h5py
-```
-
-Skip the first two lines if already using a suitable environment. On Debian/Ubuntu, creating a venv may first require `sudo apt-get install python3-venv`. Activate the same environment in each new terminal. Both CMake and CTest must be at least 3.27; use `command -v cmake` to check which installation your shell finds.
-
-Application tests require a Python ≥ 3.10 interpreter; MaxEnt reference tests also require NumPy and h5py. CMake and Ninja can also come from system packages or [official CMake binaries](https://cmake.org/download/). A generator other than Ninja can be selected with a plain CMake invocation instead of a preset.
+For dependencies outside the system paths, set the `CMAKE_PREFIX_PATH` environment variable to their prefixes, separated by colons, and keep it set for both SDK and Python builds. Keep the compiler, architecture and native dependency stack consistent between the SDK, bindings and downstream extensions.
 
 ### Build
 
