@@ -4,7 +4,7 @@
  *
  * ALPS Libraries
  *
- * Copyright (C) 20XX ??
+ * Copyright (C) 2011 by Robin Jaeger <jaegerr@phys.ethz.ch>
  *
 * ALPS Project: https://alps.comp-phys.org/
 * SPDX-License-Identifier: MIT
