@@ -17,8 +17,11 @@
 #ifndef IETL_ITERATION_H
 #define IETL_ITERATION_H
 
-#include <iostream>
+#include <algorithm>
+#include <cmath>
 #include <complex>
+#include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -114,7 +117,7 @@ namespace ietl {
         
     template <class Tmatrix>
         bool converged(const Tmatrix& tmatrix) const { 
-      if(super_type::iterations()>1) {
+      if(super_type::iterations()>1 || tmatrix.exhausted()) {
         const std::vector<T>& errs = tmatrix.errors();
         const std::vector<T>& vals = tmatrix.eigenvalues();      
         if(vals.size()<n_)
@@ -151,7 +154,7 @@ namespace ietl {
     template <class Tmatrix>
     bool converged(const Tmatrix& tmatrix) const
     {
-      if(super_type::iterations() > 1 && super_type::iterations() % ce_ == 0) {
+      if((super_type::iterations() > 1 && super_type::iterations() % ce_ == 0) || tmatrix.exhausted()) {
         const std::vector<T>& errs = tmatrix.errors();
         const std::vector<T>& vals = tmatrix.eigenvalues();      
         if(vals.size()<n_)
@@ -183,7 +186,7 @@ namespace ietl {
     
     template <class Tmatrix>
         bool converged(const Tmatrix& tmatrix) const {
-      if(super_type::iterations()>1) { 
+      if(super_type::iterations()>1 || tmatrix.exhausted()) { 
         const std::vector<T>& errs = tmatrix.errors();
         const std::vector<T>& vals = tmatrix.eigenvalues();
         
@@ -212,7 +215,7 @@ namespace ietl {
       : basic_lanczos_iteration<T,fixed_lanczos_iteration<T> >(max_iter,0.,0.) { }   
         
     template <class Tmatrix>
-        bool converged(const Tmatrix& ) const { return false;}    
+        bool converged(const Tmatrix& tmatrix) const { return tmatrix.exhausted();}    
   };
 
 

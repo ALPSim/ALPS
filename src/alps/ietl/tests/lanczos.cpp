@@ -124,3 +124,21 @@ TEST(LanczosBreakdown, TwoLevelSubspace)
     EXPECT_LT(residual(a, 1., vectors[1]), 1e-14);
     EXPECT_NEAR(vectors[0].norm(), 1., 1e-14);
 }
+
+// The identity has one distinct level: asking for two is an error, for one is not.
+TEST(LanczosLimits, TooFewLevelsIsAnError)
+{
+    const matrix<double> a = matrix<double>::Identity(4, 4);
+    for (unsigned wanted : {1u, 2u}) {
+        ietl::lanczos<matrix<double>, space<double>> solver(a, space<double>(4));
+        ietl::lanczos_iteration_nlowest<double> iter(40, wanted);
+        solver.calculate_eigenvalues(iter, generator<double>());
+        EXPECT_EQ(solver.eigenvalues().size(), 1u);
+        EXPECT_EQ(iter.error_code() == 0, wanted == 1);
+    }
+    // A fixed number of steps may end early: the result is exact.
+    ietl::lanczos<matrix<double>, space<double>> solver(a, space<double>(4));
+    ietl::fixed_lanczos_iteration<double> iter(40);
+    solver.calculate_eigenvalues(iter, generator<double>());
+    EXPECT_EQ(iter.error_code(), 0);
+}

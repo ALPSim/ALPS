@@ -57,9 +57,16 @@ User-facing changes and migration notes are recorded here, starting with the bui
 - `<ietl/simple_arnoldi.h>` returned an eigenvalue of about 0 that the matrix does not have, with no error, for example for minus a convection-diffusion operator. It now orthogonalizes its Krylov basis twice and tests the residuals of the wanted Ritz pairs.
 - `<ietl/bandlanczos.h>` compiles again (it had not since 2011). Its starting vectors differ (all were equal, so a block of p behaved like one vector), it no longer reports a spurious eigenvalue 0, and it throws when it does not converge instead of returning unconverged values.
 - `ietl::ietl_gmres`, the default solver of the Jacobi-Davidson correction equation, is correct for complex systems and uses its last Krylov vector. `ietl::jcd_left_preconditioner` compiles, and `ietl::jcd_solver` no longer reads an uninitialized member.
+- More IETL solvers return correct results or stop with an error (`sparsediag`, the only ALPS program that uses IETL, runs Lanczos only and is not affected):
+  - `jd::eigensystem_harmonic` returns the levels next to the target. It often skipped them for levels far above it and reported success. It stops with an error when the target is too close to an eigenvalue for an accurate result. A `jd` object can be used again after an exception.
+  - `ietl_cg` stops when the residual norm, not its square or the length of the last step, reaches the tolerance, and works for complex matrices. `ietl_bicgstabl` handles complex non-Hermitian matrices and no longer returns NaN after an exact step.
+  - `inverse` and `rayleigh` pass on an exception of the linear solver. They ignored it, and `inverse` returned NaN. `power` works for complex matrices.
+  - `lanczos` sets an error code, and `bandlanczos` throws, when the start vectors contain fewer distinct levels than wanted.
+  - Every IETL header compiles on its own, except `ietl/interface/blitz.h`, which needs Blitz++.
 
 ### Removed
 
+- `ietl/krylov_wrapper.h`, `ietl/interface/blas.h` and `ietl/interface/mtl.h`. The first needs the Iterative Template Library, which is no longer available; use `ietl/cg.h`, `ietl/gmres.h` or `ietl/bicgstabl.h`. The other two were stubs that only raised a compile error.
 - `alps/lambda.hpp`, the Boost.Lambda return-type rules for `std::valarray` operands. ALPS no longer uses Boost.Lambda; write C++ lambdas instead.
 - `<alps/numeric/matrix/algorithms.hpp>` (`svd`, `qr`, `lq`, `inverse`, `exp`, `heev`, `syev`, `kron`, and helpers such as `trace`, `adjoint` and `is_hermitian` for `alps::numeric::matrix`). No ALPS program used it. Eigen provides these operations.
 - The classes `blas::vector`, `blas::matrix` and `blas::general_matrix` of `<alps/numeric/detail/deprecated/*.hpp>`, deprecated in 3.1. Use `alps::numeric::vector` and `alps::numeric::matrix`. A matrix that `blas::matrix` saved to HDF5 loads transposed into `alps::numeric::matrix`: the two store rows and columns in opposite order.

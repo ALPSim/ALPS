@@ -14,9 +14,14 @@
 #ifndef IETL_CG_H
 #define IETL_CG_H
  
-#include <vector>
+#include <cmath>
 #include <iostream>
+#include <vector>
+
+#include <ietl/complex.h>
  
+// Conjugate gradients for a Hermitian positive definite A. Stops when the norm of
+// the residual b - A x is at most abs_tol.
 // Note: does not raise any exceptions on failure!
  
 namespace ietl
@@ -45,12 +50,14 @@ namespace ietl
             
             x = x0;
         
-            for (std::size_t k = 1; k < max_iter; ++k)
+            for (std::size_t k = 1; k <= max_iter; ++k)
             {
                 rho[0] = rho[1];
                 rho[1] = two_norm(r);
                 rho[1] *= rho[1];
-                if (rho[1] < abs_tol)
+                if (verbose)
+                    std::cout << "Iteration " << k << ", resid = " << std::sqrt(rho[1]) << std::endl;
+                if (std::sqrt(rho[1]) <= abs_tol)
                     return x;
                 
                 if (k == 1)
@@ -61,17 +68,9 @@ namespace ietl
                 }
             
                 mult(A, p, q);
-                double alpha = rho[1]/dot(p, q);
+                double alpha = rho[1]/ietl::real(dot(p, q)); // real for a Hermitian A
                 x += alpha*p;
                 r -= alpha*q;
-            
-                Vector diff = alpha*p;
-                double resid = two_norm(diff);
-                if (verbose)
-                    std::cout << "Iteration " << k << ", resid = " << resid << std::endl;
-                if (resid < abs_tol)
-                    return x;
-
             }
             
             return x;

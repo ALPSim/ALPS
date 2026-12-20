@@ -108,9 +108,6 @@ private:
     template <class IT> void generate_tmatrix(IT& iter);     
     // T matrix generator, Used in eigenvalues & eigenvectors calculation.
 
-    // beta = 0: the Krylov space is an invariant subspace, T is exact and cannot grow.
-    bool exhausted() const {return !super_type::beta.empty() && super_type::beta.back() == 0;}
-
     const MATRIX& matrix_; 
     const VS vecspace_;
     vector_type startvector;
@@ -371,13 +368,15 @@ private:
     if(super_type::alpha.size() == 0) 
       throw std::runtime_error("T matrix error, size of T matrix is zero, more_eigenvalues() cannot be called.");        
     
-    while(!exhausted() && !iter.finished(*this)) {          
+    while(!super_type::exhausted() && !iter.finished(*this)) {          
       a_and_b = make_step(n,vec3);
       if (n==super_type::alpha.size()) 
         Tmatrix<VS>::push_back(a_and_b); // member of T-matrix class 
       ++iter;
       ++n;
     }
+    if(super_type::exhausted() && !iter.finished(*this))
+      iter.fail(2, "the Krylov space of the start vector has fewer levels than wanted");
   } // generation of alpha, beta of T matrix ends.
 
 

@@ -75,7 +75,7 @@ namespace ietl {
 
                 for(size_t j = 0; j < BICGSTAB_L; ++j)
                 {
-                    rho1 = dot(r[j],rtilde);
+                    rho1 = dot(rtilde,r[j]);
                     beta = alpha * rho1/rho0;
                     rho0 = rho1;
 
@@ -86,25 +86,27 @@ namespace ietl {
                     }
 
                     mult(A, u[j], u[j+1]);
-                    gamma = dot(u[j+1], rtilde);
+                    gamma = dot(rtilde, u[j+1]);
                     alpha = rho0/gamma;
 
                     for(size_t i = 0; i < j+1; ++i)
                         r[i] -= alpha * u[i+1];
 
-                    mult(A, r[j], r[j+1]);
                     x += alpha * u[0];
+                    if(two_norm(r[0]) <= abs_tol) // the stabilization step would divide by zero
+                        return x;
+                    mult(A, r[j], r[j+1]);
                 }
 
                 for(size_t j = 0; j < BICGSTAB_L; ++j)
                 {
                     for(size_t i = 0; i < j; ++i)
                     {
-                        tau(i,j) = dot(r[j+1],r[i+1]) / sigma[i];
+                        tau(i,j) = dot(r[i+1],r[j+1]) / sigma[i];
                         r[j+1] -= tau(i,j) * r[i+1];
                     }
                         sigma[j] = dot(r[j+1],r[j+1]);
-                        gamma1[j] = dot(r[0],r[j+1]) / sigma[j];
+                        gamma1[j] = dot(r[j+1],r[0]) / sigma[j];
                 }
 
                 gamma0[BICGSTAB_L-1] = omega = gamma1[BICGSTAB_L-1];
