@@ -133,6 +133,10 @@ namespace ietl
                 detail::GeneratePlaneRotation(H(i,i), H(i+1,i), cs[i], sn[i]);
                 detail::ApplyPlaneRotation(H(i,i), H(i+1,i), cs[i], sn[i]);
                 detail::ApplyPlaneRotation(s[i], s[i+1], cs[i], sn[i]);
+                // A singular A maps v[i] into the space of the previous vectors:
+                // v[i] cannot reduce the residual, and the space does not grow.
+                if (H(i,i) == T())
+                    break;
                 used = i+1;
                 
                 if (verbose)
