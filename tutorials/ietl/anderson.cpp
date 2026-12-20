@@ -3,6 +3,8 @@
 // Tutorial IETL-06: localized states of the 1D Anderson model at a given energy,
 // with inverse iteration and Rayleigh quotient iteration.
 
+#include "random.hpp"
+
 #include <ietl/interface/eigen.h>
 
 #include <cmath>
@@ -48,7 +50,6 @@ inline void mult(AndersonChain const& h, Vector const& x, Vector& y) { mult(Shif
 #include <ietl/iteration.h>
 #include <ietl/rayleigh.h>
 #include <ietl/vectorspace.h>
-#include <boost/random/lagged_fibonacci.hpp>
 
 // Solve (H - sigma) y = v. H is tridiagonal: Gaussian elimination with row swaps
 // is exact and takes O(L) operations.
@@ -115,7 +116,7 @@ struct StartFrom {
 // its neighborhood, then Rayleigh quotient iteration to converge fast.
 Vector state_near(AndersonChain const& h, double E, ietl::vectorspace<Vector> const& space)
 {
-    boost::lagged_fibonacci607 gen;
+    Random gen;
     ietl::basic_iteration<double> few(5);
     const Vector v = ietl::inverse(h, gen, TridiagonalSolver(), few, E, space).second;
 
@@ -132,7 +133,7 @@ int main()
 {
     const int L = 1000;
     ietl::vectorspace<Vector> space(L);
-    boost::lagged_fibonacci607 gen;
+    Random gen;
 
     std::printf("# L = %d, W = 2\n# method               target    energy          residual  steps\n", L);
     const AndersonChain h(L, 2., 1);

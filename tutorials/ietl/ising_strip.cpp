@@ -3,6 +3,8 @@
 // Tutorial IETL-01: free energy of the 2D Ising model on an infinite strip of
 // width L, from the largest eigenvalue of the transfer matrix (power method).
 
+#include "random.hpp"
+
 #include <ietl/interface/eigen.h>
 
 #include <cmath>
@@ -56,7 +58,6 @@ inline void mult(TransferMatrix const& t, Vector const& x, Vector& y) { t.multip
 #include <ietl/iteration.h>
 #include <ietl/power.h>
 #include <ietl/vectorspace.h>
-#include <boost/random/lagged_fibonacci.hpp>
 
 struct Result { double lambda; unsigned steps; };
 
@@ -64,7 +65,7 @@ Result largest_eigenvalue(int L, double K)
 {
     TransferMatrix t(L, K);
     ietl::vectorspace<Vector> space(1u << L);
-    boost::lagged_fibonacci607 gen; // random numbers in [0,1)
+    Random gen;
     ietl::basic_iteration<double> iter(100000, 1e-10); // steps, relative tolerance
     const auto result = ietl::power(t, gen, iter, space);
     if (iter.error_code() != 0)

@@ -3,6 +3,8 @@
 // Tutorial IETL-08: relaxation times of exclusion processes on a ring, from the
 // non-symmetric generator of the dynamics (Arnoldi algorithm).
 
+#include "random.hpp"
+
 #include <ietl/interface/eigen.h>
 
 #include <cmath>
@@ -57,7 +59,6 @@ inline void mult(ExclusionProcess const& m, Vector const& x, Vector& y) { m.mult
 
 #include <ietl/simple_arnoldi.h>
 #include <ietl/vectorspace.h>
-#include <boost/random/lagged_fibonacci.hpp>
 
 using Space = ietl::vectorspace<Vector>;
 
@@ -66,8 +67,8 @@ std::vector<std::complex<double>> slowest_modes(int L, double p, double q, unsig
 {
     ExclusionProcess m(L, L / 2, p, q);
     Space space(m.dimension());
-    boost::lagged_fibonacci607 gen;
-    ietl::simple_arnoldi<ExclusionProcess, Space, boost::lagged_fibonacci607> solver(m, space, gen);
+    Random gen;
+    ietl::simple_arnoldi<ExclusionProcess, Space, Random> solver(m, space, gen);
     ietl::arnoldi_iteration<double> iter(400, 2, 1e-8, 1e-8); // steps, levels, tolerances
     solver.calculate_eigenvalues(iter);
     if (iter.error_code() != 0)

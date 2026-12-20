@@ -4,11 +4,11 @@
 // with the Lanczos algorithm.
 
 #include "heisenberg.hpp"
+#include "random.hpp"
 
 #include <ietl/iteration.h>
 #include <ietl/lanczos.h>
 #include <ietl/vectorspace.h>
-#include <boost/random/lagged_fibonacci.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -24,7 +24,7 @@ Result lowest_level(int L, int n_up)
     Space space(h.dimension());
     ietl::lanczos<HeisenbergChain, Space> solver(h, space);
     ietl::lanczos_iteration_nlowest<double> iter(1000, 1); // steps, levels
-    solver.calculate_eigenvalues(iter, boost::lagged_fibonacci607());
+    solver.calculate_eigenvalues(iter, Random());
     if (iter.error_code() != 0)
         throw std::runtime_error("the Lanczos algorithm did not converge");
     return {solver.eigenvalues()[0], solver.errors()[0], h.dimension(), iter.iterations()};

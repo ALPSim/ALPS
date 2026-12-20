@@ -3,9 +3,9 @@
 // Tutorial IETL-07: Mott gap and Hubbard bands of the Bose-Hubbard chain with the
 // Jacobi-Davidson algorithm.
 
-#include <ietl/interface/eigen.h>
+#include "random.hpp"
 
-#include <boost/random/lagged_fibonacci.hpp>
+#include <ietl/interface/eigen.h>
 
 #include <cmath>
 #include <cstdio>
@@ -80,7 +80,7 @@ public:
     double operator()() { const double r = 0.01 * random(); return k++ == site ? 1 : r; }
 private:
     unsigned site, k;
-    boost::lagged_fibonacci607 random;
+    Random random;
 };
 
 // Approximate inverse of H - theta: that of its diagonal
@@ -113,7 +113,7 @@ using Space = ietl::vectorspace<Vector>;
 int main()
 {
     const int L = 7;
-    boost::lagged_fibonacci607 gen; // random start vector
+    Random gen; // random start vector
 
     std::printf("# ground state and gap: matrix-vector products\n");
     std::printf("#  U/t  E0             gap         Lanczos  JD  JD+preconditioner\n");

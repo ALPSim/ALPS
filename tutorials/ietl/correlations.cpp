@@ -4,11 +4,11 @@
 // chain.
 
 #include "heisenberg.hpp"
+#include "random.hpp"
 
 #include <ietl/iteration.h>
 #include <ietl/lanczos.h>
 #include <ietl/vectorspace.h>
-#include <boost/random/lagged_fibonacci.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -23,7 +23,7 @@ int main()
     const int L = 20;
     HeisenbergChain h(L, L / 2);
     Space space(h.dimension());
-    const boost::lagged_fibonacci607 gen; // both calls below start from the same vector
+    const Random gen; // both calls below start from the same vector
 
     ietl::lanczos<HeisenbergChain, Space> solver(h, space);
     ietl::lanczos_iteration_nlowest<double> iter(1000, 1);

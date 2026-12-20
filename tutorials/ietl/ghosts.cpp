@@ -3,12 +3,12 @@
 // Tutorial IETL-03: ghost levels of the Lanczos algorithm and degenerate levels.
 
 #include "heisenberg.hpp"
+#include "random.hpp"
 
 #include <ietl/bandlanczos.h>
 #include <ietl/iteration.h>
 #include <ietl/lanczos.h>
 #include <ietl/vectorspace.h>
-#include <boost/random/lagged_fibonacci.hpp>
 
 #include <cstdio>
 #include <stdexcept>
@@ -28,7 +28,7 @@ std::vector<int> band_lanczos(HeisenbergChain const& h, unsigned n, unsigned& st
         1e-10, // two levels closer than this are copies
         true,  // discard ghosts
         n);    // number of distinct levels
-    solver.calculate_eigenvalues(iter, boost::lagged_fibonacci607());
+    solver.calculate_eigenvalues(iter, Random());
     steps = iter.iterations();
     return solver.multiplicities();
 }
@@ -38,7 +38,7 @@ int main()
     const int L = 12;
     HeisenbergChain h(L, L / 2);
     Space space(h.dimension());
-    const boost::lagged_fibonacci607 gen;
+    const Random gen;
     std::printf("# L = %d, dimension %u\n", L, h.dimension());
 
     // Run a fixed number of steps and count the copies of the lowest levels in T.

@@ -3,6 +3,8 @@
 // Tutorial IETL-05: an electron in a quantum dot in a magnetic field, on a grid.
 // Complex Hermitian matrix; units hbar = m = omega_0 = e = 1.
 
+#include "random.hpp"
+
 #include <ietl/interface/eigen.h>
 
 #include <algorithm>
@@ -57,13 +59,12 @@ inline void mult(QuantumDot const& h, Vector const& x, Vector& y) { h.multiply(x
 #include <ietl/iteration.h>
 #include <ietl/lanczos.h>
 #include <ietl/vectorspace.h>
-#include <boost/random/lagged_fibonacci.hpp>
 
 using Space = ietl::vectorspace<Vector>;
 
 // random numbers for complex vectors
 struct ComplexGenerator {
-    boost::lagged_fibonacci607 gen;
+    Random gen;
     Scalar operator()()
     {
         const double re = gen() - 0.5;
