@@ -307,7 +307,7 @@ class Workflow(unittest.TestCase):
         # tests/ci/test_numeric_bindings.py (static) scans these trees, and
         # run_wheel_tests.py (packaging) runs tests/cmake against the wheel.
         config = fp.Config.load(os.path.join(CI_SCRIPTS, "areas.json"))
-        for area, path in (("static", "src/alps/ietl/include/ietl/jd.h"),
+        for area, path in (("static", "src/alps/ietl/include/ietl/lanczos.h"),
                            ("static", "python/pyalps/cpp/pyalea.cpp"),
                            ("static", "tests/integration/CMakeLists.txt"),
                            ("static", "third_party/boost_numeric_bindings/README.md"),

@@ -25,10 +25,6 @@ target_sources(alps_numerics INTERFACE
     include/alps/numeric/check_size.hpp
     include/alps/numeric/checked_divide.hpp
     include/alps/numeric/conj.hpp
-    include/alps/numeric/detail/deprecated/blasheader.hpp
-    include/alps/numeric/detail/deprecated/general_matrix.hpp
-    include/alps/numeric/detail/deprecated/matrix.hpp
-    include/alps/numeric/detail/deprecated/vector.hpp
     include/alps/numeric/diagonal_matrix.hpp
     include/alps/numeric/double2int.hpp
     include/alps/numeric/fourier.hpp
@@ -43,7 +39,6 @@ target_sources(alps_numerics INTERFACE
     include/alps/numeric/isinf.hpp
     include/alps/numeric/isnan.hpp
     include/alps/numeric/matrix.hpp
-    include/alps/numeric/matrix/algorithms.hpp
     include/alps/numeric/matrix/column_view.hpp
     include/alps/numeric/matrix/conj.hpp
     include/alps/numeric/matrix/detail/auto_deduce_multiply_return_type.hpp
