@@ -20,17 +20,20 @@
 #include <alps/type_traits/average_type.hpp>
 #include <alps/type_traits/element_type.hpp>
 #include <alps/type_traits/is_sequence.hpp>
-#include <boost/numeric/ublas/matrix.hpp>
+#include <Eigen/Core>
 
 
 namespace alps {
 
+// The covariance of two observables: a number for scalar observables and a
+// matrix for vector-valued ones.
 template <class T>
 struct covariance_type
 {
  typedef typename std::conditional<is_sequence<T>::value,
-     typename boost::numeric::ublas::matrix<
-       typename average_type<typename element_type<T>::type>::type
+     Eigen::Matrix<
+       typename average_type<typename element_type<T>::type>::type,
+       Eigen::Dynamic, Eigen::Dynamic
      >,
      typename average_type<T>::type
    >::type type;

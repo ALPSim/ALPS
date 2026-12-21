@@ -17,8 +17,6 @@
 #include <complex>
 #include <stdexcept>
 
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/vector.hpp>
 #include <Eigen/SVD>
 
 namespace looper {
@@ -27,34 +25,21 @@ namespace looper {
 // solve_llsp: solving linear least-squares problem
 //
 
-template <typename T, typename R, typename A>
+template <typename T>
 inline double solve_llsp(
-  const boost::numeric::ublas::matrix<T, R, A>& a,
-  const boost::numeric::ublas::vector<T>& b,
-  boost::numeric::ublas::vector<T>& x,
+  const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>& a,
+  const Eigen::Matrix<T, Eigen::Dynamic, 1>& b,
+  Eigen::Matrix<T, Eigen::Dynamic, 1>& x,
   double tol = 1.0e-10)
 {
-  typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> eigen_matrix;
-  typedef Eigen::Matrix<T, Eigen::Dynamic, 1> eigen_vector;
-
-  int const m = a.size1();
-  int const n = a.size2();
-
-  eigen_matrix ea(m, n);
-  eigen_vector eb(m);
-  for (int i = 0; i < m; ++i) {
-    eb(i) = b(i);
-    for (int j = 0; j < n; ++j) ea(i,j) = a(i,j);
-  }
-
   // SVD; singular values below tol times the largest one count as zero
-  Eigen::JacobiSVD<eigen_matrix> svd(ea, Eigen::ComputeThinU | Eigen::ComputeThinV);
+  Eigen::JacobiSVD<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> >
+    svd(a, Eigen::ComputeThinU | Eigen::ComputeThinV);
   svd.setThreshold(tol);
-  eigen_vector const ex = svd.solve(eb);
-  for (int i = 0; i < n; ++i) x(i) = ex(i);
+  x = svd.solve(b);
 
   // return residual
-  return (ea * ex - eb).norm();
+  return (a * x - b).norm();
 }
 
 } // end namespace looper

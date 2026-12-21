@@ -20,7 +20,7 @@
 #include "hybevaluate.hpp"
 #include <alps/config.h>
 #include <cstdint>
-#include <boost/numeric/ublas/matrix.hpp>
+#include <Eigen/Core>
 #include <stdexcept>
 #include <vector>
 
@@ -33,7 +33,7 @@ namespace {
 // provide a covariance (it is commented out in max_num_binning.hpp), so the
 // same formulas are applied here to the bins of ALPSCore's max-num binning.
 // Like ALEA's, these bins hold bin means.
-boost::numeric::ublas::matrix<double> covariance(alps::accumulators::result_wrapper const &result, bool accurate)
+Eigen::MatrixXd covariance(alps::accumulators::result_wrapper const &result, bool accurate)
 {
   typedef alps::accumulators::FullBinningAccumulator<std::vector<double> >::result_type result_type;
   std::vector<std::vector<double> > const &bins = result.extract<result_type>().max_num_binning().bins();
@@ -52,9 +52,7 @@ boost::numeric::ublas::matrix<double> covariance(alps::accumulators::result_wrap
   for (std::size_t i = 0; i < N; ++i)
     for (std::size_t k = 0; k < n; ++k) unbiased_mean[k] += jack[i][k] / double(N);
 
-  boost::numeric::ublas::matrix<double> cov(n, n);
-  for (std::size_t k = 0; k < n; ++k)
-    for (std::size_t l = 0; l < n; ++l) cov(k, l) = 0.;
+  Eigen::MatrixXd cov = Eigen::MatrixXd::Zero(n, n);
   if (!accurate) {
     for (std::size_t i = 0; i < N; ++i)
       for (std::size_t k = 0; k < n; ++k)
@@ -224,7 +222,7 @@ void evaluate_time(const alps::results_type<hybridization>::type &results,
     
   //COVARIANCE
   for(std::size_t i=0; i<n_orbitals; i++){
-    boost::numeric::ublas::matrix<double> cov(N_t+1, N_t+1);
+    Eigen::MatrixXd cov(N_t+1, N_t+1);
     std::stringstream g_name; g_name<<"g_"<<i;
 
     cov=covariance(results[g_name.str()], accurate);

@@ -104,7 +104,7 @@ if(ALPS_BUILD_EXTENSIVE_TESTS)
       std::uint64_t
       std::vector<bool>
       # TODO: fix it
-      #        "std::vector<std::vector<bool> >" "std::pair<std::vector<bool> *, std::vector<std::size_t> >" "boost::numeric::ublas::vector<bool>"
+      #        "std::vector<std::vector<bool> >" "std::pair<std::vector<bool> *, std::vector<std::size_t> >"
       std::vector<std::size_t>
       std::vector<short>
       std::vector<int>
@@ -116,9 +116,6 @@ if(ALPS_BUILD_EXTENSIVE_TESTS)
       std::valarray<int>
       std::valarray<double>
       "std::valarray<std::complex<double> >"
-      boost::numeric::ublas::vector<int>
-      boost::numeric::ublas::vector<double>
-      "boost::numeric::ublas::vector<std::complex<double> >"
       "std::pair<int *, std::vector<std::size_t> >"
       "std::pair<double *, std::vector<std::size_t> >"
       "std::pair<std::complex<double> *,std::vector<std::size_t> >"
@@ -133,7 +130,6 @@ if(ALPS_BUILD_EXTENSIVE_TESTS)
       "std::vector<std::vector<std::vector<std::string> > >"
       "std::vector<std::valarray<int> >"
       "std::valarray<std::vector<double> >"
-      "std::vector<boost::numeric::ublas::vector<std::complex<double> > >"
       "std::pair<std::vector<int> *, std::vector<std::size_t> >"
       "std::pair<std::vector<double> *, std::vector<std::size_t> >"
       "std::pair<std::vector<std::complex<double> > *, std::vector<std::size_t> >"
@@ -176,8 +172,6 @@ if(ALPS_BUILD_EXTENSIVE_TESTS)
       "std::vector<cast_type<double, std::string> >"
       "std::vector<std::vector<cast_type<double, std::string> > >"
       "std::pair<cast_type<double, std::string> *, std::vector<std::size_t> >"
-      "boost::numeric::ublas::matrix<double, boost::numeric::ublas::column_major>"
-      "boost::numeric::ublas::matrix<std::complex<double>, boost::numeric::ublas::column_major>"
       "int *"
       "short *"
       "long *"
@@ -205,17 +199,11 @@ if(ALPS_BUILD_EXTENSIVE_TESTS)
       "boost::shared_array<cast_type<int, double> >"
       "boost::shared_array<cast_type<int, std::string> >"
       "cast_type<std::vector<int>, std::valarray<int> >"
-      "cast_type<std::vector<int>, boost::numeric::ublas::vector<int> >"
       "cast_type<std::valarray<int>, std::vector<int> >"
-      "cast_type<std::valarray<int>, boost::numeric::ublas::vector<int> >"
-      "cast_type<boost::numeric::ublas::vector<int>, std::vector<int> >"
-      "cast_type<boost::numeric::ublas::vector<int>, std::valarray<int> >"
       "cast_type<std::vector<int>, std::valarray<double> >"
-      "cast_type<std::vector<int>, boost::numeric::ublas::vector<double> >"
       "cast_type<std::pair<int *, std::vector<std::size_t> >, std::vector<std::vector<std::vector<int> > > >"
       "cast_type<std::pair<int *, std::vector<std::size_t> >, std::vector<std::vector<std::vector<double> > > >"
       "std::pair<cast_type<std::vector<int>, std::valarray<long> > *, std::vector<std::size_t> >"
-      "std::vector<cast_type<std::vector<int>, boost::numeric::ublas::vector<double> > >"
       "std::pair<double, int>"
       "std::pair<double, std::complex<double> >"
       "std::pair<cast_type<int, std::string>, enum_type>"

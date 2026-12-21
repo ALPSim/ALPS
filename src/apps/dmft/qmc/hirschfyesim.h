@@ -31,7 +31,6 @@
 #include <alps/alea/detailedbinning.h>
 #include <alps/alea/nobinning.h>
 
-#include <boost/numeric/ublas/io.hpp>
 
 #include <stack>
 #include <queue>
@@ -41,7 +40,7 @@
 #include <cmath>
 
 
-typedef boost::numeric::ublas::matrix<double,boost::numeric::ublas::column_major> dense_matrix;
+typedef Eigen::MatrixXd dense_matrix;
 typedef alps::SimpleRealVectorObservable vec_obs_t;
 
 class HirschFyeSim : public alps::scheduler::MCSimulation, public alps::MatsubaraImpurityTask

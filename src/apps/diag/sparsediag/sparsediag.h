@@ -13,25 +13,23 @@
 
 #include "../diag.h"
 #include <alps/numeric/real.hpp>
-#include <boost/numeric/ublas/matrix_sparse.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <ietl/interface/ublas.h>
+#include <ietl/interface/eigen.h>
 #include <ietl/vectorspace.h>
 #include <ietl/lanczos.h>
 #include <boost/random.hpp>
 #include <complex>
 
 template <class T>
-class SparseDiagMatrix : public DiagMatrix<T, boost::numeric::ublas::mapped_vector_of_mapped_vector<T, boost::numeric::ublas::row_major> >
+class SparseDiagMatrix : public DiagMatrix<T, Eigen::SparseMatrix<T, Eigen::RowMajor, std::ptrdiff_t> >
 {
 public:
-  typedef DiagMatrix<T, boost::numeric::ublas::mapped_vector_of_mapped_vector<T, boost::numeric::ublas::row_major> > super_type;
+  typedef DiagMatrix<T, Eigen::SparseMatrix<T, Eigen::RowMajor, std::ptrdiff_t> > super_type;
   typedef T value_type;
   typedef typename super_type::magnitude_type magnitude_type;
   typedef typename super_type::matrix_type matrix_type;
   typedef typename super_type::site_iterator site_iterator;
   typedef typename super_type::site_descriptor site_descriptor;
-  typedef typename boost::numeric::ublas::vector<value_type> vector_type;
+  typedef Eigen::Matrix<value_type, Eigen::Dynamic, 1> vector_type;
   typedef typename super_type::size_type size_type;
   typedef typename super_type::mag_vector_type mag_vector_type;
   typedef typename super_type::half_integer_type half_integer_type;
@@ -148,7 +146,7 @@ void SparseDiagMatrix<T>::do_subspace()
   else
   {
     ev.resize(1);
-    ev[0]=real(value_type(this->matrix()(0,0)));
+    ev[0]=real(value_type(this->matrix().coeff(0,0)));
   }
   if (this->calc_vectors()) {
     if  (this->dimension()>1) {
@@ -186,10 +184,9 @@ void SparseDiagMatrix<T>::do_subspace()
 template <class T>
 std::vector<T> SparseDiagMatrix<T>::calculate(operator_matrix_type const& m) const
 {
-  using namespace boost::numeric::ublas;
   std::vector<value_type> av;
   for(typename std::vector<vector_type>::const_iterator it = eigenvectors.begin();it!=eigenvectors.end();it++)
-    av.push_back(inner_prod(boost::numeric::ublas::conj(*it),prod(m,*it)));
+    av.push_back(it->dot(m * *it));  // <v|m|v>: dot conjugates its left side
   return av;
 }
 
@@ -197,7 +194,7 @@ template <class T>
 void SparseDiagMatrix<T>::append_eigenvectors(std::vector<value_type>& v) const
 {
   for(typename std::vector<vector_type>::const_iterator it = eigenvectors.begin();it!=eigenvectors.end();it++)
-    std::copy(it->begin(), it->end(), std::back_inserter(v));
+    v.insert(v.end(), it->data(), it->data() + it->size());
 }
 
 template <class T>
@@ -205,5 +202,11 @@ void SparseDiagMatrix<T>::print_eigenvectors(std::ostream& os) const
 {
   unsigned int n=0;
   for(typename std::vector<vector_type>::const_iterator it = eigenvectors.begin();it!=eigenvectors.end();it++)
-    os << "Eigenvector# " << n++ << ":\n" << *it << "\n";
+  {
+    // "[size](v0,v1,...)", the format these vectors have always been printed in
+    os << "Eigenvector# " << n++ << ":\n[" << it->size() << "](";
+    for (Eigen::Index i=0; i<it->size(); ++i)
+      os << (i ? "," : "") << (*it)[i];
+    os << ")\n";
+  }
 }

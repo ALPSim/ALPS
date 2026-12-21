@@ -28,10 +28,9 @@
  **************************************************************************/
 
 #include <alps/osiris.h>
-#include <alps/osiris/boost/ublas.h>
-#include <boost/numeric/ublas/hermitian.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <ietl/interface/ublas.h>
+#include <alps/osiris/eigen.h>
+#include <Eigen/Core>
+#include <ietl/interface/eigen.h>
 #include <ietl/vectorspace.h>
 #include <ietl/lanczos.h>
 #include <boost/random.hpp>
@@ -39,8 +38,8 @@
 #include <limits>
 #include <complex>
 
-typedef boost::numeric::ublas::hermitian_matrix<std::complex<double>, boost::numeric::ublas::lower> Matrix; 
-typedef boost::numeric::ublas::vector<std::complex<double> > Vector;
+typedef Eigen::Matrix<std::complex<double>, Eigen::Dynamic, Eigen::Dynamic> Matrix;
+typedef Eigen::Matrix<std::complex<double>, Eigen::Dynamic, 1> Vector;
 
 int main() {
   // Creation of an example matrix:
@@ -49,7 +48,7 @@ int main() {
   int n = 1;
   for(int i=0;i<N;i++)
     for(int j=0;j<=i;j++)
-      mat(i,j) = 1.*n++;    
+      mat(i,j) = mat(j,i) = 1.*n++;
   std::cout << "\n" << "Printing matrix\n";
   std::cout << "--------------------------------\n\n";
   std::cout << mat << std::endl;
@@ -113,7 +112,7 @@ int main() {
   
   std::cout << "Printing eigenvectors:\n\n"; 
   for(std::vector<Vector>::iterator it = eigenvectors.begin();it!=eigenvectors.end();it++){
-    std::copy((it)->begin(),(it)->end(),std::ostream_iterator<std::complex<double> >(std::cout,"\n"));
+    std::copy(it->data(),it->data()+it->size(),std::ostream_iterator<std::complex<double> >(std::cout,"\n"));
     std::cout << "\n\n";
   }
   std::cout << " Information about the eigenvector computations:\n\n";

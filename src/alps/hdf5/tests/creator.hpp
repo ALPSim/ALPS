@@ -24,8 +24,6 @@
 #include <alps/hdf5/multi_array.hpp>
 #include <alps/hdf5/matrix.hpp>
 #include <alps/hdf5/shared_array.hpp>
-#include <alps/hdf5/ublas/matrix.hpp>
-#include <alps/hdf5/ublas/vector.hpp>
 
 #include <deque>
 #include <numeric>
@@ -285,12 +283,6 @@ HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::deque, std::vector)
 HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::vector, std::deque)
 HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::deque, std::valarray)
 HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::valarray, std::deque)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::valarray, boost::numeric::ublas::vector)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(boost::numeric::ublas::vector, std::valarray)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(boost::numeric::ublas::vector, std::vector)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::vector, boost::numeric::ublas::vector)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::deque, boost::numeric::ublas::vector)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(boost::numeric::ublas::vector, std::deque)
 
 #undef HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE
 
@@ -608,7 +600,6 @@ HDF5_DEFINE_MULTI_ARRAY_TYPE(alps, C)
 HDF5_DEFINE_VECTOR_TYPE(std::vector)
 HDF5_DEFINE_VECTOR_TYPE(std::valarray)
 HDF5_DEFINE_VECTOR_TYPE(std::deque)
-HDF5_DEFINE_VECTOR_TYPE(boost::numeric::ublas::vector)
 #undef HDF5_DEFINE_VECTOR_TYPE
 #undef HDF5_DEFINE_MULTI_ARRAY_TYPE
 
@@ -820,34 +811,6 @@ template<typename T, typename U> bool equal(std::pair<T *, std::vector<U> > cons
 HDF5_DEFINE_MULTI_ARRAY_TYPE(boost)
 HDF5_DEFINE_MULTI_ARRAY_TYPE(alps)
 
-template<typename T> struct creator<boost::numeric::ublas::matrix<T, boost::numeric::ublas::column_major> > {
-    typedef boost::numeric::ublas::matrix<T, boost::numeric::ublas::column_major> base_type;
-    static base_type random() {
-        base_type value (MATRIX_SIZE, MATRIX_SIZE);
-        for (std::size_t i = 0; i < MATRIX_SIZE; ++i)
-            for (std::size_t j = 0; j < MATRIX_SIZE; ++j)
-                if (std::is_scalar<T>::value)
-                    initialize(value(i, j));
-                else
-                    value(i, j) = creator<T>::random();
-        return value;
-    }
-    // uBLAS storage may leave fundamental elements uninitialized. Comparing
-    // such fixtures can fail on arbitrary NaNs even after a correct round trip.
-    static base_type empty() { return base_type(MATRIX_SIZE, MATRIX_SIZE, T{}); }
-    static base_type special() { return base_type(MATRIX_SIZE, MATRIX_SIZE, T{}); }
-    template<typename X> static base_type random(X const &) { return base_type(MATRIX_SIZE, MATRIX_SIZE, T{}); }
-    template<typename X> static base_type empty(X const &) { return base_type(MATRIX_SIZE, MATRIX_SIZE, T{}); }
-    template<typename X> static base_type special(X const &) { return base_type(MATRIX_SIZE, MATRIX_SIZE, T{}); }
-};
-template<typename T> bool equal(boost::numeric::ublas::matrix<T, boost::numeric::ublas::column_major> const & a, boost::numeric::ublas::matrix<T, boost::numeric::ublas::column_major> const & b) {
-    for (std::size_t i = 0; i < MATRIX_SIZE; ++i)
-        for (std::size_t j = 0; j < MATRIX_SIZE; ++j)
-            if (!equal(a(i, j), b(i, j)))
-                return false;
-    return true;
-}
-
 template<typename T> struct creator<alps::numeric::matrix<T> > {
     typedef alps::numeric::matrix<T> base_type;
     static base_type random() {
@@ -910,18 +873,11 @@ HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::vector, std::vector)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::valarray, std::vector)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::vector, std::valarray)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::valarray, std::valarray)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::valarray, boost::numeric::ublas::vector)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(boost::numeric::ublas::vector, std::valarray)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(boost::numeric::ublas::vector, boost::numeric::ublas::vector)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(boost::numeric::ublas::vector, std::vector)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::vector, boost::numeric::ublas::vector)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::deque, std::deque)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::deque, std::vector)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::vector, std::deque)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::valarray, std::deque)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::deque, std::valarray)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(boost::numeric::ublas::vector, std::deque)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::deque, boost::numeric::ublas::vector)
 #undef HDF5_DEFINE_VECTOR_VECTOR_TYPE
 
 #define HDF5_DEFINE_VECTOR_VECTOR_VECTOR_TYPE(C, D, E)                                                    \

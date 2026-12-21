@@ -27,9 +27,8 @@
  *
  **************************************************************************/
 
-#include <boost/numeric/ublas/matrix_sparse.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <ietl/interface/ublas.h>
+#include <Eigen/SparseCore>
+#include <ietl/interface/eigen.h>
 #include <ietl/vectorspace.h>
 #include <ietl/lanczos.h>
 #include <ietl/iteration.h>
@@ -37,9 +36,8 @@
 #include <cmath>
 #include <limits>
 
-//typedef boost::numeric::ublas::symmetric_matrix<double, boost::numeric::ublas::lower> Matrix; 
-typedef boost::numeric::ublas::compressed_matrix<double,boost::numeric::ublas::row_major>  Matrix;
-typedef boost::numeric::ublas::vector<double> Vector;
+typedef Eigen::SparseMatrix<double, Eigen::RowMajor> Matrix;
+typedef Eigen::Matrix<double, Eigen::Dynamic, 1> Vector;
 
 int main() {
   // Creation of a sample matrix:
@@ -48,12 +46,12 @@ int main() {
   int n = 1;
   for(int i=0;i<N;i++)
     for(int j=0;j<=i;j++){
-      mat(j,i) = n;
-      mat(i,j) = n++;
+      mat.coeffRef(j,i) = n;
+      mat.coeffRef(i,j) = n++;
     }
   std::cout << std::endl << "Printing matrix\n";
   std::cout << "--------------------------------\n\n";
-  std::cout << mat << std::endl;
+  std::cout << Eigen::Matrix<Matrix::Scalar, Eigen::Dynamic, Eigen::Dynamic>(mat) << std::endl;
   
   typedef ietl::wrapper_vectorspace<Vector> Vecspace;
   typedef boost::lagged_fibonacci607 Gen; 
@@ -128,7 +126,7 @@ int main() {
   
   std::cout << "Printing eigen Vectors:\n\n"; 
   for(std::vector<Vector>::iterator it = eigenvectors.begin(); it != eigenvectors.end(); it++){
-    std::copy((it)->begin(),(it)->end(),std::ostream_iterator<double>(std::cout,"\n"));
+    std::copy(it->data(),it->data()+it->size(),std::ostream_iterator<double>(std::cout,"\n"));
     std::cout << "\n\n";
   }
   std::cout << " Information about the eigen vectors computations:\n\n";

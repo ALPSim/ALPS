@@ -21,7 +21,6 @@
 #include <alps/model.h>
 #include <alps/model/hamiltonian_matrix.hpp>
 #include <alps/numeric/matrix.hpp>
-#include <boost/numeric/ublas/matrix_sparse.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -739,28 +738,32 @@ TEST(NSiteHamiltonian, SymbolicMatrixMatchesNumeric) {
           " + W*(cdag_up(a)*c_up(b)*n_down(b) + cdag_up(b)*c_up(a)*n_down(a))</NSITETERM></HAMILTONIAN>");
   alps::Parameters p = sector(f.parms(), 1, 1);
   p["GRAPH"] = "g"; p["MODEL"] = "m";
-  alps::hamiltonian_matrix<boost::numeric::ublas::compressed_matrix<alps::Expression> > hs(p);
-  const boost::numeric::ublas::compressed_matrix<alps::Expression>& s = hs.matrix();
+  alps::hamiltonian_matrix<Eigen::SparseMatrix<alps::Expression, Eigen::RowMajor> > hs(p);
+  const Eigen::SparseMatrix<alps::Expression, Eigen::RowMajor>& s = hs.matrix();
 
   alps::Parameters values(p);
   values["t"] = 0.7; values["V"] = 1.9; values["W"] = -0.45;
   alps::hamiltonian_matrix<alps::numeric::matrix<double> > hn(values);
   const alps::numeric::matrix<double>& n = hn.matrix();
+  alps::hamiltonian_matrix<Eigen::MatrixXd> hd(values);
+  const Eigen::MatrixXd& d = hd.matrix();
 
   ASSERT_EQ(hs.dimension(), hn.dimension());
   ASSERT_EQ(hs.dimension(), 4u);
+  ASSERT_EQ(d.rows(), 4);
   // The fermionic sign makes this correlated hopping entry t - W.
   // Check the returned expression without simplifying it in the test.
   std::ostringstream symbolic_entry;
-  symbolic_entry << s(3, 1);
+  symbolic_entry << s.coeff(3, 1);
   EXPECT_EQ(symbolic_entry.str(), "t - W");
   bool has_v = false;
   for (std::size_t i = 0; i < hs.dimension(); ++i)
     for (std::size_t j = 0; j < hs.dimension(); ++j) {
-      alps::Expression e = s(i, j);
+      alps::Expression e = s.coeff(i, j);
       has_v = has_v || e.depends_on("V");
       EXPECT_NEAR(alps::evaluate<double>(e, alps::expression::ParameterEvaluator<>(values)), n(i, j), 1e-14)
         << "element (" << i << "," << j << ") = " << e;
+      EXPECT_EQ(d(i, j), n(i, j));
     }
   EXPECT_TRUE(has_v);
 }
