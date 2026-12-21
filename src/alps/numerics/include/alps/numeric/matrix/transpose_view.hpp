@@ -16,7 +16,7 @@
 
 #include <alps/numeric/matrix/entity.hpp>
 #include <type_traits>
-#include <alps/numeric/matrix/detail/transpose_view_adaptor.hpp>
+#include <alps/numeric/matrix/eigen_map.hpp>
 #include <alps/numeric/matrix/detail/print_matrix.hpp>
 #include <alps/numeric/matrix/operators/multiply.hpp>
 #include <alps/numeric/matrix/operators/multiply_matrix.hpp>

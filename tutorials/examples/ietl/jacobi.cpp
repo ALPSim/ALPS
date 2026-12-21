@@ -32,10 +32,7 @@
 #include <boost/numeric/ublas/io.hpp>
 #include <boost/numeric/ublas/matrix_expression.hpp>
 
-#include <boost/numeric/bindings/ublas.hpp>
-#include <boost/numeric/bindings/std.hpp>
-#include <boost/numeric/bindings/lapack/driver/heev.hpp>
-#include <boost/numeric/bindings/upper.hpp> 
+#include <Eigen/Eigenvalues>
 
 #include <ietl/interface/ublas.h>
 #include <ietl/vectorspace.h>
@@ -85,12 +82,13 @@ int main() {
     std::cout << "Checked eigenvalue: " << ietl::dot(r0.second, v2) << std::endl;
     
     {
-        std::cout << "LAPACK says: ";
-        Vector evals(N);
-        boost::numeric::bindings::lapack::heev('N', boost::numeric::bindings::upper(mat), evals);
-    
-        std::copy(evals.begin(), evals.begin()+3, std::ostream_iterator<double>(std::cout, " "));
-        std::cout << std::endl;
+        std::cout << "Dense diagonalization says: ";
+        Eigen::MatrixXd dense(N, N);
+        for (int i = 0; i < N; ++i)
+            for (int j = 0; j < N; ++j)
+                dense(i,j) = mat(i,j);
+        Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(dense, Eigen::EigenvaluesOnly);
+        std::cout << solver.eigenvalues().head(3).transpose() << std::endl;
     }
     
     return 0;

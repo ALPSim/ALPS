@@ -35,8 +35,7 @@
         "src/**",
         "tests/**",
         "tutorials/**",
-        "python/**",
-        "third_party/boost_numeric_bindings/**"
+        "python/**"
       ],
       "strip_comments": false
     },

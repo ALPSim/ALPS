@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include <alps/numeric/diagonal_matrix.hpp>
-#include <alps/numeric/detail/deprecated/matrix.hpp>
-#include <alps/numeric/detail/deprecated/vector.hpp>
 #include <alps/numeric/matrix.hpp>
-#include <alps/numeric/matrix/algorithms.hpp>
+#include <alps/numeric/lapack.hpp>
 #include <alps/numeric/matrix/gemm.hpp>
 #include <cmath>
-#include <complex>
 #include <stdexcept>
 
 int main() {
@@ -20,22 +17,10 @@ int main() {
         || !(std::abs(square(1, 0) - 5.) < 1e-12)
         || !(std::abs(square(1, 1) - 5.) < 1e-12))
         throw std::runtime_error("Installed SDK matrix multiplication failed");
-
-    using ComplexMatrix = alps::numeric::matrix<std::complex<double>>;
-    ComplexMatrix h(2, 2), eigenvectors;
-    h(0, 0) = 2.; h(0, 1) = {0., 1.};
-    h(1, 0) = {0., -1.}; h(1, 1) = 2.;
-    alps::numeric::associated_real_vector<ComplexMatrix>::type eigenvalues(2);
-    alps::numeric::heev(h, eigenvectors, eigenvalues);
-    if (!(std::abs(eigenvalues[0] - 3.) < 1e-12)
-        || !(std::abs(eigenvalues[1] - 1.) < 1e-12))
-        throw std::runtime_error("Installed SDK Hermitian eigenvalues failed");
-    for (int column = 0; column < 2; ++column)
-        for (int row = 0; row < 2; ++row) {
-            const auto residual = h(row, 0) * eigenvectors(0, column)
-                + h(row, 1) * eigenvectors(1, column)
-                - eigenvalues[column] * eigenvectors(row, column);
-            if (!(std::abs(residual) < 1e-12))
-                throw std::runtime_error("Installed SDK Hermitian eigenvectors failed");
-        }
+    // eigenvalues of [[3,1],[1,2]]: (5 -+ sqrt(5)) / 2
+    double eigenvalues[2];
+    alps::numeric::lapack::eigh('N', 'U', 2, &a(0, 0), int(a.stride2()), eigenvalues);
+    if (!(std::abs(eigenvalues[0] - (5. - std::sqrt(5.)) / 2.) < 1e-12)
+        || !(std::abs(eigenvalues[1] - (5. + std::sqrt(5.)) / 2.) < 1e-12))
+        throw std::runtime_error("Installed SDK eigenvalue solver failed");
 }

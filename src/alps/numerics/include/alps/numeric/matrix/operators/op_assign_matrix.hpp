@@ -15,7 +15,6 @@
 
 #include <alps/numeric/matrix/entity.hpp>
 #include <alps/numeric/matrix/is_blas_dispatchable.hpp>
-#include <boost/numeric/bindings/blas/level1/axpy.hpp>
 #include <algorithm>
 #include <functional>
 

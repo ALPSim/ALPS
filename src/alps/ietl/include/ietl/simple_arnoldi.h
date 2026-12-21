@@ -30,44 +30,40 @@
 #include <ietl/iteration.h>
 #include <ietl/vectorspace.h>
 
-#include <alps/config.h> // needed to set up correct bindings
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/bindings/ublas/matrix.hpp>
-#include <boost/numeric/bindings/std/vector.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <boost/numeric/bindings/lapack/driver/geev.hpp>
+#include <Eigen/Core>
+#include <Eigen/Eigenvalues>
 
-
-#include <exception>
-#include <stdexcept>
-#include <climits>
-#include <vector>
+#include <algorithm>
+#include <cmath>
+#include <complex>
 #include <iostream>
-#include <iterator>
+#include <limits>
+#include <numeric>
+#include <stdexcept>
+#include <vector>
 
 namespace ietl {
     namespace detail {
-        inline bool cmp(std::complex<double> a, std::complex<double> b)
+        typedef Eigen::Matrix<std::complex<double>, Eigen::Dynamic, 1> arnoldi_values;
+        typedef Eigen::Matrix<std::complex<double>, Eigen::Dynamic, Eigen::Dynamic> arnoldi_vectors;
+        
+        // Eigenvalues and unit-norm eigenvectors of the Hessenberg matrix.
+        inline bool arnoldi_eigen(Eigen::MatrixXd const& H, arnoldi_values& evals, arnoldi_vectors& evecs)
         {
-            return ietl::real(a) > ietl::real(b);
+            Eigen::EigenSolver<Eigen::MatrixXd> solver(H);
+            if (solver.info() != Eigen::Success) return false;
+            evals = solver.eigenvalues();
+            evecs = solver.eigenvectors();
+            return true;
         }
         
-        inline std::complex<double> make_complex(double re, double im) { return std::complex<double>(re,im);}
-        
-        template<class MatrixT>
-        void arnoldi_geev(MatrixT& mtx, std::vector<std::complex<double> >& evals, MatrixT& evecs, double)
+        inline bool arnoldi_eigen(Eigen::MatrixXcd const& H, arnoldi_values& evals, arnoldi_vectors& evecs)
         {
-            std::vector<double> ev1(mtx.size1()), ev2(mtx.size1());
-            MatrixT null_matrix(mtx.size1(), mtx.size2());
-            boost::numeric::bindings::lapack::geev('N', 'V', mtx, ev1, ev2, null_matrix, evecs);
-            std::transform(ev1.begin(), ev1.end(), ev2.begin(), evals.begin(),&make_complex);
-        }
-        
-        template<class MatrixT>
-        void arnoldi_geev(MatrixT& mtx, std::vector<std::complex<double> >& evals, MatrixT& evecs, std::complex<double>)
-        {
-            MatrixT null_matrix(mtx.size1(), mtx.size2());
-            boost::numeric::bindings::lapack::geev('N', 'V', mtx, evals, null_matrix, evecs);
+            Eigen::ComplexEigenSolver<Eigen::MatrixXcd> solver(H);
+            if (solver.info() != Eigen::Success) return false;
+            evals = solver.eigenvalues();
+            evecs = solver.eigenvectors();
+            return true;
         }
     }
     
@@ -86,6 +82,11 @@ namespace ietl {
         unsigned int desired_eigenvalues_;
     };
     
+    // The eigenvalues with the largest real part of a general matrix, with
+    // Arnoldi's method without restarts: the Krylov space grows by one vector
+    // per iteration, up to max_iter vectors. Converged when the residual
+    // estimate of every desired Ritz pair meets the tolerances; otherwise
+    // iter.error_code() is 1 after max_iter iterations.
     template<class Matrix, class VS, class Gen>
     class simple_arnoldi
     {
@@ -103,6 +104,9 @@ namespace ietl {
         template<class Iter>
         void calculate_eigenvalues(Iter &iter, bool verbose = false)
         {
+            const unsigned int nev = iter.desired_eigenvalues();
+            if (nev == 0)
+                throw std::invalid_argument("simple_arnoldi: no eigenvalues requested");
             std::vector<vector_type> vectors;
             
             vector_type w = new_vector(vs);
@@ -110,8 +114,7 @@ namespace ietl {
             project(w, vs);
             w /= two_norm(w);
             
-            h_matrix_type H(1,1);
-            
+            h_matrix_type H = h_matrix_type::Zero(1,1);
             magnitude_type normw;
             
             vectors.push_back(w);
@@ -119,37 +122,54 @@ namespace ietl {
             unsigned int j = 0;
             do {
                 ietl::mult(mat, vectors[j], w);
-                for (unsigned int i = 0; i <= j; ++i) {
-                    // H(i,j) = ietl::dot(w, vectors[i]);
-                    H(i,j) = ietl::dot(vectors[i], w);
-                    w -= H(i,j)*vectors[i];
-                }
+                // Gram-Schmidt twice: one pass loses orthogonality, and with
+                // it the Ritz values turn spurious.
+                for (int pass = 0; pass < 2; ++pass)
+                    for (unsigned int i = 0; i <= j; ++i) {
+                        scalar_type h = ietl::dot(vectors[i], w);
+                        H(i,j) += h;
+                        w -= h*vectors[i];
+                    }
 
                 normw = ietl::two_norm(w);
+                // relative to H: rounding leaves a tiny w in an invariant space
+                const bool invariant = !(normw > 10 * std::numeric_limits<magnitude_type>::epsilon() * H.norm());
                 
-                // check convergence
-                if (j > iter.desired_eigenvalues()) {
-                    evals.resize(H.size1());
-                    h_matrix_type evecs(H.size1(), H.size2()), H2 = H; // keep a backup because geev destroys the matrix
-                    detail::arnoldi_geev(H2, evals, evecs, scalar_type());
+                if (j+1 >= nev || invariant) {
+                    detail::arnoldi_values values;
+                    detail::arnoldi_vectors evecs;
+                    if (!detail::arnoldi_eigen(H, values, evecs))
+                        throw std::runtime_error("simple_arnoldi: the Hessenberg eigenproblem failed");
+                    std::vector<int> order(values.size());
+                    std::iota(order.begin(), order.end(), 0);
+                    std::stable_sort(order.begin(), order.end(),
+                        [&values](int a, int b) { return values(a).real() > values(b).real(); });
+                    // The residual of Ritz pair (theta, V y) is |h_{j+1,j}| |y_j|.
+                    const unsigned int found = std::min<unsigned int>(nev, values.size());
                     double resid = 0;
-                    for (unsigned int k = 0; k < iter.desired_eigenvalues(); ++k)
-                        resid += std::abs(evecs(evecs.size2()-1, k))*normw;
+                    for (unsigned int k = 0; k < found; ++k)
+                        resid = std::max(resid, std::abs(evecs(j, order[k])) * double(normw));
                     if (verbose) {
                         std::cout << "Arnoldi iteration " << j << ": residual = " << resid;
                         std::cout << " norm(w) = " << normw << std::endl;
                     }
-                    if (iter.finished(resid, abs(evals[iter.desired_eigenvalues()-1]))) {
-                        std::sort(evals.begin(), evals.end(), detail::cmp);
+                    evals.resize(values.size());
+                    for (int k = 0; k < values.size(); ++k)
+                        evals[k] = values(order[k]);
+                    if (invariant) {
+                        // The Krylov space is invariant: its Ritz values are exact,
+                        // but it may hold fewer than nev eigenvalues.
+                        if (found < nev)
+                            iter.fail(2, "the Krylov space has fewer eigenvalues than requested");
                         break;
                     }
+                    if (iter.finished(resid, std::abs(evals[nev-1])))
+                        break;
                 }
                 
-                H.resize(j+2, j+2, true);
-                for (unsigned int k = 0; k < j+2; ++k) {
-                    H(j+1, k) = 0;
-                    H(k, j+1) = 0;
-                }
+                H.conservativeResize(j+2, j+2);
+                H.row(j+1).setZero();
+                H.col(j+1).setZero();
                 
                 H(j+1,j) = normw;
                 w /= normw;
@@ -161,11 +181,11 @@ namespace ietl {
         
         std::complex<double> get_eigenvalue(int i)
         {
-            return evals[i];
+            return evals.at(i);
         }
         
     protected:    
-        typedef boost::numeric::ublas::matrix<scalar_type, boost::numeric::ublas::column_major> h_matrix_type;
+        typedef Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic> h_matrix_type;
         
         Matrix& mat;
         VS &vs;

@@ -28,9 +28,8 @@ foreach(
   accumulate_if
   vector_functions
   vector_valarray_conversion
-  matrix_algorithms
-  matrix_kron
-  real_tests)
+  real_tests
+  lapack)
   add_executable(${name} ${name}.C)
 
   target_link_libraries(${name} PRIVATE ALPS::numerics)
@@ -39,8 +38,6 @@ foreach(
     alps_add_gtest(${name} COMPONENT numeric LABELS compatibility hdf5)
   elseif(name STREQUAL "matrix_hdf5")
     alps_add_gtest(${name} COMPONENT numeric LABELS integration hdf5)
-  elseif(name STREQUAL "matrix_algorithms")
-    alps_add_gtest(${name} COMPONENT numeric LABELS scientific)
   else()
     alps_add_gtest(${name} COMPONENT numeric)
   endif()

@@ -23,21 +23,15 @@
 #include <stdexcept>
 #include <vector>
 
-extern "C" {
+// LAPACK as ALPS declares it; these overloads take the sizes by value.
+inline void dgesvd_(char jobu, char jobvt, int m, int n, double *a, int lda, double *s,
+                    double *u, int ldu, double *vt, int ldvt, double *work, int lwork, int &info)
+{ dgesvd_(&jobu, &jobvt, &m, &n, a, &lda, s, u, &ldu, vt, &ldvt, work, &lwork, &info); }
 
-void FORTRAN_ID(dgesvd)(
-    const char &jobu, const char &jobvt, const int &m, const int &n,
-    double *a, const int &lda, double *s,
-    double *u, const int &ldu, double *vt, const int &ldvt,
-    double *work, const int &lwork, int &info);
-
-void FORTRAN_ID(zgesvd)(
-    const char &jobu, const char &jobvt, const int &m, const int &n,
-    std::complex<double> *a, const int &lda, double *s,
-    std::complex<double> *u, const int &ldu, std::complex<double> *vt, const int &ldvt,
-    std::complex<double> *work, const int &lwork, double *rwork, int &info);
-
-}
+inline void zgesvd_(char jobu, char jobvt, int m, int n, std::complex<double> *a, int lda,
+                    double *s, std::complex<double> *u, int ldu, std::complex<double> *vt,
+                    int ldvt, std::complex<double> *work, int lwork, double *rwork, int &info)
+{ zgesvd_(&jobu, &jobvt, &m, &n, a, &lda, s, u, &ldu, vt, &ldvt, work, &lwork, rwork, &info); }
 
 namespace dmrg_mps {
 
@@ -48,9 +42,9 @@ inline void gesvd(int m, int n, std::vector<double> &a, std::vector<double> &s,
   int k = std::min(m, n), info = 0;
   s.resize(k); u.resize(std::size_t(m) * k); vt.resize(std::size_t(k) * n);
   double query;
-  FORTRAN_ID(dgesvd)('S', 'S', m, n, &a[0], m, &s[0], &u[0], m, &vt[0], k, &query, -1, info);
+  dgesvd_('S', 'S', m, n, &a[0], m, &s[0], &u[0], m, &vt[0], k, &query, -1, info);
   std::vector<double> work(static_cast<std::size_t>(query));
-  FORTRAN_ID(dgesvd)('S', 'S', m, n, &a[0], m, &s[0], &u[0], m, &vt[0], k, &work[0], int(work.size()), info);
+  dgesvd_('S', 'S', m, n, &a[0], m, &s[0], &u[0], m, &vt[0], k, &work[0], int(work.size()), info);
   if (info != 0)
     throw std::runtime_error("SAVE_MPS: dgesvd failed to split the center of the MPS");
 }
@@ -62,9 +56,9 @@ inline void gesvd(int m, int n, std::vector<std::complex<double> > &a, std::vect
   s.resize(k); u.resize(std::size_t(m) * k); vt.resize(std::size_t(k) * n);
   std::vector<double> rwork(5 * std::size_t(k));
   std::complex<double> query;
-  FORTRAN_ID(zgesvd)('S', 'S', m, n, &a[0], m, &s[0], &u[0], m, &vt[0], k, &query, -1, &rwork[0], info);
+  zgesvd_('S', 'S', m, n, &a[0], m, &s[0], &u[0], m, &vt[0], k, &query, -1, &rwork[0], info);
   std::vector<std::complex<double> > work(static_cast<std::size_t>(query.real()));
-  FORTRAN_ID(zgesvd)('S', 'S', m, n, &a[0], m, &s[0], &u[0], m, &vt[0], k, &work[0], int(work.size()), &rwork[0], info);
+  zgesvd_('S', 'S', m, n, &a[0], m, &s[0], &u[0], m, &vt[0], k, &work[0], int(work.size()), &rwork[0], info);
   if (info != 0)
     throw std::runtime_error("SAVE_MPS: zgesvd failed to split the center of the MPS");
 }

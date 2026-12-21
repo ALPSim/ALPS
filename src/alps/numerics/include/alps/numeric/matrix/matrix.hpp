@@ -18,7 +18,7 @@
 #include <alps/numeric/matrix/strided_iterator.hpp>
 #include <alps/numeric/matrix/matrix_element_iterator.hpp>
 #include <alps/numeric/matrix/vector.hpp>
-#include <alps/numeric/matrix/detail/matrix_adaptor.hpp>
+#include <alps/numeric/matrix/eigen_map.hpp>
 #include <alps/numeric/matrix/detail/print_matrix.hpp>
 #include <alps/numeric/matrix/entity.hpp>
 #include <alps/numeric/matrix/operators/op_assign.hpp>
@@ -33,8 +33,6 @@
 #include <alps/numeric/matrix/matrix_interface.hpp>
 #include <alps/numeric/real.hpp>
 
-#include <boost/numeric/bindings/blas/level1/axpy.hpp>
-#include <boost/numeric/bindings/blas/level1/scal.hpp>
 
 #include <ostream>
 #include <vector>
@@ -572,18 +570,10 @@ void plus_minus_assign_impl(matrix<T1,MemoryBlock1>& lhs, matrix<T2,MemoryBlock2
     template <typename MemoryBlock, typename MemoryBlock2, typename Operation> \
     void plus_minus_assign_impl(matrix<T,MemoryBlock>& m, matrix<T,MemoryBlock2> const& rhs, Operation op, tag::matrix, tag::matrix) \
     { \
-        ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using blas axpy for " << typeid(m).name() << " " << typeid(rhs).name() ); \
+        ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using Eigen axpy for " << typeid(m).name() << " " << typeid(rhs).name() ); \
         typename matrix<T,MemoryBlock>::value_type const sign(detail::get_sign<Operation>::value); \
         assert( m.num_cols() == rhs.num_cols() && m.num_rows() == rhs.num_rows() ); \
-        if(!(m.is_shrinkable() || rhs.is_shrinkable()) ) \
-        { \
-            boost::numeric::bindings::blas::detail::axpy( m.num_rows() * m.num_cols(), sign, &(*rhs.col(0).first), 1, &(*m.col(0).first), 1); \
-        } \
-        else \
-        { \
-            for(std::size_t j=0; j < m.num_cols(); ++j) \
-                boost::numeric::bindings::blas::detail::axpy( m.num_rows(), sign, &(*rhs.col(j).first), 1, &(*m.col(j).first), 1); \
-        } \
+        eigen_map(m) += sign * eigen_map(rhs); \
     }
 ALPS_IMPLEMENT_FOR_ALL_BLAS_TYPES(ALPS_MATRIX_PLUS_MINUS_ASSIGN)
 #undef ALPS_MATRIX_PLUS_MINUS_ASSIGN
@@ -612,16 +602,8 @@ void multiplies_assign_impl(matrix<T,MemoryBlock>& lhs, T2 const& t, tag::matrix
     template <typename MemoryBlock> \
     void multiplies_assign_impl(matrix<T,MemoryBlock>& m, T const& t, tag::matrix, tag::scalar) \
     { \
-        ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using blas scal for " << typeid(m).name() << " " << typeid(t).name() ); \
-        if( !(m.is_shrinkable()) ) \
-        { \
-            boost::numeric::bindings::blas::detail::scal( m.num_rows()*m.num_cols(), t, &(*m.col(0).first), 1 ); \
-        } \
-        else \
-        { \
-            for(std::size_t j=0; j <m.num_cols(); ++j) \
-                boost::numeric::bindings::blas::detail::scal( m.num_rows(), t, &(*m.col(j).first), 1 ); \
-        } \
+        ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using Eigen scal for " << typeid(m).name() << " " << typeid(t).name() ); \
+        eigen_map(m) *= t; \
     }
     ALPS_IMPLEMENT_FOR_ALL_BLAS_TYPES(ALPS_MATRIX_MULTIPLIES_ASSIGN)
 #undef ALPS_MATRIX_MULTIPLIES_ASSIGN

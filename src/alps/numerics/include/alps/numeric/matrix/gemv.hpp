@@ -15,7 +15,7 @@
 
 #include <alps/numeric/matrix/detail/debug_output.hpp>
 #include <alps/numeric/matrix/is_blas_dispatchable.hpp>
-#include <boost/numeric/bindings/blas/level2/gemv.hpp>
+#include <alps/numeric/matrix/eigen_map.hpp>
 #include <algorithm>
 #include <cassert>
 
@@ -37,9 +37,8 @@ void gemv(Matrix const& m, Vector const& x, Vector2& y, boost::mpl::false_)
 template <typename Matrix, typename Vector, typename Vector2>
 void gemv(Matrix const& m, Vector const& x, Vector2& y, boost::mpl::true_)
 {
-    ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using blas gemv for " << typeid(m).name() << " " << typeid(x).name() << " -> " << typeid(y).name() );
-    typedef typename Matrix::value_type value_type;
-    boost::numeric::bindings::blas::gemv(value_type(1), m, x, value_type(0), y);
+    ALPS_NUMERIC_MATRIX_DEBUG_OUTPUT( "using Eigen gemv for " << typeid(m).name() << " " << typeid(x).name() << " -> " << typeid(y).name() );
+    eigen_map(y).noalias() = eigen_map(m) * eigen_map(x);
 }
 
 template <typename Matrix, typename Vector, typename Vector2>
