@@ -304,13 +304,12 @@ class Workflow(unittest.TestCase):
             self.assertEqual(fp.check_workflow(config, handle.read()), [])
 
     def test_areas_cover_the_inputs_their_jobs_read(self):
-        # tests/ci/test_numeric_bindings.py (static) scans these trees, and
-        # run_wheel_tests.py (packaging) runs tests/cmake against the wheel.
+        # The static job reads the source trees, and run_wheel_tests.py
+        # (packaging) runs tests/cmake against the wheel.
         config = fp.Config.load(os.path.join(CI_SCRIPTS, "areas.json"))
         for area, path in (("static", "src/alps/ietl/include/ietl/lanczos.h"),
                            ("static", "python/pyalps/cpp/pyalea.cpp"),
                            ("static", "tests/integration/CMakeLists.txt"),
-                           ("static", "third_party/boost_numeric_bindings/README.md"),
                            ("packaging", "tests/cmake/test_sdk_contracts.py"),
                            ("packaging", "python/pyalps/tests/test_binding_surface.py"),
                            ("linux", ".github/scripts/run_with_timeout.py"),
