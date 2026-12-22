@@ -175,7 +175,7 @@ TEST(ManyRuns, Alea)
 }
 
 // A run without samples changes nothing, also not the levels above its own.
-TEST(ManyRuns, AleaV2EmptyRun)
+TEST(ManyRuns, AleaEmptyRun)
 {
     alps::alea::autocorr_acc<double> acc(1);
     for (double value : ar1_series(3, phi, 4097))
@@ -186,7 +186,7 @@ TEST(ManyRuns, AleaV2EmptyRun)
 }
 
 // Neither levels that are added late nor merged runs bring in unfinished batches.
-TEST(ManyRuns, AleaV2FullBatches)
+TEST(ManyRuns, AleaFullBatches)
 {
     alps::alea::autocorr_acc<double> acc(1);
     std::size_t total = 0;
@@ -206,7 +206,7 @@ TEST(ManyRuns, AleaV2FullBatches)
 
 // Many runs of a length that leaves an unfinished batch at every level, so that
 // one batch in two to five would be an unfinished one.
-TEST(ManyRuns, AleaV2UnfinishedBatches)
+TEST(ManyRuns, AleaUnfinishedBatches)
 {
     const struct { double phi; std::size_t runs, length; } cases[] = {{0, 100, 600}, {0, 127, 520}, {0.9, 100, 4800}};
     for (const auto & test : cases) {
@@ -239,7 +239,7 @@ class MergedRuns : public ::testing::Test {};
 using value_types = ::testing::Types<double, std::complex<double>>;
 TYPED_TEST_SUITE(MergedRuns, value_types);
 
-TYPED_TEST(MergedRuns, AleaV2MergeAgain)
+TYPED_TEST(MergedRuns, AleaMergeAgain)
 {
     using T = TypeParam;
     const auto run = [](std::size_t length) {
@@ -267,7 +267,7 @@ TYPED_TEST(MergedRuns, AleaV2MergeAgain)
     EXPECT_NEAR(result.stderror()[1], 2 * result.stderror()[0], 1e-10);
 }
 
-TEST(ManyRuns, AleaV2RefusesOtherBatches)
+TEST(ManyRuns, AleaRefusesOtherBatches)
 {
     alps::alea::autocorr_acc<double> pairs(1), quadruples(1, 1, 4), longer(1, 8);
     for (double value : ar1_series(3, phi, 1000)) {
@@ -283,7 +283,7 @@ TEST(ManyRuns, AleaV2RefusesOtherBatches)
 
 // Batches of unknown batch size, as in files of ALPS 3.1: the longest is a full
 // one, shorter ones are put together.
-TEST(ManyRuns, AleaV2BatchSizeNotRecorded)
+TEST(ManyRuns, AleaBatchSizeNotRecorded)
 {
     alps::alea::batch_data<double> data(1, 6);
     data.count() << 8, 8, 8, 4, 4, 2;
@@ -299,7 +299,7 @@ TEST(ManyRuns, AleaV2BatchSizeNotRecorded)
 
 // Batches of unequal length, as after a reduction over ranks some of which ran
 // longer: 10 with the samples of 30 ranks, 90 with those of one.
-TEST(ManyRuns, AleaV2UnequalBatches)
+TEST(ManyRuns, AleaUnequalBatches)
 {
     const int replicas = 400;
     statistics_test::normal xi(99);
@@ -320,7 +320,7 @@ TEST(ManyRuns, AleaV2UnequalBatches)
 }
 
 // The variance of a constant may round to a negative number.
-TEST(Constants, AleaV2HasNoError)
+TEST(Constants, AleaHasNoError)
 {
     for (int k = 1; k <= 40; ++k) {
         alps::alea::autocorr_acc<double> autocorr(1);

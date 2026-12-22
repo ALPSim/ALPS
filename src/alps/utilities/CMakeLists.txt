@@ -73,10 +73,8 @@ target_sources(alps_utilities PUBLIC
     include/alps/type_traits/is_symbolic.hpp
     include/alps/type_traits/iterator_type.hpp
     include/alps/type_traits/norm_type.hpp
-    include/alps/type_traits/param_type.hpp
     include/alps/type_traits/real_type.hpp
     include/alps/type_traits/slice.hpp
-    include/alps/type_traits/type_tag.hpp
     include/alps/utilities/cast.hpp
     include/alps/utilities/citations.hpp
     include/alps/utilities/copyright.hpp
