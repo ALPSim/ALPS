@@ -175,3 +175,97 @@ def test_cuts_beyond_the_length_are_refused():
         alea.cut_tail(np.arange(10.0), _distance=11)
     with pytest.raises(ValueError):
         alea.cut_head(np.arange(10.0), _distance=-11)
+
+
+def test_in_place_operators_do_not_lose_components():
+    x = y = alea.MCScalarData(2.0, 0.1)
+    y *= 3
+    assert x.mean == 6.0                    # the same object, as in 3.1
+    y *= np.array([1.0, 2.0])
+    assert y.mean.tolist() == [6.0, 12.0] and x.mean == 6.0
+    v = w = alea.MCVectorData([1.0, 2.0], [0.1, 0.1])
+    w += np.array([1.0, 1.0])
+    assert v.mean.tolist() == [2.0, 3.0]
+    w *= 2
+    assert w.mean.tolist() == [4.0, 6.0] and v.mean.tolist() == [2.0, 3.0]
+
+
+def test_no_measurements_are_not_zero(tmp_path):
+    for empty in (alea.MCScalarData(), alea.RealObservable("x").result()):
+        assert empty.count == 0 and "No measurements" in repr(empty)
+        for use in (lambda: empty.mean, lambda: empty.error, lambda: empty + 1, lambda: empty.exp(),
+                    lambda: empty.save(str(tmp_path / "empty.h5"), "/x")):
+            with pytest.raises(RuntimeError, match="[Nn]o measurements"):
+                use()
+    assert len(alea.MCVectorData()) == 0
+
+
+def test_time_series_observables_keep_the_series(tmp_path):
+    path = str(tmp_path / "series.h5")
+    rng = np.random.default_rng(8)
+    x, samples = 0.0, []
+    series, plain = alea.RealTimeSeriesObservable("a/b"), alea.RealObservable("plain")
+    for _ in range(5001):
+        x = 0.9 * x + rng.normal()
+        samples.append(x)
+        series << x
+        plain << x
+    series.save(path)
+    loaded = alea.MCScalarData()
+    loaded.load(path, "/simulation/results/a&#47;b")
+    np.testing.assert_allclose(alea.MCScalarTimeseries(loaded).timeseries(), samples, rtol=1e-15)
+    for result in (series.result(), loaded):
+        assert result.error == plain.error
+        # Functions of a correlated series use longer bins.
+        assert (result * result).error == pytest.approx((plain.result() * plain.result()).error)
+
+
+def test_signed_observable_loads_with_its_bins(tmp_path):
+    path = str(tmp_path / "signed.h5")
+    rng = np.random.default_rng(9)
+    sign, samples = alea.RealObservable("Sign"), alea.RealObservable("Sign * x")
+    for _ in range(4096):
+        s = 1.0 if rng.random() < 0.8 else -1.0
+        sign << s
+        samples << s * (2 + rng.normal())
+    sign.save(path)
+    samples.save(path)
+    ratio = samples.result() / sign.result()
+    alea.MCScalarData(ratio.mean, ratio.error).save(path, "/simulation/results/x")
+    with pyalps.hdf5.archive(path, "a") as archive:
+        archive["/simulation/results/x/@sign"] = "Sign"
+    x = alea.MCScalarData()
+    x.load(path, "/simulation/results/x")
+    assert (x * x).error == pytest.approx((ratio * ratio).error)
+    with pytest.raises(pyalps.hdf5.PathNotFound):
+        x.load(filename=path, observable_name="/simulation/results/y")
+
+
+def test_vector_data_selects_like_an_array():
+    v = np.array([1.0, 2.0, 3.0]) * alea.MCVectorData([1.0, 1.0, 1.0], [0.1, 0.2, 0.3])
+    assert v.shape == (3,) and len(v.tolist()) == 3
+    assert v[::2].mean.tolist() == [1.0, 3.0] and v[::-1].mean.tolist() == [3.0, 2.0, 1.0]
+    assert v[[2, 0]].mean.tolist() == v[np.array([2, 0])].mean.tolist() == [3.0, 1.0]
+    assert v[np.array([True, False, True])].mean.tolist() == [1.0, 3.0]
+    assert v[-1].mean == 3.0
+    with pytest.raises(IndexError):
+        v[3]
+    total = np.sum(v)
+    assert total.mean == 6.0
+    assert total.error == pytest.approx(np.sqrt(0.1 ** 2 + 0.4 ** 2 + 0.9 ** 2))
+    assert (total - sum(v)).error == pytest.approx(0.0, abs=1e-15)
+
+
+def test_long_calculations_stay_quick():
+    total = 0
+    for _ in range(3000):
+        total = total + alea.MCScalarData(1.0, 0.1)
+    assert total.error == pytest.approx(0.1 * np.sqrt(3000))
+    observable = alea.RealObservable("x")
+    for sample in np.random.default_rng(10).normal(size=1024):
+        observable << 1 + 0.01 * sample
+    y = x = observable.result()
+    for _ in range(40):                     # would take 2^40 evaluations
+        y = (y * y).sqrt()
+    assert y.error == pytest.approx(x.error, rel=1e-6)
+    assert abs(alea.MCScalarData(0.0, 0.1)).error == 0.1

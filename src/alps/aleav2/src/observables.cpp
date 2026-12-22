@@ -160,7 +160,9 @@ bool observable_result::has_bins() const { return impl_->has_bins(); }
 std::uint64_t observable_result::bin_size() const
 {
     impl_->need_bins();
-    return impl_->parts.empty() ? impl_->jackknife->batch_size : impl_->parts.front()->store().batch_size();
+    if (!impl_->batch && impl_->parts.empty())
+        return impl_->jackknife->batch_size;
+    return (impl_->batch ? impl_->batch : impl_->parts.front())->store().batch_size();
 }
 
 std::vector<std::vector<double> > observable_result::bin_means() const
@@ -181,7 +183,7 @@ std::vector<std::vector<double> > observable_result::covariance() const
 {
     const size_t n = size();
     impl_->need_bins();
-    const batch_result<double> &bins = impl_->by_jackknife() ? impl_->evaluate() : *impl_->batch;
+    const batch_result<double> &bins = impl_->by_jackknife() ? impl_->evaluate() : *impl_->parts.front();
     if (bins.observations() < 2)
         throw std::runtime_error(quoted(impl_->declaration.name()) + " has fewer than two bins");
     const eigen<double>::matrix of_mean = bins.cov() / bins.observations();
@@ -361,8 +363,7 @@ observable_result linear(const observable_result &a, const std::vector<std::size
             for (size_t i = 0; i != n; ++i)
                 store.batch()(i, bin) = scale[i] * source.batch->store().batch()(components[i], bin)
                                         + shift[i] * double(store.count()(bin));
-        out->batch.reset(new batch_result<double>(store));
-        out->parts.push_back(out->batch);
+        out->set_bins(std::make_shared<batch_result<double> >(store));
     } else if (source.has_bins()) {
         // A signed observable or a function of results
         const vector_function inner = source.function;
@@ -901,8 +902,7 @@ void result_set::reduce(const reducer &outer)
             if (setup.have_result) {
                 reduced.count = p.autocorr->count();
                 reduced.autocorr.reset(p.autocorr.release());
-                reduced.batch.reset(p.batch.release());
-                reduced.parts.push_back(reduced.batch);
+                reduced.set_bins(std::move(p.batch));
             }
         } else if (p.simple) {
             p.simple->reduce(r, false, true);

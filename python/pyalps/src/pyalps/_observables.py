@@ -9,6 +9,7 @@ import numpy as _np
 
 from .cxx import pyalea_c as _alea
 from .cxx.pyngshdf5_c import hdf5_archive_impl as _archive_type
+from .pytools import hdf5_name_encode as _encode
 
 __all__ = ["RealObservable", "RealVectorObservable",
            "RealTimeSeriesObservable", "RealVectorTimeSeriesObservable"]
@@ -85,15 +86,15 @@ class RealObservable:
         from ._mcdata import MCScalarData, MCVectorData
         return (MCVectorData if self._vector else MCScalarData)._wrap(self._result())
 
-    def save(self, target):
+    def save(self, filename):
         """Write the result to ``/simulation/results/<name>`` in the file
-        ``target``, or at the context of the archive ``target``."""
+        ``filename``, or at the context of an archive given instead."""
         from .hdf5 import archive
-        if isinstance(target, _archive_type):
-            self._result().save(target)
+        if isinstance(filename, _archive_type):
+            self._result().save(filename)
             return
-        with archive(target, "a") as ar:
-            ar["/simulation/results/" + self._name] = self._result()
+        with archive(filename, "a") as ar:
+            ar["/simulation/results/" + _encode(self._name)] = self._result()
 
 
 class RealVectorObservable(RealObservable):
@@ -101,9 +102,41 @@ class RealVectorObservable(RealObservable):
     _vector = True
 
 
-class RealTimeSeriesObservable(RealObservable):
-    """A RealObservable. The time series is kept as its bins."""
+class _TimeSeries:
+    """Keeps every sample. The result has them as its bins of one sample, for
+    the time series functions of pyalps.alea; the error is that of the binning
+    analysis, and functions of results use longer bins."""
+
+    def __init__(self, name, bins=0):
+        super().__init__(name, bins)
+        self._samples = []
+        self._series = None         # the result for the samples so far
+
+    def __lshift__(self, value):
+        super().__lshift__(value)
+        self._samples.append(_np.array(value, dtype=float) if self._vector else float(value))
+        self._series = None
+        return self
+
+    def __deepcopy__(self, memo):
+        out = super().__deepcopy__(memo)
+        out._samples = list(self._samples)
+        return out
+
+    def _result(self):
+        if self._series is None:
+            create = (_alea.createRealVectorObservable if self._vector
+                      else _alea.createRealObservable)
+            observable = create(self._name, len(self._samples))
+            if self._samples:
+                observable.extend(_np.array(self._samples).reshape(len(self._samples), -1))
+            self._series = _alea.observable2result(observable)
+        return self._series
 
 
-class RealVectorTimeSeriesObservable(RealVectorObservable):
-    """A RealVectorObservable. The time series is kept as its bins."""
+class RealTimeSeriesObservable(_TimeSeries, RealObservable):
+    """A RealObservable that keeps the time series."""
+
+
+class RealVectorTimeSeriesObservable(_TimeSeries, RealVectorObservable):
+    """A RealVectorObservable that keeps the time series."""

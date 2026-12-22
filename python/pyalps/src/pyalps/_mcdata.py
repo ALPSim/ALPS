@@ -154,9 +154,15 @@ class _MCData:
 
     # ---- numbers ------------------------------------------------------
 
+    def _empty(self):
+        """No measurements: a new MCScalarData(), or an observable without samples."""
+        return self._core is None and self._count == 0
+
     def _means(self):
         if self._core is not None:
             return _np.asarray(self._core.mean_vector, dtype=float)
+        if self._empty():
+            raise RuntimeError("No measurements available.")
         return self._mean
 
     def _size(self):
@@ -200,7 +206,7 @@ class _MCData:
     def _operand(x):
         if isinstance(x, _MCData):
             return x
-        return MCVectorData._make(mean=_vector(x))
+        return MCVectorData._make(mean=_vector(x), count=1)
 
     def _kind(self, other):
         scalar = self._scalar and (other._scalar if isinstance(other, _MCData)
@@ -212,10 +218,20 @@ class _MCData:
         """Sum of d_k * G_k over the operands' gradients, d_k of shape (n,)."""
         grad = {}
         for derivative, g in terms:
+            derivative = _np.asarray(derivative, dtype=float)
+            keep = _np.all(derivative == 1.0)
+            if keep and not grad and all(m.shape[0] == n for m in g.values()):
+                grad = dict(g)      # quick, for long sums
+                continue
             for source, matrix in g.items():
-                part = _scale_rows(_np.asarray(derivative, dtype=float), matrix)
-                grad[source] = grad[source] + part if source in grad else part
-        return {s: m for s, m in grad.items() if not _is_zero(m)}
+                part = matrix if keep and matrix.shape[0] == n else _scale_rows(derivative, matrix)
+                if source in grad:
+                    part = grad[source] + part
+                if _is_zero(part):
+                    grad.pop(source, None)
+                else:
+                    grad[source] = part
+        return grad
 
     def _binary(self, other, op, reflected=False):
         kind = self._kind(other)
@@ -274,11 +290,19 @@ class _MCData:
     def __truediv__(self, other): return self._operator(other, "div")
     def __rtruediv__(self, other): return self._operator(other, "div", True)
 
-    # In place: other references see the new value.
-    def __iadd__(self, other): return self._set(self + other)
-    def __isub__(self, other): return self._set(self - other)
-    def __imul__(self, other): return self._set(self * other)
-    def __itruediv__(self, other): return self._set(self / other)
+    def _in_place(self, value, other):
+        """As in ALPS 3.1, other references see the new value, except where a
+        vector is combined with a number. A number combined with an array or a
+        vector becomes one, which leaves the number itself as it was."""
+        number = other._scalar if isinstance(other, _MCData) else _np.ndim(other) == 0
+        if type(value) is not type(self) or (number and not self._scalar):
+            return value
+        return self._set(value)
+
+    def __iadd__(self, other): return self._in_place(self + other, other)
+    def __isub__(self, other): return self._in_place(self - other, other)
+    def __imul__(self, other): return self._in_place(self * other, other)
+    def __itruediv__(self, other): return self._in_place(self / other, other)
 
     def __pos__(self): return type(self)._make(self._core, self._mean, dict(self._grad), self._count)
     def __neg__(self): return self._unary("neg")
@@ -319,9 +343,9 @@ class _MCData:
 
     def merge(self, other):
         """Add the measurements of an independent run, in place."""
-        if other._core is None and other._count == 0:
+        if other._empty():
             return self
-        if self._core is None and self._count == 0:
+        if self._empty():
             return self._set(+other)
         if self._core is not None and other._core is not None and not self._grad and not other._grad:
             self._core = _results.join([self._core, other._core])
@@ -340,25 +364,29 @@ class _MCData:
         if self._core is not None:
             raise ValueError("a function of measured results and numbers with errors cannot be "
                              "written; write its parts")
-        return _results.stored(list(self._mean), list(self._errors()), max(self._count, 1),
+        return _results.stored(list(self._means()), list(self._errors()), self._count,
                                self._scalar)
 
-    def save(self, target, path=None):
-        """Write to ``path`` in the file ``target``, or at the context of the
-        archive ``target``."""
+    def save(self, filename, observable_name=None):
+        """Write to the path ``observable_name`` in the file ``filename``. An
+        archive can be given instead of a file name, and is written at its
+        context if there is no path."""
+        target, path, result = filename, observable_name, self._result()
         if isinstance(target, _archive_type):
             if path is not None:
-                target[path] = self._result()
+                target[path] = result
             else:
-                self._result().save(target)
+                result.save(target)
             return
         from .hdf5 import archive
         with archive(target, "a") as ar:
-            ar[path] = self._result()
+            ar[path] = result
 
-    def load(self, source, path=None):
-        """Read from ``path`` in the file ``source``, or from the context of
-        the archive ``source``."""
+    def load(self, filename, observable_name=None):
+        """Read from the path ``observable_name`` in the file ``filename``. An
+        archive can be given instead of a file name, and is read at its context
+        if there is no path."""
+        source, path = filename, observable_name
         core = _results.result()
         if isinstance(source, _archive_type):
             if path is None:
@@ -381,6 +409,8 @@ class _MCData:
     # ---- printing -----------------------------------------------------
 
     def _lines(self, spec):
+        if self._empty():
+            return ["No measurements available."]
         return ["%s +/- %s" % (format(m, spec), format(e, spec))
                 for m, e in zip(self._means(), self._errors())]
 
@@ -446,7 +476,30 @@ class MCVectorData(_MCData):
     def variance(self): return self._measured("variance_vector")
 
     def __len__(self):
-        return self._size()
+        return 0 if self._empty() else self._size()
+
+    @property
+    def shape(self): return (len(self),)
+
+    def tolist(self):
+        """A list of the components, each an MCScalarData."""
+        return list(self)
+
+    def sum(self, axis=None, dtype=None, out=None):
+        """The sum of all components, also for ``numpy.sum``."""
+        if axis not in (None, 0, -1) or dtype is not None or out is not None:
+            raise TypeError("the sum of an MCVectorData is over all components")
+        n = self._size()
+        ones = _np.ones((1, n))
+        grad = {}
+        for source, g in self._grad.items():
+            total = n * g if g.shape[0] == 1 and n != 1 else _np.asarray(ones @ g)
+            if not _is_zero(total):
+                grad[source] = total
+        if self._core is None:
+            return MCScalarData._make(mean=_np.array([self._mean.sum()]), grad=grad, count=self._count)
+        core = _results.transform(lambda x: [x.sum()], [self._core])
+        return MCScalarData._make(core=core, grad=grad)
 
     def _select(self, indices, kind):
         indices = list(indices)
@@ -455,23 +508,20 @@ class MCVectorData(_MCData):
         if self._core is None:
             return kind._make(mean=self._mean[indices], grad=grad, count=self._count)
         if not indices:
-            return kind._make(mean=_np.zeros(0))
+            return kind._make(mean=_np.zeros(0), count=self.count)
         core = self._linear(indices, 1.0, 0.0, kind is MCScalarData)
         return kind._make(core=core, grad=grad)
 
     def __getitem__(self, key):
-        n = self._size()
-        if isinstance(key, slice):
-            start, stop, step = key.indices(n)
-            if step != 1:
-                raise IndexError("slice step size not supported.")
-            return self._select(range(start, max(start, stop)), MCVectorData)
-        index = int(key)
-        if index < 0:
-            index += n
-        if not 0 <= index < n:
-            raise IndexError("Index out of range")
-        return self._select([index], MCScalarData)
+        # Everything that selects from a one-dimensional numpy array
+        if isinstance(key, list) and not key:
+            key = slice(0, 0)
+        indices = _np.arange(len(self))[key]
+        if _np.ndim(indices) == 0:
+            return self._select([int(indices)], MCScalarData)
+        if indices.ndim != 1:
+            raise IndexError("an MCVectorData has one dimension")
+        return self._select(indices.tolist(), MCVectorData)
 
     def __iter__(self):
         return (self[i] for i in range(len(self)))
@@ -518,7 +568,8 @@ _UFUNC_BINARY = {
 
 _UNARY = {
     "neg": (lambda x: -x, lambda x: -_np.ones_like(x)),
-    "abs": (_np.abs, _np.sign),
+    # At 0 the error is that of the number, not 0.
+    "abs": (_np.abs, lambda x: _np.where(x < 0, -1.0, 1.0)),
     "pow": (lambda x, e: x ** e, lambda x, e: e * x ** (e - 1.0)),
     "sq": (lambda x: x * x, lambda x: 2.0 * x),
     "cb": (lambda x: x * x * x, lambda x: 3.0 * x * x),

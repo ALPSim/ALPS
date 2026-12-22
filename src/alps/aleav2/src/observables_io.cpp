@@ -349,8 +349,7 @@ impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::
                     store.batch()(k, i) = sums ? bins[i][k] : bins[i][k] * double(counts[i]);
                 store.count()(i) = counts[i];
             }
-            out->batch.reset(new batch_result<double>(store));
-            out->parts.push_back(out->batch);
+            out->set_bins(std::make_shared<batch_result<double> >(store));
             access::with_bins(out->declaration) = true;
         }
     }
@@ -365,8 +364,8 @@ void link_stored(observable_result::impl &self, const impl_pointer &raw, const i
     self.raw = raw;
     if (!raw->batch || !sign || !sign->batch || sign->size != 1)
         return;
-    self.parts.assign(1, raw->batch);
-    self.parts.push_back(sign->batch);
+    self.parts.assign(1, raw->parts.front());
+    self.parts.push_back(sign->parts.front());
     const size_t size = raw->size;
     self.function = [size](const std::vector<double> &means) {
         std::vector<double> ratio(means.begin(), means.begin() + size);
@@ -495,7 +494,7 @@ void save_results(hdf5::archive &ar, const std::string &path, const result_set &
             access::sign(raw->declaration).clear();
             raw->parts.clear();
             if (raw->batch)
-                raw->parts.push_back(raw->batch);
+                raw->set_bins(raw->batch);
             raw->function = nullptr;
             raw->convergence = CONVERGED;
             raw->jackknife.reset();
@@ -595,8 +594,7 @@ observable_result stored_result(const std::string &name, const stored_numbers &n
                 store.batch()(i, b) = numbers.bins[b][i] * double(numbers.bin_size);
             store.count()(b) = numbers.bin_size;
         }
-        out->batch.reset(new batch_result<double>(store));
-        out->parts.push_back(out->batch);
+        out->set_bins(std::make_shared<batch_result<double> >(store));
         access::with_bins(out->declaration) = true;
     }
     return access::make_result(out);
@@ -695,8 +693,7 @@ observable_result join(const std::vector<observable_result> &runs)
             store.batch()(i, b) = sums[b][i];
     }
     impl_pointer out(new observable_result::impl(access::get(joined)));
-    out->batch.reset(new batch_result<double>(store));
-    out->parts.push_back(out->batch);
+    out->set_bins(std::make_shared<batch_result<double> >(store));
     access::with_bins(out->declaration) = true;
     return access::make_result(out);
 }
@@ -719,6 +716,8 @@ observable_result stored_histogram(const std::string &name, std::int64_t min, co
 
 observable_result load_result(hdf5::archive &ar, const std::string &group)
 {
+    if (!ar.is_group(group))
+        throw hdf5::path_not_found("There is no result at " + group + ALPS_STACKTRACE);
     const size_t slash = group.find_last_of('/');
     const std::string name = hdf5_name_decode(group.substr(slash + 1));
     const impl_pointer self = read_plain(ar, group, name);
@@ -947,8 +946,7 @@ result_set unpack(const std::string &bytes)
             deserialize(deserializer, "", autocorr);
             deserialize(deserializer, "", batch);
             self->autocorr.reset(new autocorr_result<double>(autocorr));
-            self->batch.reset(new batch_result<double>(batch));
-            self->parts.push_back(self->batch);
+            self->set_bins(std::make_shared<batch_result<double> >(batch));
         }
         parts[self->declaration.name()] = self;
     }

@@ -115,6 +115,12 @@ NB_MODULE(pyalea_c, m) {
                  return self;
              },
              nb::rv_policy::none)
+        // Appends the rows of an array.
+        .def("extend",
+             [](alea::accumulator & self, nb::ndarray<double const, nb::ndim<2>, nb::c_contig> samples) {
+                 for (std::size_t i = 0; i != samples.shape(0); ++i)
+                     append_sample(self, samples.data() + i * samples.shape(1), samples.shape(1));
+             })
         .def_prop_ro("count", [](alea::accumulator const & self) { return self.count(); })
         // Appends the measurements of an independent run.
         .def("merge", [](alea::accumulator & self, alea::accumulator const & other) {
