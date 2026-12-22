@@ -209,7 +209,7 @@ std::vector<double> observable_result::binning_errors(std::size_t i) const
         std::shared_ptr<std::vector<std::vector<double> > > table(new std::vector<std::vector<double> >);
         for (size_t level = 0; level != impl_->autocorr->nlevel(); ++level) {
             if (impl_->autocorr->level(level).observations() >= 2)
-                table->push_back(to_vector(impl_->autocorr->level(level).stderror()));
+                table->push_back(to_vector(impl_->autocorr->level_error(level)));
         }
         impl_->binning = table;
     }
@@ -568,6 +568,13 @@ std::ostream &operator<<(std::ostream &out, const observable_result &result)
         return out << unreadable;
     if (result.count() == 0)
         return out << "no measurements";
+    if (result.is_histogram()) {
+        const std::vector<std::uint64_t> &counts = result.histogram();
+        out << "[";
+        for (size_t i = 0; i != counts.size(); ++i)
+            out << (i ? ", " : "") << counts[i];
+        return out << "]";
+    }
     std::vector<double> mean, error, tau;
     std::vector<error_convergence> converged;
     try {
@@ -575,12 +582,8 @@ std::ostream &operator<<(std::ostream &out, const observable_result &result)
         error = result.error_vector();
         tau = result.tau_vector();
         converged = result.converged_vector();
-    } catch (const std::logic_error &) {
-        const std::vector<std::uint64_t> &counts = result.histogram();
-        out << "[";
-        for (size_t i = 0; i != counts.size(); ++i)
-            out << (i ? ", " : "") << counts[i];
-        return out << "]";
+    } catch (const std::invalid_argument &problem) {
+        return out << problem.what();       // bins that do not line up
     }
     if (mean.size() != 1)
         out << "[";

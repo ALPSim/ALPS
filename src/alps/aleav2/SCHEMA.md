@@ -91,13 +91,12 @@ With fewer than four bin lengths the flag is maybe converged.
 
 ## Checkpoints
 
-Restart state is stored beside the results, not inside them:
+Restart state is stored beside the results, not inside them: scheduler and
+parapack clones keep it in
+`/simulation/realizations/0/clones/<n>/measurements/<name>`.
 
-- `/simulation/realizations/0/clones/<n>/checkpoint/<name>` for scheduler and
-  parapack clones,
-- `/checkpoint/measurements/<name>` for `alps::mcbase` simulations.
-
-Each group carries `@alea_state` (an integer version) and the accumulator type.
+`measurements` carries `@alea_state` (an integer version), and each observable
+in it its `@kind`.
 A checkpoint with another version is refused with a message that says so. The
 version is raised whenever the state changes.
 
@@ -116,7 +115,9 @@ version is raised whenever the state changes.
 ## Changes a user can see
 
 - Error bars change by a few parts in a thousand (rule 4, and samples after the
-  last full bin are not dropped).
+  last full bin are not dropped). The bins in a file are the full ones only, so
+  a function of results that were read from it differs slightly from the same
+  function in the simulation.
 - A short run reports NaN for tau and "maybe converged" where the unrepaired code
   in this directory reports the naive error (rule 1).
 - Scripts that read `sum`, `sum2` or `timeseries/logbinning*` directly from a

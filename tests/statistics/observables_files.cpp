@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -383,6 +384,30 @@ TEST(ObservableFiles, WritingAgainLeavesNothingBehind)
 }
 
 // Functions of results have no samples to send or merge.
+// The runs of a signed observable and its sign differ: no ratio can be formed.
+// The message says so, and nothing is written.
+TEST(ObservableFiles, BinsThatDoNotLineUp)
+{
+    observable_set set, other;
+    set << observable("A") << observable("Sign") << observable("O").signed_by("Sign");
+    other << observable("Sign");
+    for (int i = 0; i != 100; ++i) {
+        set["A"] << 1.;
+        set["Sign"] << 1.;
+        set["O"] << double(i);
+        other["Sign"] << 1.;
+    }
+    set.merge(other.results());
+    std::ostringstream out;
+    out << set.results();
+    EXPECT_NE(out.str().find("O: The bins needed for 'O' do not line up"), std::string::npos) << out.str();
+    EXPECT_NE(out.str().find("Sign: 1 +/- 0"), std::string::npos) << out.str();
+    alps::testing::TemporaryDirectory temporary;
+    alps::hdf5::archive archive((temporary.path() / "r.h5").string(), "w");
+    EXPECT_THROW(save_results(archive, "/r", set.results()), std::invalid_argument);
+    EXPECT_FALSE(archive.is_group("/r"));
+}
+
 TEST(ObservableFiles, FunctionsOfResultsAreNotSentOrMerged)
 {
     observable_set set;

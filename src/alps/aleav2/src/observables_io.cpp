@@ -65,7 +65,8 @@ void need_group(hdf5::archive &ar, const std::string &group)
 /**
  * Remove a stored result whose layout differs from the one about to be
  * written, so that nothing of it is left beside the new numbers. One of the
- * same layout is overwritten in place, which does not make the file grow.
+ * same layout is overwritten in place. The file still grows if the number of
+ * bins changes, since HDF5 does not reuse the space of the old ones.
  */
 void clear_other_layout(hdf5::archive &ar, const std::string &group, const char *kind, const observable_result &result)
 {
@@ -460,11 +461,17 @@ observable unpack_declaration(byte_stream &in)
 
 void save_results(hdf5::archive &ar, const std::string &path, const result_set &results)
 {
+    // Look at everything first: what cannot be saved leaves the file as it is.
+    for (const auto &named : access::results(results)) {
+        const observable_result::impl &self = access::get(named.second);
+        if (!self.unreadable.empty())
+            throw std::runtime_error(self.unreadable);
+        if (self.count != 0 && !access::is_histogram(self.declaration))
+            named.second.mean_vector();
+    }
     for (const auto &named : access::results(results)) {
         const observable_result::impl &self = access::get(named.second);
         const std::string group = path + "/" + hdf5_name_encode(named.first);
-        if (!self.unreadable.empty())
-            throw std::runtime_error(self.unreadable);
         if (ar.is_group(group) && ar.is_attribute(group + "/@sign")) {
             // The samples of a signed result that is about to be replaced
             std::string old_sign;

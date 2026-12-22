@@ -261,7 +261,7 @@ public:
     /** Can this result enter a function of results? */
     bool has_bins() const;
 
-    /** Number of samples in a full bin */
+    /** Number of samples in a full bin; the smallest one if runs of different lengths were reduced */
     std::uint64_t bin_size() const;
 
     /**
@@ -272,7 +272,7 @@ public:
 
     /**
      * Covariance of the means of components `i` and `j`, at `[i][j]`, from the
-     * full bins, for a signed observable or a function of results by jackknife.
+     * bins, for a signed observable or a function of results by jackknife.
      */
     std::vector<std::vector<double> > covariance() const;
 
@@ -305,7 +305,9 @@ private:
 
 /**
  * A function of results by jackknife: `f` maps the means of all operands, one
- * after the other, to the means of the result. Every operand needs bins, and
+ * after the other, to the means of the result. The mean is corrected for the
+ * bias of a nonlinear `f`, so it is not exactly `f` of the means: the square
+ * of a result that is zero within its error can be negative. Every operand needs bins, and
  * the bins must hold the same numbers of samples; otherwise this throws
  * `std::invalid_argument`. A result of one component is a number.
  */
