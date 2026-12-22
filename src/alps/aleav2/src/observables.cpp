@@ -5,6 +5,7 @@
 #include "observables_impl.hpp"
 
 #include <memory>
+#include <ostream>
 #include <vector>
 
 namespace alps { namespace alea {
@@ -165,6 +166,24 @@ std::vector<std::vector<double> > observable_result::bin_means() const
             bins.push_back(to_vector(store.batch().col(i) / double(store.count()(i))));
     }
     return bins;
+}
+
+std::vector<std::vector<double> > observable_result::covariance() const
+{
+    const std::vector<std::vector<double> > bins = bin_means();
+    const size_t m = bins.size(), n = size();
+    if (m < 2)
+        throw std::runtime_error(quoted(impl_->declaration.name()) + " has fewer than two full bins");
+    std::vector<double> mean(n, 0.);
+    for (const std::vector<double> &bin : bins)
+        for (size_t k = 0; k != n; ++k)
+            mean[k] += bin[k] / m;
+    std::vector<std::vector<double> > cov(n, std::vector<double>(n, 0.));
+    for (const std::vector<double> &bin : bins)
+        for (size_t k = 0; k != n; ++k)
+            for (size_t l = 0; l != n; ++l)
+                cov[k][l] += (bin[k] - mean[k]) * (bin[l] - mean[l]) / (double(m) * (m - 1));
+    return cov;
 }
 
 std::vector<double> observable_result::binning_errors(std::size_t i) const
@@ -445,6 +464,60 @@ std::vector<std::string> result_set::names() const
     for (const auto &named : impl_->results)
         names.push_back(named.first);
     return names;
+}
+
+void result_set::insert(const std::string &name, const observable_result &result)
+{
+    impl_->results[name] = result;
+}
+
+result_set result_set::select(const std::vector<std::string> &names) const
+{
+    result_set out;
+    for (const std::string &name : names)
+        out.impl_->results[name] = (*this)[name];
+    return out;
+}
+
+std::ostream &operator<<(std::ostream &out, const observable_result &result)
+{
+    if (result.count() == 0)
+        return out << "no measurements";
+    std::vector<double> mean, error, tau;
+    std::vector<error_convergence> converged;
+    try {
+        mean = result.mean_vector();
+        error = result.error_vector();
+        tau = result.tau_vector();
+        converged = result.converged_vector();
+    } catch (const std::logic_error &) {
+        const std::vector<std::uint64_t> &counts = result.histogram();
+        out << "[";
+        for (size_t i = 0; i != counts.size(); ++i)
+            out << (i ? ", " : "") << counts[i];
+        return out << "]";
+    }
+    if (mean.size() != 1)
+        out << "[";
+    for (size_t i = 0; i != mean.size(); ++i) {
+        out << (i ? ", " : "") << mean[i] << " +/- " << error[i];
+        if (tau[i] == tau[i])
+            out << " (tau = " << tau[i] << ")";
+        if (converged[i] == MAYBE_CONVERGED)
+            out << " WARNING: check error convergence";
+        if (converged[i] == NOT_CONVERGED)
+            out << " WARNING: ERRORS NOT CONVERGED!!!";
+    }
+    if (mean.size() != 1)
+        out << "]";
+    return out;
+}
+
+std::ostream &operator<<(std::ostream &out, const result_set &results)
+{
+    for (const std::string &name : results.names())
+        out << name << ": " << results[name] << "\n";
+    return out;
 }
 
 namespace {
