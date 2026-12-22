@@ -28,13 +28,15 @@ void save_results(hdf5::archive &ar, const std::string &path, const result_set &
  * Read results below `path`: those written by `save_results`, and the result
  * files of ALPS 2 to ALPS 3.1. Means and errors are returned as stored.
  * Results with stored bins can enter functions of results. Results read from
- * a file cannot be merged with other runs.
+ * a file cannot be merged with other runs. A group that cannot be read, such as
+ * a histogram of real numbers, becomes a result that says so when it is used.
  */
 result_set load_results(hdf5::archive &ar, const std::string &path);
 
 /**
  * One result in the group `group`, as `save_results` writes it. Of a signed
- * observable this keeps mean and error; its samples are written with the set.
+ * observable this writes mean and error; its samples are written with the set.
+ * When reading one, its samples and its sign are looked for beside it.
  */
 void save_result(hdf5::archive &ar, const std::string &group, const observable_result &result);
 observable_result load_result(hdf5::archive &ar, const std::string &group);

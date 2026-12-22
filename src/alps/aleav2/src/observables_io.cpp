@@ -38,6 +38,23 @@ void write_values(hdf5::archive &ar, const std::string &path, const std::vector<
         ar[path] << values;
 }
 
+/** Number of samples of the bins that `bin_means` returns */
+std::vector<uint64_t> bin_counts(const observable_result::impl &self)
+{
+    std::vector<uint64_t> counts;
+    for (size_t i = 0; i != self.batch->num_batches(); ++i) {
+        if (self.batch->store().count()(i) >= self.batch->store().batch_size())
+            counts.push_back(self.batch->store().count()(i));
+    }
+    return counts;
+}
+
+/** Bins differ in length after runs of different lengths were added up */
+bool equal_bins(const std::vector<uint64_t> &counts)
+{
+    return counts.empty() || std::count(counts.begin(), counts.end(), counts[0]) == std::ptrdiff_t(counts.size());
+}
+
 /** Attributes can only be written to a group that exists */
 void need_group(hdf5::archive &ar, const std::string &group)
 {
@@ -62,6 +79,7 @@ void clear_other_layout(hdf5::archive &ar, const std::string &group, const char 
         ar[group + "/@kind"] >> old_kind;
     if (old_kind == kind && ar.is_data(group + "/mean/value") == values
         && ar.is_data(group + "/timeseries/data") == bins
+        && ar.is_data(group + "/timeseries/count") == (bins && !equal_bins(bin_counts(self)))
         && ar.is_data(group + "/binning/error") == (values && !result.binning_errors(0).empty())
         && ar.is_data(group + "/labels") == (values && !result.labels().empty())
         && ar.is_attribute(group + "/@sign") == (self.function && !access::sign(self.declaration).empty()))
@@ -128,7 +146,15 @@ void write_plain(hdf5::archive &ar, const std::string &group, const observable_r
             ar[group + "/timeseries/data"] << bins;
         }
         ar[group + "/timeseries/data/@binningtype"] << std::string("linear");
-        ar[group + "/timeseries/data/@binsize"] << result.bin_size();
+        const std::vector<uint64_t> counts = bin_counts(self);
+        if (equal_bins(counts)) {
+            ar[group + "/timeseries/data/@binsize"] << (counts.empty() ? result.bin_size() : counts[0]);
+        } else {
+            ar[group + "/timeseries/data/@binsize"] << result.bin_size();
+            ar[group + "/timeseries/count"] << counts;
+        }
+        // Read by ALPS 3.1 as: these are means already, not sums.
+        ar[group + "/@cannotrebin"] << false;
         ar[group + "/timeseries/data/@minbinsize"] << uint64_t(1);
         ar[group + "/timeseries/data/@maxbinnum"] << static_cast<uint64_t>(self.batch->store().num_batches());
     }
@@ -174,6 +200,39 @@ std::vector<double> read_values(hdf5::archive &ar, const std::string &path, size
     return values;
 }
 
+/** Is this a function of results, written by ALPS 2 to 3.1? */
+bool is_derived(hdf5::archive &ar, const std::string &group)
+{
+    for (const char *attribute : {"/@nonlinearoperations", "/@cannotrebin"}) {
+        if (ar.is_attribute(group + attribute)) {
+            bool derived;
+            ar[group + attribute] >> derived;
+            return derived;
+        }
+    }
+    return false;
+}
+
+/**
+ * Turn the jackknife of ALPS 2 to 3.1, the estimate from all k bins followed
+ * by those that leave out one bin each, into k values whose mean and error of
+ * the mean are the mean and error of the jackknife.
+ */
+std::vector<std::vector<double> > pseudo_values(const std::vector<std::vector<double> > &jackknife)
+{
+    std::vector<std::vector<double> > values;
+    if (jackknife.size() < 3)
+        return values;
+    const double k = jackknife.size() - 1;
+    for (size_t i = 1; i != jackknife.size(); ++i) {
+        std::vector<double> value(jackknife[0]);
+        for (size_t j = 0; j != value.size(); ++j)
+            value[j] = k * value[j] - (k - 1) * jackknife[i].at(j);
+        values.push_back(value);
+    }
+    return values;
+}
+
 impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::string &name)
 {
     observable declaration(name);
@@ -187,6 +246,12 @@ impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::
         if (!ar.is_datatype<int>(group + "/@min") && !ar.is_datatype<long>(group + "/@min")
             && !ar.is_datatype<long long>(group + "/@min"))
             throw std::runtime_error("The histogram '" + name + "' is not one of integers; such are not supported");
+        std::int64_t stepsize = 0;
+        ar[group + "/@stepsize"] >> stepsize;
+        if (stepsize != 1) {
+            throw std::runtime_error("The histogram '" + name + "' counts in steps of "
+                                     + std::to_string(stepsize) + "; such are not supported");
+        }
         access::is_histogram(declaration) = true;
         ar[group + "/@min"] >> access::min(declaration);
         impl_pointer out(new observable_result::impl(declaration));
@@ -241,11 +306,15 @@ impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::
     // files of this schema and in groups marked "@cannotrebin": those of
     // ALEA's mcdata (pyalps) and of ALPSCore. Observables of ALPS 2 to 3.1,
     // as measured or as an evaluator wrote them, hold bin sums; an evaluator
-    // does not record the bin length.
-    const std::string data = group + "/timeseries/data";
+    // does not record the bin length. In a function of results of ALPS 2 to
+    // 3.1 they are the function of each bin, whose mean is not the function
+    // of the means; what can be used there is the jackknife.
+    const bool new_schema = ar.is_attribute(group + "/@alea_schema");
+    const bool derived = !new_schema && is_derived(ar, group);
+    const std::string data = group + (derived ? "/jacknife/data" : "/timeseries/data");
     if (ar.is_data(data)) {
         const bool has_binsize = ar.is_attribute(data + "/@binsize");
-        const bool sums = !ar.is_attribute(group + "/@alea_schema") && !ar.is_attribute(group + "/@cannotrebin");
+        const bool sums = !new_schema && !derived && !ar.is_attribute(group + "/@cannotrebin");
         uint64_t binsize = 0;
         if (has_binsize)
             ar[data + "/@binsize"] >> binsize;
@@ -258,17 +327,24 @@ impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::
         } else {
             ar[data] >> bins;
         }
+        if (derived)
+            bins = pseudo_values(bins);
         if (!has_binsize && !bins.empty())
             binsize = out->count / bins.size();
         if (!bins.empty() && binsize != 0) {
             batch_data<double> store(out->size, bins.size());
             store.set_batch_size(binsize);
+            std::vector<uint64_t> counts(bins.size(), binsize);
+            if (ar.is_data(group + "/timeseries/count"))
+                ar[group + "/timeseries/count"] >> counts;
+            if (counts.size() != bins.size())
+                throw std::runtime_error("The bins of '" + name + "' and their counts differ in number");
             for (size_t i = 0; i != bins.size(); ++i) {
                 if (bins[i].size() != out->size)
                     throw std::runtime_error("The bins of '" + name + "' do not have the size of its mean");
                 for (size_t k = 0; k != out->size; ++k)
-                    store.batch()(k, i) = sums ? bins[i][k] : bins[i][k] * double(binsize);
-                store.count()(i) = binsize;
+                    store.batch()(k, i) = sums ? bins[i][k] : bins[i][k] * double(counts[i]);
+                store.count()(i) = counts[i];
             }
             out->batch.reset(new batch_result<double>(store));
             out->parts.push_back(out->batch);
@@ -276,6 +352,25 @@ impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::
         }
     }
     return out;
+}
+
+/** Give a signed result its samples and the bins of its sign, if the file has them */
+void link_stored(observable_result::impl &self, const impl_pointer &raw, const impl_pointer &sign)
+{
+    if (!raw || !raw->stored)
+        return;
+    self.raw = raw;
+    if (!raw->batch || !sign || !sign->batch || sign->size != 1)
+        return;
+    self.parts.assign(1, raw->batch);
+    self.parts.push_back(sign->batch);
+    const size_t size = raw->size;
+    self.function = [size](const std::vector<double> &means) {
+        std::vector<double> ratio(means.begin(), means.begin() + size);
+        for (double &value : ratio)
+            value /= means[size];
+        return ratio;
+    };
 }
 
 // TRANSPORT
@@ -368,13 +463,24 @@ void save_results(hdf5::archive &ar, const std::string &path, const result_set &
     for (const auto &named : access::results(results)) {
         const observable_result::impl &self = access::get(named.second);
         const std::string group = path + "/" + hdf5_name_encode(named.first);
+        if (!self.unreadable.empty())
+            throw std::runtime_error(self.unreadable);
+        if (ar.is_group(group) && ar.is_attribute(group + "/@sign")) {
+            // The samples of a signed result that is about to be replaced
+            std::string old_sign;
+            ar[group + "/@sign"] >> old_sign;
+            const std::string raw_group = path + "/" + hdf5_name_encode(signed_name(old_sign, named.first));
+            if (old_sign != access::sign(self.declaration) && ar.is_group(raw_group))
+                ar.delete_group(raw_group);
+        }
         if (access::sign(self.declaration).empty()) {
             write_plain(ar, group, named.second);
             continue;
         }
 
         // A signed observable: the ratio under its name, and the samples as
-        // measured under "<sign> * <name>", as ALPS 2 does.
+        // measured under "<sign> * <name>", as ALPS 2 does. A result read
+        // from a file that lacks the samples is written without them.
         impl_pointer raw(new observable_result::impl(self.raw ? *self.raw : self));
         if (!self.raw) {
             access::sign(raw->declaration).clear();
@@ -385,8 +491,10 @@ void save_results(hdf5::archive &ar, const std::string &path, const result_set &
             raw->convergence = CONVERGED;
             raw->evaluated.reset();
         }
-        write_plain(ar, path + "/" + hdf5_name_encode(signed_name(access::sign(self.declaration), named.first)),
-                    access::make_result(raw));
+        if (self.raw || !self.stored) {
+            write_plain(ar, path + "/" + hdf5_name_encode(signed_name(access::sign(self.declaration), named.first)),
+                        access::make_result(raw));
+        }
 
         write_header(ar, group, named.second.is_scalar() ? "scalar" : "vector", named.second);
         ar[group + "/@sign"] << access::sign(self.declaration);
@@ -401,6 +509,8 @@ void save_results(hdf5::archive &ar, const std::string &path, const result_set &
 void save_result(hdf5::archive &ar, const std::string &group, const observable_result &result)
 {
     const observable_result::impl &self = access::get(result);
+    if (!self.unreadable.empty())
+        throw std::runtime_error(self.unreadable);
     if (access::sign(self.declaration).empty()) {
         write_plain(ar, group, result);
         return;
@@ -415,16 +525,34 @@ void save_result(hdf5::archive &ar, const std::string &group, const observable_r
 
 observable_result load_result(hdf5::archive &ar, const std::string &group)
 {
-    const std::string name = hdf5_name_decode(group.substr(group.find_last_of('/') + 1));
-    return access::make_result(read_plain(ar, group, name));
+    const size_t slash = group.find_last_of('/');
+    const std::string name = hdf5_name_decode(group.substr(slash + 1));
+    const impl_pointer self = read_plain(ar, group, name);
+    const std::string &sign = access::sign(self->declaration);
+    if (!sign.empty() && slash != std::string::npos) {
+        const auto sibling = [&](const std::string &other) {
+            const std::string path = group.substr(0, slash + 1) + hdf5_name_encode(other);
+            return ar.is_group(path) ? read_plain(ar, path, other) : impl_pointer();
+        };
+        link_stored(*self, sibling(signed_name(sign, name)), sibling(sign));
+    }
+    return access::make_result(self);
 }
 
 result_set load_results(hdf5::archive &ar, const std::string &path)
 {
     std::map<std::string, impl_pointer> loaded;
     for (const std::string &child : ar.list_children(path)) {
-        if (ar.is_group(path + "/" + child))
-            loaded[hdf5_name_decode(child)] = read_plain(ar, path + "/" + child, hdf5_name_decode(child));
+        if (!ar.is_group(path + "/" + child))
+            continue;
+        const std::string name = hdf5_name_decode(child);
+        try {
+            loaded[name] = read_plain(ar, path + "/" + child, name);
+        } catch (const std::runtime_error &error) {
+            // One that cannot be read does not keep the others from being used.
+            loaded[name].reset(new observable_result::impl(observable(name)));
+            loaded[name]->unreadable = error.what();
+        }
     }
 
     // The samples of signed observables are not results of their own.
@@ -437,20 +565,8 @@ result_set load_results(hdf5::archive &ar, const std::string &path)
             continue;
         const std::string raw_name = signed_name(sign, named.first);
         samples.insert(raw_name);
-        if (!loaded.count(raw_name))
-            continue;
-        self.raw = loaded[raw_name];
-        if (self.raw->batch && loaded.count(sign) && loaded[sign]->batch && loaded[sign]->size == 1) {
-            self.parts.assign(1, self.raw->batch);
-            self.parts.push_back(loaded[sign]->batch);
-            const size_t size = self.raw->size;
-            self.function = [size](const std::vector<double> &means) {
-                std::vector<double> ratio(means.begin(), means.begin() + size);
-                for (double &value : ratio)
-                    value /= means[size];
-                return ratio;
-            };
-        }
+        link_stored(self, loaded.count(raw_name) ? loaded[raw_name] : impl_pointer(),
+                    loaded.count(sign) ? loaded[sign] : impl_pointer());
     }
     for (const auto &named : loaded) {
         if (!samples.count(named.first))

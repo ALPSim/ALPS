@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <string>
 #include <vector>
 
@@ -118,6 +119,9 @@ TEST(ObservableFiles, ResultsReadBackAsWritten)
     EXPECT_TRUE(archive.is_scalar("/simulation/results/x/mean/value"));
     EXPECT_FALSE(archive.is_scalar("/simulation/results/v/mean/value"));
     EXPECT_TRUE(archive.is_attribute("/simulation/results/x/timeseries/data/@binsize"));
+    EXPECT_FALSE(archive.is_data("/simulation/results/x/timeseries/count"));
+    // Without it ALPS 3.1 takes the bins for sums.
+    EXPECT_TRUE(archive.is_attribute("/simulation/results/x/@cannotrebin"));
     EXPECT_TRUE(archive.is_data("/simulation/results/Sign * O/timeseries/data"));
     EXPECT_TRUE(archive.is_attribute("/simulation/results/O/@sign"));
     EXPECT_TRUE(archive.is_data("/simulation/results/h/histogram"));
@@ -213,6 +217,133 @@ TEST(ObservableFiles, EarlierBinsAreMeansOrSums)
     }
 }
 
+// A function of results of ALPS 2 to 3.1 has the function of each bin where
+// others have their bins. Only its jackknife can enter another function.
+TEST(ObservableFiles, EarlierFunctionsUseTheirJackknife)
+{
+    alps::testing::TemporaryDirectory temporary;
+    const std::string name = (temporary.path() / "derived.h5").string();
+    // y = x * x from eight bins of x
+    const std::vector<double> x = {1.1, 0.9, 1.3, 0.8, 1.0, 1.2, 0.7, 1.4};
+    const double k = x.size(), sum = std::accumulate(x.begin(), x.end(), 0.);
+    std::vector<double> jackknife(1, sum / k * sum / k), of_bins;
+    for (double value : x) {
+        jackknife.push_back(std::pow((sum - value) / (k - 1), 2));
+        of_bins.push_back(16 * value * value);
+    }
+    {
+        alps::hdf5::archive archive(name, "w");
+        for (const char * group : {"/r/evaluator", "/r/pyalps", "/r/without"}) {
+            const std::string path = group;
+            archive[path + "/count"] << std::uint64_t(128);
+            archive[path + "/mean/value"] << 1.1;
+            archive[path + "/mean/error"] << 0.17;
+            archive[path + "/timeseries/data"] << of_bins;
+            archive[path + (path == "/r/pyalps" ? "/@cannotrebin" : "/@nonlinearoperations")] << true;
+            if (path != "/r/without")
+                archive[path + "/jacknife/data"] << jackknife;
+        }
+    }
+    alps::hdf5::archive archive(name, "r");
+    const result_set results = load_results(archive, "/r");
+    EXPECT_FALSE(results["without"].has_bins());
+
+    observable_set measured;
+    measured << observable("x");
+    for (double value : x)
+        measured["x"] << value;
+    const observable_result direct = apply([](double x) { return 3 / (x * x); }, measured.results()["x"]);
+    for (const char * group : {"evaluator", "pyalps"}) {
+        const observable_result chained = 3. / results[group];
+        // To first order in the scatter of the bins
+        EXPECT_NEAR(chained.mean() / direct.mean(), 1, 0.01) << group;
+        EXPECT_NEAR(chained.error() / direct.error(), 1, 0.05) << group;
+        const observable_result same = apply([](double y) { return y; }, results[group]);
+        EXPECT_NEAR(same.error(), (measured.results()["x"] * measured.results()["x"]).error(), 1e-12);
+    }
+}
+
+// Runs of different lengths leave bins of different lengths. The file says how
+// long each is.
+TEST(ObservableFiles, UnequalBins)
+{
+    alps::testing::TemporaryDirectory temporary;
+    const std::string name = (temporary.path() / "unequal.h5").string();
+    observable_set set, other;
+    set << observable("x");
+    other << observable("x");
+    statistics_test::normal xi(5);
+    for (int t = 0; t != 4100; ++t)
+        set["x"] << 1 + xi();
+    for (int t = 0; t != 3070; ++t)
+        other["x"] << 1 + xi();
+    set.merge(other.results());
+    const observable_result written = set.results()["x"];
+    {
+        alps::hdf5::archive archive(name, "w");
+        save_results(archive, "/r", set.results());
+    }
+    alps::hdf5::archive archive(name, "r");
+    ASSERT_TRUE(archive.is_data("/r/x/timeseries/count"));
+    const observable_result read = load_results(archive, "/r")["x"];
+    EXPECT_NEAR((read * read).mean(), (written * written).mean(), 1e-12);
+    EXPECT_NEAR((read * read).error(), (written * written).error(), 1e-12);
+}
+
+// What cannot be read says so when it is used, and does not keep the rest of
+// the file from being read.
+TEST(ObservableFiles, UnreadableGroupsAreReportedOnUse)
+{
+    alps::testing::TemporaryDirectory temporary;
+    const std::string name = (temporary.path() / "mixed.h5").string();
+    observable_set set;
+    set << observable("x") << histogram("h", 0, 3);
+    set["x"] << 2.;
+    set["h"] << 1;
+    {
+        alps::hdf5::archive archive(name, "w");
+        save_results(archive, "/r", set.results());
+        archive["/r/h/@stepsize"] << 2;
+        archive["/r/no count/mean/value"] << 1.;
+    }
+    alps::hdf5::archive archive(name, "a");
+    const result_set results = load_results(archive, "/r");
+    EXPECT_EQ(results["x"].mean(), 2.);
+    EXPECT_THROW(results["h"].mean(), std::runtime_error);
+    EXPECT_THROW(results["no count"].mean(), std::runtime_error);
+    EXPECT_THROW(save_results(archive, "/s", results), std::runtime_error);
+}
+
+// A signed result read on its own finds its samples and its sign beside it.
+// One that has lost them is not written as if the ratio were the samples.
+TEST(ObservableFiles, SignedResultOnItsOwn)
+{
+    alps::testing::TemporaryDirectory temporary;
+    observable_set set = declare();
+    measure(set, 0, 8192);
+    const result_set written = set.results();
+    alps::hdf5::archive archive((temporary.path() / "signed.h5").string(), "w");
+    save_results(archive, "/r", written);
+    const observable_result alone = load_result(archive, "/r/O");
+    EXPECT_NEAR((alone * alone).error(), (written["O"] * written["O"]).error(), 1e-12);
+
+    archive.delete_group("/r/Sign * O");
+    result_set lost;
+    lost.insert("O", load_result(archive, "/r/O"));
+    EXPECT_FALSE(lost["O"].has_bins());
+    save_results(archive, "/s", lost);
+    EXPECT_FALSE(archive.is_group("/s/Sign * O"));
+    EXPECT_EQ(load_results(archive, "/s")["O"].error(), written["O"].error());
+
+    // An unsigned O replaces the signed one with its samples.
+    observable_set plain;
+    plain << observable("O");
+    plain["O"] << 1.;
+    save_results(archive, "/t", written);
+    save_results(archive, "/t", plain.results());
+    EXPECT_FALSE(archive.is_group("/t/Sign * O"));
+}
+
 // A file that already holds results or a checkpoint has only the new ones
 // afterwards, and a handle taken before a checkpoint is loaded stays valid.
 TEST(ObservableFiles, WritingAgainLeavesNothingBehind)
@@ -259,7 +390,9 @@ TEST(ObservableFiles, FunctionsOfResultsAreNotSentOrMerged)
     results.insert("twice", results["a@b/c"] * results["a@b/c"]);
     EXPECT_THROW(pack(results), std::invalid_argument);
     observable_set merged;
+    merged << observable("a@b/c");
     EXPECT_THROW(merged.merge(results), std::invalid_argument);
+    EXPECT_EQ(merged["a@b/c"].count(), 0u);     // not half merged
     results.erase("twice");
     results.insert("other name", results["a@b/c"]);
     observable_set renamed;

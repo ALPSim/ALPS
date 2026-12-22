@@ -232,7 +232,14 @@ public:
     /** Returns sample mean */
     column<T> mean() const;
 
-    /** Returns bias-corrected sample variance for given strategy */
+    /**
+     * Returns bias-corrected sample variance for given strategy
+     *
+     * `var() / observations()` is the squared error of the mean, also for
+     * batches of unequal length. There it is
+     * `sum w_i (x_i - mean)^2 / ((n - 1) sum w_i)` for n batches with counts
+     * `w_i`, as longer batches scatter less.
+     */
     template <typename Strategy=circular_var>
     column<typename bind<Strategy,T>::var_type> var() const;
 

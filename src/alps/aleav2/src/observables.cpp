@@ -181,29 +181,14 @@ std::vector<std::vector<double> > observable_result::covariance() const
 {
     const size_t n = size();
     impl_->need_bins();
-    if (impl_->function) {
-        // The jackknife gives the covariance along with the error.
-        const batch_result<double> &jackknife = impl_->evaluate();
-        const eigen<double>::matrix of_mean = jackknife.cov() / jackknife.observations();
-        std::vector<std::vector<double> > cov(n, std::vector<double>(n));
-        for (size_t k = 0; k != n; ++k)
-            for (size_t l = 0; l != n; ++l)
-                cov[k][l] = of_mean(k, l);
-        return cov;
-    }
-    const std::vector<std::vector<double> > bins = bin_means();
-    const size_t m = bins.size();
-    if (m < 2)
-        throw std::runtime_error(quoted(impl_->declaration.name()) + " has fewer than two full bins");
-    std::vector<double> mean(n, 0.);
-    for (const std::vector<double> &bin : bins)
-        for (size_t k = 0; k != n; ++k)
-            mean[k] += bin[k] / m;
-    std::vector<std::vector<double> > cov(n, std::vector<double>(n, 0.));
-    for (const std::vector<double> &bin : bins)
-        for (size_t k = 0; k != n; ++k)
-            for (size_t l = 0; l != n; ++l)
-                cov[k][l] += (bin[k] - mean[k]) * (bin[l] - mean[l]) / (double(m) * (m - 1));
+    const batch_result<double> &bins = impl_->function ? impl_->evaluate() : *impl_->batch;
+    if (bins.observations() < 2)
+        throw std::runtime_error(quoted(impl_->declaration.name()) + " has fewer than two bins");
+    const eigen<double>::matrix of_mean = bins.cov() / bins.observations();
+    std::vector<std::vector<double> > cov(n, std::vector<double>(n));
+    for (size_t k = 0; k != n; ++k)
+        for (size_t l = 0; l != n; ++l)
+            cov[k][l] = of_mean(k, l);
     return cov;
 }
 
@@ -482,16 +467,19 @@ result_set observable_set::results() const
 
 void observable_set::merge(const result_set &other)
 {
+    // Look at everything first: a merge that fails changes nothing.
     for (const auto &named : other.impl_->results) {
         const observable_result::impl &theirs = *named.second.impl_;
         if (theirs.is_function())
             throw std::invalid_argument(quoted(named.first) + " is a function of results. Merge the results it is made of.");
-        if (!has(named.first)) {
-            observable declaration(theirs.declaration);
-            declaration.name_ = named.first;
-            *this << declaration;
+        if (theirs.stored || !theirs.unreadable.empty()) {
+            throw std::invalid_argument(
+                quoted(named.first) + " was read from a result file. Runs are merged from their"
+                " checkpoints or before they are written, not from stored results.");
         }
-        accumulator::impl &mine = *(*this)[named.first].impl_;
+        if (!has(named.first))
+            continue;
+        const accumulator::impl &mine = *(*this)[named.first].impl_;
         if (mine.declaration.histogram_ != theirs.declaration.histogram_
             || mine.declaration.with_bins_ != theirs.declaration.with_bins_
             || mine.declaration.sign_ != theirs.declaration.sign_) {
@@ -499,15 +487,24 @@ void observable_set::merge(const result_set &other)
         }
         if (theirs.count == 0)
             continue;
-        mine.declaration.vector_ = mine.declaration.vector_ || theirs.declaration.vector_;
-        if (theirs.stored) {
-            throw std::invalid_argument(
-                quoted(named.first) + " was read from a result file. Runs are merged from their"
-                " checkpoints or before they are written, not from stored results.");
+        if (!theirs.declaration.histogram_)
+            mine.check_size(theirs.size);
+        else if (mine.counts.size() != theirs.counts.size() || mine.declaration.min_ != theirs.declaration.min_)
+            throw std::invalid_argument("The histogram " + quoted(named.first) + " differs in range");
+    }
+
+    for (const auto &named : other.impl_->results) {
+        const observable_result::impl &theirs = *named.second.impl_;
+        if (!has(named.first)) {
+            observable declaration(theirs.declaration);
+            declaration.name_ = named.first;
+            *this << declaration;
         }
+        if (theirs.count == 0)
+            continue;
+        accumulator::impl &mine = *(*this)[named.first].impl_;
+        mine.declaration.vector_ = mine.declaration.vector_ || theirs.declaration.vector_;
         if (theirs.declaration.histogram_) {
-            if (mine.counts.size() != theirs.counts.size() || mine.declaration.min_ != theirs.declaration.min_)
-                throw std::invalid_argument("The histogram " + quoted(named.first) + " differs in range");
             for (size_t i = 0; i != mine.counts.size(); ++i)
                 mine.counts[i] += theirs.counts[i];
             continue;
@@ -566,6 +563,9 @@ result_set result_set::select(const std::vector<std::string> &names) const
 
 std::ostream &operator<<(std::ostream &out, const observable_result &result)
 {
+    const std::string &unreadable = observables_access::get(result).unreadable;
+    if (!unreadable.empty())
+        return out << unreadable;
     if (result.count() == 0)
         return out << "no measurements";
     std::vector<double> mean, error, tau;
@@ -698,7 +698,7 @@ std::vector<int64_t> result_set::impl::agree(const reducer &r) const
     for (const auto &named : results) {
         const observable_result::impl &mine = *named.second.impl_;
         const observable &declaration = mine.declaration;
-        if (mine.stored)
+        if (mine.stored || !mine.unreadable.empty())
             problem = quoted(named.first) + " was read from a result file and cannot be reduced";
         else if (mine.is_function())
             problem = quoted(named.first) + " is a function of results. Reduce the results it is made of.";

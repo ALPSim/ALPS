@@ -13,6 +13,7 @@
 
 #include <cmath>
 #include <numeric>
+#include <random>
 #include <vector>
 
 namespace {
@@ -166,6 +167,42 @@ TEST(MpiReduce, AleaV2UnequalRuns)
         EXPECT_EQ(batch_reduced.store().batch_size(), batch_size);
         EXPECT_EQ(batch_reduced.store().count()(total_length / batch_size - 1), batch_size);
     }
+}
+
+// After such a reduction the bins differ in length. The error of a ratio and
+// the covariance still have to be the scatter of the reduced means.
+TEST(MpiReduce, UnequalRunsErrorIsScatter)
+{
+    using namespace alps::alea;
+    alps::mpi::communicator comm;
+    const std::size_t replicas = 300, length = 4096 >> (2 * comm.rank());
+    std::mt19937_64 engine(17 + comm.rank());
+    std::normal_distribution<double> normal;
+    double error = 0, covariance = 0, ratios = 0, ratios2 = 0, means2 = 0;
+    for (std::size_t replica = 0; replica < replicas; ++replica) {
+        observable_set set;
+        set << observable("Sign") << observable("x").signed_by("Sign");
+        for (std::size_t t = 0; t < length; ++t) {
+            const double sign = normal(engine) > -0.8 ? 1 : -1;
+            set["Sign"] << sign;
+            set["x"] << sign * normal(engine);
+        }
+        result_set reduced = set.results();
+        reduced.reduce(mpi_reducer(comm, 0));
+        if (comm.rank() != 0)
+            continue;
+        const double ratio = reduced["x"].mean(), mean = reduced["Sign"].mean() - (1 - 2 * 0.2118553985833967);
+        error += reduced["x"].error() / replicas;
+        covariance += reduced["Sign"].covariance()[0][0] / replicas;
+        ratios += ratio / replicas;
+        ratios2 += ratio * ratio / replicas;
+        means2 += mean * mean / replicas;
+    }
+    if (comm.rank() != 0)
+        return;
+    // 300 replicas know a standard deviation to 4%.
+    EXPECT_NEAR(error / std::sqrt(ratios2 - ratios * ratios), 1, 0.15);
+    EXPECT_NEAR(std::sqrt(covariance / means2), 1, 0.15);
 }
 
 // The observable layer: a set reduced over the ranks is the set of the runs

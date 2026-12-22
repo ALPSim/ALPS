@@ -122,6 +122,9 @@ struct observable_result::impl
     // when read from a file. Otherwise they are in `autocorr` and `batch`.
     std::shared_ptr<const impl> raw;
 
+    // Why a group of a file could not be read, to be said when it is used.
+    std::string unreadable;
+
     bool measured() const { return autocorr || simple; }
 
     /** Made by `transform`: it refers to bins but has no samples itself */
@@ -129,6 +132,8 @@ struct observable_result::impl
 
     void need_samples() const
     {
+        if (!unreadable.empty())
+            throw std::runtime_error(unreadable);
         if (count == 0)
             throw std::runtime_error("No measurements for " + quoted(declaration.name()));
     }
@@ -224,17 +229,23 @@ struct accumulator::impl
             counts.assign(declaration.max_ - declaration.min_ + 1, 0);
     }
 
-    /** Fix the number of components, at the first sample or the first merge */
-    void set_size(size_t new_size)
+    /** Refuse samples of another number of components than declared or measured */
+    void check_size(size_t new_size) const
     {
-        if (size == new_size && size != 0)
-            return;
         const size_t expected = size != 0 ? size : declaration.components_;
         if (new_size == 0 || (expected != 0 && expected != new_size)) {
             throw std::invalid_argument(
                 quoted(declaration.name()) + " takes samples of " + std::to_string(expected)
                 + (expected == 1 ? " component, not " : " components, not ") + std::to_string(new_size));
         }
+    }
+
+    /** Fix the number of components, at the first sample or the first merge */
+    void set_size(size_t new_size)
+    {
+        if (size == new_size && size != 0)
+            return;
+        check_size(new_size);
         size = new_size;
         if (declaration.with_bins_) {
             autocorr.reset(new autocorr_acc<double>(size));
