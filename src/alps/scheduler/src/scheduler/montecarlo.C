@@ -62,8 +62,10 @@ struct average_values
     for (std::size_t i = 0; i != r.size(); ++i)
       binning[i] = r.binning_errors(i);
     // A binning analysis belongs to a measured observable. Other results with
-    // bins are functions of observables, evaluated by jackknife.
-    method = !binning.empty() && !binning[0].empty() ? "binning" : r.has_bins() ? "jackknife" : "simple";
+    // bins are functions of observables, evaluated by jackknife, or a single
+    // sample.
+    method = !binning.empty() && !binning[0].empty() ? "binning"
+      : r.has_bins() && r.count() > 1 ? "jackknife" : "simple";
   }
 
   std::uint64_t count;

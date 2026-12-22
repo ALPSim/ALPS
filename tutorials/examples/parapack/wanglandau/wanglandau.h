@@ -244,27 +244,7 @@ private:
 class wanglandau_reweight_evaluator : public alps::parapack::simple_evaluator {
 public:
   wanglandau_reweight_evaluator(alps::Parameters const&) {}
-  void evaluate(std::vector<alps::alea::result_set>& obs) const {
-    // Functions of results need bins; these observables have one sample per
-    // clone and keep the values measured directly unless they have bins.
-    for (alps::alea::result_set& o : obs) {
-      if (o.has("Inverse Temperature") && o.has("Number of Sites") &&
-          o.has("Energy") && o.has("Energy^2")) {
-        const alps::alea::observable_result beta = o["Inverse Temperature"];
-        const alps::alea::observable_result n = o["Number of Sites"];
-        const alps::alea::observable_result ene = o["Energy"];
-        const alps::alea::observable_result ene2 = o["Energy^2"];
-        if (beta.count() && n.count() && ene.count() >= 8 && ene2.count() && ene.has_bins() && ene2.has_bins()) {
-          o.insert("Specific Heat", beta.mean() * beta.mean() * (ene2 - ene * ene) / n.mean());
-        }
-      }
-      if (o.has("Magnetization^2") && o.has("Magnetization^4")) {
-        const alps::alea::observable_result m2 = o["Magnetization^2"];
-        const alps::alea::observable_result m4 = o["Magnetization^4"];
-        if (m2.count() >= 8 && m4.count() && m2.has_bins() && m4.has_bins()) {
-          o.insert("Binder Ratio of Magnetization", m2 * m2 / m4);
-        }
-      }
-    }
-  }
+  // Specific heat and Binder ratio are measured: the worker computes them for
+  // each clone, whose single samples leave no bins to compute them from.
+  void evaluate(std::vector<alps::alea::result_set>&) const {}
 };

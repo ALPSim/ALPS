@@ -188,8 +188,9 @@ void task::save(alps::parapack::option const& opt) const {
       simulation_xml_handler handler(params_tmp, clone_info_tmp, xml_results);
       XMLParser parser(handler);
       parser.parse(file_out);
-      simulation_xml_writer(file_out, opt.write_xml, true, params_,
-        task_results(basedir_, base_, xml_results), clone_info_);
+      // without XML output there is no need to read the result files
+      if (opt.write_xml) xml_results = task_results(basedir_, base_, xml_results);
+      simulation_xml_writer(file_out, opt.write_xml, true, params_, xml_results, clone_info_);
     } else {
       simulation_xml_writer(file_out, opt.write_xml, true, params_, obs_, clone_info_);
     }
