@@ -57,14 +57,15 @@ WRun::WRun(const alps::ProcessList& w, const alps::Parameters& myparms,int n)
     boundary_crossing(alps::get_or_default(alps::boundary_crossing_t(),graph(),alps::boundary_crossing()))
 {
 
-  // no site compressibility measurements yet
-  measure_site_compressibility_=false;
-  
   if(measure_green_function_)
     throw std::runtime_error(
       "MEASURE[Green Function] is not available in the worm application: it has no "
       "working estimator for the Green's function. Remove the parameter, or use "
       "dirloop_sse, which measures it.");
+  if(parms.value_or_default("MEASURE[Site Compressibility]",false))
+    throw std::runtime_error(
+      "MEASURE[Site Compressibility] is not available in the worm application. Remove "
+      "the parameter, or use dirloop_sse, which measures it.");
   if(parms.defined("MIN_NUMBER") || parms.defined("MAX_NUMBER"))
     throw std::runtime_error(
       "MIN_NUMBER and MAX_NUMBER have no effect in the worm application: it does not "

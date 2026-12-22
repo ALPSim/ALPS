@@ -153,10 +153,13 @@ TEST(LoopRefusedParameters, GreenFunction) {
 // Parameters the worm cannot honour stop the task with an error that names
 // them, instead of a result that silently ignores them:
 // - MEASURE[Green Function]: the worm has no estimator for it (it reported zeros).
+// - MEASURE[Site Compressibility]: neither has it one for this.
 // - MIN_NUMBER, MAX_NUMBER: read but never used (#386).
 TEST(WormRefusedParameters, NameWhatTheyCannotHonour) {
     const std::vector<std::pair<std::string, std::string>> refused = {
         {"MEASURE[Green Function]=true", "MEASURE[Green Function] is not available in the worm application"},
+        {"MEASURE[Site Compressibility]=true",
+         "MEASURE[Site Compressibility] is not available in the worm application"},
         {"MIN_NUMBER=1", "MIN_NUMBER and MAX_NUMBER have no effect"},
         {"MAX_NUMBER=2", "MIN_NUMBER and MAX_NUMBER have no effect"}};
     for (const auto& [line, message] : refused) {
