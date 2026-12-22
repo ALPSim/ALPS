@@ -13,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <complex>
 #include <string>
 #include <vector>
 
@@ -175,18 +176,27 @@ TEST(Hdf5RoundTrip, AleaV2Results)
     EXPECT_EQ(cov_saved.cov()(0, 1), cov_loaded.cov()(0, 1));
 }
 
+double second_component(double x, double) { return x; }
+std::complex<double> second_component(double x, std::complex<double>) { return {0, x}; }
+
+template <typename T>
+class Hdf5Resume : public ::testing::Test {};
+using value_types = ::testing::Types<double, std::complex<double>>;
+TYPED_TEST_SUITE(Hdf5Resume, value_types);
+
 // The five ALEA v2 accumulators, saved in the middle of a run and continued
 // from the file, end bit for bit where the uninterrupted ones do.
-TEST(Hdf5RoundTrip, AleaV2Resume)
+TYPED_TEST(Hdf5Resume, AleaV2)
 {
+    using T = TypeParam;
     using namespace alps::alea;
     alps::testing::TemporaryDirectory temporary;
     const std::string filename = (temporary.path() / "aleav2_state.h5").string();
-    mean_acc<double> mean(1), mean_resumed;
-    var_acc<double> var(1, 3), var_resumed;
-    cov_acc<double> cov(2), cov_resumed;
-    autocorr_acc<double> autocorr(1), autocorr_resumed;
-    batch_acc<double> batch(1, 16), batch_resumed;
+    mean_acc<T> mean(2), mean_resumed;
+    var_acc<T> var(2, 3), var_resumed;
+    cov_acc<T> cov(2), cov_resumed;
+    autocorr_acc<T> autocorr(2), autocorr_resumed;
+    batch_acc<T> batch(2, 16), batch_resumed;
     statistics_test::ar1 source(9, 0.7);
     for (std::size_t t = 0; t < total; ++t) {
         if (t == first_part) {
@@ -210,26 +220,63 @@ TEST(Hdf5RoundTrip, AleaV2Resume)
             EXPECT_THROW(var_resumed.load_state(serializer, "batch"), std::runtime_error);
         }
         const double x = source();
-        const std::vector<double> pair = {x, x * x};
-        mean << x;
-        var << x;
+        const std::vector<T> pair = {T(x), second_component(x * x, T())};
+        mean << pair;
+        var << pair;
         cov << pair;
-        autocorr << x;
-        batch << x;
+        autocorr << pair;
+        batch << pair;
         if (t >= first_part) {
-            mean_resumed << x;
-            var_resumed << x;
+            mean_resumed << pair;
+            var_resumed << pair;
             cov_resumed << pair;
-            autocorr_resumed << x;
-            batch_resumed << x;
+            autocorr_resumed << pair;
+            batch_resumed << pair;
         }
     }
     EXPECT_TRUE(mean.finalize() == mean_resumed.finalize());
     EXPECT_TRUE(var.finalize() == var_resumed.finalize());
     EXPECT_TRUE(cov.finalize() == cov_resumed.finalize());
     EXPECT_TRUE(autocorr.finalize() == autocorr_resumed.finalize());
-    const batch_result<double> batch_result_ = batch.finalize(), batch_resumed_result = batch_resumed.finalize();
+    const batch_result<T> batch_result_ = batch.finalize(), batch_resumed_result = batch_resumed.finalize();
     EXPECT_TRUE(batch_result_ == batch_resumed_result);
     EXPECT_EQ(batch_result_.store().batch_size(), batch_resumed_result.store().batch_size());
     EXPECT_EQ(batch_result_.count(), total);
+}
+
+// ALPS 3.1 wrote neither the batch size of batch results nor batch size and
+// granularity of autocorrelation results.
+TEST(Hdf5RoundTrip, AleaV2ResultsOfEarlierVersions)
+{
+    using namespace alps::alea;
+    alps::testing::TemporaryDirectory temporary;
+    const std::string filename = (temporary.path() / "aleav2_31.h5").string();
+    batch_acc<double> batch(1, 16);
+    autocorr_acc<double> autocorr(1);
+    for (double value : statistics_test::ar1_series(9, 0.7, total)) {
+        batch << value;
+        autocorr << value;
+    }
+    {
+        alps::hdf5::archive archive(filename, "w");
+        hdf5_serializer serializer(archive, "/results");
+        serialize(serializer, "batch", batch.result());
+        serialize(serializer, "autocorr", autocorr.result());
+        archive.delete_attribute("/results/batch/@batch_size");
+        archive.delete_attribute("/results/autocorr/@batch_size");
+        archive.delete_attribute("/results/autocorr/@granularity");
+    }
+    batch_result<double> batch_loaded;
+    autocorr_result<double> autocorr_loaded;
+    alps::hdf5::archive archive(filename, "r");
+    hdf5_serializer serializer(archive, "/results");
+    deserialize(serializer, "batch", batch_loaded);
+    deserialize(serializer, "autocorr", autocorr_loaded);
+    EXPECT_TRUE(batch_loaded == batch.result());
+    EXPECT_TRUE(autocorr_loaded == autocorr.result());
+    batch << batch_loaded;
+    autocorr << autocorr_loaded;
+    EXPECT_EQ(batch.count(), 2 * total);
+    EXPECT_EQ(autocorr.count(), 2 * total);
+    EXPECT_NEAR(batch.result().mean()[0], batch_loaded.mean()[0], 1e-14);
 }

@@ -93,7 +93,14 @@ public:
     /** Add computed vector to the accumulator */
     autocorr_acc& operator<<(const computed<T>& src){ add(src, 1); return *this; }
 
-    /** Merge partial result into accumulator */
+    /**
+     * Merge partial result into accumulator
+     *
+     * Both must have been measured with the same batch size and granularity.
+     * The result may itself be the outcome of merges or of an MPI reduction.
+     * A result read from a file of ALPS 3.1 does not say how it was measured;
+     * there the caller has to know.
+     */
     autocorr_acc &operator<<(const autocorr_result<T> &result);
 
     /** Returns sample size, i.e., number of accumulated data points */
@@ -160,7 +167,11 @@ public:
     typedef var_result<T, circular_var> level_result_type;
 
 public:
-    autocorr_result(size_t nlevel=0) : level_(nlevel) { }
+    autocorr_result(size_t nlevel=0, uint64_t batch_size=0, size_t granularity=0)
+        : level_(nlevel)
+        , batch_size_(batch_size)
+        , granularity_(granularity)
+    { }
 
     /** Returns `false` if `finalize()` has been called, `true` otherwise */
     bool valid() const { return !level_.empty(); }
@@ -213,7 +224,8 @@ public:
      * `CONVERGED`, one below 0.824 of it `NOT_CONVERGED`, one below 0.9 of it
      * `MAYBE_CONVERGED` unless already `NOT_CONVERGED`. With fewer than four
      * levels to look at the answer is `MAYBE_CONVERGED`. These are the rules of
-     * the ALPS 2 binning analysis.
+     * the ALPS 2 binning analysis. An error that is not finite is
+     * `NOT_CONVERGED`.
      */
     std::vector<error_convergence> converged(uint64_t min_batches=DEFAULT_MIN_BATCHES) const;
 
@@ -232,7 +244,14 @@ public:
     /** Highest level with at least `min_batches` batches, or 0 */
     size_t find_level(uint64_t min_batches) const;
 
+    /** Mean number of samples in the batches of a level */
     uint64_t batch_size(size_t level) const;
+
+    /** Batch size the accumulator was set up with, or 0 if not recorded */
+    uint64_t nominal_batch_size() const { return batch_size_; }
+
+    /** Increment between levels of the accumulator, or 0 if not recorded */
+    size_t granularity() const { return granularity_; }
 
     size_t nlevel() const { return level_.size(); }
 
@@ -254,6 +273,8 @@ protected:
 
 private:
     std::vector<level_result_type> level_;
+    uint64_t batch_size_;
+    size_t granularity_;
 
     friend class autocorr_acc<T>;
 };

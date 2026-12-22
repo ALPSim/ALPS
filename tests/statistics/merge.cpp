@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <complex>
 #include <vector>
 
 namespace {
@@ -205,4 +206,117 @@ TEST(ManyRuns, AleaV2)
     // samples here, where one run alone has batches of 32.
     EXPECT_GE(batch_error / pooled_error, floor_);
     EXPECT_LE(batch_error / pooled_error, 1.05);
+}
+
+// A run without samples changes nothing, also not the levels above its own.
+TEST(ManyRuns, AleaV2EmptyRun)
+{
+    alps::alea::autocorr_acc<double> acc(1);
+    for (double value : ar1_series(3, phi, 4097))
+        acc << value;
+    const alps::alea::autocorr_result<double> before = acc.result();
+    acc << alps::alea::autocorr_acc<double>(1).finalize();
+    EXPECT_TRUE(before == acc.result());
+}
+
+// Levels that are added late still hold the samples of every earlier run.
+TEST(ManyRuns, AleaV2LevelsHoldEverySample)
+{
+    alps::alea::autocorr_acc<double> acc(1);
+    std::size_t total = 0;
+    for (std::size_t length : {17, 1000, 40000, 3, 8192, 8192, 70000}) {
+        alps::alea::autocorr_acc<double> run(1);
+        for (double value : ar1_series(length, phi, length))
+            run << value;
+        acc << run.finalize();
+        for (int t = 0; t < 500; ++t)
+            acc << 0.5;
+        total += length + 500;
+        const alps::alea::autocorr_result<double> merged = acc.result();
+        for (std::size_t level = 0; level < merged.nlevel(); ++level)
+            ASSERT_EQ(merged.level(level).count(), total) << "level " << level;
+    }
+}
+
+// Results that were merged before can be merged again, whatever the lengths of
+// the runs were: their batches can be longer than those of a single run.
+template <typename T>
+class MergedRuns : public ::testing::Test {};
+using value_types = ::testing::Types<double, std::complex<double>>;
+TYPED_TEST_SUITE(MergedRuns, value_types);
+
+TYPED_TEST(MergedRuns, AleaV2MergeAgain)
+{
+    using T = TypeParam;
+    const auto run = [](std::size_t length) {
+        alps::alea::autocorr_acc<T> acc(2);
+        for (double value : ar1_series(length, phi, length))
+            acc << std::vector<T>{T(value), T(-2 * value)};
+        return acc;
+    };
+    double sum = 0;
+    std::size_t total = 0;
+    alps::alea::autocorr_acc<T> all(2);
+    for (std::size_t length : {1007, 3000, 517, 2049, 10007}) {
+        alps::alea::autocorr_acc<T> pair = run(length);
+        pair << run(length / 3).finalize();
+        const alps::alea::autocorr_result<T> merged = pair.finalize();
+        sum += std::real(merged.mean()[0]) * merged.count();
+        total += length + length / 3;
+        ASSERT_NO_THROW(all << merged);
+    }
+    const alps::alea::autocorr_result<T> result = all.finalize();
+    ASSERT_EQ(result.count(), total);
+    EXPECT_NEAR(std::real(result.mean()[0]), sum / total, 1e-13);
+    EXPECT_NEAR(result.stderror()[0] / ar1_exact_error(phi, total), 1, 0.3);
+    EXPECT_NEAR(std::real(result.mean()[1]), -2 * sum / total, 1e-13);
+    EXPECT_NEAR(result.stderror()[1], 2 * result.stderror()[0], 1e-10);
+}
+
+TEST(ManyRuns, AleaV2RefusesOtherBatches)
+{
+    alps::alea::autocorr_acc<double> pairs(1), quadruples(1, 1, 4), longer(1, 8);
+    for (double value : ar1_series(3, phi, 1000)) {
+        pairs << value;
+        quadruples << value;
+        longer << value;
+    }
+    EXPECT_THROW(pairs << quadruples.result(), std::invalid_argument);
+    EXPECT_THROW(quadruples << pairs.result(), std::invalid_argument);
+    EXPECT_THROW(pairs << longer.result(), std::invalid_argument);
+    EXPECT_THROW(longer << pairs.result(), std::invalid_argument);
+}
+
+// Batches of unknown batch size, as in files of ALPS 3.1: the longest is a full
+// one, shorter ones are put together.
+TEST(ManyRuns, AleaV2BatchSizeNotRecorded)
+{
+    alps::alea::batch_data<double> data(1, 6);
+    data.count() << 8, 8, 8, 4, 4, 2;
+    data.batch() << 8, 16, 24, 16, 16, 10;
+    alps::alea::batch_acc<double> acc(1, 16);
+    acc << alps::alea::batch_result<double>(data);
+    const alps::alea::batch_result<double> result = acc.finalize();
+    EXPECT_EQ(result.store().batch_size(), 8);
+    EXPECT_EQ(result.count(), 34);
+    EXPECT_EQ((result.store().count().array() == 8).count(), 4);
+    EXPECT_NEAR(result.mean()[0], 90 / 34., 1e-15);
+}
+
+// The variance of a constant may round to a negative number.
+TEST(Constants, AleaV2HasNoError)
+{
+    for (int k = 1; k <= 40; ++k) {
+        alps::alea::autocorr_acc<double> autocorr(1);
+        alps::alea::var_acc<double> var(1);
+        alps::alea::cov_acc<double> cov(1);
+        for (int t = 0; t < 1000; ++t) {
+            autocorr << k / 7.;
+            var << k / 7.;
+            cov << k / 7.;
+        }
+        EXPECT_NEAR(autocorr.finalize().stderror()[0], 0, 1e-7) << k;
+        EXPECT_NEAR(var.finalize().stderror()[0], 0, 1e-7) << k;
+        EXPECT_NEAR(cov.finalize().stderror()[0], 0, 1e-7) << k;
+    }
 }

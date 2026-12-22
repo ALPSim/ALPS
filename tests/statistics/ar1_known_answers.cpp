@@ -192,6 +192,39 @@ TEST(ConvergenceFlag, Alea)
     EXPECT_NE(short_run.converged_errors(), alps::CONVERGED);
 }
 
+// The flag follows from the errors of the four highest levels, for every
+// component on its own.
+TEST(ConvergenceFlag, AleaV2Thresholds)
+{
+    using namespace alps::alea;
+    const std::size_t components = 6, levels = 4;
+    // Errors relative to that of the highest level
+    const double errors[components][levels] = {
+        {0.95, 0.95, 0.95, 1}, {0.85, 0.95, 0.95, 1}, {0.83, 0.88, 0.89, 1},
+        {0.80, 0.95, 0.95, 1}, {0.80, 0.85, 0.95, 1}, {0.80, 1.01, 0.95, 1}};
+    const std::vector<error_convergence> expected = {
+        CONVERGED, MAYBE_CONVERGED, MAYBE_CONVERGED, NOT_CONVERGED, NOT_CONVERGED, CONVERGED};
+    autocorr_result<double> result(levels);
+    for (std::size_t level = 0; level < levels; ++level) {
+        const double samples = 4096, length = 1 << level;
+        const auto with_squares = [&](const column<double> & squares) {
+            var_data<double> data(components);
+            data.data().setZero();
+            data.data2() = squares;
+            data.count() = samples;
+            data.count2() = samples * length;
+            return var_result<double>(data);
+        };
+        const double unit = with_squares(column<double>::Ones(components)).stderror()[0];
+        column<double> squares(components);
+        for (std::size_t k = 0; k < components; ++k)
+            squares[k] = std::pow(errors[k][level] / unit, 2);
+        result.level(level) = with_squares(squares);
+        ASSERT_NEAR(result.level(level).stderror()[1], errors[1][level], 1e-12);
+    }
+    EXPECT_EQ(result.converged(), expected);
+}
+
 TEST(ConvergenceFlag, AleaV2)
 {
     alps::alea::autocorr_acc<double> long_run(1), short_run(1);

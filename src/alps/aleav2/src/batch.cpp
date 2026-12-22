@@ -39,13 +39,10 @@ public:
         : batch_list(data.size(), data.batch_size())
     {
         if (batch_size_ == 0) {
-            // Not recorded: the smallest batch is a full one.
-            for (size_t i = begin; i != end; ++i) {
-                if (data.count()(i) != 0 && (batch_size_ == 0 || data.count()(i) < batch_size_))
-                    batch_size_ = data.count()(i);
-            }
-            if (batch_size_ == 0)
-                batch_size_ = 1;
+            // Not recorded: the largest batch is a full one.
+            batch_size_ = 1;
+            for (size_t i = begin; i != end; ++i)
+                batch_size_ = std::max<uint64_t>(batch_size_, data.count()(i));
         }
         for (size_t i = begin; i != end; ++i)
             add(data.batch().col(i), data.count()(i));
@@ -482,10 +479,11 @@ void deserialize(deserializer &s, const std::string &key, batch_result<T> &self)
     internal::deserializer_sentry group(s, key);
 
     // first deserialize the fundamentals and make sure that the target fits
-    uint64_t new_size, new_nbatches, new_batch_size;
+    uint64_t new_size, new_nbatches;
     deserialize(s, "@size", new_size);
     deserialize(s, "@num_batches", new_nbatches);
-    deserialize(s, "@batch_size", new_batch_size);
+    // ALPS 3.1 did not write the batch size: 0 stands for "not recorded"
+    const uint64_t new_batch_size = s.has("@batch_size") ? internal::read_uint(s, "@batch_size") : 0;
     if (!self.valid() || self.size() != new_size || self.store().num_batches() != new_nbatches)
         self.store_.reset(new batch_data<T>(new_size, new_nbatches));
 

@@ -3,6 +3,8 @@
  * All rights reserved. Use is subject to license terms. See LICENSE.TXT
  */
 #include <alps/alea/covariance.hpp>
+
+#include <type_traits>
 #include <alps/alea/serialize.hpp>
 
 #include <alps/alea/internal/outer.hpp>
@@ -20,6 +22,27 @@ cov_data<T,Str>::cov_data(size_t size)
     reset();
 }
 
+namespace {
+
+// The variance of a constant can round to a negative number, whose square root
+// would be NaN.
+template <typename Matrix>
+auto remove_negative_rounding(Matrix &sum2)
+    -> typename std::enable_if<std::is_same<typename Matrix::Scalar, double>::value>::type
+{
+    for (Eigen::Index i = 0; i != sum2.rows(); ++i) {
+        if (sum2(i, i) < 0)
+            sum2(i, i) = 0;
+    }
+}
+
+template <typename Matrix>
+auto remove_negative_rounding(Matrix &)
+    -> typename std::enable_if<!std::is_same<typename Matrix::Scalar, double>::value>::type
+{ }
+
+}
+
 template <typename T, typename Str>
 void cov_data<T,Str>::reset()
 {
@@ -34,6 +57,7 @@ void cov_data<T,Str>::convert_to_mean()
 {
     data_ /= count_;
     data2_ -= count_ * internal::outer<bind<Str, T> >(data_, data_);
+    remove_negative_rounding(data2_);
 
     // In case of zero unbiased information, the variance is infinite.
     // However, data2_ is 0 in this case as well, so we need to handle it

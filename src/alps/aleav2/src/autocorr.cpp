@@ -9,8 +9,10 @@
 #include <alps/alea/internal/state.hpp>
 #include <alps/alea/internal/format.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 namespace alps { namespace alea {
 
@@ -64,6 +66,15 @@ void autocorr_acc<T>::add_level()
     // add a new level on top and push back the nextlevel
     nextlevel_ *= granularity_;
     level_.push_back(var_acc<T>(size(), nextlevel_));
+
+    // The running batch of the level below moves up when it is full. What that
+    // level has finished does not: it has finished samples if runs were merged
+    // into it. They enter here as one batch.
+    const var_data<T> &finished = level_[nlevel() - 2].store();
+    if (finished.count() != 0) {
+        const column<T> sum = finished.data();
+        level_.back().add(make_adapter(sum), finished.count(), nullptr);
+    }
 }
 
 template <typename T>
@@ -88,6 +99,14 @@ autocorr_acc<T> &autocorr_acc<T>::operator<<(const autocorr_result<T> &other)
     internal::check_valid(other);
     if (size() != other.size())
         throw size_mismatch();
+    if (other.count() == 0)
+        return *this;
+
+    // Not to be read off the levels: merged batches can be longer than the
+    // batch size, unfinished ones are shorter.
+    if ((other.batch_size_ != 0 && other.batch_size_ != batch_size_)
+            || (other.granularity_ != 0 && other.granularity_ != granularity_))
+        throw std::invalid_argument("Merged runs must have the same batch size and granularity");
 
     // Levels that both have are merged batch by batch. Where this accumulator
     // is the shorter one, its own samples reach the added levels as they do in
@@ -98,14 +117,16 @@ autocorr_acc<T> &autocorr_acc<T>::operator<<(const autocorr_result<T> &other)
     for (size_t i = 0; i != other_nlevel; ++i)
         level_[i] << other.level(i);
 
+    const bool has_higher_level = nlevel() > other_nlevel;
+
     // As in a single run, the highest level must be too large to fill up.
     count_ += other.count();
     while (count_ >= nextlevel_)
         add_level();
 
     // Levels above those of the result know nothing of its samples yet. They
-    // amount to less than one batch there, and enter as such.
-    if (nlevel() > other_nlevel) {
+    // enter there as one batch.
+    if (has_higher_level) {
         const column<T> sum = other.mean() * double(other.count());
         level_[other_nlevel].add(make_adapter(sum), other.count(),
                                  level_.data() + other_nlevel + 1);
@@ -135,6 +156,8 @@ void autocorr_acc<T>::finalize_to(autocorr_result<T> &result)
 {
     internal::check_valid(*this);
     result.level_.resize(level_.size());
+    result.batch_size_ = batch_size_;
+    result.granularity_ = granularity_;
 
     // Finalize each level.
     // NOTE: it is imperative to do this in bottom-up order, since it collects
@@ -274,6 +297,10 @@ std::vector<error_convergence> autocorr_result<T>::converged(uint64_t min_batche
     for (size_t i = lvl + 1 - range; i != lvl; ++i) {
         const column<var_type> this_err = level_[i].stderror();
         for (size_t k = 0; k != size(); ++k) {
+            if (!std::isfinite(std::abs(err[k]))) {
+                conv[k] = NOT_CONVERGED;    // no comparison with NaN holds
+                continue;
+            }
             const double ratio = std::abs(this_err[k]), full = std::abs(err[k]);
             if (ratio >= full)
                 conv[k] = CONVERGED;
@@ -293,7 +320,7 @@ void autocorr_result<T>::reduce(const reducer &r, bool pre_commit, bool post_com
 
     if (pre_commit) {
         // Bring all instances to the same number of levels. To the levels a
-        // shorter run lacks, its samples are less than one batch.
+        // shorter run lacks, its samples are one batch.
         const size_t needs_levels = r.get_max(nlevel());
         if (nlevel() < needs_levels) {
             var_data<T> one_batch(size());
@@ -337,6 +364,8 @@ void serialize(serializer &s, const std::string &key, const autocorr_result<T> &
     // Write size and nlevel as 64-bit integers for consistency
     serialize(s, "@size", static_cast<uint64_t>(self.size()));
     serialize(s, "@nlevel", static_cast<uint64_t>(self.nlevel()));
+    serialize(s, "@batch_size", static_cast<uint64_t>(self.batch_size_));
+    serialize(s, "@granularity", static_cast<uint64_t>(self.granularity_));
 
     s.enter("level");
     for (size_t i = 0; i != self.nlevel(); ++i)
@@ -362,6 +391,10 @@ void deserialize(deserializer &s, const std::string &key, autocorr_result<T> &se
     uint64_t new_nlevel;
     deserialize(s, "@nlevel", new_nlevel);
     self.level_.resize(new_nlevel);
+
+    // ALPS 3.1 did not write these
+    self.batch_size_ = s.has("@batch_size") ? internal::read_uint(s, "@batch_size") : 0;
+    self.granularity_ = s.has("@granularity") ? internal::read_uint(s, "@granularity") : 0;
 
     s.enter("level");
     for (size_t i = 0; i != self.nlevel(); ++i)

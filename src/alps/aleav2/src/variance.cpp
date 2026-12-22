@@ -20,6 +20,23 @@ var_data<T,Str>::var_data(size_t size)
     reset();
 }
 
+namespace {
+
+// The variance of a constant can round to a negative number, whose square root
+// would be NaN.
+void remove_negative_rounding(column<double> &sum2)
+{
+    for (Eigen::Index i = 0; i != sum2.size(); ++i) {
+        if (sum2[i] < 0)
+            sum2[i] = 0;
+    }
+}
+
+template <typename V>
+void remove_negative_rounding(column<V> &) { }
+
+}
+
 template <typename T, typename Str>
 void var_data<T,Str>::reset()
 {
@@ -35,6 +52,7 @@ void var_data<T,Str>::convert_to_mean()
     // This also works for count_ == 0
     data_ /= count_;
     data2_ -= count_ * data_.cwiseAbs2();
+    remove_negative_rounding(data2_);
 
     // In case of zero unbiased information, the variance is infinite.
     // However, data2_ is 0 in this case as well, so we need to handle it

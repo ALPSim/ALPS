@@ -16,7 +16,7 @@ This file defines that layout and the rules the implementation follows.
    taken from the longest bin length that still has at least 128 bins. This is
    the rule the legacy classes and `alps::accumulators` use. If no bin length
    above 1 qualifies, the autocorrelation time is NaN and the result is marked
-   as not converged. A naive error is never reported with tau = 0.
+   as maybe converged. A naive error is never reported with tau = 0.
 2. **Equal-length, time-ordered bins.** An observable keeps up to B bins of
    equal length plus one partial bin. When the bins are full, neighbours are
    merged and the bin length doubles. Merging runs concatenates their bins.
@@ -32,7 +32,7 @@ This file defines that layout and the rules the implementation follows.
    treats operands as uncorrelated.
 6. **Results and checkpoints are different things on disk.** Results follow this
    schema. Checkpoints hold the state needed to continue a run and carry no
-   compatibility promise between minor releases.
+   compatibility promise between releases.
 7. **One vocabulary.** The legacy class names are not kept as aliases.
 8. **Sizes are learned at the first sample,** as with legacy vector
    observables.
@@ -82,8 +82,8 @@ Restart state is stored beside the results, not inside them:
 - `/checkpoint/measurements/<name>` for `alps::mcbase` simulations.
 
 Each group carries `@alea_state` (an integer version) and the accumulator type.
-A checkpoint is read only by the minor version that wrote it; anything else is
-refused with a message that says so.
+A checkpoint with another version is refused with a message that says so. The
+version is raised whenever the state changes.
 
 ## Readers
 
@@ -100,7 +100,7 @@ refused with a message that says so.
 ## Changes a user can see
 
 - Error bars change by the relative amount 1/(2N) for N samples (rule 4).
-- A short run reports NaN for tau and "not converged" where the unrepaired code
+- A short run reports NaN for tau and "maybe converged" where the unrepaired code
   in this directory reports the naive error (rule 1).
 - Scripts that read `sum`, `sum2` or `timeseries/logbinning*` directly from a
   result file need to use `binning/*` or the pyalps loaders.
