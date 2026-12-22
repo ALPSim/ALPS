@@ -28,8 +28,7 @@ struct working_directory {
 
 alps::params parameters(int nmatsubara) {
   alps::params p;
-  define_dca_parameters(p);
-  define_solver_parameters(p);
+  alps::input::define_dca_parameters(p);
   p["dca.LATTICE"] = "Betts2D-4A";
   p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
   p["dca.L"] = 4;
@@ -44,6 +43,7 @@ alps::params parameters(int nmatsubara) {
   p["N"] = 20;
   p["dca.G0_OMEGA_INPUT"] = "none";
   p["dca.G0_OMEGA_OUTPUT"] = "none";
+  p["solver.SOLVER"] = "none";  // the tests pass the command to ImpuritySolver
   p["solver.INFILE_H5GF"] = "in.h5";
   p["solver.OUTFILE_H5GF"] = "out.h5";
   return p;
@@ -55,7 +55,7 @@ struct green_functions {
   cluster_itime_kspace_gf G_tau;
 };
 green_functions noninteracting(int nmatsubara, int ntau = 20) {
-  NormalStateClusterTransformer T(parameters(nmatsubara));
+  NormalStateClusterTransformer T(alps::input::read_dca_cluster_parameters(parameters(nmatsubara)));
   green_functions g{T.make_matsubara_gf(), T.make_itime_gf(ntau)};
   T.compute_noninteracting_G0(g.G_omega);
   alps::gf::fourier_frequency_to_time(g.G_omega, g.G_tau);
@@ -183,4 +183,18 @@ TEST_F(ImpuritySolverTest, PassesTheCommandLineOverrides) {
   green_functions out = g;
   solver.solve(g.G_omega, g.G_tau, out.G_omega, out.G_tau);
   EXPECT_EQ(lines("args.txt"), (std::vector<std::string>{"params.ini", "--BETA=5", "--U=2 x", "--t=1", "--MU=0.3"}));
+}
+
+// Arguments after a bare "--" are parameter files to alps::params: the loop's
+// --MU goes before the "--", and a file named like an override after it is
+// passed on unchanged (#479).
+TEST_F(ImpuritySolverTest, PutsMuBeforeTheParameterFilesAfterADoubleDash) {
+  green_functions g = noninteracting(16);
+  write_output("ready.h5", g);
+  ImpuritySolver solver(recording_solver, "params.ini", parameters(16),
+                        {"--U=2", "--MU=7", "--", "extra.ini", "--MU=1.ini"});
+  green_functions out = g;
+  solver.solve(g.G_omega, g.G_tau, out.G_omega, out.G_tau);
+  EXPECT_EQ(lines("args.txt"),
+            (std::vector<std::string>{"params.ini", "--U=2", "--MU=0.3", "--", "extra.ini", "--MU=1.ini"}));
 }

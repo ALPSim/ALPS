@@ -61,10 +61,10 @@ public:
   {
     model_ = model_library_.get_hamiltonian(g,p,issymbolic);
     if (!allow_nsite_terms && model_.has_nsite_terms())
-      boost::throw_exception(std::runtime_error(
+      throw std::runtime_error(
         "The model has <NSITETERM>s (n-site terms), "
         "but this application supports only site and bond terms. "
-        "n-site terms are currently supported by exact diagonalization (fulldiag, sparsediag) and dmrg."));
+        "n-site terms are currently supported by exact diagonalization (fulldiag, sparsediag) and dmrg.");
     if (model_.has_nsite_terms() && !g.defines_nsite_groups())
       refuse_nsite_terms_without_groups();
     // An open lattice too small for its groups has none left: nothing is dropped.

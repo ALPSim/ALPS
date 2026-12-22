@@ -37,7 +37,7 @@ if(_alps_top_level AND NOT _alps_multi_config AND NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-# Options removed in 3.0 are otherwise ignored with only CMake's generic
+# Removed options are otherwise ignored with only CMake's generic
 # "Manually-specified variables were not used" warning. See CHANGELOG.md.
 foreach(legacy IN ITEMS
     "ALPS_BUILD_TESTS|use ALPS_BUILD_TESTING"
@@ -49,7 +49,8 @@ foreach(legacy IN ITEMS
     "ALPS_ENABLE_OPENMP_WORKER|use ALPS_ENABLE_OPENMP"
     "ALPS_USE_SYSTEM_BOOST|an installed Boost >= 1.76 is always required"
     "Boost_SRC_DIR|bundled Boost builds were removed; set Boost_ROOT"
-    "LAPACK_64_BIT|only LP64 BLAS/LAPACK is supported")
+    "LAPACK_64_BIT|only LP64 BLAS/LAPACK is supported"
+    "ALPS_LEGACY_API|the deprecated ALPS 3.0 include spellings were removed in 3.2, see CHANGELOG.md")
   string(REPLACE "|" ";" legacy "${legacy}")
   list(GET legacy 0 name)
   list(GET legacy 1 hint)
@@ -201,9 +202,6 @@ install(
   DESTINATION ${CMAKE_INSTALL_DATADIR}/alps
   COMPONENT build)
 include(cmake/legacy/ALPSLegacyInterfaces.cmake)
-# Deprecated C++ interfaces. Everything in legacy/ is wired in that one file;
-# deleting the legacy/ directory removes it without further edits.
-include(legacy/ALPSLegacy.cmake OPTIONAL)
 install(
   FILES CHANGELOG.md CITATION.md CONTRIBUTING.md LICENSE.txt README.md
   DESTINATION ${CMAKE_INSTALL_DATADIR}/alps

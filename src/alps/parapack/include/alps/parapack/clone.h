@@ -43,8 +43,11 @@ ALPS_DECL bool load_observable(hdf5::archive & ar, cid_t cid, int rank,
   std::vector<ObservableSet>& obs);
 ALPS_DECL bool load_observable(alps::IDump& dp, std::vector<ObservableSet>& obs);
 
-class abstract_clone : public boost::noncopyable {
+class abstract_clone {
 public:
+  abstract_clone() = default;
+  abstract_clone(abstract_clone const&) = delete;
+  abstract_clone& operator=(abstract_clone const&) = delete;
   virtual ~abstract_clone() {}
   virtual void run() = 0;
   virtual bool halted() const = 0;

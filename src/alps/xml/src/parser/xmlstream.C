@@ -19,7 +19,6 @@
 #undef tolower
 #undef toupper
 
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 #include <sstream>
 #include <string>
@@ -40,16 +39,16 @@ oxstream::~oxstream() {
   if (stack_.size() != 0) {
     std::cerr << "WARNING: Unclosed tag: " << stack_.top().first << "!\n";
     // ATTN: destructor should not throw
-    //boost::throw_exception(std::runtime_error(
-    //  "unclosed tag: " + stack_.top().first));
+    //throw std::runtime_error(
+    //  "unclosed tag: " + stack_.top().first);
     }
 }
 
 oxstream& oxstream::operator<<(const detail::header_t& c)
 {
   if (context_ == Comment || context_ == Cdata)
-    boost::throw_exception(std::runtime_error(
-      "header not allowed in comment or CDATA section"));
+    throw std::runtime_error(
+      "header not allowed in comment or CDATA section");
 
   *this << detail::pi_t("xml")
         << detail::attribute_t("version", c.version);
@@ -61,8 +60,8 @@ oxstream& oxstream::operator<<(const detail::header_t& c)
 oxstream& oxstream::operator<<(const detail::start_tag_t& c)
 {
   if (context_ == Comment || context_ == Cdata)
-    boost::throw_exception(std::runtime_error(
-      "start tag not allowed in comment or CDATA section"));
+    throw std::runtime_error(
+      "start tag not allowed in comment or CDATA section");
 
   output();
   stack_.push(std::make_pair(c.name, linebreak_));
@@ -74,7 +73,7 @@ oxstream& oxstream::operator<<(const detail::start_tag_t& c)
 oxstream& oxstream::operator<<(const detail::end_tag_t& c)
 {
   if (!c.name.empty() && c.name != stack_.top().first)
-    boost::throw_exception(std::runtime_error("inconsistent end tag name: " +  c.name + " does not agree with " + stack_.top().first));
+    throw std::runtime_error("inconsistent end tag name: " +  c.name + " does not agree with " + stack_.top().first);
   output(true);
   return *this;
 }
@@ -82,8 +81,8 @@ oxstream& oxstream::operator<<(const detail::end_tag_t& c)
 oxstream& oxstream::operator<<(const XMLAttribute& c)
 {
   if (context_ != StartTag && context_ != PI)
-    boost::throw_exception(std::runtime_error(
-      "attribute is allowed only in tag"));
+    throw std::runtime_error(
+      "attribute is allowed only in tag");
   attr_.push_back(c);
   return *this;
 }
@@ -119,7 +118,7 @@ oxstream& oxstream::start_comment()
 oxstream& oxstream::end_comment()
 {
   if (context_ != Comment)
-    boost::throw_exception(std::runtime_error("not in comment context"));
+    throw std::runtime_error("not in comment context");
   os_ << " -->";
   if (linebreak_) os_ << '\n';
   context_ = NotSpecified;
@@ -129,7 +128,7 @@ oxstream& oxstream::end_comment()
 oxstream& oxstream::no_linebreak()
 {
   if (context_ != StartTag)
-    boost::throw_exception(std::runtime_error("no_linebreak is allowed only in starttag"));
+    throw std::runtime_error("no_linebreak is allowed only in starttag");
   linebreak_ = false;
   return *this;
 }

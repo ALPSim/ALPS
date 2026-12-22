@@ -47,7 +47,7 @@ class shared_queue_data
     explicit shared_queue_data(key_type max_element)
         : queue_(), seen_elements_(max_element+1)
     {
-        BOOST_STATIC_ASSERT(( boost::is_unsigned<key_type>::value ));
+        static_assert(std::is_unsigned<key_type>::value);
         queue_.reserve(max_element+1);
     }
 

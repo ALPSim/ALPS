@@ -24,7 +24,6 @@
 #include <string>
 #include <iomanip>
 #include <math.h>
-#include <boost/throw_exception.hpp>
 #include "enums.h"
 #include "vector.h"
 #include "matrix.h"
@@ -166,6 +165,9 @@ class System
     size_t _numsweeps;
 
     char _name[255];
+    // Scratch file names are a short prefix, _name (up to 254 characters), an
+    // int and a short suffix, so 512 bytes always hold them without truncation.
+    static constexpr size_t filename_size = 512;
 
     double _lanczos_tol;
     int _lanczos_maxiter;
@@ -494,7 +496,7 @@ class System
       for(size_t i = 0; i < names.size(); i++){
         std::ifstream in(tmp_files.get_read_filename(names[i].c_str()), std::ios::in|std::ios::binary);
         if(!in)
-          BOOST_THROW_EXCEPTION(std::runtime_error("could not read checkpoint file " + names[i]));
+          throw std::runtime_error("could not read checkpoint file " + names[i]);
         _disk[names[i]] = std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
       }
     }
@@ -742,7 +744,7 @@ class System
 
     void write_gs(const VectorState<T> &gs, int n, int position = RIGHT) const
     {
-      char file[255];
+      char file[filename_size];
       if(position == LEFT)
         snprintf(file, sizeof(file), "gs_%s_%i_l.dat",_name,n);
       else
@@ -767,7 +769,7 @@ class System
 
     void read_gs(VectorState<T> &gs, int n, int position = RIGHT)
     {
-      char file[255];
+      char file[filename_size];
       if(position == LEFT)
         snprintf(file, sizeof(file), "gs_%s_%i_l.dat",_name,n);
       else
@@ -794,7 +796,7 @@ class System
 
     void write_rho(const BMatrix<T> &m, const Basis& basis, int n, int position) const
     {
-      char file[255];
+      char file[filename_size];
       if(position == LEFT)
         snprintf(file, sizeof(file), "rho_%s_%i_l.dat",_name,n);
       else
@@ -810,7 +812,7 @@ class System
 
     void read_rho(BMatrix<T> &m, Basis &basis, int n, int position)
     {
-      char file[255];
+      char file[filename_size];
       if(position == LEFT)
         snprintf(file, sizeof(file), "rho_%s_%i_l.dat",_name,n);
       else
@@ -826,7 +828,7 @@ class System
 
     void write_block(const Block<T> &b, int n, int position) const
     {
-      char file[255];
+      char file[filename_size];
       if(position == LEFT)
         snprintf(file, sizeof(file), "block_%s_%i_l.dat",_name,n);
       else
@@ -849,7 +851,7 @@ class System
         return; 
       }
 
-      char file[255];
+      char file[filename_size];
       if(position == LEFT)
         snprintf(file, sizeof(file), "block_%s_%i_l.dat",_name,n);
       else
@@ -879,7 +881,7 @@ class System
     System<T>& signal_connect(typename Signal<System<T> >::callback handler, size_t signal_id, void *data)
       {
          if(signal_id >= _signal_id.size())
-            boost::throw_exception(std::invalid_argument("signal_connect: unknown signal id"));
+            throw std::invalid_argument("signal_connect: unknown signal id");
          Signal<System<T> > signal(handler, this, signal_id, data);
          this->handlers.push_back(signal);
          return *this;
@@ -888,7 +890,7 @@ class System
       {
          int n = this->get_signal_id(signal_id);
          if(n < 0)
-            boost::throw_exception(std::invalid_argument("signal_connect: unknown signal " + signal_id));
+            throw std::invalid_argument("signal_connect: unknown signal " + signal_id);
          return this->signal_connect(handler, static_cast<size_t>(n), data);
       }
 
@@ -958,7 +960,7 @@ System<T>::warmup_loop(size_t t, const Vector<QN> &qns)
   bool save_use_seed = _use_seed;
   _use_seed = false;
 
-  char file[255];
+  char file[filename_size];
   snprintf(file, sizeof(file), "iter_%s.dat",_name);
   ofstream outputfile(scratch_filename(file),std::ios::out|std::ios::app);
   if(!outputfile) cerr << "*** ERROR: could not open " << file << endl;
@@ -1197,7 +1199,7 @@ System<T>::sweep(size_t t1, size_t t2, size_t _dir, int start)
   int sweep_max = full_sweep() ? ls-2 : ls-3;
   qn = qnt;
 
-  char file[255];
+  char file[filename_size];
   snprintf(file, sizeof(file), "iter_%s.dat",_name);
   ofstream outputfile(scratch_filename(file),std::ios::out|std::ios::app);
   if(!outputfile) cerr << "*** ERROR: could not open " << file << endl;
@@ -1336,7 +1338,7 @@ System<T>::final_sweep(size_t t, size_t _dir, int _start, bool _rotate )
   int ls = lattice().ls();
   _in_warmup = false;
 
-  char file[255];
+  char file[filename_size];
   snprintf(file, sizeof(file), "iter_%s.dat",_name);
   ofstream outputfile(scratch_filename(file),std::ios::out|std::ios::app);
   if(!outputfile) cerr << "*** ERROR: could not open " << file << endl;
@@ -1568,7 +1570,7 @@ System<T>::init_iteration(const B&b1, const B&b2, const B&b3, const B&b4, bool u
        for(int i = 0; i < QN::max_index(); i++)
          if(_grand_canonical & (1 << i)) cout << QN::qn_name(i) << " = " << qnt[i] << endl;
     }
-  char file[255];
+  char file[filename_size];
   snprintf(file, sizeof(file), "iter_%s.dat",_name);
   ofstream outputfile(scratch_filename(file),std::ios::out|std::ios::app);
   if(!outputfile) cerr << "*** ERROR: could not open " << file << endl;
@@ -1769,7 +1771,7 @@ System<T>::diagonalize(bool use_seed)
   int n = _lanczos_maxiter;
   if(_target_subspaces && _in_warmup && lattice().size() != size()) n = 0;
 
-  char file[255];
+  char file[filename_size];
   snprintf(file, sizeof(file), "vectors_%s.dat",_name);
 
   if(verbose() > 0) cout << ">>>>>>> LANCZOS <<<<<<<" << endl;
@@ -1900,7 +1902,7 @@ System<T>::build_target_states(int /*pos*/)
     Vector<double> a(100);
     Vector<double> b(100);
     Vector<double> e(1);
-    char file[255];
+    char file[filename_size];
     snprintf(file, sizeof(file), "vectors_%s.dat",_name);
     int n = _lanczos_maxiter;
 
@@ -2221,7 +2223,7 @@ System<T>::truncate(int position, int new_size)
     cout << "Truncation time: " << clock.TotalTime().c_str() << endl;
   cout << "-------------------------------------------\n";
 
-  char file[255];
+  char file[filename_size];
   snprintf(file, sizeof(file), "iter_%s.dat",_name);
   ofstream outputfile(scratch_filename(file),std::ios::out|std::ios::app);
   if(!outputfile) cerr << "*** ERROR: could not open " << file << endl;
@@ -2663,7 +2665,7 @@ System<T>::rotate(int position, Block<T>& b)
     cout << "Rotation time: " << clock.TotalTime().c_str() << endl;
     cout << "-------------------------------------------\n";
   }
-  char file[255];
+  char file[filename_size];
   snprintf(file, sizeof(file), "iter_%s.dat",_name);
   ofstream outputfile(scratch_filename(file),std::ios::out|std::ios::app);
   if(!outputfile) cerr << "*** ERROR: could not open " << file << endl;

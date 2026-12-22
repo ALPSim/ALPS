@@ -45,7 +45,7 @@ means it was moved as it was, and the note says what modernization remains.
 library code (`ALPS::params`) uses it too. Its publication pointer has been removed.
 
 Not yet moved: `alps/ngs/{config,hash,mutex,sleep}.hpp`, the
-top-level `alps/cctype.h`, `alps/factory.h`, `alps/lambda.hpp` and
+top-level `alps/cctype.h`, `alps/factory.h` and
 `alps/stringvalue.h`, and the type traits ALPSCore lacks.
 `alps/ngs/boost_mpi.hpp`, Boost.MPI `reduce` overloads that nothing used, was
 removed with Boost.MPI.
@@ -53,8 +53,7 @@ removed with Boost.MPI.
 [`ALPS::gf`](../gf/README.md) installs four of ALPSCore's `alps/type_traits/`
 headers. Only GF uses them, so by rule 1 they live with it.
 
-Old spellings of the moved headers forward from the [legacy layer](../../../legacy/README.md)
-while `ALPS_LEGACY_API` is on.
+The old spellings of the moved headers forwarded to these in 3.1 and were removed in 3.2.
 
 ## ALPSCore's MPI wrapper
 

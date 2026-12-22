@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <stdio.h>
+#include <cstdint>
 #include <iostream>
 #include <stdexcept>
 
@@ -25,18 +26,18 @@
 // if many independant generators are needed, take different matrecs. Differen meens diferent eigenvalues
 class rng {
     public:
-        rng(boost::uint64_t seed = 42)
+        rng(std::uint64_t seed = 42)
             : state(seed)
         {
             if (seed == 0)
                 throw std::runtime_error("Seed 0 is not valid" + ALPS_STACKTRACE);
         }
-        boost::uint64_t operator()() {
+        std::uint64_t operator()() {
             using alps::hash_value;
             return state = hash_value(state);
         }
     private:
-        boost::uint64_t state;
+        std::uint64_t state;
 };
 
 #include <gtest/gtest.h>
@@ -49,6 +50,6 @@ TEST(HashGenerator, SeedAndSequenceAreReproducible) {
 }
 
 TEST(Hash, ZeroAndDistinctInputs) {
-    EXPECT_EQ(alps::hash_value(boost::uint64_t(0)), 0u);
-    EXPECT_NE(alps::hash_value(boost::uint64_t(1)), alps::hash_value(boost::uint64_t(2)));
+    EXPECT_EQ(alps::hash_value(std::uint64_t(0)), 0u);
+    EXPECT_NE(alps::hash_value(std::uint64_t(1)), alps::hash_value(std::uint64_t(2)));
 }

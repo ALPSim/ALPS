@@ -78,41 +78,41 @@ HamiltonianDescriptor<I>::HamiltonianDescriptor(const XMLTag& intag, std::istrea
       if (tag.type!=XMLTag::SINGLE) {
         tag=parse_tag(is);
         if (tag.name!="/PARAMETER")
-          boost::throw_exception(std::runtime_error("End tag </PARAMETER> missing while parsing " + name() + " Hamiltonian"));
+          throw std::runtime_error("End tag </PARAMETER> missing while parsing " + name() + " Hamiltonian");
       }
       tag=parse_tag(is);
     }
     if (tag.name!="BASIS")
-      boost::throw_exception(std::runtime_error("unexpected element: " + tag.name + " in <HAMILTONIAN>"));
+      throw std::runtime_error("unexpected element: " + tag.name + " in <HAMILTONIAN>");
     basisname_ = tag.attributes["ref"];
     if (basisname_=="")
       basis_ =BasisDescriptor<I>(intag,is);
     else {
       if (bases.find(basisname_)==bases.end())
-        boost::throw_exception(std::runtime_error("unknown basis: " + basisname_ + " in <HAMILTONIAN>"));
+        throw std::runtime_error("unknown basis: " + basisname_ + " in <HAMILTONIAN>");
       basis_ = bases.find(basisname_)->second;
       if (tag.type!=XMLTag::SINGLE) {
         tag = parse_tag(is);
         if (tag.name!="/BASIS")
-          boost::throw_exception(std::runtime_error("Illegal element name <" + tag.name + "> found in sitebasis reference"));
+          throw std::runtime_error("Illegal element name <" + tag.name + "> found in sitebasis reference");
       }
     }
     tag = parse_tag(is);
     if (tag.name=="HAMILTONIANOPERATOR") {
       operator_name_=tag.attributes["ref"];
       if (ops.find(operator_name_)==ops.end())
-        boost::throw_exception(std::runtime_error("unknown operator: " + operator_name_ + " in <HAMILTONIAN>"));
+        throw std::runtime_error("unknown operator: " + operator_name_ + " in <HAMILTONIAN>");
       static_cast<GlobalOperator&>(*this) = ops.find(operator_name_)->second;
       if (tag.type!=XMLTag::SINGLE) {
         tag = parse_tag(is);
         if (tag.name!="/HAMILTONIANOPERATOR")
-          boost::throw_exception(std::runtime_error("Illegal element name <" + tag.name + "> found in operator reference"));
+          throw std::runtime_error("Illegal element name <" + tag.name + "> found in operator reference");
       }
     }
     else if (tag.name!="/" + intag.name)
       tag = read_xml(tag,is);
     if (tag.name!="/" + intag.name)
-      boost::throw_exception(std::runtime_error("Illegal element name <" + tag.name + "> found in <" + intag.name +">"));
+      throw std::runtime_error("Illegal element name <" + tag.name + "> found in <" + intag.name +">");
   }
 }
 

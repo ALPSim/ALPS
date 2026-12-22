@@ -27,21 +27,18 @@
  *
  **************************************************************************/
 
-#include <boost/numeric/ublas/symmetric.hpp>
-#include <boost/numeric/ublas/hermitian.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <ietl/interface/ublas.h>
+#include <Eigen/Core>
+#include <ietl/interface/eigen.h>
 #include <ietl/vectorspace.h>
 #include <ietl/iteration.h>
 #include <ietl/lanczos.h>
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
 #include <cmath>
 #include <limits>
 
 typedef std::complex<double> value_type;
-typedef boost::numeric::ublas::hermitian_matrix<value_type, boost::numeric::ublas::lower> Matrix; 
-typedef boost::numeric::ublas::vector<value_type> Vector;
+typedef Eigen::Matrix<value_type, Eigen::Dynamic, Eigen::Dynamic> Matrix;
+typedef Eigen::Matrix<value_type, Eigen::Dynamic, 1> Vector;
 
 int main() { 
   // Creation of a sample matrix:
@@ -50,7 +47,7 @@ int main() {
   int n = 1;
   for(int i=0;i<N;i++)
     for(int j=0;j<=i;j++)
-      mat(i,j) = n++;    
+      mat(i,j) = mat(j,i) = n++;
   std::cout << std::endl << "Printing matrix\n";
   std::cout << "--------------------------------\n\n";
   std::cout << mat << std::endl;
@@ -101,7 +98,7 @@ int main() {
   
   std::cout << "Printing eigen Vectors:" << std::endl << std::endl; 
   for(std::vector<Vector>::iterator it = eigenvectors.begin(); it != eigenvectors.end(); it++){
-    std::copy((it)->begin(),(it)->end(),std::ostream_iterator<value_type>(std::cout,"\n"));
+    std::copy(it->data(),it->data()+it->size(),std::ostream_iterator<value_type>(std::cout,"\n"));
     std::cout << "\n\n";
   }
   std::cout << " Information about the eigen vectors computations:\n\n";

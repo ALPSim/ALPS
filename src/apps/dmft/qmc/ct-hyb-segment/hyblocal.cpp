@@ -20,16 +20,16 @@
 // Internal to ALPS::cthyb_segment: keeps its classes apart from ALPS::cthyb's.
 namespace cthyb_segment {
 
-local_configuration::local_configuration(const alps::params &p):
-U_(p),
-mu_(p),
-K_(p){
-  beta_=p["BETA"];
-  n_orbitals_=p["FLAVORS"];
+local_configuration::local_configuration(const alps::input::ct_hyb_segment_parameters &input):
+U_(input),
+mu_(input),
+K_(input){
+  beta_=input.beta;
+  n_orbitals_=input.n_orbitals;
   segments_.resize(n_orbitals_);
   zero_order_orbital_occupied_.resize(n_orbitals_,false);
   
-  use_retarded_interaction_=p.exists("cthyb.RET_INT_K");
+  use_retarded_interaction_=input.ret_int_k.has_value();
   if(use_retarded_interaction_){
     double Kp0=K_.interpolate_deriv(0.0);//K'(0^+)
     U_.apply_shift(-2.*Kp0); //apply static shift caused by the retarded interaction

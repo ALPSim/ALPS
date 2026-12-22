@@ -62,14 +62,14 @@ def test_components_link_without_building_the_core_runtime(tmp_path):
     subprocess.run([
         "cmake", "--build", str(tmp_path), "--config", "Release",
         "--target", "utilities_contract", "hdf5_contract", "params_contract", "osiris_contract",
-        "xml_contract", "cli_contract", "accumulators_contract", "mc_contract", "numeric_contract", "numeric_io_contract", "numeric_xml_contract",
+        "xml_contract", "cli_contract", "accumulators_contract", "mc_contract", "numeric_contract", "numeric_io_contract",
         "maxent_independent_contract", "maxent", "--parallel", "2",
     ], check=True)
     core_runtime = Path((tmp_path / "core-runtime-Release.txt").read_text().strip())
     assert not core_runtime.exists(), f"Extracted components built the core runtime: {core_runtime}"
     subprocess.run([
         "ctest", "--test-dir", str(tmp_path), "-C", "Release", "--output-on-failure",
-        "-R", "^(utilities|hdf5|params|osiris|xml|cli|accumulators|numeric|numeric_io|numeric_xml|maxent_independent)_contract$", "--no-tests=error",
+        "-R", "^(utilities|hdf5|params|osiris|xml|cli|accumulators|numeric|numeric_io|maxent_independent)_contract$", "--no-tests=error",
     ], check=True)
 
 
@@ -143,8 +143,16 @@ def test_sdk_exports_installed_applications(tmp_path):
     configure(tmp_path, "-DEXPECT_APPLICATIONS=ON")
     # Generator expressions resolve the selected configuration and suffix.
     paths = (tmp_path / "applications-Release.txt").read_text().splitlines()
-    assert len(paths) == 26
-    assert len(set(paths)) == 26
+    # ctaux is built only with ALPS_ENABLE_NFFT, which the SDK does not record,
+    # so the job that enables it says so. A new application also needs an entry
+    # point in pyalps_cli.NATIVE_PROGRAMS, or to be left out of the bundle in
+    # python/pyalps/CMakeLists.txt.
+    expect_ctaux = os.environ.get("ALPS_TEST_EXPECT_CTAUX") == "1"
+    assert any(Path(path).stem == "ctaux" for path in paths) == expect_ctaux, \
+        "set ALPS_TEST_EXPECT_CTAUX=1 exactly when the SDK was built with ALPS_ENABLE_NFFT=ON"
+    expected = 26 + expect_ctaux
+    assert len(paths) == expected
+    assert len(set(paths)) == expected
     assert all(Path(path).is_file() for path in paths)
     # Every library the applications load is a runtime target, so that
     # consumers bundling the programs (pyalps) install it with them.
@@ -188,7 +196,7 @@ def test_relocated_sdk(tmp_path):
                            if os.name == "nt" else "/usr/bin:/bin")
     # Relocation affects how each exported library and the resources are found.
     # The runtime links the other components, except these.
-    components = ["numeric", "numeric_io", "numeric_xml"]
+    components = ["numeric", "numeric_io"]
     components += [name.lower() for name in ("Aleav2", "Gf")
                    if (relocated / f"share/alps/ALPS{name}Targets.cmake").is_file()]
     build_and_run(build, environment=environment,
@@ -198,9 +206,7 @@ def test_relocated_sdk(tmp_path):
 
 def test_installed_sdk_includes_source_headers():
     include = Path(os.environ["ALPS_DIR"]).resolve().parents[1] / "include"
-    # An SDK built with ALPS_LEGACY_API=OFF has no deprecated spellings.
-    tops = ("src", "third_party") + (
-        ("legacy",) if (Path(os.environ["ALPS_DIR"]) / "ALPSLegacyConfig.cmake").is_file() else ())
+    tops = ("src", "third_party")
     roots = [root for top in tops for root in SOURCE.glob(f"{top}/**/include")]
     headers = {path.relative_to(root).as_posix() for root in roots for path in root.rglob("*") if path.is_file()}
     missing = sorted(name for name in headers if not (include / name).is_file())

@@ -20,8 +20,8 @@
 
 #include <alps/random/parallel/detail/get_prime.hpp>
 #include <alps/random/parallel/detail/primelist_64.hpp>
-#include <boost/throw_exception.hpp>
-#include <boost/assert.hpp>
+#include <cassert>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 
@@ -80,9 +80,9 @@ private:
 static primes_storage primes;
 
 
-boost::uint64_t get_prime_64(unsigned int offset)
+std::uint64_t get_prime_64(unsigned int offset)
 {
-  BOOST_ASSERT(offset <= MAXPRIMEOFFSET);
+  assert(offset <= MAXPRIMEOFFSET);
 
   if(offset<PRIMELISTSIZE1) 
     return primelist_64[offset];
@@ -110,7 +110,7 @@ boost::uint64_t get_prime_64(unsigned int offset)
   }
   
   // Casting to std::string is a workaround for Fujitsu FCC Compiler
-  boost::throw_exception(std::runtime_error(std::string("Insufficient number of primes")));
+  throw std::runtime_error(std::string("Insufficient number of primes"));
   return 0; // dummy return
 
 }

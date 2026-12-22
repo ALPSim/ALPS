@@ -35,8 +35,8 @@
 #include <vector>
 #include <iostream>
 #include <boost/array.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <ietl/interface/ublas.h>
+#include <Eigen/Core>
+#include <ietl/interface/eigen.h>
 #include <boost/random.hpp>
 
 using std::cerr;
@@ -56,8 +56,7 @@ public:
     {
         ++count;
         
-        vout = vin;
-        std::fill(vout.begin(), vout.end(), 0);
+        vout = Vector::Zero(vin.size());
         
         for (unsigned int s = 0; s < L; ++s) {
             vout[(s+1)%L] += -vin[s];
@@ -96,7 +95,7 @@ namespace ietl {
 
 #include <ietl/jd.h>
 
-typedef boost::numeric::ublas::vector<double> vector_t;
+typedef Eigen::VectorXd vector_t;
 typedef ietl::vectorspace<vector_t> vecspace_t;
 typedef boost::lagged_fibonacci607 gen_t;
 typedef boost::lagged_fibonacci44497 gen2_t;

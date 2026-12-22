@@ -49,7 +49,7 @@ dot_product(const int& n,
 #ifdef WITH_CBLAS
   return cblas_ddot(n, v1, stride1, v2, stride2);  
 #else
-  return FORTRAN_ID(ddot)(n, v1, stride1, v2, stride2);  
+  return ddot_(n, v1, stride1, v2, stride2);  
 #endif
 }
 
@@ -62,7 +62,7 @@ dot_product(const int& n,
   const complex<double> *pi = v1;
   const complex<double> *pj = v2;
 
-//  sum = FORTRAN_ID(zdotc)(n, v1, stride1, v2, stride2);  
+//  sum = zdotc_(n, v1, stride1, v2, stride2);  
 //  return sum;
 
   if(stride1 == 1 && stride2 == 1)
@@ -84,7 +84,7 @@ array_copy(int n, const double *in, double *out)
 #ifdef WITH_CBLAS
   cblas_dcopy(n, in, 1, out, 1);
 #else
-  FORTRAN_ID(dcopy)(n, in, 1, out, 1);
+  dcopy_(n, in, 1, out, 1);
 #endif
 }
 
@@ -94,7 +94,7 @@ array_copy(int n, const complex<double> *in, complex<double> *out)
 #ifdef WITH_CBLAS
   cblas_zcopy(n, in, 1, out, 1);
 #else
-  FORTRAN_ID(zcopy)(n, in, 1, out, 1);
+  zcopy_(n, in, 1, out, 1);
 #endif
 }
 

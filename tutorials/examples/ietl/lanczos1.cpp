@@ -27,18 +27,16 @@
  *
  **************************************************************************/
 
-#include <boost/numeric/ublas/symmetric.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <ietl/interface/ublas.h>
+#include <Eigen/Core>
+#include <ietl/interface/eigen.h>
 #include <ietl/vectorspace.h>
 #include <ietl/lanczos.h>
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
 #include <cmath>
 #include <limits>
 
-typedef boost::numeric::ublas::symmetric_matrix<double, boost::numeric::ublas::lower> Matrix; 
-typedef boost::numeric::ublas::vector<double> Vector;
+typedef Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> Matrix;
+typedef Eigen::Matrix<double, Eigen::Dynamic, 1> Vector;
 
 int main() {
   // Creation of an example matrix:
@@ -47,7 +45,7 @@ int main() {
   int n = 1;
   for(int i=0;i<N;i++)
     for(int j=0;j<=i;j++)
-      mat(i,j) = n++;    
+      mat(i,j) = mat(j,i) = n++;
   std::cout << "\n" << "Printing matrix\n";
   std::cout << "--------------------------------\n\n";
   std::cout << mat << std::endl;
@@ -127,7 +125,7 @@ int main() {
   
   std::cout << "Printing eigenvectors:\n\n"; 
   for(std::vector<Vector>::iterator it = eigenvectors.begin();it!=eigenvectors.end();it++){
-    std::copy((it)->begin(),(it)->end(),std::ostream_iterator<double>(std::cout,"\n"));
+    std::copy(it->data(),it->data()+it->size(),std::ostream_iterator<double>(std::cout,"\n"));
     std::cout << "\n\n";
   }
   std::cout << " Information about the eigenvector computations:\n\n";

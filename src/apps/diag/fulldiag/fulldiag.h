@@ -14,45 +14,45 @@
 
 #include <cassert>
 
-#include <alps/config.h> // needed to set up correct bindings
-#include <boost/numeric/bindings/lapack/driver/syev.hpp>
-#include <boost/numeric/bindings/lapack/driver/heev.hpp>
+#include <alps/numeric/lapack.hpp>
 
 #include "../diag.h"
 #include "measurementplots.h"
 
 #include <alps/plot.h>
 
-#include <alps/numeric/matrix.hpp>
-#include <alps/numeric/matrix/ublas_sparse_functions.hpp>
+#include <Eigen/Core>
 
-#include <boost/numeric/ublas/io.hpp>
-#include <boost/numeric/bindings/ublas.hpp>
-#include <boost/numeric/bindings/upper.hpp>
-#include <boost/numeric/bindings/lower.hpp>
 #include <boost/algorithm/string/trim.hpp>
 
-template <class T> 
-struct pick_real_complex 
+// All eigenvalues of the Hermitian matrix m (upper triangle), in ascending
+// order in w; with jobz = 'V' the columns of m become the eigenvectors.
+// low_memory selects LAPACK's QR routines (syev, heev), which need no
+// workspace beyond the matrix, instead of divide and conquer.
+inline void diagonalize_qr(char jobz, int n, double* a, int lda, double* w)
 {
-  template <class Matrix, class Vector>
-  static int heev (const char jobz, Matrix const& m, Vector& v)
-   { return boost::numeric::bindings::lapack::syev(jobz,m,v);}
-};
+  alps::numeric::lapack::syev(jobz, 'U', n, a, lda, w);
+}
+inline void diagonalize_qr(char jobz, int n, std::complex<double>* a, int lda, double* w)
+{
+  alps::numeric::lapack::heev(jobz, 'U', n, a, lda, w);
+}
+template <class Matrix, class Vector>
+void diagonalize_hermitian(const char jobz, Matrix& m, Vector& w, bool low_memory)
+{
+  namespace lapack = alps::numeric::lapack;
+  int const n = lapack::to_int(m.rows());
+  if (low_memory)
+    diagonalize_qr(jobz, n, m.data(), n, &w[0]);
+  else
+    lapack::eigh(jobz, 'U', n, m.data(), n, &w[0]);
+}
 
 template <class T>
-struct pick_real_complex<std::complex<T> > 
-{
-  template <class Matrix, class Vector>
-  static int heev (const char jobz, Matrix const& m, Vector& v)
-   { return boost::numeric::bindings::lapack::heev(jobz,m,v);}
-};
-
-template <class T>
-class FullDiagMatrix : public DiagMatrix<T,alps::numeric::matrix<T> >
+class FullDiagMatrix : public DiagMatrix<T,Eigen::Matrix<T,Eigen::Dynamic,Eigen::Dynamic> >
 {
 public:
-  typedef DiagMatrix<T,alps::numeric::matrix<T> > super_type;
+  typedef DiagMatrix<T,Eigen::Matrix<T,Eigen::Dynamic,Eigen::Dynamic> > super_type;
   typedef T value_type;
   typedef typename super_type::magnitude_type magnitude_type;
   typedef typename super_type::matrix_type matrix_type;
@@ -67,6 +67,8 @@ public:
   // settings, if given, are the parameters already read by read_parameters
   FullDiagMatrix (const alps::ProcessList& where , const std::filesystem::path& p,
                   const alps::params* settings = 0);
+  /// Defines the parameters a FullDiagMatrix reads, with their defaults
+  static void define_parameters(alps::params& parameters);
   void evaluate(const alps::Parameters&, const std::string&) const;
   void print_eigenvectors(std::ostream& os) const;
   void append_eigenvectors(std::vector<value_type>& v) const;
@@ -75,6 +77,10 @@ private:
   /** @throws std::invalid_argument naming the parameter if it is empty or cannot be evaluated */
   static double parameter_value(const alps::Parameters& p, const std::string& name);
   magnitude_type groundstate_energy() const;
+  /** @throws std::invalid_argument if the field differs from the run's but the sectors carry no conserved_name */
+  void check_field_shift() const;
+  /** the value of conserved_name in sector i; false if the sector has none */
+  bool conserved_value(unsigned i, magnitude_type& value) const;
   void do_subspace();
   magnitude_type calculate_averages(MeasurementsPlot<magnitude_type>&) const;
   void write_xml_body(alps::oxstream&, const std::filesystem::path&,bool) const;
@@ -98,6 +104,14 @@ private:
 };
 
 template <class T>
+void FullDiagMatrix<T>::define_parameters(alps::params& parameters)
+{
+  super_type::define_parameters(parameters);
+  parameters.define<bool>("LOW_MEMORY_DIAGONALIZATION", false,
+                          "with eigenvectors, use LAPACK's QR routines: slower, but with no workspace beyond the matrix");
+}
+
+template <class T>
 FullDiagMatrix<T>::FullDiagMatrix (const alps::ProcessList& where , const std::filesystem::path& p,
                                    const alps::params* settings)
  : super_type(where,p,true,&FullDiagMatrix::define_parameters,settings)
@@ -114,12 +128,12 @@ double FullDiagMatrix<T>::parameter_value(const alps::Parameters& p, const std::
 {
   std::string const text = boost::algorithm::trim_copy(std::string(p[name]));
   if (text.empty())
-    boost::throw_exception(std::invalid_argument("parameter '" + name + "' is empty"));
+    throw std::invalid_argument("parameter '" + name + "' is empty");
   try {
     return alps::evaluate<double>(text, p);
   }
   catch (std::exception& e) {
-    boost::throw_exception(std::invalid_argument("Cannot evaluate parameter '" + name + "': " + e.what()));
+    throw std::invalid_argument("Cannot evaluate parameter '" + name + "': " + e.what());
   }
   return 0.;
 }
@@ -177,7 +191,7 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
   bool const have_field_range = p.defined(field_name_uc+"_MAX") && p.defined("DELTA_"+field_name_uc);
   std::ostringstream errors;
   if (settings.has_missing(errors))
-    boost::throw_exception(std::invalid_argument(errors.str()));
+    throw std::invalid_argument(errors.str());
 
   measure_properties = settings[measure_name].as<bool>();
   bool densities = settings["DENSITIES"].as<bool>();
@@ -221,15 +235,30 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
   magnitude_type hmax;
   magnitude_type deltaH;
   
+  // field0 is the field the spectrum was computed at, so it is read from the
+  // run's own parameters: after p << parmsin, a --h on the command line would
+  // replace it and the shift -m (field - field0) would vanish (#305)
+  alps::Parameters const& run = this->get_parameters();
+  field0 = run.defined(field_name) ? parameter_value(run, field_name) : 0.;
+
   if (have_field_range) {
+    if (parmsin.defined(field_name_uc) || parmsin.defined(field_name))
+      throw std::invalid_argument("--" + field_name_uc + " or --" + field_name
+        + " cannot be combined with " + field_name_uc + "_MAX and DELTA_" + field_name_uc);
     hmin=p.defined(field_name_uc+"_MIN") ? parameter_value(p, field_name_uc+"_MIN") : 0.;
     hmax=parameter_value(p, field_name_uc+"_MAX");
     deltaH=parameter_value(p, "DELTA_"+field_name_uc);
-    field0 = p.defined(field_name) ? parameter_value(p, field_name) : 0.;
   }
   else {
-   // define an h-range with 1 point
-   field0 = hmin = hmax = p.defined(field_name) ? parameter_value(p, field_name) : 0.;
+   // define an h-range with 1 point: the field given on the command line, as
+   // --H or --h (--MU or --mu), else the field of the run
+   bool const uc = parmsin.defined(field_name_uc);
+   bool const lc = parmsin.defined(field_name);
+   hmin = uc ? parameter_value(p, field_name_uc) : lc ? parameter_value(p, field_name) : field0;
+   if (uc && lc && parameter_value(p, field_name) != hmin)
+     throw std::invalid_argument("--" + field_name_uc + " and --" + field_name
+                                 + " give different values");
+   hmax = hmin;
    deltaH = 1;
   }
 
@@ -272,6 +301,7 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
 
         // get ground state energy once
         min_val = groundstate_energy();
+        check_field_shift();
         for (magnitude_type t=tmin;t<tmax+deltaT/2.;t+=deltaT) {
           beta=1./t;
           plots.reset(t);
@@ -325,6 +355,7 @@ void FullDiagMatrix<T>::evaluate(const alps::Parameters& parmsin,const std::stri
         susceptibilityP << "T="+boost::lexical_cast<std::string>(t);
         for (field=hmin;field<hmax+deltaH/2.;field+=deltaH) {
           min_val = groundstate_energy();
+          check_field_shift();
           plots.reset(field); // start new point
           calculate_averages(plots);
           energies << boost::make_tuple(field, energy/perSite);
@@ -383,21 +414,49 @@ typename FullDiagMatrix<T>::magnitude_type FullDiagMatrix<T>::groundstate_energy
   have_Conserved=true;
   for (vit=this->eigenvalues_.begin(); vit!=this->eigenvalues_.end(); ++vit, ++i) {
     magnitude_type mval=0.;
-    if (have_Conserved) {
-      int j;
-      for (j=0;j<this->quantumnumbervalues_[i].size() && this->quantumnumbervalues_[i][j].first!=conserved_name;++j)
-        ; // search for QN
-          
-      if (j==this->quantumnumbervalues_[i].size())
-        have_Conserved=false;
-      else
-        mval=alps::expression::Expression<double>(this->quantumnumbervalues_[i][j].second).value();
-    }
+    if (have_Conserved)
+      have_Conserved = conserved_value(i, mval);
     typename mag_vector_type::const_iterator it = std::min_element(vit->begin(), vit->end());
     if(it != vit->end() && *it - mval * (field-field0) < min_val)
       min_val = *it - mval * (field-field0);
   }
   return min_val;
+}
+
+// The spectrum at another field is obtained by shifting each level by
+// -m (field - field0), which needs the sectors labelled by the conserved
+// quantity m. Without it the levels would be used unshifted.
+template <class T>
+void FullDiagMatrix<T>::check_field_shift() const
+{
+  if (!have_Conserved && field != field0)
+    throw std::invalid_argument(
+      "Cannot evaluate at another field than the run's: the sectors are not labelled by "
+      + conserved_name + ". Add " + conserved_name + " to CONSERVED_QUANTUMNUMBERS if the model conserves it"
+      + (this->sector_labels_.empty() ? std::string("; a result file of ALPS 3.1 or earlier does not "
+         "record a fixed ") + conserved_name + "_total either, so rerun fulldiag" : std::string()) + ".");
+}
+
+// The value of conserved_name in sector i: from the sector's labels, which
+// also hold a total fixed by the user (such as Sz_total), else, in result
+// files of ALPS 3.1 or earlier, from the quantum numbers looped over.
+template <class T>
+bool FullDiagMatrix<T>::conserved_value(unsigned i, magnitude_type& value) const
+{
+  if (this->sector_labels_.size() == this->eigenvalues_.size()) {
+    for (auto const& label : this->sector_labels_[i])
+      if (label.first == conserved_name) {
+        value = label.second;
+        return true;
+      }
+    return false;
+  }
+  for (auto const& qn : this->quantumnumbervalues_[i])
+    if (qn.first == conserved_name) {
+      value = alps::expression::Expression<double>(qn.second).value();
+      return true;
+    }
+  return false;
 }
 
 template <class T>
@@ -421,16 +480,8 @@ typename FullDiagMatrix<T>::magnitude_type FullDiagMatrix<T>::calculate_averages
   for (typename std::vector<mag_vector_type>::const_iterator vit=this->eigenvalues_.begin();
        vit!=this->eigenvalues_.end();++vit,++i) {
     magnitude_type mval=0.;
-    if (have_Conserved) {
-      int j;
-      for (j=0;j<this->quantumnumbervalues_[i].size() && this->quantumnumbervalues_[i][j].first != conserved_name; ++j)
-        ; // search for QN
-          
-      if (j==this->quantumnumbervalues_[i].size())
-        have_Conserved=false;
-      else
-        mval=alps::expression::Expression<double>(this->quantumnumbervalues_[i][j].second).value();
-    }
+    if (have_Conserved)
+      have_Conserved = conserved_value(i, mval);
     
     // now compute observables
     typename mag_vector_type::const_iterator it;
@@ -446,7 +497,7 @@ typename FullDiagMatrix<T>::magnitude_type FullDiagMatrix<T>::calculate_averages
         m2 += mval * mval * w;
       }
       // now do custom measurements
-      plots.add(w,this->measurements_[i],j);
+      plots.add(w,this->measurements_[i],j,val-*it);
     }
   }
 
@@ -515,11 +566,10 @@ template <class T>
 std::vector<T> FullDiagMatrix<T>::calculate(operator_matrix_type const& m) const
 {
   std::vector<value_type> av;
-  for (unsigned i=0; i < num_cols(this->matrix()); ++i) {
-    alps::numeric::column_view<matrix_type const> const v(this->matrix(),i);
-    //av.push_back(scalar_product(conj(v),m*v)); // scalar_product uses conj_mult [M. Pikulski]
-    av.push_back(scalar_product(v,m*v));
-  }
+  // <v|m|v> for every eigenvector v: dot conjugates its left side
+  const matrix_type& vectors = this->matrix();
+  for (Eigen::Index i=0; i < vectors.cols(); ++i)
+    av.push_back(vectors.col(i).dot(m*vectors.col(i)));
   return av;
 }
 
@@ -527,16 +577,24 @@ std::vector<T> FullDiagMatrix<T>::calculate(operator_matrix_type const& m) const
 template <class T>
 void FullDiagMatrix<T>::append_eigenvectors(std::vector<value_type>& v) const
 {
-  for (unsigned i=0;i<num_cols(this->matrix());++i)
-    for (unsigned j=0;j<num_rows(this->matrix());++j)
+  // the columns hold the eigenvectors in order of increasing energy;
+  // save the lowest NUMBER_EIGENVALUES of them, or all
+  unsigned const n = this->number_eigenvalues(this->matrix().cols());
+  v.reserve(v.size() + std::size_t(n) * this->matrix().rows());
+  for (unsigned i=0;i<n;++i)
+    for (unsigned j=0;j<this->matrix().rows();++j)
       v.push_back(this->matrix()(j,i));
 }
 
 template <class T>
 void FullDiagMatrix<T>::print_eigenvectors(std::ostream& os) const
 {
-  for (unsigned i=0;i<num_cols(this->matrix());++i)
-    os << "Eigenvector# " << i << ":\n" << alps::numeric::column_view<matrix_type const>(this->matrix(),i) << "\n";
+  for (unsigned i=0;i<this->matrix().cols();++i) {
+    os << "Eigenvector# " << i << ":\n[";
+    for (unsigned j=0;j<this->matrix().rows();++j)
+      os << (j ? ", " : "") << this->matrix()(j,i);
+    os << "]\n\n";
+  }
 }
 
 template <class T>
@@ -546,7 +604,8 @@ void FullDiagMatrix<T>::do_subspace()
   this->build();
   if (this->dimension()) {
     mag_vector_type eigenvalues(this->dimension());
-    pick_real_complex<T>::heev(this->calc_vectors() ? 'V' : 'N',boost::numeric::bindings::upper(this->matrix()),eigenvalues);
+    diagonalize_hermitian(this->calc_vectors() ? 'V' : 'N',this->matrix(),eigenvalues,
+                          this->settings()["LOW_MEMORY_DIAGONALIZATION"].template as<bool>());
     this->perform_measurements();
     copy(eigenvalues.begin(),eigenvalues.end(),std::back_inserter(this->measurements_.rbegin()->average_values["Energy"]));
     this->eigenvalues_.push_back(eigenvalues);

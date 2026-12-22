@@ -15,19 +15,16 @@
 #include <complex>
 
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
+#include <limits>
 
-#include <alps/config.h> // needed to set up correct bindings
-#include <boost/numeric/bindings/lapack/driver/geev.hpp>
-#include <boost/numeric/ublas/matrix_expression.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <boost/numeric/bindings/ublas/matrix.hpp>
-#include <boost/numeric/bindings/std/vector.hpp>
+#include <Eigen/Core>
+#include <Eigen/Eigenvalues>
+#include <algorithm>
+#include <iterator>
+#include <vector>
 
-#include <boost/lambda/bind.hpp>
-#include <boost/lambda/construct.hpp>
 
-#include <ietl/interface/ublas.h>
+#include <ietl/interface/eigen.h>
 #include <ietl/simple_arnoldi.h>
 #include <ietl/vectorspace.h>
 
@@ -41,8 +38,8 @@ template<class R> std::complex<double> Trand(R& gen, std::complex<double>) { ret
 
 template<class T>
 void arnoldi1() {
-    typedef boost::numeric::ublas::matrix<T, boost::numeric::ublas::column_major> Matrix; 
-    typedef boost::numeric::ublas::vector<T> Vector;
+    typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> Matrix;
+    typedef Eigen::Matrix<T, Eigen::Dynamic, 1> Vector;
 
     boost::lagged_fibonacci607 gen;
 
@@ -63,11 +60,10 @@ void arnoldi1() {
     for (unsigned int i = 0; i < nvals; ++i)
        std::cout << "Eigenvalue " << i << ": " << arni.get_eigenvalue(i) << std::endl;
 
-    // Check with dense LAPACK
+    // Check with a dense diagonalization
     {
-        Matrix vecs(N,N);
-        std::vector<std::complex<double> > evals(N);
-        ietl::detail::arnoldi_geev(mat, evals, vecs, T());
+        Eigen::ComplexEigenSolver<Eigen::MatrixXcd> solver(mat.template cast<std::complex<double> >(), false);
+        std::vector<std::complex<double> > evals(solver.eigenvalues().data(), solver.eigenvalues().data() + N);
 
         std::sort(evals.begin(), evals.end(), cmp);
         std::copy(evals.begin(), evals.end(), std::ostream_iterator<std::complex<double> >(std::cout, " "));

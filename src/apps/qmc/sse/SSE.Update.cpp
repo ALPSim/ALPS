@@ -28,7 +28,7 @@ void SSE::diagonal_update()
   
   std::valarray<double> initm(num_sites());
   if (measure_site_compressibility_) {
-    last_level.resize(num_sites(),std::numeric_limits<unsigned int>::max BOOST_PREVENT_MACRO_SUBSTITUTION ());
+    last_level.resize(num_sites(),std::numeric_limits<unsigned int>::max());
     for (unsigned int  i=0;i<num_sites();++i) {
       initm[i] = matrix_element_n[site_type(i)][states[i]];
       localint[i]=operator_string.size()*initm[i];
@@ -74,11 +74,11 @@ void SSE::diagonal_update()
       int s=source(bond(it->bond_number));
       int t=target(bond(it->bond_number));
       if (measure_site_compressibility_) {
-        if (last_level[s]!=std::numeric_limits<unsigned int>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) {
+        if (last_level[s]!=std::numeric_limits<unsigned int>::max()) {
           localint[s]+=(level-last_level[s])*(matrix_element_n[site_type(s)][states[s]]-initm[s]);
           localint2[s]+=(level-last_level[s])*(matrix_element_n[site_type(s)][states[s]]*matrix_element_n[site_type(s)][states[s]]-initm[s]*initm[s]);
         }
-        if (last_level[t]!=std::numeric_limits<unsigned int>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) {
+        if (last_level[t]!=std::numeric_limits<unsigned int>::max()) {
           localint[t]+=(level-last_level[t])*(matrix_element_n[site_type(t)][states[t]]-initm[t]);
           localint2[t]+=(level-last_level[t])*(matrix_element_n[site_type(t)][states[t]]*matrix_element_n[site_type(t)][states[t]]-initm[t]*initm[t]);
         }
@@ -218,7 +218,7 @@ std::pair<alps::uint32_t,SSE::state_type> SSE::initial_vertex()
     else if (target(bond(operator_string[current_vertex].bond_number))==initial_site)
       current_leg_number=1 + (searchup ? 0 : 2);
     else
-      boost::throw_exception(std::logic_error("Invalid starting vertex"));
+      throw std::logic_error("Invalid starting vertex");
 //    std::cerr << "Initial level: " << initial_level << "\n";
 //    std::cerr << "Initial site: " << initial_site << "\n";
 //    std::cerr << "Initial vertex: " << current_vertex << "\n";

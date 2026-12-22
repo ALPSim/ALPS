@@ -49,7 +49,7 @@ public:
   typedef typename alps::hamiltonian_matrix<M>::site_descriptor site_descriptor;
   typedef typename alps::hamiltonian_matrix<M>::bond_iterator bond_iterator;
 
-  typedef boost::numeric::ublas::mapped_vector_of_mapped_vector<T, boost::numeric::ublas::row_major>  operator_matrix_type;
+  typedef typename alps::scheduler::DiagTask<T>::operator_matrix_type operator_matrix_type;
 
   DiagMatrix (const alps::ProcessList& , const std::filesystem::path&,bool delay_construct=false,
               void (*define_parameters)(alps::params&) = &DiagMatrix::define_parameters,
@@ -119,9 +119,9 @@ DiagMatrix<T,M>::DiagMatrix(const alps::ProcessList& where , const std::filesyst
     // not a runtime_error: MasterScheduler takes that for a missing task
     // file, skips the task and still succeeds
     if (it != fcidump_claims().end() && it->second.first != this)
-      boost::throw_exception(std::invalid_argument(
+      throw std::invalid_argument(
           "FCIDUMP: " + file + " is also the FCIDUMP of " + it->second.second +
-          "; give each task its own FCIDUMP"));
+          "; give each task its own FCIDUMP");
     fcidump_claims()[file] = std::make_pair(static_cast<const void*>(this),
                                             this->infilename.string());
     fcidump_ = file;
@@ -172,7 +172,7 @@ void DiagMatrix<T,M>::dostep()
                 << s.nelec << ", MS2=" << s.ms2 << "; checked up to " << s.checked
                 << " electrons, max |difference| " << s.worst << "\n";
     } catch (std::exception& e) {
-      boost::throw_exception(std::runtime_error("FCIDUMP: " + std::string(e.what())));
+      throw std::runtime_error("FCIDUMP: " + std::string(e.what()));
     }
   }
   build_subspaces(this->settings()["CONSERVED_QUANTUMNUMBERS"].template as<std::string>());
@@ -203,10 +203,19 @@ void DiagMatrix<T,M>::dostep()
     this->set_parameters(this->alps::scheduler::Task::parms);
     // check before the first sector is diagonalized
     if (this->save_vectors() && this->uses_translation_invariance())
-      boost::throw_exception(std::runtime_error("SAVE_EIGENVECTORS does not support momentum sectors: "
-        "set TRANSLATION_SYMMETRY=false or use an open lattice"));
+      throw std::runtime_error("SAVE_EIGENVECTORS does not support momentum sectors: "
+        "set TRANSLATION_SYMMETRY=false or use an open lattice");
     if (this->dimension()) {
       this->quantumnumbervalues_.push_back(qns);
+      // every quantum number fixed in this sector, looped or set by the user
+      std::vector<std::pair<std::string,double> > labels;
+      alps::Parameters const& p = this->alps::scheduler::Task::parms;
+      for (unsigned i=0;i<this->basis().all_constraints().size();++i)
+        if (this->basis().all_constraints()[i].second.can_evaluate(p))
+          // rounded to a half-integer as for the basis itself
+          labels.push_back(std::make_pair(this->basis().all_constraints()[i].first,
+            total_type(alps::evaluate<double>(this->basis().all_constraints()[i].second, p)).to_double()));
+      this->sector_labels_.push_back(labels);
       // get spectrum
       do_subspace();
     }
@@ -226,6 +235,12 @@ void DiagMatrix<T,M>::dostep()
     }
     done = (indices.size()==0 ? ik==0 : j==indices.size());
   } while (!done);
+  // the loop set the sector parameters; the user did not, so do not store
+  // the last sector's values as if they applied to the whole run
+  for (unsigned i=0;i<ranges_.size();++i)
+    this->alps::scheduler::Task::parms.erase(ranges_[i].first.second);
+  if (loop_momenta && !momenta.empty())
+    this->alps::scheduler::Task::parms.erase("TOTAL_MOMENTUM");
   this->finish();
 }
 
@@ -290,6 +305,8 @@ void DiagMatrix<T,M>::save_eigenvectors()
   this->basis_states_.push_back(basis);
   this->eigenvectors_.push_back(std::vector<value_type>());
   append_eigenvectors(this->eigenvectors_.back());
+  if (this->sector_files())
+    this->write_sector_file(this->eigenvectors_.size() - 1);
 }
 
 
@@ -308,7 +325,7 @@ void DiagMatrix<T,M>::perform_measurements()
 
     // perform measurements
 
-    BOOST_FOREACH (string_pair const& ex, this->average_expressions) {
+    for (string_pair const& ex : this->average_expressions) {
       //std::cerr << "Evaluating " << ex.first << "\n";
       alps::SiteOperator op(ex.second+"(i)/"+ boost::lexical_cast<std::string>(this->num_sites()),"i");
       this->substitute_operators(op,this->alps::scheduler::Task::parms);
@@ -317,7 +334,7 @@ void DiagMatrix<T,M>::perform_measurements()
 
     // calculate local measurements
     if (!this->uses_translation_invariance()) {
-      BOOST_FOREACH (string_pair const& ex, this->local_expressions) {
+      for (string_pair const& ex : this->local_expressions) {
         //std::cerr << "Evaluating " << ex.first << "\n";
         if (this->has_bond_operator(ex.second)) {
           for (bond_iterator bit=this->bonds().first; bit!=this->bonds().second;++bit) {
@@ -340,7 +357,7 @@ void DiagMatrix<T,M>::perform_measurements()
     
     // calculate correlations
     typedef std::pair<std::string,std::pair<std::string,std::string> > string_string_pair_pair;
-    BOOST_FOREACH (string_string_pair_pair const& ex, this->correlation_expressions) {
+    for (string_string_pair_pair const& ex : this->correlation_expressions) {
       //std::cerr << "Evaluating " << ex.first << "\n";
       std::vector<bool> done(this->num_distances(),false);
       for (site_iterator sit1=this->sites().first; sit1!=this->sites().second ; ++sit1) {
@@ -374,7 +391,7 @@ void DiagMatrix<T,M>::perform_measurements()
 
 
     // calculate structure factor
-    BOOST_FOREACH (string_string_pair_pair const& ex, this->structurefactor_expressions) {
+    for (string_string_pair_pair const& ex : this->structurefactor_expressions) {
       //std::cerr << "Evaluating " << ex.first << "\n";
       boost::multi_array<std::vector<value_type>,2> corrs(boost::extents[this->num_sites()][this->num_sites()]);
       for (site_iterator sit1=this->sites().first; sit1!=this->sites().second ; ++sit1)

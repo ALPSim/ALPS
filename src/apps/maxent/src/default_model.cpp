@@ -23,11 +23,11 @@
 
 
 ///This class deals with tabulated model functions
-TabFunction::TabFunction(const alps::params& p, std::string const& name){
-  std::string p_name = p[name].as<std::string>();
+TabFunction::TabFunction(const alps::input::maxent_parameters& p){
+  std::string p_name = p.default_model;
   std::ifstream defstream(p_name.c_str());
   if (!defstream)
-    throw std::invalid_argument("could not open default model file: "+p[name].as<std::string>());
+    throw std::invalid_argument("could not open default model file: "+p.default_model);
   std::string line;
   while (getline(defstream, line)) {
     std::stringstream linestream(line);
@@ -45,8 +45,8 @@ TabFunction::TabFunction(const alps::params& p, std::string const& name){
   }
   if (Omega_.size() < 2)
     throw std::invalid_argument("default-model table needs at least two rows: " + p_name);
-  double omega_max = p["OMEGA_MAX"];
-  double omega_min = p.exists("OMEGA_MIN") ? p["OMEGA_MIN"] : -omega_max; //we had a 0 here in the bosonic case. That's not a good idea if you're continuing symmetric functions like chi(omega)/omega. Change omega_min to zero manually if you need it.
+  double omega_max = p.omega_max;
+  double omega_min = p.omega_min;
   if (Omega_[0]!=omega_min || Omega_.back()!=omega_max){
     std::cout<<"Omega[ 0] "<<Omega_[0]<<" omega min: "<<omega_min<<std::endl;
     std::cout<<"Omega[-1] "<<Omega_.back()<<" omega max: "<<omega_max<<std::endl;
@@ -66,7 +66,7 @@ double TabFunction::operator()(const double omega) {
 }
 
 
-GeneralDefaultModel::GeneralDefaultModel(const alps::params& p, std::shared_ptr<Model> mod)
+GeneralDefaultModel::GeneralDefaultModel(const alps::input::maxent_parameters& p, std::shared_ptr<Model> mod)
 : DefaultModel(p)
 , Mod(mod)
 , ntab(5001)
@@ -126,8 +126,8 @@ double GeneralDefaultModel::norm() {
   return sum;
 }
 
-std::shared_ptr<DefaultModel> make_default_model(const alps::params& parms, std::string const& name){
-  std::string p_name = parms[name].as<std::string>();
+std::shared_ptr<DefaultModel> make_default_model(const alps::input::maxent_parameters& parms){
+  std::string p_name = parms.default_model;
   to_lower(p_name);
   if (p_name == "flat") {
     std::cout << "Using flat default model" << std::endl;
@@ -190,7 +190,7 @@ std::shared_ptr<DefaultModel> make_default_model(const alps::params& parms, std:
   }
   else { 
     std::cout << "Using tabulated default model" << std::endl;
-    std::shared_ptr<Model> Mod(new TabFunction(parms, name));
+    std::shared_ptr<Model> Mod(new TabFunction(parms));
     return std::shared_ptr<DefaultModel>(new GeneralDefaultModel(parms, Mod));
   }
 }

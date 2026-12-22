@@ -19,22 +19,15 @@
 #include <vector>
 
 #include <alps/cli.hpp>
+#include <alps/input/dca.hpp>
 #include <alps/params.hpp>
 #include <alps/utilities/citations.hpp>
 
 #include "selfconsistency.h"
 
-void define_dca_parameters(alps::params &p);
-
-void define_all_parameters(alps::params &parms){
-  define_selfconsistency_parameters(parms);
-  define_solver_parameters(parms);
-  define_dca_parameters(parms);
-}
-
 alps::params read_parameters_from_file(int argc, const char ** argv){
   alps::params parms(argc, argv);
-  define_all_parameters(parms);
+  alps::input::define_dca_parameters(parms);
   return parms;
 }
 
@@ -48,7 +41,7 @@ int main(int argc, char** argv)
           alps::params parms;
           parms.description("dca: dynamical cluster approximation self-consistency loop.\n"
                             "usage: dca <parameter file> [--NAME=value ...]");
-          define_all_parameters(parms);
+          alps::input::define_dca_parameters(parms);
           parms.print_help(std::cout);
         }))
       return 0;

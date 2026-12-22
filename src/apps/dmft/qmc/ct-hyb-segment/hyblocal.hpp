@@ -15,7 +15,7 @@
 #ifndef LOCAL_CONFIG_HPP
 #define LOCAL_CONFIG_HPP
 
-#include<alps/params.hpp>
+#include<alps/input/ct_hyb_segment.hpp>
 #include"hybint.hpp"
 #include"hybretintfun.hpp"
 #include"hybsegment.hpp"
@@ -33,7 +33,7 @@ typedef std::map<double,int> state_map;
 
 typedef class local_configuration{
 public:
-  local_configuration(const alps::params &p);
+  local_configuration(const alps::input::ct_hyb_segment_parameters &input);
   
   double local_weight_change(const segment &seg, int orb, bool antisegment) const;
   int order(int orbital) const{ return segments_[orbital].size(); }

@@ -20,7 +20,6 @@
 #include <boost/function.hpp>
 #include <filesystem>
 #include <boost/array.hpp>
-#include <boost/lambda/lambda.hpp>
 
 #include <vector>
 #include <string>

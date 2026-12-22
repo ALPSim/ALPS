@@ -2,21 +2,9 @@
 // SPDX-License-Identifier: MIT
 #include <alps/input/ctint.hpp>
 
-#include <vector>
+#include "define_if_supplied.hpp"
 
 namespace alps { namespace input {
-
-    namespace {
-
-        // Defines a parameter that has an older or a derived alternative only
-        // if the input supplies it.
-        template <typename T>
-        void define_if_supplied(params & p, std::string const & name, std::string const & description) {
-            if (p.supplied(name))
-                p.define<T>(name, description);
-        }
-
-    }
 
     void define_ctint_parameters(params & p) {
         p.define<long>("SWEEPS", "number of measurement steps");
@@ -47,18 +35,8 @@ namespace alps { namespace input {
         define_if_supplied<int>(p, "NSELF", "number of imaginary-time points of the self-energy; 10*N_TAU by default");
         define_if_supplied<int>(p, "MEASUREMENT_PERIOD", "number of updates between measurements; N_MEAS by default");
         define_if_supplied<int>(p, "CONVERGENCE_CHECK_PERIOD", "number of updates between convergence checks; RECALC_PERIOD by default");
-        // read by the Fourier transformer and the interaction matrix through alps::Parameters
-        define_if_supplied<double>(p, "MU", "chemical potential");
-        define_if_supplied<double>(p, "H", "magnetic field");
-        define_if_supplied<double>(p, "J", "Hund's coupling");
-        define_if_supplied<double>(p, "U'", "interaction between different orbitals");
-        define_if_supplied<std::string>(p, "U_MATRIX", "interaction matrix");
-        std::vector<std::string> flavor_energies;
-        for (auto const & supplied : p.supplied_text())
-            if (supplied.first.compare(0, 4, "EPS_") == 0 || supplied.first.compare(0, 6, "EPSSQ_") == 0)
-                flavor_energies.push_back(supplied.first);
-        for (auto const & name : flavor_energies)
-            p.define<double>(name, "EPS_f: energy of flavor f; EPSSQ_f: its second moment");
+        // read by the Fourier transformer and the interaction matrix
+        define_impurity_parameters(p);
     }
 
     ctint_parameters read_ctint_parameters(params const & p) {
@@ -88,6 +66,7 @@ namespace alps { namespace input {
         result.dmft_framework = p["DMFT_FRAMEWORK"].as<bool>();
         result.tau_discretization_for_exp = static_cast<int>(p["TAU_DISCRETIZATION_FOR_EXP"]);
         result.infile = p.defined("INFILE") ? p["INFILE"].as<std::string>() : std::string();
+        result.impurity = read_impurity_parameters(p);
         return result;
     }
 

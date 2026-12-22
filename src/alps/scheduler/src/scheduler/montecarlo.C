@@ -59,7 +59,7 @@ ResultType MCSimulation::get_summary() const
   if (theName.length() == 0) {
     std::cout << "cannot find the tag ERROR_VARIABLE in the parameter set\n"
               << "so summary can be made\n";
-    boost::throw_exception(std::runtime_error("no variable name to make summary after"));
+    throw std::runtime_error("no variable name to make summary after");
   }
   return get_summary(theName);
 }
@@ -85,7 +85,7 @@ ObservableSet MCSimulation::get_measurements(bool compactit) const
   for (unsigned int i=0;i<runs.size();i++) {
     if(workerstatus[i]==RemoteRun) {
       if(!runs[i])
-        boost::throw_exception(std::runtime_error( "run does not exist in MCSimulation::get_measurements"));
+        throw std::runtime_error( "run does not exist in MCSimulation::get_measurements");
       where_master.push_back( Process(dynamic_cast<const RemoteWorker*>(runs[i])->process()));
       remote_runs++;
     }
@@ -131,7 +131,7 @@ ObservableSet MCSimulation::get_and_remove_observable(const std::string& obsname
   for (unsigned int i=0;i<runs.size();i++) {
       if(workerstatus[i]==RemoteRun) {
 	if(!runs[i])
-	  boost::throw_exception(std::runtime_error( "run does not exist in MCSimulation::get_measurements"));
+	  throw std::runtime_error( "run does not exist in MCSimulation::get_measurements");
 	where_master.push_back( Process(dynamic_cast<const RemoteWorker*>(runs[i])->process()));
 	remote_runs++;
       }
@@ -256,7 +256,7 @@ void MCRun::run()
 bool MCRun::is_thermalized() const
 {
   // this should be implemented
-  boost::throw_exception( std::logic_error("is_thermalized needs to be implemented"));
+  throw std::logic_error("is_thermalized needs to be implemented");
   return false;
 }
 
@@ -349,19 +349,19 @@ ObservableSet MCRun::get_compacted_measurements() const
 
 void DummyMCRun::dostep()
 {
-  boost::throw_exception(std::logic_error("User-level checkpointing needs to be implemented for restarting from a checkpoint\n"));
+  throw std::logic_error("User-level checkpointing needs to be implemented for restarting from a checkpoint\n");
 }
 
 double DummyMCRun::work_done() const 
 {
-  boost::throw_exception(std::logic_error("User-level checkpointing needs to be implemented for restarting from a checkpoint\n"));
+  throw std::logic_error("User-level checkpointing needs to be implemented for restarting from a checkpoint\n");
   return 0.;
 }
 
 // astreich, 06/23
 ResultType DummyMCRun::get_summary() const
 {
-  boost::throw_exception(std::logic_error("User-level checkpointing needs to be implemented for restarting from a checkpoint\n"));
+  throw std::logic_error("User-level checkpointing needs to be implemented for restarting from a checkpoint\n");
   ResultType res;
   res.count = 0;
   return res;

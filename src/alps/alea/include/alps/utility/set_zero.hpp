@@ -22,18 +22,18 @@
 #include <alps/type_traits/is_sequence.hpp>
 #include <alps/type_traits/element_type.hpp>
 
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 
 #include <algorithm>
 
 namespace alps {
 
 template <class X> 
-inline typename boost::disable_if<is_sequence<X>,void>::type
+inline typename std::enable_if<!is_sequence<X>::value,void>::type
 set_zero(X& x) { x=X();}
 
 template <class X> 
-inline typename boost::enable_if<is_sequence<X>,void>::type
+inline typename std::enable_if<is_sequence<X>::value,void>::type
 set_zero(X& x) 
 {
   std::fill(x.begin(),x.end(),typename element_type<X>::type());
@@ -41,7 +41,7 @@ set_zero(X& x)
 
 //Enable set_zero for valarrays
 template <class X> 
-inline typename boost::enable_if<is_sequence<std::valarray<X> >,void>::type
+inline typename std::enable_if<is_sequence<std::valarray<X> >::value,void>::type
 set_zero(std::valarray<X> & x) 
 {
   for(int i=0;i<x.size();++i) x[i]=X();

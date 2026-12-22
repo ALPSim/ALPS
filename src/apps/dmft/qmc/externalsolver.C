@@ -37,8 +37,9 @@
 #include "alps/numeric/isinf.hpp"
 #include <alps/utilities/os.hpp>
 
-ExternalSolver::ExternalSolver(const std::filesystem::path& executable)
-: exe_(alps::fs::absolute(executable,alps::bin_directory()))
+ExternalSolver::ExternalSolver(const std::filesystem::path& executable, const alps::Parameters& parms)
+: exe_(alps::fs::absolute(executable,alps::bin_directory())),
+  parms_(parms)
 {
 }
 
@@ -49,14 +50,10 @@ namespace {
 /// K'(0+) of the retarded interaction (RET_INT_K, or cthyb.RET_INT_K), or 0.
 /// The solvers shift U -> U - 2K'(0) and mu -> mu + K'(0), so half filling
 /// is at an orbital energy sum_j U(f,j)/2 - FLAVORS K'(0).
-double retarded_Kp0(const alps::Parameters& p) {
-  const char* file = p.defined("cthyb.RET_INT_K") ? "cthyb.RET_INT_K"
-                   : p.defined("RET_INT_K") ? "RET_INT_K" : nullptr;
-  if (!file)
+double retarded_Kp0(const alps::input::dmft_parameters& input) {
+  if (!input.ret_int_k)
     return 0.;
-  const char* hdf5 = p.defined("cthyb.K_IN_HDF5") ? "cthyb.K_IN_HDF5" : "K_IN_HDF5";
-  const bool in_hdf5 = static_cast<bool>(p.value_or_default(hdf5, false));
-  return read_retarded_interaction(p[file], in_hdf5, static_cast<std::size_t>(p["N"])).Kp[0];
+  return read_retarded_interaction(*input.ret_int_k, input.k_in_hdf5, input.n_tau).Kp[0];
 }
 
 /// The orbital energy of each flavor for the impurity solver: MU plus the
@@ -84,23 +81,25 @@ std::vector<double> orbital_energies(const U_matrix& U, double Kp0, double mu, d
 }
 }
 
-void prepare_parms_for_hybridization(alps::Parameters& p, alps::hdf5::archive& solver_input) {
-  double mu=p["MU"];
-  U_matrix U(p);
-  double h = static_cast<double>(p.value_or_default("H",0.));
-  unsigned n_orbital=static_cast<unsigned>(p["FLAVORS"]);
-  const std::vector<double> mu_vector = orbital_energies(U, retarded_Kp0(p), mu, h, n_orbital);
+void prepare_parms_for_hybridization(alps::Parameters& p, const alps::input::dmft_parameters& input,
+                                     const std::string& infile, alps::hdf5::archive& solver_input) {
+  double mu=input.mu.value();
+  U_matrix U(input);
+  double h = input.h;
+  unsigned n_orbital=input.flavors;
+  const std::vector<double> mu_vector = orbital_energies(U, retarded_Kp0(input), mu, h, n_orbital);
   
   //changed convention in the hybridization solvers:
-  p["N_MATSUBARA"]=p["NMATSUBARA"];
-  p["N_TAU"]=p["N"];
-  p["N_ORBITALS"]=p["FLAVORS"];
+  if (input.n_matsubara>0) // not given in an imaginary-time loop that reads G0TAU_INPUT
+    p["N_MATSUBARA"]=input.n_matsubara;
+  p["N_TAU"]=input.n_tau;
+  p["N_ORBITALS"]=input.flavors;
   p["DELTA_IN_HDF5"]=1;
-  p["DELTA"]=p["INFILE"];
+  p["DELTA"]=infile;
   if (h==0 && U.uniform_mu_shift()) {
     p["MU"]=mu_vector[0];
   } else {
-    p["MU_VECTOR"]=p["INFILE"];
+    p["MU_VECTOR"]=infile;
     p["MU_IN_HDF5"]=1;
     solver_input<<alps::make_pvp("/MUvector",mu_vector);
     p.erase("MU");
@@ -114,21 +113,14 @@ void prepare_parms_for_hybridization(alps::Parameters& p, alps::hdf5::archive& s
 // Uprime and cthyb.J (or a dense U_MATRIX). The interaction matrix and orbital
 // energies of the DMFT loop are therefore passed explicitly, as /Umatrix and
 // /MUvector in the input file.
-void prepare_parms_for_cthyb_segment(alps::Parameters& p, alps::hdf5::archive& solver_input) {
-  const unsigned long n_meas = static_cast<unsigned long>(p["N_MEAS"]);
-  for (const char* counter : {"SWEEPS", "THERMALIZATION"}) {
-    const std::string prefixed = std::string("cthyb.") + counter;
-    if (p.defined(counter) && !p.defined(prefixed))
-      p[prefixed] = static_cast<unsigned long>(p[counter]) * n_meas;
-  }
-  static const char* const options[] = {
-    "N_MEAS", "N_HISTOGRAM_ORDERS", "N_LEGENDRE",
-    "N_W", "N_w2", "N_nn", "MEASURE_freq", "MEASURE_time", "MEASURE_legendre",
-    "MEASURE_g2w", "MEASURE_h2w", "MEASURE_nn", "MEASURE_nnt", "MEASURE_nnw",
-    "MEASURE_sector_statistics", "COMPUTE_VERTEX", "SPINFLIP", "GLOBALFLIP",
-    "ACCURATE_COVARIANCE", "TEXT_OUTPUT", "RET_INT_K", "K_IN_HDF5", "BASEPATH"};
-  for (const char* option : options) {
-    const std::string prefixed = std::string("cthyb.") + option;
+void prepare_parms_for_cthyb_segment(alps::Parameters& p, const alps::input::dmft_parameters& input,
+                                     const std::string& infile, alps::hdf5::archive& solver_input) {
+  if (input.sweeps && !p.defined("cthyb.SWEEPS"))
+    p["cthyb.SWEEPS"] = *input.sweeps * input.n_meas;
+  if (input.thermalization && !p.defined("cthyb.THERMALIZATION"))
+    p["cthyb.THERMALIZATION"] = *input.thermalization * input.n_meas;
+  for (const std::string& option : alps::input::cthyb_segment_options()) {
+    const std::string prefixed = "cthyb." + option;
     if (p.defined(option) && !p.defined(prefixed))
       p[prefixed] = p[option];
   }
@@ -136,48 +128,51 @@ void prepare_parms_for_cthyb_segment(alps::Parameters& p, alps::hdf5::archive& s
   // the high-frequency tail; the measured G(i omega_n) is noisy at large n.
   if (!p.defined("cthyb.MEASURE_freq"))
     p["cthyb.MEASURE_freq"] = 0;
-  const unsigned n_orbital = static_cast<unsigned>(p["FLAVORS"]);
-  const U_matrix U(p);
+  const unsigned n_orbital = input.flavors;
+  p["FLAVORS"] = input.flavors;
+  const U_matrix U(input);
   std::vector<double> u_matrix(n_orbital * n_orbital);
   for (unsigned i = 0; i < n_orbital; ++i)
     for (unsigned j = 0; j < n_orbital; ++j)
       u_matrix[i * n_orbital + j] = U(i, j);
   solver_input << alps::make_pvp("/Umatrix", u_matrix);
-  p["U_MATRIX"] = p["INFILE"];
+  p["U_MATRIX"] = infile;
   p["UMATRIX_IN_HDF5"] = 1;
 
-  const double mu = p["MU"];
-  const double h = static_cast<double>(p.value_or_default("H", 0.));
-  const std::vector<double> mu_vector = orbital_energies(U, retarded_Kp0(p), mu, h, n_orbital);
+  const double mu = input.mu.value();
+  const double h = input.h;
+  const std::vector<double> mu_vector = orbital_energies(U, retarded_Kp0(input), mu, h, n_orbital);
   solver_input << alps::make_pvp("/MUvector", mu_vector);
-  p["MU_VECTOR"] = p["INFILE"];
+  p["MU_VECTOR"] = infile;
   p["MU_IN_HDF5"] = 1;
   p.erase("MU");
 
-  p["cthyb.DELTA"] = p["INFILE"];
+  p["cthyb.DELTA"] = infile;
   p["cthyb.DELTA_IN_HDF5"] = 1;
   p["cthyb.DMFT_FRAMEWORK"] = 1;
 }
 
-void ExternalSolver::prepare_parms(alps::Parameters& p, alps::hdf5::archive& solver_input) const {
+void ExternalSolver::prepare_parms(alps::Parameters& p, const alps::input::dmft_parameters& input,
+                                   const std::string& infile, alps::hdf5::archive& solver_input) const {
   if (exe_.filename() == "ct-hyb-segment")
-    prepare_parms_for_cthyb_segment(p, solver_input);
+    prepare_parms_for_cthyb_segment(p, input, infile, solver_input);
   else
-    prepare_parms_for_hybridization(p, solver_input);
+    prepare_parms_for_hybridization(p, input, infile, solver_input);
 }
 
-ImpuritySolver::result_type ExternalSolver::solve(const itime_green_function_t& G0, const alps::Parameters& parms)
+ImpuritySolver::result_type ExternalSolver::solve(const itime_green_function_t& G0, const alps::input::dmft_parameters& parms)
 {
-  alps::Parameters p(parms);
-  unsigned int n_tau=(unsigned int)parms["N"];
-  unsigned int n_site     =(unsigned int)parms.value_or_default("SITES", 1);
-  unsigned int n_orbital  =(unsigned int)parms.value_or_default("FLAVORS", 2);
+  alps::Parameters p(parms_);
+  p["H"]=parms.h;
+  unsigned int n_tau=parms.n_tau;
+  unsigned int n_site     =parms.sites;
+  unsigned int n_orbital  =parms.flavors;
   //   BOOST_ASSERT(alps::is_master());
   std::string infile;
   std::string outfile; 
-  if(p.defined("TMPNAME")){
-    infile=p["TMPNAME"]+std::string(".in.h5");
-    outfile=p["TMPNAME"]+std::string(".out.h5");
+  if(parms.tmpname){
+    infile=*parms.tmpname+std::string(".in.h5");
+    outfile=*parms.tmpname+std::string(".out.h5");
   } else{
     infile= alps::temporary_filename("alps_external_solver_in_");
     outfile= alps::temporary_filename("alps_external_solver_out_");
@@ -188,13 +183,13 @@ ImpuritySolver::result_type ExternalSolver::solve(const itime_green_function_t& 
   // write input file
   {
     alps::hdf5::archive solver_input(infile, "a");
-    if(parms.value_or_default("SC_WRITE_DELTA", false)){
+    if(parms.sc_write_delta){
       //write \Delta(\tau)
       //note: G0 is the full G
       
       SemicircleBandstructure bethe_parm(parms);  // to get the second moment(s) of the band structure
       itime_green_function_t Delta_itime(n_tau+1, 1, n_orbital);
-      bool AFM=parms.value_or_default("ANTIFERROMAGNET",false);
+      bool AFM=parms.antiferromagnet;
       for (int f = 0; f < n_orbital; ++f) {
         int f_=AFM?(f%2==0?f+1:f-1):f;
         for (int i = 0; i <= n_tau; ++i) {
@@ -202,9 +197,9 @@ ImpuritySolver::result_type ExternalSolver::solve(const itime_green_function_t& 
         }
       }
       Delta_itime.write_hdf5(solver_input, "/Delta");
-      std::ofstream Delta_itime_file("Delta_itime.dat"); print_green_itime(Delta_itime_file,Delta_itime, static_cast<double>(p["BETA"]), diagonal);
+      std::ofstream Delta_itime_file("Delta_itime.dat"); print_green_itime(Delta_itime_file,Delta_itime, parms.beta, diagonal);
       
-      prepare_parms(p,solver_input);
+      prepare_parms(p,parms,infile,solver_input);
     } else {
       G0.write_hdf5(solver_input, "/G0");
     }
@@ -223,18 +218,19 @@ ImpuritySolver::result_type ExternalSolver::solve(const itime_green_function_t& 
   return g;
 }
 
-MatsubaraImpuritySolver::result_type ExternalSolver::solve_omega(const matsubara_green_function_t& G0_omega, const alps::Parameters &parms)
+MatsubaraImpuritySolver::result_type ExternalSolver::solve_omega(const matsubara_green_function_t& G0_omega, const alps::input::dmft_parameters& parms)
 {
-  alps::Parameters p(parms);
-  unsigned int n_matsubara=(unsigned int)parms["NMATSUBARA"];
-  unsigned int n_tau=(unsigned int)parms["N"];
-  unsigned int n_site     =(unsigned int)parms.value_or_default("SITES", 1);
-  unsigned int n_orbital  =(unsigned int)parms.value_or_default("FLAVORS", 2);
+  alps::Parameters p(parms_);
+  p["H"]=parms.h;
+  unsigned int n_matsubara=parms.n_matsubara;
+  unsigned int n_tau=parms.n_tau;
+  unsigned int n_site     =parms.sites;
+  unsigned int n_orbital  =parms.flavors;
   std::string infile;
   std::string outfile;
-  if(parms.defined("TMPNAME")){
-    infile=parms["TMPNAME"]+std::string(".in.h5");
-    outfile=parms["TMPNAME"]+std::string(".out.h5");
+  if(parms.tmpname){
+    infile=*parms.tmpname+std::string(".in.h5");
+    outfile=*parms.tmpname+std::string(".out.h5");
   } else{
     infile= alps::temporary_filename("alps_external_solver_in_");
     outfile= alps::temporary_filename("alps_external_solver_out_");
@@ -243,12 +239,12 @@ MatsubaraImpuritySolver::result_type ExternalSolver::solve_omega(const matsubara
   p["OUTFILE"]=outfile;
   {
     alps::hdf5::archive solver_input(infile, "a");
-    if(parms.value_or_default("SC_WRITE_DELTA", false)){
+    if(parms.sc_write_delta){
       //write Delta(i\omega_n) along with \Delta(\tau)
       
-      double beta=p["BETA"];
-      double mu=p["MU"];
-      double h = static_cast<double>(parms.value_or_default("H",0.));
+      double beta=parms.beta;
+      double mu=parms.mu.value();
+      double h = parms.h;
       FFunctionFourierTransformer Fourier(parms);
       matsubara_green_function_t Delta_matsubara(n_matsubara, 1, n_orbital);
       itime_green_function_t Delta_itime(n_tau+1, 1, n_orbital);
@@ -264,7 +260,7 @@ MatsubaraImpuritySolver::result_type ExternalSolver::solve_omega(const matsubara
       std::ofstream Delta_matsubara_file("Im_delta_matsubara.dat"); print_imag_green_matsubara(Delta_matsubara_file, Delta_matsubara, beta, diagonal);
       std::ofstream Delta_itime_file("Delta_itime.dat"); print_green_itime(Delta_itime_file,Delta_itime, beta, diagonal);
       
-      prepare_parms(p,solver_input);
+      prepare_parms(p,parms,infile,solver_input);
     }
     G0_omega.write_hdf5(solver_input, "/G0");
   }
@@ -288,7 +284,7 @@ MatsubaraImpuritySolver::result_type ExternalSolver::solve_omega(const matsubara
     for(unsigned int u=0;u<n_orbital;u++){
       n[u]=-G_tau(n_tau,0,0,u);  // convention used in the selfconsistency: G(tau=beta^-,orbital)=-density(orbital); same on the output of hybridization solver
     }
-    FourierTransformer::generate_transformer_U(parms, fourier_ptr, n); //still takes old alps parameter class.
+    FourierTransformer::generate_transformer_U(parms, fourier_ptr, n);
     fourier_ptr->forward_ft(G_tau,G_omega);
   }
     
@@ -328,10 +324,10 @@ void ExternalSolver::call(std::string const& infile, std::string const& outfile)
   std::cerr << "Calling external solver " << exe_.string() << " as: "<<command<<std::endl;
   int result = std::system(command.c_str());
   if (result)
-    boost::throw_exception(std::runtime_error("System error code " +boost::lexical_cast<std::string>(result) + " encountered when executing command:\n"+command));
+    throw std::runtime_error("System error code " +boost::lexical_cast<std::string>(result) + " encountered when executing command:\n"+command);
   
   std::filesystem::remove(infile);
   
   if (!std::filesystem::exists(outfile))
-    boost::throw_exception(std::runtime_error("The external impurity solver failed to write the output file named " + outfile));
+    throw std::runtime_error("The external impurity solver failed to write the output file named " + outfile);
 }

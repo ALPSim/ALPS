@@ -44,7 +44,7 @@
 #include <alps/parameter.h>
 #include <filesystem>
 #include <boost/lexical_cast.hpp>
-#include <boost/numeric/ublas/matrix_sparse.hpp>
+#include <Eigen/SparseCore>
 
 #include <algorithm>
 #include <cmath>
@@ -62,8 +62,7 @@ namespace alps {
 namespace fcidump {
 
 
-typedef boost::numeric::ublas::mapped_vector_of_mapped_vector<
-    double, boost::numeric::ublas::row_major> sparse_matrix;
+typedef Eigen::SparseMatrix<double, Eigen::RowMajor, std::ptrdiff_t> sparse_matrix;
 typedef alps::hamiltonian_matrix<sparse_matrix> hamiltonian;
 
 // A Slater determinant: occupied spin orbitals (modes) in ascending order.
@@ -235,10 +234,10 @@ private:
 
     const sparse_matrix& m = h.matrix();
     out.rows.resize(out.dets.size());
-    for (sparse_matrix::const_iterator1 r = m.begin1(); r != m.end1(); ++r)
-      for (sparse_matrix::const_iterator2 c = r.begin(); c != r.end(); ++c)
-        if (*c != 0.)
-          out.rows[c.index1()][c.index2()] = *c;
+    for (Eigen::Index r = 0; r < m.outerSize(); ++r)
+      for (sparse_matrix::InnerIterator c(m, r); c; ++c)
+        if (c.value() != 0.)
+          out.rows[c.row()][c.col()] = c.value();
     return out;
   }
 

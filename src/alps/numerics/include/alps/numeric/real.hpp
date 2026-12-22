@@ -18,8 +18,7 @@
 #ifndef ALPS_NUMERIC_REAL_HPP
 #define ALPS_NUMERIC_REAL_HPP
 
-#include <boost/type_traits/is_fundamental.hpp>
-#include <boost/static_assert.hpp>
+#include <type_traits>
 #include <algorithm>
 #include <complex>
 #include <vector>
@@ -30,7 +29,7 @@ namespace alps { namespace numeric {
 template <class T>
 struct real_type
 {
-    BOOST_STATIC_ASSERT((boost::is_fundamental<T>::value));
+    static_assert(std::is_fundamental<T>::value);
     typedef T type;
 };
 
@@ -87,7 +86,7 @@ namespace detail {
     struct real_hook<std::complex<T> >{
         static inline T apply(std::complex<T> const& x)
         {
-            BOOST_STATIC_ASSERT((boost::is_fundamental<T>::value));
+            static_assert(std::is_fundamental<T>::value);
             return std::real(x);
         }
     };
@@ -97,7 +96,7 @@ namespace detail {
     struct real_hook<std::vector<T> >{
         static inline std::vector<T> const& apply(std::vector<T> const& x)
         {
-            BOOST_STATIC_ASSERT((boost::is_fundamental<T>::value));
+            static_assert(std::is_fundamental<T>::value);
             return x;
         }
     };
@@ -118,7 +117,7 @@ namespace detail {
     struct real_hook<std::vector<std::vector<T> > >{
         static inline std::vector<std::vector<T> > const& apply(std::vector<std::vector<T> > const& x)
         {
-            BOOST_STATIC_ASSERT((boost::is_fundamental<T>::value));
+            static_assert(std::is_fundamental<T>::value);
             return x;
         }
     };
@@ -140,7 +139,7 @@ namespace detail {
 template <class T>
 inline typename real_type<T>::type real(T x)
 {
-    return detail::real_impl<T, boost::is_fundamental<T>::value>::apply(x);
+    return detail::real_impl<T, std::is_fundamental<T>::value>::apply(x);
 }
 
 

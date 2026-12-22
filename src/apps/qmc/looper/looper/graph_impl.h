@@ -17,8 +17,8 @@
 #include "random_choice.h"
 
 #include <alps/numeric/is_nonzero.hpp>
+#include <boost/range/iterator_range.hpp>
 #include <boost/array.hpp>
-#include <boost/throw_exception.hpp>
 #include <boost/tuple/tuple.hpp>
 #include <stdexcept>
 
@@ -92,7 +92,7 @@ struct ising_bond_graph_type {
   template<typename RNG>
   static int choose_offdiagonal(RNG&, std::vector<offdiagonal_choice_helper> const&, int, int,
     int) {
-    boost::throw_exception(std::logic_error("ising_bond_graph_type::choose_offdiagonal"));
+    throw std::logic_error("ising_bond_graph_type::choose_offdiagonal");
     return 0;
   }
 };
@@ -323,14 +323,14 @@ public:
   bool is_compatible(int c) const {
 #ifndef NDEBUG
     if (!is_site())
-      boost::throw_exception(std::logic_error("local_graph<>::is_compatible"));
+      throw std::logic_error("local_graph<>::is_compatible");
 #endif
     return site_graph_t::is_compatible(type_, c);
   }
   bool is_compatible(int c0, int c1) const {
 #ifndef NDEBUG
     if (!is_bond())
-      boost::throw_exception(std::logic_error("local_graph<>::is_compatible"));
+      throw std::logic_error("local_graph<>::is_compatible");
 #endif
     return bond_graph_t::is_compatible(type_, c0, c1);
   }
@@ -347,7 +347,7 @@ public:
   reconnect(std::vector<T>& fragments, int curr) const {
 #ifndef NDEBUG
     if (!is_site())
-      boost::throw_exception(std::logic_error("local_graph<>::reconnect"));
+      throw std::logic_error("local_graph<>::reconnect");
 #endif
     return site_graph_t::reconnect(type_, fragments, curr);
   }
@@ -357,7 +357,7 @@ public:
   reconnect(std::vector<T>& fragments, int curr0, int curr1) const {
 #ifndef NDEBUG
     if (!is_bond())
-      boost::throw_exception(std::logic_error("local_graph<>::reconnect"));
+      throw std::logic_error("local_graph<>::reconnect");
 #endif
     return bond_graph_t::reconnect(type_, fragments, curr0, curr1);
   }
@@ -432,7 +432,7 @@ public:
     offdiag_.resize(0);
     std::vector<double> w;
     weight_ = 0;
-    BOOST_FOREACH(typename WEIGHT_TABLE::site_weight_t const& sw, wt.site_weights()) {
+    for (typename WEIGHT_TABLE::site_weight_t const& sw : boost::make_iterator_range(wt.site_weights())) {
       for (int g = 0; g < WEIGHT_TABLE::num_site_graphs; ++g) {
         if (alps::numeric::is_nonzero<1>(sw.second.v[g])) {
           if (site_graph_t::is_valid_gid(g)) {
@@ -440,12 +440,12 @@ public:
             w.push_back(sw.second.v[g]);
             weight_ += sw.second.v[g];
           } else {
-            boost::throw_exception(std::runtime_error("graph_chooser::init"));
+            throw std::runtime_error("graph_chooser::init");
           }
         }
       }
     }
-    BOOST_FOREACH(typename WEIGHT_TABLE::bond_weight_t const& bw, wt.bond_weights()) {
+    for (typename WEIGHT_TABLE::bond_weight_t const& bw : boost::make_iterator_range(wt.bond_weights())) {
       for (int g = 0; g < WEIGHT_TABLE::num_bond_graphs; ++g) {
         if (alps::numeric::is_nonzero<1>(bw.second.v[g])) {
           if (bond_graph_t::is_valid_gid(g)) {
@@ -453,7 +453,7 @@ public:
             w.push_back(bw.second.v[g]);
             weight_ += bw.second.v[g];
           } else {
-            boost::throw_exception(std::runtime_error("graph_chooser::init"));
+            throw std::runtime_error("graph_chooser::init");
           }
         }
       }

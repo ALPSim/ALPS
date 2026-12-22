@@ -19,7 +19,6 @@
 
 #include <alps/cctype.h>
 
-#include <boost/throw_exception.hpp>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -68,7 +67,7 @@ std::string read_until(std::istream& in, char end)
     c=in.get();
   }
   if (c!=end)
-    boost::throw_exception(std::runtime_error(std::string("read past end of stream while scanning for ")+end));
+    throw std::runtime_error(std::string("read past end of stream while scanning for ")+end);
   s = s.erase(s.find_last_not_of(" \t\r\n")+1);
   return s;
 }
@@ -77,7 +76,7 @@ ALPS_XML_DECL void check_character(std::istream& in, char test, const std::strin
 {
   char c;
   if (!(in >> c) || c!=test)
-    boost::throw_exception(std::runtime_error(error));
+    throw std::runtime_error(error);
 }
 
 // private functions
@@ -116,7 +115,7 @@ void xml_read_attribute(std::istream& in, std::string& name, std::string& value)
 {
   name=xml_parse_name(in);
   if(name=="")
-    boost::throw_exception(std::runtime_error("attribute expected"));
+    throw std::runtime_error("attribute expected");
   check_character(in,'=',"= expected after attribute name " + name);
   value=parse_string(in);
 }
@@ -237,7 +236,7 @@ void skip_element(std::istream& in, const XMLTag& start)
         if (t.name == ("/" + start.name))
           break;
         else {
-          boost::throw_exception(std::runtime_error("illegal closing tag in XML"));}
+          throw std::runtime_error("illegal closing tag in XML");}
       }
       else
         skip_element(in,t);
@@ -249,7 +248,7 @@ void check_tag(std::istream& in, const std::string& name)
 {
   XMLTag tag=parse_tag(in);
   if (tag.name!=name)
-    boost::throw_exception(std::runtime_error("Encountered tag <" + tag.name + "> instead of <" + name + ">" ));
+    throw std::runtime_error("Encountered tag <" + tag.name + "> instead of <" + name + ">" );
 }
 
 } // namespace alps
