@@ -2,6 +2,7 @@
 
 #include "test_matrices.hpp"
 
+#include <numeric>
 #include <stdexcept>
 
 // ietl/jd.h finds the product with the preconditioner only if it is declared first.
@@ -26,14 +27,21 @@ protected:
     space<T> vs{80};
     generator<T> gen;
 
-    void check(ietl::jd<matrix<T>, space<T>>& solver, std::vector<double> const& expected)
+    // Close levels can converge in either order, so compare them sorted.
+    void check(ietl::jd<matrix<T>, space<T>>& solver, std::vector<double> expected)
     {
         ASSERT_EQ(solver.eigenvalues().size(), expected.size());
+        std::sort(expected.begin(), expected.end());
+        std::vector<std::size_t> order(expected.size());
+        std::iota(order.begin(), order.end(), std::size_t(0));
+        std::sort(order.begin(), order.end(), [&](std::size_t i, std::size_t j) {
+            return solver.eigenvalue(i) < solver.eigenvalue(j);
+        });
         for (std::size_t i = 0; i < expected.size(); ++i) {
-            EXPECT_NEAR(solver.eigenvalue(i), expected[i], 1e-10);
-            EXPECT_LT(residual(a, expected[i], solver.eigenvector(i)), 1e-6);
+            EXPECT_NEAR(solver.eigenvalue(order[i]), expected[i], 1e-10);
+            EXPECT_LT(residual(a, expected[i], solver.eigenvector(order[i])), 1e-6);
             for (std::size_t j = 0; j <= i; ++j)
-                EXPECT_NEAR(std::abs(solver.eigenvector(j).dot(solver.eigenvector(i))), i == j, 1e-8);
+                EXPECT_NEAR(std::abs(solver.eigenvector(order[j]).dot(solver.eigenvector(order[i]))), i == j, 1e-8);
         }
     }
 };
