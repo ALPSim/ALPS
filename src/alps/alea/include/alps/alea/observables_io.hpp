@@ -46,7 +46,8 @@ observable_result load_result(hdf5::archive &ar, const std::string &group);
 /**
  * The numbers of a result kept in another format, such as the <AVERAGES> of
  * an ALPS XML file. Empty `variance` and `tau` are unknown, empty `converged`
- * is "maybe". `binning_errors[i]` is the binning analysis of component `i`.
+ * is "maybe". `mean`, `error` and `count` are needed: with a count of 0 the
+ * result has no measurements. `binning_errors[i]` is the binning analysis of component `i`.
  */
 struct stored_numbers
 {

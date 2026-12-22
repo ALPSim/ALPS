@@ -1,7 +1,8 @@
 // Copyright (C) 2026 ALPS collaboration. SPDX-License-Identifier: MIT
 // A result file whose bytes are fixed: fixtures/legacy_observables.h5 was
-// written once by the ALEA of 3.1 (the writer went with it), together with
-// every number its reader got back from it then. Whatever reads result files
+// written once by the ALEA of ALPS 3.1.0, together with every number its reader
+// got back from it then. The program that wrote it needs that ALEA, and is in
+// the history of this repository: fixtures/write_legacy_observables.cpp. Whatever reads result files
 // must return exactly those numbers.
 #include "streams.hpp"
 

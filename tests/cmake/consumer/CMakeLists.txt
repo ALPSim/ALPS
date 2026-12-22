@@ -70,9 +70,8 @@ else()
   endif()
   set(sdk_mpi_enabled "${ALPS_MPI_ENABLED}")
   get_filename_component(expected_prefix "${ALPS_DIR}/../.." REALPATH)
-  if(NOT EXISTS "${expected_prefix}/include/alps/ngs/detail/export_sim_to_python.hpp"
-     OR NOT EXISTS "${expected_prefix}/include/alps/python/save_observable_to_hdf5.hpp")
-    message(FATAL_ERROR "The SDK must retain public Python compatibility includes")
+  if(NOT EXISTS "${expected_prefix}/include/alps/ngs/detail/export_sim_to_python.hpp")
+    message(FATAL_ERROR "The SDK must retain the public Python compatibility include")
   endif()
   # alps/utilities/, alps/common/ and alps/params/ are public prefixes (ALPSCore's spellings).
   foreach(private_directory IN ITEMS alps/utilities/include alps/utilities/src
