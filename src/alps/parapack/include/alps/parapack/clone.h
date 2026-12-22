@@ -26,6 +26,7 @@
 #include <alps/osiris.h>
 #include <alps/parameter.h>
 #include <alps/scheduler/info.h>
+#include <stdexcept>
 
 namespace alps {
 
@@ -38,8 +39,13 @@ ALPS_DECL void save_observable(hdf5::archive & ar, cid_t cid,
 ALPS_DECL void save_observable(hdf5::archive& ar, cid_t cid, int rank,
   std::vector<alps::alea::observable_set> const& obs);
 
+/// A clone written by an earlier version of ALPS, whose measurements this one cannot read
+struct earlier_clone_error : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
+
 // Returns false if the file holds no measurements of a clone. Measurements
-// written by an earlier version of ALPS are refused.
+// written by an earlier version of ALPS are refused with earlier_clone_error.
 ALPS_DECL bool load_observable(hdf5::archive & ar, cid_t cid,
   std::vector<alps::alea::observable_set>& obs);
 ALPS_DECL bool load_observable(hdf5::archive & ar, cid_t cid, int rank,

@@ -14,7 +14,7 @@
 #include <alps/parapack/clone.h>
 #include <alps/scheduler/montecarlo.h>
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
   alps::oxstream os(std::cout);
   os << alps::start_tag("CLONES");
   for (int i = 1; i < argc; ++i) {
@@ -33,4 +33,7 @@ int main(int argc, char** argv) {
     os << alps::end_tag("CLONE");
   }
   os << alps::end_tag("CLONES");
+} catch (std::exception const& err) {
+  std::cerr << "poutput: " << err.what() << std::endl;
+  return 1;
 }

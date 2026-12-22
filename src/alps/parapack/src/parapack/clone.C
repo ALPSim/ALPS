@@ -51,7 +51,7 @@ bool load_sets(alps::hdf5::archive & ar, cid_t cid, std::string const& suffix,
   std::string measurements = clone + "/measurements";
   if (!ar.is_group(measurements)) {
     if (ar.is_group(clone + "/results"))
-      throw std::runtime_error(
+      throw earlier_clone_error(
         "The clone in '" + ar.get_filename() + "' was written by an earlier version of ALPS."
         " This version cannot continue it or evaluate it again. The results of a finished"
         " simulation can still be read from its result files.");

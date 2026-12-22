@@ -384,11 +384,24 @@ void task::evaluate(alps::parapack::option const& opt) {
       std::filesystem::path dump_h5 =
         alps::fs::absolute(std::filesystem::path(clone_info_[cid].checkpoints()[w] + ".h5"), basedir_);
       std::vector<alps::alea::observable_set> o;
-      bool success;
+      bool success = false;
+      std::string earlier;  // an exception must not leave the critical section
       #pragma omp critical (hdf5io)
       {
-        hdf5::archive h5(dump_h5);
-        success = workers == 1 ? load_observable(h5, cid, o) : load_observable(h5, cid, w, o);
+        try {
+          hdf5::archive h5(dump_h5);
+          success = workers == 1 ? load_observable(h5, cid, o) : load_observable(h5, cid, w, o);
+        } catch (earlier_clone_error const& err) {
+          earlier = err.what();
+        }
+      }
+      if (!earlier.empty()) {
+        // The other tasks of the job can still be evaluated.
+        std::cout << std::endl;
+        std::cerr << logger::header() << "warning: " << file_out_str() << " is left as it is, not evaluated: "
+                  << earlier << std::endl;
+        halt();
+        return;
       }
       if (success) {
         std::vector<alps::alea::result_set> r;
