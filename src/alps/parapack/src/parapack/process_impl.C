@@ -15,6 +15,7 @@
 #include <alps/parapack/staging.h>
 # include <boost/lexical_cast.hpp>
 # include <algorithm>
+# include <exception>
 # include <stdexcept>
 #endif // ALPS_HAVE_MPI
 
@@ -59,7 +60,8 @@ process_helper_mpi::process_helper_mpi(alps::mpi::communicator const& comm, int 
 }
 
 process_helper_mpi::~process_helper_mpi() {
-  if (halt_stage_ != 3) std::cerr << "Warning: process(es) still not halted\n";
+  if (halt_stage_ != 3 && std::uncaught_exceptions() == 0)
+    std::cerr << "Warning: process(es) still not halted\n";
 }
 
 process_group process_helper_mpi::allocate() {

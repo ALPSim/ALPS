@@ -826,61 +826,10 @@ int run_sequential_mpi(int argc, char** argv) {
 
 #ifdef ALPS_HAVE_MPI
 
-int start_mpi(int argc, char** argv) {
-  if (alps::handle_cli_information(argc, argv, worker_factory::citation_component(), [&] {
-    option help(1, argv, false);
-    help.print(std::cout);
-  })) return 0;
+namespace {
 
-  alps::mpi::environment env(argc, argv);
-  alps::mpi::communicator world;
-  option opt(argc, argv, /* for_evaluate = */ false);
-  if (!opt.valid) {
-    if (world.rank() == 0) {
-      std::cerr << "Error: unknown command line option(s)\n";
-      opt.print(std::cerr);
-    }
-    return 127;
-  }
-
-  if (world.rank() == 0) print_copyright(std::cout);
-
-  boost::posix_time::ptime end_time =
-    boost::posix_time::second_clock::local_time() + opt.time_limit;
-  int num_total_threads;
-  if (opt.default_total_threads)
-    num_total_threads = world.size();
-  else if (opt.auto_total_threads)
-    num_total_threads = max_threads() * world.size();
-  else
-    num_total_threads = opt.num_total_threads;
-  if (num_total_threads % world.size() != 0) {
-    if (world.rank() == 0)
-      std::cerr << "Error: number of total threads is not a multiple of number of processes\n"
-                << "  number of total threads (-r)     : " << num_total_threads << std::endl
-                << "  number of processes              : " << world.size() << std::endl;
-    return 127;
-  }
-  if (num_total_threads % opt.threads_per_clone != 0) {
-    if (world.rank() == 0)
-      std::cerr << "Error: number of total threads is not a multiple of number of threads per "
-                << "clone\n"
-                << "  number of total threads (-r)     : " << num_total_threads << std::endl
-                << "  number of threads per clone (-p) : " << opt.threads_per_clone << std::endl;
-    return 127;
-  }
-  if (num_total_threads / opt.threads_per_clone > world.size()) {
-    if (world.rank() == 0)
-      std::cerr << "Error: number of thread groups is larger than number of processes\n"
-                << "  number of total threads (-r)     : " << num_total_threads << std::endl
-                << "  number of threads per clone (-p) : " << opt.threads_per_clone << std::endl
-                << "  number of thread groups          : " << num_total_threads << " / "
-                << opt.threads_per_clone << " = " << (num_total_threads / opt.threads_per_clone)
-                << std::endl
-                << "  number of processes              : " << world.size() << std::endl;
-    return 127;
-  }
-  
+int run_jobfiles_mpi(alps::mpi::communicator const& world, option const& opt,
+                     int num_total_threads, boost::posix_time::ptime const& end_time) {
   for (std::string const& file_str : opt.jobfiles) {
     process_helper_mpi
       process(world, world.size() * opt.threads_per_clone / num_total_threads);
@@ -1229,6 +1178,73 @@ int start_mpi(int argc, char** argv) {
     if (world.rank() == 0) master_lock.release();
   }
   return 0;
+}
+
+} // end namespace
+
+int start_mpi(int argc, char** argv) {
+  if (alps::handle_cli_information(argc, argv, worker_factory::citation_component(), [&] {
+    option help(1, argv, false);
+    help.print(std::cout);
+  })) return 0;
+
+  alps::mpi::environment env(argc, argv);
+  alps::mpi::communicator world;
+  option opt(argc, argv, /* for_evaluate = */ false);
+  if (!opt.valid) {
+    if (world.rank() == 0) {
+      std::cerr << "Error: unknown command line option(s)\n";
+      opt.print(std::cerr);
+    }
+    return 127;
+  }
+
+  if (world.rank() == 0) print_copyright(std::cout);
+
+  boost::posix_time::ptime end_time =
+    boost::posix_time::second_clock::local_time() + opt.time_limit;
+  int num_total_threads;
+  if (opt.default_total_threads)
+    num_total_threads = world.size();
+  else if (opt.auto_total_threads)
+    num_total_threads = max_threads() * world.size();
+  else
+    num_total_threads = opt.num_total_threads;
+  if (num_total_threads % world.size() != 0) {
+    if (world.rank() == 0)
+      std::cerr << "Error: number of total threads is not a multiple of number of processes\n"
+                << "  number of total threads (-r)     : " << num_total_threads << std::endl
+                << "  number of processes              : " << world.size() << std::endl;
+    return 127;
+  }
+  if (num_total_threads % opt.threads_per_clone != 0) {
+    if (world.rank() == 0)
+      std::cerr << "Error: number of total threads is not a multiple of number of threads per "
+                << "clone\n"
+                << "  number of total threads (-r)     : " << num_total_threads << std::endl
+                << "  number of threads per clone (-p) : " << opt.threads_per_clone << std::endl;
+    return 127;
+  }
+  if (num_total_threads / opt.threads_per_clone > world.size()) {
+    if (world.rank() == 0)
+      std::cerr << "Error: number of thread groups is larger than number of processes\n"
+                << "  number of total threads (-r)     : " << num_total_threads << std::endl
+                << "  number of threads per clone (-p) : " << opt.threads_per_clone << std::endl
+                << "  number of thread groups          : " << num_total_threads << " / "
+                << opt.threads_per_clone << " = " << (num_total_threads / opt.threads_per_clone)
+                << std::endl
+                << "  number of processes              : " << world.size() << std::endl;
+    return 127;
+  }
+
+  try {
+    return run_jobfiles_mpi(world, opt, num_total_threads, end_time);
+  } catch (std::exception const& excp) {
+    // Leaving with an exception aborts all processes (see
+    // alps::mpi::environment) before start() can print it.
+    std::cerr << "Error: " << excp.what() << std::endl;
+    throw;
+  }
 }
 
 #else // ALPS_HAVE_MPI
