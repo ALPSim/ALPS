@@ -69,6 +69,13 @@ namespace ietl {
     std::vector<magnitude_type> const& diagonal() const { return alpha;}
     std::vector<magnitude_type> const& subdiagonal() const { return beta;}
 
+    // beta = 0 up to rounding: the Krylov space is an invariant subspace, T is
+    // exact and cannot grow.
+    bool exhausted() const {
+      return !beta.empty() && beta.back() <=
+        100 * std::numeric_limits<magnitude_type>::epsilon() * std::max(alpha_max, beta_max);
+    }
+
       
       template <class Archive>
       void save(Archive& ar) const
