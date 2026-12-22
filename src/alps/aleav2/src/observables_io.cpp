@@ -40,15 +40,28 @@ void write_values(hdf5::archive &ar, const std::string &path, const std::vector<
         ar[path] << values;
 }
 
-/** Number of samples of the bins that `bin_means` returns */
+/** Bins to be written: the means of its own, or the jackknife of a function */
+const batch_data<double> &stored_bins(const observable_result::impl &self)
+{
+    return (self.by_jackknife() ? self.evaluate() : *self.batch).store();
+}
+
+/** Number of samples of the full bins, which are those that are written */
 std::vector<uint64_t> bin_counts(const observable_result::impl &self)
 {
+    const batch_data<double> &store = stored_bins(self);
     std::vector<uint64_t> counts;
-    for (size_t i = 0; i != self.batch->num_batches(); ++i) {
-        if (self.batch->store().count()(i) >= self.batch->store().batch_size())
-            counts.push_back(self.batch->store().count()(i));
+    for (size_t i = 0; i != store.num_batches(); ++i) {
+        if (store.count()(i) >= store.batch_size())
+            counts.push_back(store.count()(i));
     }
     return counts;
+}
+
+/** Is this a function of results, or a ratio, with a jackknife to be written? */
+bool has_jackknife(const observable_result::impl &self)
+{
+    return self.count != 0 && (self.pseudo || self.by_jackknife()) && bin_counts(self).size() > 1;
 }
 
 /** Bins differ in length after runs of different lengths were added up */
@@ -70,19 +83,22 @@ void need_group(hdf5::archive &ar, const std::string &group)
  * same layout is overwritten in place. The file still grows if the number of
  * bins changes, since HDF5 does not reuse the space of the old ones.
  */
-void clear_other_layout(hdf5::archive &ar, const std::string &group, const char *kind, const observable_result &result)
+void clear_other_layout(hdf5::archive &ar, const std::string &group, const char *kind, const observable_result &result,
+                        bool jackknife)
 {
     if (!ar.is_group(group))
         return;
     const observable_result::impl &self = access::get(result);
     const bool values = self.count != 0 && !access::is_histogram(self.declaration);
-    const bool bins = values && self.batch && !self.function;
+    const bool bins = values && self.batch && !self.function && !self.pseudo;
     std::string old_kind;
     if (ar.is_attribute(group + "/@alea_schema") && ar.is_attribute(group + "/@kind"))
         ar[group + "/@kind"] >> old_kind;
     if (old_kind == kind && ar.is_data(group + "/mean/value") == values
         && ar.is_data(group + "/timeseries/data") == bins
         && ar.is_data(group + "/timeseries/count") == (bins && !equal_bins(bin_counts(self)))
+        && ar.is_data(group + "/jacknife/data") == jackknife
+        && ar.is_data(group + "/jacknife/count") == (jackknife && !equal_bins(bin_counts(self)))
         && ar.is_data(group + "/binning/error") == (values && !result.binning_errors(0).empty())
         && ar.is_data(group + "/labels") == (values && !result.labels().empty())
         && ar.is_attribute(group + "/@sign") == (self.function && !access::sign(self.declaration).empty()))
@@ -90,9 +106,10 @@ void clear_other_layout(hdf5::archive &ar, const std::string &group, const char 
     ar.delete_group(group);
 }
 
-void write_header(hdf5::archive &ar, const std::string &group, const char *kind, const observable_result &result)
+void write_header(hdf5::archive &ar, const std::string &group, const char *kind, const observable_result &result,
+                  bool jackknife=false)
 {
-    clear_other_layout(ar, group, kind, result);
+    clear_other_layout(ar, group, kind, result, jackknife);
     need_group(ar, group);
     ar[group + "/@alea_schema"] << RESULT_SCHEMA;
     ar[group + "/@kind"] << std::string(kind);
@@ -112,6 +129,47 @@ void write_statistics(hdf5::archive &ar, const std::string &group, const observa
         ar[group + "/mean/error_convergence"] << flags;
 }
 
+/**
+ * The jackknife of a function of results as ALPS 3.1 stores it: the estimate
+ * from all k bins, then those that leave out one bin each. It lets the result
+ * enter further functions after it is read.
+ */
+void write_jackknife(hdf5::archive &ar, const std::string &group, const observable_result &result)
+{
+    const observable_result::impl &self = access::get(result);
+    const batch_data<double> &store = stored_bins(self);
+    const std::vector<uint64_t> counts = bin_counts(self);
+    const size_t size = result.size(), k = counts.size();
+    std::vector<std::vector<double> > table(1, std::vector<double>(size, 0.));
+    for (size_t bin = 0; bin != store.num_batches(); ++bin) {
+        if (store.count()(bin) < store.batch_size())
+            continue;
+        table.push_back(std::vector<double>(size));
+        for (size_t i = 0; i != size; ++i) {
+            table.back()[i] = store.batch()(i, bin) / double(store.count()(bin));
+            table[0][i] += table.back()[i] / k;
+        }
+    }
+    for (size_t row = 1; row != table.size(); ++row)
+        for (size_t i = 0; i != size; ++i)
+            table[row][i] = (k * table[0][i] - table[row][i]) / (k - 1);
+
+    const std::string data = group + "/jacknife/data";
+    if (result.is_scalar()) {
+        std::vector<double> flat;
+        for (const std::vector<double> &row : table)
+            flat.push_back(row[0]);
+        ar[data] << flat;
+    } else {
+        ar[data] << table;
+    }
+    ar[data + "/@binningtype"] << std::string("linear");
+    ar[data + "/@binsize"] << (equal_bins(counts) ? counts[0] : store.batch_size());
+    if (!equal_bins(counts))
+        ar[group + "/jacknife/count"] << counts;
+    ar[group + "/@nonlinearoperations"] << true;
+}
+
 /** An observable that is not signed, or the samples of a signed one */
 void write_plain(hdf5::archive &ar, const std::string &group, const observable_result &result)
 {
@@ -128,7 +186,8 @@ void write_plain(hdf5::archive &ar, const std::string &group, const observable_r
     }
 
     const bool scalar = result.is_scalar();
-    write_header(ar, group, scalar ? "scalar" : "vector", result);
+    const bool jackknife = has_jackknife(self);
+    write_header(ar, group, scalar ? "scalar" : "vector", result, jackknife);
     ar[group + "/count"] << self.count;
     if (self.count == 0)
         return;
@@ -138,7 +197,9 @@ void write_plain(hdf5::archive &ar, const std::string &group, const observable_r
     if (!result.labels().empty())
         ar[group + "/labels"] << result.labels();
 
-    if (self.batch) {
+    if (jackknife) {
+        write_jackknife(ar, group, result);
+    } else if (self.batch && !self.function && !self.pseudo) {
         const std::vector<std::vector<double> > bins = result.bin_means();
         if (scalar) {
             std::vector<double> flat;
@@ -203,7 +264,7 @@ std::vector<double> read_values(hdf5::archive &ar, const std::string &path, size
     return values;
 }
 
-/** Is this a function of results, written by ALPS 2 to 3.1? */
+/** Is this a function of results? */
 bool is_derived(hdf5::archive &ar, const std::string &group)
 {
     for (const char *attribute : {"/@nonlinearoperations", "/@cannotrebin"}) {
@@ -309,11 +370,11 @@ impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::
     // files of this schema and in groups marked "@cannotrebin": those of
     // ALEA's mcdata (pyalps) and of ALPSCore. Observables of ALPS 2 to 3.1,
     // as measured or as an evaluator wrote them, hold bin sums; an evaluator
-    // does not record the bin length. In a function of results of ALPS 2 to
-    // 3.1 they are the function of each bin, whose mean is not the function
-    // of the means; what can be used there is the jackknife.
+    // does not record the bin length. For a function of results ALPS 2 to 3.1
+    // write the function of each bin there, whose mean is not the function of
+    // the means, and this schema nothing; what can be used is the jackknife.
     const bool new_schema = ar.is_attribute(group + "/@alea_schema");
-    const bool derived = !new_schema && is_derived(ar, group);
+    const bool derived = is_derived(ar, group);
     const std::string data = group + (derived ? "/jacknife/data" : "/timeseries/data");
     if (ar.is_data(data)) {
         const bool has_binsize = ar.is_attribute(data + "/@binsize");
@@ -338,8 +399,9 @@ impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::
             batch_data<double> store(out->size, bins.size());
             store.set_batch_size(binsize);
             std::vector<uint64_t> counts(bins.size(), binsize);
-            if (ar.is_data(group + "/timeseries/count"))
-                ar[group + "/timeseries/count"] >> counts;
+            const std::string lengths = group + (derived ? "/jacknife/count" : "/timeseries/count");
+            if (ar.is_data(lengths))
+                ar[lengths] >> counts;
             if (counts.size() != bins.size())
                 throw std::runtime_error("The bins of '" + name + "' and their counts differ in number");
             for (size_t i = 0; i != bins.size(); ++i) {
@@ -350,6 +412,7 @@ impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::
                 store.count()(i) = counts[i];
             }
             out->set_bins(std::make_shared<batch_result<double> >(store));
+            out->pseudo = derived;
             access::with_bins(out->declaration) = true;
         }
     }
@@ -524,10 +587,14 @@ void save_result(hdf5::archive &ar, const std::string &group, const observable_r
         write_plain(ar, group, result);
         return;
     }
-    write_header(ar, group, result.is_scalar() ? "scalar" : "vector", result);
+    // Without its sign and samples beside it, the ratio is a function of results.
+    const bool jackknife = has_jackknife(self);
+    write_header(ar, group, result.is_scalar() ? "scalar" : "vector", result, jackknife);
     ar[group + "/count"] << self.count;
     if (self.count != 0)
         write_statistics(ar, group, result);
+    if (jackknife)
+        write_jackknife(ar, group, result);
     if (!result.labels().empty())
         ar[group + "/labels"] << result.labels();
 }
@@ -694,6 +761,8 @@ observable_result join(const std::vector<observable_result> &runs)
     }
     impl_pointer out(new observable_result::impl(access::get(joined)));
     out->set_bins(std::make_shared<batch_result<double> >(store));
+    for (const observable_result &run : runs)
+        out->pseudo = out->pseudo || access::get(run).pseudo;
     access::with_bins(out->declaration) = true;
     return access::make_result(out);
 }

@@ -168,7 +168,7 @@ std::uint64_t observable_result::bin_size() const
 std::vector<std::vector<double> > observable_result::bin_means() const
 {
     impl_->need_bins();
-    if (!impl_->batch || impl_->by_jackknife())
+    if (!impl_->batch || impl_->by_jackknife() || impl_->pseudo)
         throw std::logic_error("A function of results, or the ratio of a signed observable, has no bins of its own");
     const batch_data<double> &store = impl_->batch->store();
     std::vector<std::vector<double> > bins;
@@ -331,6 +331,7 @@ observable_result linear(const observable_result &a, const std::vector<std::size
     out->size = n;
     out->count = source.count;
     out->derived = true;
+    out->pseudo = source.pseudo;
     access::is_vector(out->declaration) = !scalar;
     access::with_bins(out->declaration) = source.has_bins();
     if (a.labels().size() == source.size)

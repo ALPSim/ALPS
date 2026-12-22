@@ -122,6 +122,7 @@ struct observable_result::impl
         , size(0)
         , count(0)
         , derived(false)
+        , pseudo(false)
         , convergence(CONVERGED)
     { }
 
@@ -144,6 +145,9 @@ struct observable_result::impl
     std::vector<batch_pointer> parts;
     vector_function function;
     bool derived;                       // made from other results, not measured
+    // `batch` holds the pseudo-values of the jackknife of a function of
+    // results, as read from a file, and not the means of its bins.
+    bool pseudo;
     error_convergence convergence;      // worst of the parts, without the own
     mutable jackknife_pointer jackknife;    // of a function, on demand for a ratio
     mutable batch_pointer evaluated;        // its pseudo-values, on demand
