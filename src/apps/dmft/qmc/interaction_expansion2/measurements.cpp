@@ -16,7 +16,6 @@
 #include "interaction_expansion.hpp"
 #include <complex>
 #include <string>
-#include <alps/alea.h>
 
 void evaluate_selfenergy_measurement_matsubara(const alps::results_type<HubbardInteractionExpansion>::type &results, 
                                                                         matsubara_green_function_t &green_matsubara_measured,
