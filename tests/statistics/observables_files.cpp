@@ -140,9 +140,12 @@ TEST(ObservableFiles, CheckpointContinuesExactly)
     const std::string filename = (temporary.path() / "checkpoint.h5").string();
     observable_set whole = declare(), first = declare();
     measure(whole, 0, 8000);
-    measure(first, 0, 5000);
     {
+        // The second checkpoint replaces the first, which has fewer levels.
         alps::hdf5::archive archive(filename, "w");
+        measure(first, 0, 300);
+        save_checkpoint(archive, "/checkpoint/measurements", first);
+        measure(first, 300, 5000);
         save_checkpoint(archive, "/checkpoint/measurements", first);
     }
     observable_set resumed;
