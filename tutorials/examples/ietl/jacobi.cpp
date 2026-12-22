@@ -28,28 +28,21 @@
  *
  **************************************************************************/
 
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <boost/numeric/ublas/matrix_expression.hpp>
+#include <Eigen/Core>
+#include <Eigen/Eigenvalues>
 
-#include <boost/numeric/bindings/ublas.hpp>
-#include <boost/numeric/bindings/std.hpp>
-#include <boost/numeric/bindings/lapack/driver/heev.hpp>
-#include <boost/numeric/bindings/upper.hpp> 
-
-#include <ietl/interface/ublas.h>
+#include <ietl/interface/eigen.h>
 #include <ietl/vectorspace.h>
 #include <ietl/jacobi.h>
 #include <ietl/iteration.h>
 
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
 
 #include <cmath>
 #include <limits>
 
-typedef boost::numeric::ublas::matrix<double, boost::numeric::ublas::column_major> Matrix; 
-typedef boost::numeric::ublas::vector<double> Vector;
+typedef Eigen::MatrixXd Matrix;
+typedef Eigen::VectorXd Vector;
 
 int main() {
     // Creation of an example matrix:
@@ -86,12 +79,9 @@ int main() {
     std::cout << "Checked eigenvalue: " << ietl::dot(r0.second, v2) << std::endl;
     
     {
-        std::cout << "LAPACK says: ";
-        Vector evals(N);
-        boost::numeric::bindings::lapack::heev('N', boost::numeric::bindings::upper(mat), evals);
-    
-        std::copy(evals.begin(), evals.begin()+3, std::ostream_iterator<double>(std::cout, " "));
-        std::cout << std::endl;
+        std::cout << "Dense diagonalization says: ";
+        Eigen::SelfAdjointEigenSolver<Matrix> solver(mat, Eigen::EigenvaluesOnly);
+        std::cout << solver.eigenvalues().head(3).transpose() << std::endl;
     }
     
     return 0;

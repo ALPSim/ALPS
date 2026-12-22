@@ -17,7 +17,7 @@
 #include <alps/hdf5/archive.hpp>
 #include <alps/utilities/cast.hpp>
 
-#include <boost/type_traits/is_scalar.hpp>
+#include <type_traits>
 
 #include <vector>
 #include <iterator>
@@ -49,7 +49,7 @@ namespace alps {
                     std::vector<std::size_t> result(1, value.size());
                     if (value.size()) {
                         std::vector<std::size_t> first(get_extent(value[0]));
-                        if (!boost::is_scalar<typename std::vector<T, A>::value_type>::value)
+                        if (!std::is_scalar<typename std::vector<T, A>::value_type>::value)
                             for(typename std::vector<T, A>::const_iterator it = value.begin() + 1; it != value.end(); ++it) {
                                 std::vector<std::size_t> size(get_extent(*it));
                                 if (
@@ -67,13 +67,15 @@ namespace alps {
             template<typename T, typename A> struct set_extent<std::vector<T, A> > {
                 static void apply(std::vector<T, A> & value, std::vector<std::size_t> const & extent) {
                     using alps::hdf5::set_extent;
+                    if (is_continuous<T>::value)
+                        check_contiguous_rank<T>(extent, 1);
                     value.resize(extent[0]);
                     if (extent.size() > 1)
                         for(typename std::vector<T, A>::iterator it = value.begin(); it != value.end(); ++it)
                             set_extent(*it, std::vector<std::size_t>(extent.begin() + 1, extent.end()));
                     else if (extent.size() == 1 && (
-                           (!boost::is_enum<T>::value && !boost::is_same<typename scalar_type<T>::type, T>::value)
-                        || (boost::is_enum<T>::value && is_continuous<T>::value && sizeof(T) != sizeof(typename scalar_type<T>::type))
+                           (!std::is_enum<T>::value && !std::is_same<typename scalar_type<T>::type, T>::value)
+                        || (std::is_enum<T>::value && is_continuous<T>::value && sizeof(T) != sizeof(typename scalar_type<T>::type))
                     ))
                         throw archive_error("dimensions do not match" + ALPS_STACKTRACE);
                 }
@@ -95,7 +97,7 @@ namespace alps {
                         if (!is_vectorizable(value[0]))
                             return false;
                         std::vector<std::size_t> first(get_extent(value[0]));
-                        if (!boost::is_scalar<typename std::vector<T, A>::value_type>::value) {
+                        if (!std::is_scalar<typename std::vector<T, A>::value_type>::value) {
                             for(typename std::vector<T, A>::const_iterator it = value.begin(); it != value.end(); ++it)
                                 if (!is_vectorizable(*it))
                                     return false;

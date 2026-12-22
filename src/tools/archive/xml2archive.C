@@ -51,14 +51,14 @@ int main(int argc, char** argv) {
   if (simname.size())
     os << alps::attribute("name", simname);
 
-  BOOST_FOREACH(version_t const& v, versions) {
+  for (version_t const& v : versions) {
     os << alps::start_tag("VERSION")
        << alps::attribute("type", v.first)
        << alps::attribute("string", v.second)
        << alps::end_tag("VERSION");
   }
 
-  BOOST_FOREACH(alps::task& t, tasks) {
+  for (alps::task& t : tasks) {
     t.load();
     t.write_xml_archive(os);
   }

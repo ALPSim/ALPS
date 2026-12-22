@@ -18,7 +18,7 @@
 
 #include <alps/lattice.h>
 #include <alps/lattice/unitcell.h>
-#include <boost/foreach.hpp>
+#include <boost/range/iterator_range.hpp>
 #include <iostream>
 #include <fstream>
 
@@ -147,7 +147,7 @@ void IterateOverCells(const LatticeType& lattice)
   typedef typename alps::lattice_traits<LatticeType>::size_type size_type; // size_type-me-harder
 
   std::cout << "The basis vectors are: ";
-  BOOST_FOREACH(vector_type const& v, basis_vectors(lattice))
+  for (vector_type const& v : boost::make_iterator_range(basis_vectors(lattice)))
     std::cout << PrintVector(v) << ' ';
   std::cout << std::endl;
 
@@ -156,9 +156,9 @@ void IterateOverCells(const LatticeType& lattice)
 
   std::cout << "The lattice spanning vectors are: ";
   int i = 0;
-  BOOST_FOREACH(vector_type const& v, basis_vectors(lattice)) {
+  for (vector_type const& v : boost::make_iterator_range(basis_vectors(lattice))) {
     vector_type sv(v);
-    BOOST_FOREACH(double& x, sv) x *= lattice.extent(i);
+    for (double& x : sv) x *= lattice.extent(i);
     std::cout << PrintVector(sv) << ' ';
     ++i;
   }
@@ -200,7 +200,7 @@ TEST(LatticeSerialization, Example7) {
   { // Flush serialization objects before checking the captured stream.
     // read parameters
     alps::ParameterList plist(std::cin);
-    BOOST_FOREACH(alps::Parameters const& p, plist) {
+    for (alps::Parameters const& p : plist) {
       // create a graph factory with default graph type
       alps::graph_helper<> lattice(p);
 

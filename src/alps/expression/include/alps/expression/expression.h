@@ -40,7 +40,7 @@ public:
     : terms_(1,Term<T>(val)) {}
 #ifndef BOOST_NO_SFINAE
   template<class U>
-  Expression(U val, typename boost::enable_if<boost::is_arithmetic<U> >::type* = 0) : terms_(1,Term<T>(value_type(val))) {}
+  Expression(U val, typename std::enable_if<std::is_arithmetic<U>::value >::type* = 0) : terms_(1,Term<T>(value_type(val))) {}
 #else
   Expression(int val) : terms_(1,Term<T>(value_type(val))) {}
 #endif
@@ -177,7 +177,7 @@ template<class T>
 Term<T> Expression<T>::term() const
 {
   if (!is_single_term())
-    boost::throw_exception(std::logic_error("Called term() for multi-term expression"));
+    throw std::logic_error("Called term() for multi-term expression");
   return terms_[0];
 }
 
@@ -208,7 +208,7 @@ void Expression<T>::parse(const std::string& str)
 {
   std::istringstream in(str);
   if (!parse(in))
-    boost::throw_exception(std::runtime_error("Did not parse to end of string '" + str + "'"));
+    throw std::runtime_error("Did not parse to end of string '" + str + "'");
 }
 
 template<class T>

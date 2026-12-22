@@ -15,7 +15,7 @@
 
 #include "gtest/gtest.h"
 #include "cluster_transform.h"
-#include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 
 namespace {
 
@@ -23,34 +23,32 @@ const int n_sites = 8;
 const double beta = 5.;
 const int n_freq = 4000;  // highest frequency ~5000
 
-alps::params common_parameters() {
-  alps::params p;
-  p["dca.L"] = 8;
-  p["dca.LATTICE"] = "Betts2D-8A";
-  p["dca.SITES"] = n_sites;
-  p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
-  p["MU"] = 0.3;
-  p["t"] = 1.;
-  p["tprime"] = -0.25;
-  p["U"] = 4.;
-  p["V"] = 0.;
-  p["BETA"] = beta;
-  p["FLAVORS"] = 2;
-  p["NMATSUBARA"] = n_freq;
-  p["N"] = 100;
-  p["dca.AFM_SELFCONSISTENCY"] = false;
-  p["dca.CO_SELFCONSISTENCY"] = false;
-  p["dca.G0_OMEGA_INPUT"] = "/tmp/none";
-  p["dca.G0_OMEGA_OUTPUT"] = "/tmp/none";
-  p["dca.INITIAL_G0"] = "FREE";
-  p["dca.H_INIT"] = 0.;
-  p["dca.H"] = 0.;
-  p["dca.MU_STAG_INIT"] = 0.;
-  p["dca.MU_STAG"] = 0.;
-  p["dca.ETA1_INIT"] = 0.;
-  p["dca.ETA2_INIT"] = 0.;
-  p["dca.ETA1"] = 0.;
-  p["dca.ETA2"] = 0.;
+alps::input::dca_cluster_parameters common_parameters() {
+  alps::input::dca_cluster_parameters p;
+  p.L = 8;
+  p.lattice = "Betts2D-8A";
+  p.sites = n_sites;
+  p.lattice_library = DCA_CLUSTER_LIBRARY;
+  p.mu = 0.3;
+  p.t = 1.;
+  p.tprime = -0.25;
+  p.U = 4.;
+  p.V = 0.;
+  p.beta = beta;
+  p.flavors = 2;
+  p.n_matsubara = n_freq;
+  p.afm_selfconsistency = false;
+  p.co_selfconsistency = false;
+  p.g0_omega_input = "/tmp/none";
+  p.initial_g0 = "FREE";
+  p.h_init = 0.;
+  p.h = 0.;
+  p.mu_stag_init = 0.;
+  p.mu_stag = 0.;
+  p.eta1_init = 0.;
+  p.eta2_init = 0.;
+  p.eta1 = 0.;
+  p.eta2 = 0.;
   return p;
 }
 
@@ -142,12 +140,12 @@ TEST_F(NormalStateBareTail, Dyson) {
 class DoubleCellBareTail : public ::testing::TestWithParam<bool> {
 protected:
   void SetUp() override {
-    alps::params p = common_parameters();
+    alps::input::dca_cluster_parameters p = common_parameters();
     const bool afm = GetParam();
-    p["dca.AFM_SELFCONSISTENCY"] = afm;
-    p["dca.CO_SELFCONSISTENCY"] = !afm;
-    if (afm) { p["dca.H_INIT"] = 0.4; p["dca.H"] = 0.25; }
-    else     { p["dca.MU_STAG_INIT"] = 0.35; p["dca.MU_STAG"] = 0.15; }
+    p.afm_selfconsistency = afm;
+    p.co_selfconsistency = !afm;
+    if (afm) { p.h_init = 0.4; p.h = 0.25; }
+    else     { p.mu_stag_init = 0.35; p.mu_stag = 0.15; }
     CT_.reset(new DoubleCellClusterTransformer(p));
   }
   double_cell_matsubara_kspace_gf make_gf() const {
@@ -181,12 +179,12 @@ INSTANTIATE_TEST_SUITE_P(Order, DoubleCellBareTail, ::testing::Values(true, fals
 class NambuBareTail : public ::testing::Test {
 protected:
   void SetUp() override {
-    alps::params p = common_parameters();
-    p["sc.NAMBU"] = true;
-    p["dca.H_INIT"] = 0.3;
-    p["dca.H"] = 0.2;
-    p["dca.ETA1_INIT"] = 0.4;
-    p["dca.ETA1"] = 0.15;
+    alps::input::dca_cluster_parameters p = common_parameters();
+    p.nambu = true;
+    p.h_init = 0.3;
+    p.h = 0.2;
+    p.eta1_init = 0.4;
+    p.eta1 = 0.15;
     CT_.reset(new NambuClusterTransformer(p));
   }
   cluster_nambu_matsubara_kspace_gf make_gf() const {

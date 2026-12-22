@@ -19,14 +19,12 @@
 #include <vector>
 #include <iostream>
 #include <exception>
-#include <boost/numeric/ublas/matrix.hpp>
+#include <Eigen/Core>
 #include <ietl/traits.h>
 #include <ietl/complex.h>
 
 namespace ietl {
 
-    namespace ublas = boost::numeric::ublas;
-    
     template<class SCALAR>
     class ietl_bicgstabl
     {
@@ -52,13 +50,14 @@ namespace ietl {
             typedef SCALAR scalar_t;
             typedef typename number_traits<SCALAR>::magnitude_type magnitude_t;
             typedef std::vector<vector_t> vector_set_t;
-            typedef ublas::matrix<scalar_t, ublas::row_major> matrix_t;
+            typedef Eigen::Matrix<scalar_t, Eigen::Dynamic, Eigen::Dynamic> matrix_t;
 
             size_t k (0);
             scalar_t rho0(1), rho1, omega(1), alpha(0), beta, gamma;
             vector_t x(x0), rtilde;
             vector_set_t u(BICGSTAB_L+1), r(BICGSTAB_L+1);
-            u[0] = vector_t(b.size(),0);
+            u[0] = b;
+            u[0] *= scalar_t(0);
 
             matrix_t tau(BICGSTAB_L,BICGSTAB_L);
             std::vector<scalar_t> gamma0(BICGSTAB_L), gamma1(BICGSTAB_L), gamma2(BICGSTAB_L), sigma(BICGSTAB_L);

@@ -44,7 +44,7 @@ namespace alps {
                     std::vector<std::size_t> result(1, value.size());
                     if (value.size()) {
                         std::vector<std::size_t> extent(get_extent(const_cast<std::valarray<T> &>(value)[0]));
-                        if (!boost::is_scalar<T>::value)
+                        if (!std::is_scalar<T>::value)
                             for (std::size_t i = 1; i < value.size(); ++i)
                                 if (!std::equal(extent.begin(), extent.end(), get_extent(const_cast<std::valarray<T> &>(value)[i]).begin()))
                                     throw archive_error("no rectengual matrix" + ALPS_STACKTRACE);
@@ -57,11 +57,13 @@ namespace alps {
             template<typename T> struct set_extent<std::valarray<T> > {
                 static void apply(std::valarray<T> & value, std::vector<std::size_t> const & extent) {
                     using alps::hdf5::set_extent;
+                    if (is_continuous<T>::value)
+                        check_contiguous_rank<T>(extent, 1);
                     value.resize(extent[0]);
                     if (extent.size() > 1)
                         for(std::size_t i = 0; i < value.size(); ++i)
                             set_extent(value[i], std::vector<std::size_t>(extent.begin() + 1, extent.end()));
-                    else if (extent.size() == 0 && !boost::is_same<typename scalar_type<T>::type, T>::value)
+                    else if (extent.size() == 0 && !std::is_same<typename scalar_type<T>::type, T>::value)
                         throw archive_error("dimensions do not match" + ALPS_STACKTRACE);
                 }
             };
@@ -74,7 +76,7 @@ namespace alps {
                         if (!is_vectorizable(const_cast<std::valarray<T> &>(value)[0]))
                             return false;
                         std::vector<std::size_t> first(get_extent(const_cast<std::valarray<T> &>(value)[0]));
-                        if (!boost::is_scalar<T>::value) {
+                        if (!std::is_scalar<T>::value) {
                             for(std::size_t i = 0; i < value.size(); ++i)
                                 if (!is_vectorizable(const_cast<std::valarray<T> &>(value)[i])) {
                                     return false;
@@ -162,6 +164,8 @@ namespace alps {
                 std::vector<std::size_t> size(ar.extent(path));
                 if (is_continuous<T>::value) {
                     set_extent(value, std::vector<std::size_t>(size.begin() + chunk.size(), size.end()));
+                    if (value.size() == 0)
+                        return;
                     std::copy(size.begin() + chunk.size(), size.end(), std::back_inserter(chunk));
                     std::fill_n(std::back_inserter(offset), size.size() - offset.size(), 0);
                     ar.read(path, get_pointer(value), chunk, offset);

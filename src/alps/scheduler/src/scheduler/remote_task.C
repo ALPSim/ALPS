@@ -87,7 +87,7 @@ ResultType RemoteTask::get_summary() const
 
 void RemoteTask::run()
 {
-  boost::throw_exception(std::logic_error("RemoteTask::run should never be called"));
+  throw std::logic_error("RemoteTask::run should never be called");
 }
         
 void RemoteTask::start()
@@ -119,7 +119,7 @@ void RemoteTask::checkpoint(const std::filesystem::path& fn,bool write_all_xml) 
 
 bool RemoteTask::handle_message(const Process& ,int )
 {
-  boost::throw_exception(std::logic_error("RemoteTask should never handle a message"));
+  throw std::logic_error("RemoteTask should never handle a message");
   return true;
 }
 

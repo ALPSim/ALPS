@@ -15,84 +15,74 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
-#include <limits>
 #include <stdexcept>
 
 #include "ctauxsim.h"
 #include "ctauxnames.h"
 
-void CTAUX::define_parameters(alps::params &p){
-  // physics
-  p.define<double>("BETA","inverse temperature");
-  p.define<double>("t","hopping parameter");
-  p.define<double>("tprime",0.,"next-nearest-neighbor hopping parameter");
-  p.define<double>("MU","chemical potential");
-  p.define<int>("FLAVORS",2,"number of spins");
-  p.define<int>("N","number of imaginary time points");
-  p.define<int>("NMATSUBARA","number of Matsubara frequencies");
-  p.define<int>("MAX_TIME","maximum solver runtime");
+namespace {
+/// the two-particle channels the parameters ask for; none without the measurement
+void fourpoint_channels(const alps::input::ctaux_parameters &p, bool &ph, bool &pp){
+  const std::string &type=p.fourpoint_meas_type;
+  if(type!="NONE" && type!="MEAS_SPIN_CHANNEL_VERTEX")
+    throw std::invalid_argument("ctaux.FOURPOINT_MEAS_TYPE must be NONE or MEAS_SPIN_CHANNEL_VERTEX");
+  const std::string &channels=p.fourpoint_channels;
+  if(channels!="PH" && channels!="PP" && channels!="BOTH")
+    throw std::invalid_argument("ctaux.FOURPOINT_CHANNELS must be PH, PP or BOTH");
+  const bool measure=(type=="MEAS_SPIN_CHANNEL_VERTEX");
+  ph=measure && channels!="PP";
+  pp=measure && channels!="PH";
+}
+}
 
-  // read by alps::mcmpiadapter
-  p.define<int>("Tmax", 60, "required by base class: max wait time between checking if finished");
-  p.define<int>("Tmin", 10,"required by base class: min wait time between checking if finished");
-  p.define<int>("SEED", 42, "Random number seed");
-
-  // algorithm
-  p.define<double>("ctaux.K",1,"decoupling constant");
-  p.define<int>("ctaux.N_MEAS",50,"sweeps between measurements");
-  p.define<int>("ctaux.RECOMPUTE_INTERVAL",5000,"Initial number of sweeps between recomputations of N from scratch; adapted to the roundoff between 10 and 5000");
-  p.define<int>("ctaux.KMAX",64,"Size of precomputed matrix for fastupdate");
-  p.define<int>("ctaux.NFLIP",5,"number of spin-flip submatrix steps per sweep");
-  p.define<unsigned long>("ctaux.SWEEPS",std::numeric_limits<unsigned long>::max(), "number of Monte Carlo sweeps");
-  p.define<int>("ctaux.THERMALIZATION","number of Monte Carlo thermalization steps");
-  p.define<int>("ctaux.START_SLICES",0, "number of randomly distributed points to start from");
-
-  // the files exchanged with dca
-  p.define<std::string>("solver.INFILE_H5GF", "H5GF Green's function input file containing G0(omega,k) at /G0 and G0(ij, tau) at /G0_tau_rs");
-  p.define<std::string>("solver.OUTFILE_H5GF", "H5GF Green's function output file containing G(omega,k) at /G_omega and G(ij, tau) at /G_tau");
-
-  define_dca_parameters(p);
+std::string CTAUX::citation_component(const alps::input::ctaux_parameters &p){
+  bool ph, pp;
+  fourpoint_channels(p, ph, pp);
+  return ph ? (pp ? "ctaux_ph_pp" : "ctaux_ph") : (pp ? "ctaux_pp" : "ctaux");
 }
 
 namespace {
-ClusterTransformer *init_CT(const alps::params &parms){
-  if(parms["dca.AFM_SELFCONSISTENCY"] || parms["dca.CO_SELFCONSISTENCY"])
-    return new DoubleCellClusterTransformer(parms);
-  return new NormalStateClusterTransformer(parms);
+ClusterTransformer *init_CT(const alps::input::dca_cluster_parameters &p){
+  if(p.afm_selfconsistency || p.co_selfconsistency)
+    return new DoubleCellClusterTransformer(p);
+  return new NormalStateClusterTransformer(p);
 }
 }
 
 CTAUX::CTAUX(const alps::params &parms, int crank)
+: CTAUX(parms, crank, alps::input::read_ctaux_parameters(parms)) {}
+
+CTAUX::CTAUX(const alps::params &parms, int crank, const alps::input::ctaux_parameters &p)
 : alps::mcbase(parms, crank),
-beta(parms["BETA"]),
+beta(p.cluster.beta),
 temperature(1./beta),
-u(parms["U"]),
-n_sites(parms["dca.SITES"]),
-double_cell(parms["dca.AFM_SELFCONSISTENCY"].as<bool>() || parms["dca.CO_SELFCONSISTENCY"].as<bool>()),
-n_tau(parms["N"]),
+u(p.cluster.U),
+n_sites(p.cluster.sites),
+double_cell(p.cluster.afm_selfconsistency || p.cluster.co_selfconsistency),
+n_tau(p.n_tau),
 n_tau_plus_one(1+n_tau),
-n_matsubara(parms["NMATSUBARA"]),
-N_meas(parms["ctaux.N_MEAS"]),
-nflip(parms["ctaux.NFLIP"]),
-start_slices(parms["ctaux.START_SLICES"]),
+n_matsubara(p.cluster.n_matsubara),
+N_meas(p.n_meas),
+nflip(p.nflip),
+start_slices(p.start_slices),
 max_orders(3000),
-recompute_interval(parms["ctaux.RECOMPUTE_INTERVAL"]),
+recompute_interval(p.recompute_interval),
 measure_time(crank==0),
-K(parms["ctaux.K"]),
+K(p.K),
 almost_zero(1.e-16),
-CT(init_CT(parms)),
+CT(init_CT(p.cluster)),
 green0(alps::gf::itime_r1_r2_sigma_gf(alps::gf::itime_mesh(beta, n_tau_plus_one), CT->real_space_mesh(), CT->real_space_mesh(), alps::gf::index_mesh(2))),
 green0_matsubara_kspace(alps::gf::omega_k_sigma_gf(alps::gf::matsubara_positive_mesh(beta, n_matsubara), CT->momentum_mesh(), alps::gf::index_mesh(2))),
 sign(1.),
-phani_kmax(parms["ctaux.KMAX"]),
+phani_kmax(p.kmax),
 phani_maxins(phani_kmax*0.5),
 phani_curins(0),
 G_up(phani_maxins+start_slices, phani_kmax),
 G_dn(phani_maxins+start_slices, phani_kmax),
 mpi_rank(crank),
 sweeps(0),
-total_sweeps(parms["ctaux.SWEEPS"]),
-thermalization_sweeps(parms["ctaux.THERMALIZATION"])
+total_sweeps(p.sweeps),
+thermalization_sweeps(p.thermalization)
 {
   // Out of these ranges gamma is NaN or no update is ever proposed, and the
   // simulation would silently return the U = 0 result; a recompute interval of
@@ -100,13 +90,13 @@ thermalization_sweeps(parms["ctaux.THERMALIZATION"])
   if(u<0) throw std::invalid_argument("U must be >= 0; CT-AUX with the decoupling used here needs a repulsive U");
   if(!(K>0)) throw std::invalid_argument("ctaux.K must be > 0");
   if(phani_kmax<2 || phani_kmax%2!=0) throw std::invalid_argument("ctaux.KMAX must be even and >= 2");
-  if(parms["ctaux.RECOMPUTE_INTERVAL"].as<int>()<1) throw std::invalid_argument("ctaux.RECOMPUTE_INTERVAL must be >= 1");
+  if(p.recompute_interval<1) throw std::invalid_argument("ctaux.RECOMPUTE_INTERVAL must be >= 1");
   if(N_meas<1) throw std::invalid_argument("ctaux.N_MEAS must be >= 1");
   if(nflip<0) throw std::invalid_argument("ctaux.NFLIP must be >= 0");
   if(start_slices<0) throw std::invalid_argument("ctaux.START_SLICES must be >= 0");
 
   std::cout<<"initializing green0"<<std::endl;
-  initialize_green0(parms);
+  initialize_green0(p.infile);
 
   // cosh(gamma) = 1 + beta U n_sites/(2K)
   double coshgamma=1+u*beta*n_sites/(2.*K);
@@ -139,6 +129,25 @@ thermalization_sweeps(parms["ctaux.THERMALIZATION"])
   update_from_zero();
   order=N_up.size();
 
+  fourpoint_channels(p, measure_ph, measure_pp);
+  measure_fourpoint=measure_ph || measure_pp;
+  n_omega4=p.n_omega4;
+  n_omega4_bose=p.n_omega4_bose;
+  w4_range=n_omega4+n_omega4_bose;
+  if(measure_fourpoint){
+    if(double_cell) throw std::invalid_argument("ctaux: the two-particle measurement is implemented for the normal state only");
+    if(n_omega4<1 || n_omega4_bose<0) throw std::invalid_argument("ctaux: the two-particle measurement needs NOMEGA4 >= 1 and NOMEGA4_BOSE >= 0");
+    if(w4_range>n_matsubara) throw std::invalid_argument("ctaux: the two-particle measurement needs NMATSUBARA >= NOMEGA4 + NOMEGA4_BOSE");
+    const auto &k_points=green0_matsubara_kspace.mesh2().points();
+    dimensionality=k_points.shape()[1];
+    if(dimensionality>2) throw std::invalid_argument("ctaux: the two-particle measurement is implemented for one- and two-dimensional clusters");
+    momenta.assign(n_sites, std::vector<double>(dimensionality));
+    for(int k=0;k<n_sites;++k)
+      for(int d=0;d<dimensionality;++d)
+        momenta[k][d]=k_points(k,d);
+    set_k_vectors_to_sample();
+  }
+
   measurements<<obs_t("Sign");
   measurements<<vec_obs_t("density_up");
   measurements<<vec_obs_t("density_down");
@@ -163,10 +172,11 @@ thermalization_sweeps(parms["ctaux.THERMALIZATION"])
           for(const char *block : ctaux_names::blocks)
             measurements<<vec_obs_t(ctaux_names::G_omega_block(spin, part, block, k));
   }
+  if(measure_fourpoint) define_fourpoint_observables();
 
   start_time=system_clock::now();
-  end_time=start_time+ std::chrono::seconds((long)parms["MAX_TIME"]);
-  if(mpi_rank==0) std::cout<<"start time="<<print_hr_time(start_time)<<" estimated end time="<<print_hr_time(end_time)<<" required run time="<<parms["MAX_TIME"].as<long>()<<std::endl;
+  end_time=start_time+ std::chrono::seconds(p.max_time);
+  if(mpi_rank==0) std::cout<<"start time="<<print_hr_time(start_time)<<" estimated end time="<<print_hr_time(end_time)<<" required run time="<<p.max_time<<std::endl;
 }
 
 void CTAUX::update(){
@@ -209,6 +219,7 @@ void CTAUX::measure(){
   if(!is_thermalized()) return;
   if(measure_time) meas_start=system_clock::now();
   green_function_frequency();
+  if(measure_fourpoint) recompute_green_matsubara_kspace_4point();
   std::vector<double> orders(max_orders,0);
   if(spins.size()<(unsigned int)max_orders) orders[spins.size()]++;
   measurements["orders"]<<orders;

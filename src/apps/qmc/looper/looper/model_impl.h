@@ -17,7 +17,7 @@
 #include "weight_impl.h"
 
 #include <alps/model.h>
-#include <boost/foreach.hpp>
+#include <boost/range/iterator_range.hpp>
 
 namespace looper {
 
@@ -45,10 +45,10 @@ void spinmodel_helper<RG, LG, WH>::init(alps::Parameters const& p, lattice_helpe
   signed_ = mp.is_signed();
   if (signed_) {
     site_sign_.resize(num_sites(lat.vg()));
-    BOOST_FOREACH(typename weight_helper_t::site_weight_t const& s, wt.site_weights())
+    for (typename weight_helper_t::site_weight_t const& s : boost::make_iterator_range(wt.site_weights()))
       site_sign_[s.first] = (s.second.sign < 0) ? 1 : 0;
     bond_sign_.resize(num_bonds(lat.vg()));
-    BOOST_FOREACH(typename weight_helper_t::bond_weight_t const& b, wt.bond_weights())
+    for (typename weight_helper_t::bond_weight_t const& b : boost::make_iterator_range(wt.bond_weights()))
       bond_sign_[b.first] = (b.second.sign < 0) ? 1 : 0;
   }
 
@@ -56,8 +56,8 @@ void spinmodel_helper<RG, LG, WH>::init(alps::Parameters const& p, lattice_helpe
   field_.clear();
   if (mp.has_field()) {
     field_.resize(num_sites(lat.vg()));
-    BOOST_FOREACH(typename real_site_descriptor<lattice_t>::type rs, sites(lat.rg()))
-      BOOST_FOREACH(typename virtual_site_descriptor<lattice_t>::type vs, sites(lat, rs))
+    for (typename real_site_descriptor<lattice_t>::type rs : boost::make_iterator_range(sites(lat.rg())))
+      for (typename virtual_site_descriptor<lattice_t>::type vs : boost::make_iterator_range(sites(lat, rs)))
         field_[vs] = mp.site(rs, lat.rg()).hz;
   }
 

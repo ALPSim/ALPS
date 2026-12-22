@@ -51,10 +51,10 @@ public:
   {
     model_ = model_library_.get_hamiltonian(g,p,issymbolic);
     if (!allow_nsite_terms && model_.has_nsite_terms() && g.num_nsite_groups())
-      boost::throw_exception(std::runtime_error(
+      throw std::runtime_error(
         "The model has <NSITETERM>s (n-site terms) and the lattice has <NSITE>s, "
         "but this application supports only site and bond terms. "
-        "n-site terms are currently supported by exact diagonalization (fulldiag, sparsediag) and dmrg."));
+        "n-site terms are currently supported by exact diagonalization (fulldiag, sparsediag) and dmrg.");
   }
 
   const ModelLibrary& model_library() const { return model_library_; }  

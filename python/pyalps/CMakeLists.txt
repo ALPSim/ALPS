@@ -87,8 +87,9 @@ execute_process(
   COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir
   OUTPUT_VARIABLE nanobind_ROOT
   OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
-find_package(nanobind 2.15.0 EXACT CONFIG REQUIRED)
-file(STRINGS "${NB_DIR}/src/nb_abi.h" _nb_abi_line
+find_package(nanobind 3.1.0 EXACT CONFIG REQUIRED)
+# nanobind 3 defines its internals ABI in nb_internals.h (nanobind 2: nb_abi.h).
+file(STRINGS "${NB_DIR}/src/nb_internals.h" _nb_abi_line
   REGEX "^#[ \t]*define[ \t]+NB_INTERNALS_VERSION[ \t]+[0-9]+")
 string(REGEX MATCH "[0-9]+$" PYALPS_NANOBIND_ABI "${_nb_abi_line}")
 if(NOT PYALPS_NANOBIND_ABI)
@@ -157,13 +158,18 @@ else()
   endforeach()
 endif()
 if(PYALPS_BUNDLE_APPLICATIONS)
-  install(IMPORTED_RUNTIME_ARTIFACTS ${ALPS_APPLICATION_TARGETS}
+  # Every bundled program needs an entry point (pyalps_cli.NATIVE_PROGRAMS),
+  # and entry points are fixed before CMake runs. ctaux is built only in an SDK
+  # with NFFT, which wheels do not use, so it has no entry point and is left out.
+  set(_pyalps_applications ${ALPS_APPLICATION_TARGETS})
+  list(REMOVE_ITEM _pyalps_applications ALPS::ctaux)
+  install(IMPORTED_RUNTIME_ARTIFACTS ${_pyalps_applications}
     RUNTIME_DEPENDENCY_SET pyalps_runtime RUNTIME DESTINATION pyalps/bin)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_program(PYALPS_PATCHELF patchelf REQUIRED)
     # Imported programs retain their SDK RPATH (which may name lib64 or a
     # custom libdir). Resolve our bundled runtime before wheel repair scans them.
-    foreach(application IN LISTS ALPS_APPLICATION_TARGETS)
+    foreach(application IN LISTS _pyalps_applications)
       install(CODE "execute_process(COMMAND \"${PYALPS_PATCHELF}\"
         --add-rpath \"\$ORIGIN/../lib\"
         \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/pyalps/bin/$<TARGET_FILE_NAME:${application}>\"

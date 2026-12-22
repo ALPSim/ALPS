@@ -31,7 +31,7 @@
 #include <alps/alea.h>
 #include <alps/parameter.h>
 #include <alps/lattice.h>
-#include <boost/foreach.hpp>
+#include <boost/range/iterator_range.hpp>
 #include <boost/random.hpp>
 #include <chrono>
 #include <cmath>
@@ -86,7 +86,7 @@ int main() {
       ++cs;
       int sc = stck.top();
       stck.pop();
-      BOOST_FOREACH(alps::graph_helper<>::site_descriptor const& sn, graph.neighbors(sc)) {
+      for (alps::graph_helper<>::site_descriptor const& sn : boost::make_iterator_range(graph.neighbors(sc))) {
         if (spin[sn] == so && random_01() < pc) {
           stck.push(sn);
           spin[sn] = -so;

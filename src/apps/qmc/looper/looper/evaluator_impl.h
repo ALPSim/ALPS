@@ -14,7 +14,6 @@
 
 #include "evaluator.h"
 #include "measurement.h"
-#include <boost/foreach.hpp>
 
 namespace looper {
 
@@ -33,7 +32,7 @@ public:
     alps::ObservableSet m;
     energy_evaluator::evaluate(m, sim.get_measurements());
     evaluator_selector<measurement_t>::evaluate(m, p, sim.get_measurements());
-    BOOST_FOREACH(alps::ObservableSet::iterator::value_type const& v, m)
+    for (alps::ObservableSet::iterator::value_type const& v : m)
       sim.addObservable(*(v.second));
   }
   void evaluate(alps::ObservableSet& m, alps::Parameters const& p,

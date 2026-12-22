@@ -13,25 +13,23 @@
 
 #include "../diag.h"
 #include <alps/numeric/real.hpp>
-#include <boost/numeric/ublas/matrix_sparse.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <ietl/interface/ublas.h>
+#include <ietl/interface/eigen.h>
 #include <ietl/vectorspace.h>
 #include <ietl/lanczos.h>
 #include <boost/random.hpp>
 #include <complex>
 
 template <class T>
-class SparseDiagMatrix : public DiagMatrix<T, boost::numeric::ublas::mapped_vector_of_mapped_vector<T, boost::numeric::ublas::row_major> >
+class SparseDiagMatrix : public DiagMatrix<T, Eigen::SparseMatrix<T, Eigen::RowMajor, std::ptrdiff_t> >
 {
 public:
-  typedef DiagMatrix<T, boost::numeric::ublas::mapped_vector_of_mapped_vector<T, boost::numeric::ublas::row_major> > super_type;
+  typedef DiagMatrix<T, Eigen::SparseMatrix<T, Eigen::RowMajor, std::ptrdiff_t> > super_type;
   typedef T value_type;
   typedef typename super_type::magnitude_type magnitude_type;
   typedef typename super_type::matrix_type matrix_type;
   typedef typename super_type::site_iterator site_iterator;
   typedef typename super_type::site_descriptor site_descriptor;
-  typedef typename boost::numeric::ublas::vector<value_type> vector_type;
+  typedef Eigen::Matrix<value_type, Eigen::Dynamic, 1> vector_type;
   typedef typename super_type::size_type size_type;
   typedef typename super_type::mag_vector_type mag_vector_type;
   typedef typename super_type::half_integer_type half_integer_type;
@@ -78,7 +76,7 @@ alps::params SparseDiagMatrix<T>::read_parameters(const alps::Parameters& parms)
   alps::params parameters = super_type::read_parameters(parms, &SparseDiagMatrix::define_parameters);
   // the Lanczos iteration limit is unsigned
   if (parameters.exists("MAX_ITERATIONS") && parameters["MAX_ITERATIONS"].template as<int>() <= 0)
-    boost::throw_exception(std::invalid_argument("parameter 'MAX_ITERATIONS' must be positive"));
+    throw std::invalid_argument("parameter 'MAX_ITERATIONS' must be positive");
   return parameters;
 }
 
@@ -148,21 +146,28 @@ void SparseDiagMatrix<T>::do_subspace()
   else
   {
     ev.resize(1);
-    ev[0]=real(value_type(this->matrix()(0,0)));
+    ev[0]=real(value_type(this->matrix().coeff(0,0)));
   }
   if (this->calc_vectors()) {
     if  (this->dimension()>1) {
       // calculate eigen vectors
       ietl::Info<magnitude_type> info; // (m1, m2, ma, eigenvalue, residualm, status).
   
+      // measurements and SAVE_EIGENVECTORS need the vectors: stop rather than go on without them
       try {
         eigenvectors.clear();
         lanczos.eigenvectors(lanczos.eigenvalues().begin(),lanczos.eigenvalues().begin()+n,
                              std::back_inserter(eigenvectors),info,generator); 
       }
       catch (std::runtime_error& e) {
-        std::cout <<"Exception during eigenvector calculation: " <<  e.what() << "\n";
+        throw std::runtime_error(std::string("the Lanczos eigenvector calculation failed: ")
+          + e.what());
       }  
+      // a vector Lanczos could not compute comes back as zeros, with its status in info
+      for (int i=0;i<info.size();++i)
+        if (info.error_info(i) != ietl::Info<magnitude_type>::ok)
+          throw std::runtime_error("the Lanczos eigenvector calculation failed for eigenvalue "
+            + boost::lexical_cast<std::string>(i) + " of this sector");
     }
     else {
       vector_type v(1);
@@ -179,10 +184,9 @@ void SparseDiagMatrix<T>::do_subspace()
 template <class T>
 std::vector<T> SparseDiagMatrix<T>::calculate(operator_matrix_type const& m) const
 {
-  using namespace boost::numeric::ublas;
   std::vector<value_type> av;
   for(typename std::vector<vector_type>::const_iterator it = eigenvectors.begin();it!=eigenvectors.end();it++)
-    av.push_back(inner_prod(boost::numeric::ublas::conj(*it),prod(m,*it)));
+    av.push_back(it->dot(m * *it));  // <v|m|v>: dot conjugates its left side
   return av;
 }
 
@@ -190,7 +194,7 @@ template <class T>
 void SparseDiagMatrix<T>::append_eigenvectors(std::vector<value_type>& v) const
 {
   for(typename std::vector<vector_type>::const_iterator it = eigenvectors.begin();it!=eigenvectors.end();it++)
-    std::copy(it->begin(), it->end(), std::back_inserter(v));
+    v.insert(v.end(), it->data(), it->data() + it->size());
 }
 
 template <class T>
@@ -198,5 +202,11 @@ void SparseDiagMatrix<T>::print_eigenvectors(std::ostream& os) const
 {
   unsigned int n=0;
   for(typename std::vector<vector_type>::const_iterator it = eigenvectors.begin();it!=eigenvectors.end();it++)
-    os << "Eigenvector# " << n++ << ":\n" << *it << "\n";
+  {
+    // "[size](v0,v1,...)", the format these vectors have always been printed in
+    os << "Eigenvector# " << n++ << ":\n[" << it->size() << "](";
+    for (Eigen::Index i=0; i<it->size(); ++i)
+      os << (i ? "," : "") << (*it)[i];
+    os << ")\n";
+  }
 }

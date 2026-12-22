@@ -29,7 +29,7 @@ public:
   }
   clone_info const& info(Process const&) const {
     if (!clone_ptr_)
-      boost::throw_exception(std::logic_error("clone_proxy::info()"));
+      throw std::logic_error("clone_proxy::info()");
     return clone_ptr_->info();
   }
   void checkpoint(Process const&) { if (clone_ptr_) clone_ptr_->checkpoint(); }
@@ -62,7 +62,7 @@ public:
     std::string const& base, bool is_new) const {
     clone_create_msg_t msg(tid, cid, procs.group_id, params, base, is_new);
     bool worker_on_master = false;
-    BOOST_FOREACH(Process p, procs.process_list) {
+    for (Process p : procs.process_list) {
       if (p == 0)
         worker_on_master = true;
       else
@@ -76,7 +76,7 @@ public:
   clone_info const& info(Process const& proc) const {
     if (proc != 0 || !clone_ptr_) {
       std::cerr << "clone_proxy_mpi::info()\n";
-      boost::throw_exception(std::logic_error("clone_proxy_mpi::info()"));
+      throw std::logic_error("clone_proxy_mpi::info()");
     }
     return clone_ptr_->info();
   }

@@ -20,7 +20,7 @@ namespace scheduler {
 
 Worker* Factory::make_worker(const ProcessList&,const Parameters&,int) const
 {
-  boost::throw_exception(std::logic_error("Factory::make_worker() needs to be implemented"));
+  throw std::logic_error("Factory::make_worker() needs to be implemented");
   return 0;
 }
 
@@ -36,13 +36,13 @@ Task* Factory::make_task(const ProcessList& w,const std::filesystem::path& fn) c
 
 Task* Factory::make_task(const ProcessList&,const std::filesystem::path&,const Parameters&) const
 {
-  boost::throw_exception(std::logic_error("Factory::make_task(const ProcessList&,const std::filesystem::path&,const Parameters&) needs to be implemented"));
+  throw std::logic_error("Factory::make_task(const ProcessList&,const std::filesystem::path&,const Parameters&) needs to be implemented");
   return 0;
 }
 
 Task* Factory::make_task(const ProcessList&,const Parameters&) const
 {
-  boost::throw_exception(std::logic_error("Factory::make_task(const ProcessList&,const Parameters&) needs to be implemented"));
+  throw std::logic_error("Factory::make_task(const ProcessList&,const Parameters&) needs to be implemented");
   return 0;
 }
 

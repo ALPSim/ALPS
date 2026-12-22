@@ -268,7 +268,7 @@ void bloch_basis_states<I,S,SS>::build(const translation_type& trans, const std:
   if (super_type::size())
     for (int i=0;i<(int)super_type::size()-1;++i)
       if (!((*this)[i]<(*this)[i+1]))
-        boost::throw_exception(std::logic_error("Bloch basis not sorted correctly"));
+        throw std::logic_error("Bloch basis not sorted correctly");
 }
 
 } // namespace alps

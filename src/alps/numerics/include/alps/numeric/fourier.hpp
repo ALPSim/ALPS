@@ -20,8 +20,6 @@
 #include <alps/numeric/vector_functions.hpp>
 
 #include <boost/iterator/counting_iterator.hpp>
-#include <boost/bind/bind.hpp>
-#include <boost/lambda/lambda.hpp>
 
 
 namespace alps {
@@ -46,7 +44,7 @@ struct fourier_real
         (  boost::counting_iterator<T>(0)
         ,  boost::counting_iterator<T>(A.size())
         ,  std::back_inserter(_2PInx_over_N)
-        , boost::lambda::_1 * _2PIx_over_N
+        , [_2PIx_over_N](T const & n) { return n * _2PIx_over_N; }
         );  
 
       std::vector<T>  COS = alps::numeric::cos(_2PInx_over_N);

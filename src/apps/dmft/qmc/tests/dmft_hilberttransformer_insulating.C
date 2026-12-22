@@ -12,8 +12,6 @@
 #include <boost/math/constants/constants.hpp>
 #include "hilberttransformer.h"
 
-#include <alps/parameter.h>
-
 #include <complex>
 #include <stdexcept>
 
@@ -21,26 +19,26 @@ namespace {
 const double beta = 10., mu = 0.3, h = 0.1;
 const unsigned int n_matsubara = 20;
 
-alps::Parameters base_parameters() {
-  alps::Parameters p;
-  p["BETA"] = beta;
-  p["MU"] = mu;
-  p["H"] = h;
-  p["t"] = 1;
-  p["N"] = 50;
-  p["NMATSUBARA"] = n_matsubara;
-  p["FLAVORS"] = 2;
+alps::input::dmft_parameters base_parameters() {
+  alps::input::dmft_parameters p{};
+  p.beta = beta;
+  p.mu = mu;
+  p.h = h;
+  p.t_band = {1.};
+  p.n_tau = 50;
+  p.n_matsubara = n_matsubara;
+  p.flavors = 2;
   return p;
 }
 }
 
 TEST(DmftRegression, hilberttransformer_insulating) {
-  alps::Parameters p = base_parameters();
+  alps::input::dmft_parameters p = base_parameters();
   const matsubara_green_function_t noninteracting = GeneralFSHilbertTransformer(p, false).initial_G0(p);
 
-  p["INSULATING"] = 1;
+  p.insulating = true;
   const matsubara_green_function_t atomic = GeneralFSHilbertTransformer(p, false).initial_G0(p);
-  p["INSULATING"] = 0;
+  p.insulating = false;
   const matsubara_green_function_t off = GeneralFSHilbertTransformer(p, false).initial_G0(p);
 
   for (unsigned int n = 0; n < n_matsubara; ++n) {
@@ -54,16 +52,16 @@ TEST(DmftRegression, hilberttransformer_insulating) {
 }
 
 TEST(DmftRegression, hilberttransformer_insulating_with_g0_input) {
-  alps::Parameters p = base_parameters();
-  p["INSULATING"] = 1;
-  p["G0OMEGA_INPUT"] = "G0omega_input";
+  alps::input::dmft_parameters p = base_parameters();
+  p.insulating = true;
+  p.g0_omega_input = "G0omega_input";
   EXPECT_THROW(GeneralFSHilbertTransformer(p, false).initial_G0(p), std::invalid_argument);
 }
 
 // The imaginary-time loop (OMEGA_LOOP = 0) reads its initial G0 from G0TAU_INPUT.
 TEST(DmftRegression, hilberttransformer_insulating_with_g0tau_input) {
-  alps::Parameters p = base_parameters();
-  p["INSULATING"] = 1;
-  p["G0TAU_INPUT"] = "G0tau_input";
+  alps::input::dmft_parameters p = base_parameters();
+  p.insulating = true;
+  p.g0_tau_input = "G0tau_input";
   EXPECT_THROW(SemicircleHilbertTransformer(p).initial_G0(p), std::invalid_argument);
 }

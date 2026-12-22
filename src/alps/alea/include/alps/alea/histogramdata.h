@@ -54,8 +54,8 @@ public:
 
   count_type count() const {return count_;}
   size_type value(uint32_t) const;
-  range_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { return min_;}
-  range_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { return max_;}
+  range_type min() const { return min_;}
+  range_type max() const { return max_;}
   range_type stepsize() const { return stepsize_;}
 
 #ifndef ALPS_WITHOUT_OSIRIS
@@ -107,13 +107,13 @@ inline void HistogramObservableData<T>::collect_from(const std::vector<Histogram
       } else {
         size_type loc_size=histogram_.size();
         if(min_!=r->min_)
-          boost::throw_exception(std::runtime_error("Cannot collect data from histograms with different min_."));
+          throw std::runtime_error("Cannot collect data from histograms with different min_.");
         if(max_!=r->max_)
-          boost::throw_exception(std::runtime_error("Cannot collect data from histograms with different max_."));
+          throw std::runtime_error("Cannot collect data from histograms with different max_.");
         if(stepsize_!=r->stepsize_)
-          boost::throw_exception(std::runtime_error("Cannot collect data from histograms with different stepsize_."));
+          throw std::runtime_error("Cannot collect data from histograms with different stepsize_.");
         if(loc_size!=r->histogram_.size())
-          boost::throw_exception(std::runtime_error("Cannot collect data from histograms with different size_."));
+          throw std::runtime_error("Cannot collect data from histograms with different size_.");
         count_+=r->count_;
         std::transform(histogram_.begin(),histogram_.end(),r->histogram_.begin(),histogram_.begin(),std::plus<value_type>());
       }
@@ -147,7 +147,7 @@ template <class T>
   inline void HistogramObservableData<T>::read_xml_histogram(std::istream& infile, const XMLTag& intag)
 {
   if (intag.name != "HISTOGRAM")
-    boost::throw_exception(std::runtime_error ("Encountered tag <"+intag.name+"> instead of <HISTOGRAM>"));
+    throw std::runtime_error ("Encountered tag <"+intag.name+"> instead of <HISTOGRAM>");
   if (intag.type ==XMLTag::SINGLE)
     return;
   XMLTag tag(intag);
@@ -157,7 +157,7 @@ template <class T>
   std::size_t i=0;
   while (tag.name =="ENTRY") {
     if (i >= histogram_.size())
-      boost::throw_exception(std::runtime_error("<HISTOGRAM> has more <ENTRY> elements than its nvalues attribute"));
+      throw std::runtime_error("<HISTOGRAM> has more <ENTRY> elements than its nvalues attribute");
     tag=parse_tag(infile);
     while (tag.name !="/ENTRY") {
           if (tag.name=="COUNT") {
@@ -178,15 +178,15 @@ template <class T>
     ++i;
     tag = parse_tag(infile);
   }
-  if (tag.name !="/HISTOGRAM") boost::throw_exception(std::runtime_error("Encountered unknown tag <"+tag.name+"> in <HISTOGRAM>"));
+  if (tag.name !="/HISTOGRAM") throw std::runtime_error("Encountered unknown tag <"+tag.name+"> in <HISTOGRAM>");
 }
 
 template <class T>
   inline HistogramObservableData<T>::HistogramObservableData(const HistogramObservable<T>& obs)
     : count_(obs.count()),
      histogram_(obs.size()),
-     min_(obs.min BOOST_PREVENT_MACRO_SUBSTITUTION ()),
-     max_(obs.max BOOST_PREVENT_MACRO_SUBSTITUTION ()),
+     min_(obs.min()),
+     max_(obs.max()),
      stepsize_(obs.stepsize())
 {
   if(count())

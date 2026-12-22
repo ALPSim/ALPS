@@ -120,7 +120,7 @@ SimpleFactor<T>::SimpleFactor(std::istream& in) : term_()
     typename Number<T>::real_type val;
     in >> val;
     if (!in)
-      boost::throw_exception(std::runtime_error("Failed to parse number in factor"));
+      throw std::runtime_error("Failed to parse number in factor");
     term_.reset(new Number<T>(value_type(val)));
   }
   else if (std::isalnum(c)) {
@@ -138,7 +138,7 @@ SimpleFactor<T>::SimpleFactor(std::istream& in) : term_()
   else if (c=='(')
     term_.reset(new Block<T>(in));
   else
-    boost::throw_exception(std::runtime_error("Illegal term in expression"));
+    throw std::runtime_error("Illegal term in expression");
 }
 
 
@@ -164,7 +164,7 @@ template<class T>
 void SimpleFactor<T>::partial_evaluate(const Evaluator<T>& p, bool isarg)
 {
   if (!term_)
-    boost::throw_exception(std::runtime_error("Empty value in expression"));
+    throw std::runtime_error("Empty value in expression");
   Evaluatable<T>* e=term_->partial_evaluate_replace(p,isarg);
   if(e!=term_.get()) term_.reset(e);
 }
@@ -193,7 +193,7 @@ template<class T>
 bool SimpleFactor<T>::can_evaluate(const Evaluator<T>& p, bool isarg) const
 {
   if (!term_)
-    boost::throw_exception(std::runtime_error("Empty value in expression"));
+    throw std::runtime_error("Empty value in expression");
   return term_->can_evaluate(p,isarg);
 }
 
@@ -207,7 +207,7 @@ template <class T>
 typename SimpleFactor<T>::value_type SimpleFactor<T>::value(const Evaluator<T>& p, bool isarg) const
 {
   if (!term_)
-    boost::throw_exception(std::runtime_error("Empty value in expression"));
+    throw std::runtime_error("Empty value in expression");
   return term_->value(p,isarg);
 }
 
@@ -226,7 +226,7 @@ template<class T>
 void SimpleFactor<T>::output(std::ostream& os) const
 {
   if (!term_)
-    boost::throw_exception(std::runtime_error("Empty value in expression"));
+    throw std::runtime_error("Empty value in expression");
   term_->output(os);
 }
 

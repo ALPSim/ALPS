@@ -15,8 +15,7 @@
 #include <type_traits>
 using std::is_same;
 
-#include <boost/integer_traits.hpp>
-using boost::integer_traits;
+#include <limits>
 
 #include <alps/testing/fp_compare.hpp>
 #include "./dict_values_test.hpp"
@@ -201,13 +200,13 @@ class DictionaryTestIntegrals : public ::testing::Test {
     dictionary dict_;
     const dictionary& cdict_;
 
-    static const long neg_long= integer_traits<long>::const_min+5;
-    static const int  neg_int=  integer_traits<int>::const_min+7;
-    static const int  pos_int=  integer_traits<int>::const_max-7;
-    static const long pos_long= integer_traits<long>::const_max-5;
+    static const long neg_long= std::numeric_limits<long>::min()+5;
+    static const int  neg_int=  std::numeric_limits<int>::min()+7;
+    static const int  pos_int=  std::numeric_limits<int>::max()-7;
+    static const long pos_long= std::numeric_limits<long>::max()-5;
 
-    static const unsigned int pos_uint=   integer_traits<unsigned int>::const_max-9;
-    static const unsigned long pos_ulong= integer_traits<unsigned long>::const_max-10;
+    static const unsigned int pos_uint=   std::numeric_limits<unsigned int>::max()-9;
+    static const unsigned long pos_ulong= std::numeric_limits<unsigned long>::max()-10;
 
     static const bool long_is_int=(sizeof(long)==sizeof(int));
 

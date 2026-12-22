@@ -20,8 +20,7 @@
 #include <alps/lattice.h>
 #include <alps/model.h>
 #include <alps/model/hamiltonian_matrix.hpp>
-#include <alps/numeric/matrix.hpp>
-#include <boost/numeric/ublas/matrix_sparse.hpp>
+#include <Eigen/Dense>
 
 #include <algorithm>
 #include <cmath>
@@ -155,8 +154,8 @@ std::vector<double> eigenvalues(std::vector<std::vector<double> > a) {
 }
 
 std::vector<double> spectrum(const alps::Parameters& p) {
-  alps::hamiltonian_matrix<alps::numeric::matrix<double> > h(p);
-  const alps::numeric::matrix<double>& m = h.matrix();
+  alps::hamiltonian_matrix<Eigen::MatrixXd > h(p);
+  const Eigen::MatrixXd& m = h.matrix();
   std::vector<std::vector<double> > a(h.dimension(), std::vector<double>(h.dimension()));
   for (std::size_t i = 0; i < h.dimension(); ++i)
     for (std::size_t j = 0; j < h.dimension(); ++j)
@@ -345,7 +344,7 @@ TEST(NSiteHamiltonian, TermLeavingTheSectorThrows) {
 // spectrum.
 std::string build_error(const alps::Parameters& p) {
   try {
-    alps::hamiltonian_matrix<alps::numeric::matrix<std::complex<double> > > h(p);
+    alps::hamiltonian_matrix<Eigen::MatrixXcd > h(p);
     h.matrix();
   } catch (std::runtime_error& e) {
     return e.what();
@@ -442,8 +441,8 @@ const char* spinless_model = R"(
 // Eigenvalues of a Hermitian matrix, from the real symmetric matrix
 // [[Re, -Im], [Im, Re]], which has each eigenvalue twice.
 std::vector<double> hermitian_spectrum(const alps::Parameters& p) {
-  alps::hamiltonian_matrix<alps::numeric::matrix<std::complex<double> > > h(p);
-  const alps::numeric::matrix<std::complex<double> >& m = h.matrix();
+  alps::hamiltonian_matrix<Eigen::MatrixXcd > h(p);
+  const Eigen::MatrixXcd& m = h.matrix();
   const std::size_t n = h.dimension();
   std::vector<std::vector<double> > a(2 * n, std::vector<double>(2 * n));
   for (std::size_t i = 0; i < n; ++i)
@@ -511,7 +510,7 @@ TEST(SectorCheck, MeasuringANonConservingOperatorGivesZero) {
           "<BONDTERM source=\"i\" target=\"j\">-fermion_hop(i,j)</BONDTERM></HAMILTONIAN>");
   alps::Parameters p = sector(f.parms(), 1, 1);
   p["GRAPH"] = "chain4"; p["MODEL"] = "hop";
-  typedef alps::numeric::matrix<double> matrix;
+  typedef Eigen::MatrixXd matrix;
   alps::hamiltonian_matrix<matrix> h(p);
   matrix m = h.operator_matrix<matrix>(alps::SiteOperator("cdag_up(i)*cdag_down(i)", "i"), 1);
   for (std::size_t i = 0; i < h.dimension(); ++i)
@@ -541,8 +540,8 @@ TEST(NSiteHamiltonian, TableIndexOverflowThrows) {
 TEST(NSiteHamiltonian, DenseMatrixSizeOverflowThrows) {
   // 2^33 x 2^33 = 2^66 wraps to 0 in a std::size_t
   const std::size_t d = std::size_t(1) << 33;
-  EXPECT_THROW(alps::detail::initialized_matrix(alps::numeric::matrix<double>(), d, d), std::runtime_error);
-  EXPECT_EQ(num_rows(alps::detail::initialized_matrix(alps::numeric::matrix<double>(), 3, 3)), 3u);
+  EXPECT_THROW(alps::detail::initialized_matrix(Eigen::MatrixXd(), d, d), std::runtime_error);
+  EXPECT_EQ(alps::detail::initialized_matrix(Eigen::MatrixXd(), 3, 3).rows(), 3);
 }
 
 TEST(NSiteHamiltonian, TypedAndDefaultTerms) {
@@ -587,8 +586,8 @@ const char* three_site_group = "<GRAPH name=\"g\" vertices=\"3\">"
   "<NSITE><SITE id=\"1\"/><SITE id=\"2\"/><SITE id=\"3\"/></NSITE></GRAPH>";
 
 std::vector<std::vector<double> > dense_hamiltonian(const alps::Parameters& p) {
-  alps::hamiltonian_matrix<alps::numeric::matrix<double> > h(p);
-  const alps::numeric::matrix<double>& m = h.matrix();
+  alps::hamiltonian_matrix<Eigen::MatrixXd > h(p);
+  const Eigen::MatrixXd& m = h.matrix();
   std::vector<std::vector<double> > a(h.dimension(), std::vector<double>(h.dimension()));
   for (std::size_t i = 0; i < h.dimension(); ++i)
     for (std::size_t j = 0; j < h.dimension(); ++j)
@@ -705,7 +704,7 @@ TEST(NSiteHamiltonian, ApplyOperatorBuildsTheBasis) {
           "<NSITETERM sites=\"a b\">n(a)*n(b)</NSITETERM></HAMILTONIAN>");
   alps::Parameters p = sector(f.parms(), 2, 0);   // one state, n = 1 on both sites
   p["GRAPH"] = "g"; p["MODEL"] = "m";
-  alps::hamiltonian_matrix<alps::numeric::matrix<double> > h(p);
+  alps::hamiltonian_matrix<Eigen::MatrixXd > h(p);
   alps::nsite_group group;
   group.sites = {0, 1};
   std::vector<double> x(1, 1.), y(1, 0.);
@@ -739,25 +738,26 @@ TEST(NSiteHamiltonian, SymbolicMatrixMatchesNumeric) {
           " + W*(cdag_up(a)*c_up(b)*n_down(b) + cdag_up(b)*c_up(a)*n_down(a))</NSITETERM></HAMILTONIAN>");
   alps::Parameters p = sector(f.parms(), 1, 1);
   p["GRAPH"] = "g"; p["MODEL"] = "m";
-  alps::hamiltonian_matrix<boost::numeric::ublas::compressed_matrix<alps::Expression> > hs(p);
-  const boost::numeric::ublas::compressed_matrix<alps::Expression>& s = hs.matrix();
+  alps::hamiltonian_matrix<Eigen::SparseMatrix<alps::Expression, Eigen::RowMajor> > hs(p);
+  const Eigen::SparseMatrix<alps::Expression, Eigen::RowMajor>& s = hs.matrix();
 
   alps::Parameters values(p);
   values["t"] = 0.7; values["V"] = 1.9; values["W"] = -0.45;
-  alps::hamiltonian_matrix<alps::numeric::matrix<double> > hn(values);
-  const alps::numeric::matrix<double>& n = hn.matrix();
+  alps::hamiltonian_matrix<Eigen::MatrixXd > hn(values);
+  const Eigen::MatrixXd& n = hn.matrix();
 
   ASSERT_EQ(hs.dimension(), hn.dimension());
   ASSERT_EQ(hs.dimension(), 4u);
+  ASSERT_EQ(n.rows(), 4);
   // The fermionic sign makes this correlated hopping entry t - W.
   // Check the returned expression without simplifying it in the test.
   std::ostringstream symbolic_entry;
-  symbolic_entry << s(3, 1);
+  symbolic_entry << s.coeff(3, 1);
   EXPECT_EQ(symbolic_entry.str(), "t - W");
   bool has_v = false;
   for (std::size_t i = 0; i < hs.dimension(); ++i)
     for (std::size_t j = 0; j < hs.dimension(); ++j) {
-      alps::Expression e = s(i, j);
+      alps::Expression e = s.coeff(i, j);
       has_v = has_v || e.depends_on("V");
       EXPECT_NEAR(alps::evaluate<double>(e, alps::expression::ParameterEvaluator<>(values)), n(i, j), 1e-14)
         << "element (" << i << "," << j << ") = " << e;
@@ -928,7 +928,7 @@ TEST(NSiteBoson, NmaxUnsetIsAnError) {
 // bases also needs the enumeration to prune every infeasible value of a site,
 // not just one.
 std::size_t basis_dimension(const alps::Parameters& p) {
-  alps::hamiltonian_matrix<alps::numeric::matrix<double> > h(p);
+  alps::hamiltonian_matrix<Eigen::MatrixXd > h(p);
   return h.dimension();
 }
 

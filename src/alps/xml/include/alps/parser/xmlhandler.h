@@ -21,7 +21,6 @@
 #include <alps/parser/xmlattributes.h>
 #include <alps/parser/xmlstream.h>
 
-#include <boost/throw_exception.hpp>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -39,15 +38,13 @@ class ALPS_XML_DECL XMLHandlerBase
 public:
   XMLHandlerBase(const std::string& basename) : basename_(basename) {
     if (basename_.empty())
-      boost::throw_exception(
-        std::invalid_argument("XMLHandlerBase: empty basename"));
+      throw std::invalid_argument("XMLHandlerBase: empty basename");
   }
   virtual ~XMLHandlerBase() {}
 
   void set_basename(const std::string&) {
     if (basename_.empty())
-      boost::throw_exception(
-        std::invalid_argument("XMLHandlerBase: empty basename"));
+      throw std::invalid_argument("XMLHandlerBase: empty basename");
   }
   std::string basename() const { return basename_; }
 
@@ -92,18 +89,18 @@ public:
                              xml::tag_type type) {
     if (type == xml::element) {
       if (name != basename())
-        boost::throw_exception(std::runtime_error(
+        throw std::runtime_error(
           "SimpleXMLHandler::start_element: unknown start tag <" + name +
-          ">"));
+          ">");
       if (started_)
-        boost::throw_exception(std::runtime_error(
+        throw std::runtime_error(
           "SimpleXMLHandler::start_element: encountered nested start tags <" +
-          name + ">"));
+          name + ">");
       if (!attr_.empty()) {
         if (!attributes.defined(attr_))
-          boost::throw_exception(std::runtime_error(
+          throw std::runtime_error(
             "SimpleXMLHandler::start_element: attribute \"" + attr_ +
-            "\" not defined in <" + name + "> tag"));
+            "\" not defined in <" + name + "> tag");
         value_ = boost::lexical_cast<value_type>(attributes[attr_]);
       }
       started_ = true;
@@ -113,12 +110,12 @@ public:
   virtual void end_element(const std::string& name, xml::tag_type type) {
     if (type == xml::element) {
       if (name != "" && name != basename())
-        boost::throw_exception(std::runtime_error(
-          "SimpleXMLHandler::end_element: unknown end tag </" + name + ">"));
+        throw std::runtime_error(
+          "SimpleXMLHandler::end_element: unknown end tag </" + name + ">");
       if (!started_)
-        boost::throw_exception(std::runtime_error(
+        throw std::runtime_error(
           "SimpleXMLHandler::end_element: unbalanced end tag </" + basename() +
-          ">"));
+          ">");
       if (attr_.empty()) {
         value_ = boost::lexical_cast<value_type>(buffer_);
         buffer_.clear();

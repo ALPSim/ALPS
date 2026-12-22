@@ -21,7 +21,7 @@
 #include "gtest/gtest.h"
 
 #include "alps/hdf5.hpp"
-#include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 
 #include "cluster_transform.h"
 
@@ -41,32 +41,30 @@ void write_parameters(const fs::path& file, int n_matsubara, const std::string& 
     << "dca.G0_OMEGA_INPUT = G0.h5\ndca.G0_OMEGA_OUTPUT = G0.h5\n";
 }
 
-alps::params transformer_parameters() {
-  alps::params p;
-  p["dca.L"] = 8;
-  p["dca.LATTICE"] = "Betts2D-4A";
-  p["dca.SITES"] = 4;
-  p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
-  p["MU"] = 0.3;
-  p["t"] = 1.;
-  p["tprime"] = 0.;
-  p["U"] = 2.;
-  p["V"] = 0.;
-  p["BETA"] = beta;
-  p["FLAVORS"] = 2;
-  p["NMATSUBARA"] = n_old;
-  p["N"] = 100;
-  p["dca.G0_OMEGA_INPUT"] = "/tmp/none";
-  p["dca.G0_OMEGA_OUTPUT"] = "/tmp/none";
-  p["dca.INITIAL_G0"] = "FREE";
-  p["dca.AFM_SELFCONSISTENCY"] = false;
-  p["dca.CO_SELFCONSISTENCY"] = false;
-  p["dca.H_INIT"] = 0.;
-  p["dca.H"] = 0.;
-  p["dca.ETA1_INIT"] = 0.;
-  p["dca.ETA2_INIT"] = 0.;
-  p["dca.ETA1"] = 0.;
-  p["dca.ETA2"] = 0.;
+alps::input::dca_cluster_parameters transformer_parameters() {
+  alps::input::dca_cluster_parameters p;
+  p.L = 8;
+  p.lattice = "Betts2D-4A";
+  p.sites = 4;
+  p.lattice_library = DCA_CLUSTER_LIBRARY;
+  p.mu = 0.3;
+  p.t = 1.;
+  p.tprime = 0.;
+  p.U = 2.;
+  p.V = 0.;
+  p.beta = beta;
+  p.flavors = 2;
+  p.n_matsubara = n_old;
+  p.g0_omega_input = "/tmp/none";
+  p.initial_g0 = "FREE";
+  p.afm_selfconsistency = false;
+  p.co_selfconsistency = false;
+  p.h_init = 0.;
+  p.h = 0.;
+  p.eta1_init = 0.;
+  p.eta2_init = 0.;
+  p.eta1 = 0.;
+  p.eta2 = 0.;
   return p;
 }
 
@@ -242,9 +240,9 @@ TEST(InterpolationTools, NambuRefusesComplexPairingField) {
 // momenta or flavors was read past its end (#471).
 namespace {
 void write_mismatched_sigma(alps::hdf5::archive& ar, const char* lattice, int sites, int flavors) {
-  alps::params p = transformer_parameters();
-  p["dca.LATTICE"] = lattice;
-  p["dca.SITES"] = sites;
+  alps::input::dca_cluster_parameters p = transformer_parameters();
+  p.lattice = lattice;
+  p.sites = sites;
   NormalStateClusterTransformer T(p);
   cluster_matsubara_kspace_gf sigma(alps::gf::omega_k_sigma_gf(
       alps::gf::matsubara_positive_mesh(beta, n_old), T.momentum_mesh(), alps::gf::index_mesh(flavors)));

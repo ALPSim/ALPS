@@ -18,7 +18,6 @@
 #include <alps/utilities/os.hpp>
 
 #include <algorithm>
-#include <boost/functional.hpp>
 
 namespace alps {
 namespace scheduler {
@@ -85,7 +84,7 @@ void Info::load(IDump& dump, int version)
         phase_ = "running";
         break;
       default:
-        boost::throw_exception(std::logic_error("unknow reason in Info::load"));
+        throw std::logic_error("unknow reason in Info::load");
     }
   }
   else
@@ -193,13 +192,13 @@ void TaskInfo::halt()
   if(!empty())
     rbegin()->halt();
   else
-    boost::throw_exception( std::logic_error("empty TaskInfo in TaskInfo::halt"));
+    throw std::logic_error("empty TaskInfo in TaskInfo::halt");
 }
 
 
 void TaskInfo::write_xml(alps::oxstream& xml) const
 {
-  std::for_each(begin(),end(),boost::bind2nd(boost::mem_fun_ref(&Info::write_xml),xml));
+  std::for_each(begin(),end(),[&xml](Info const& i) { i.write_xml(xml); });
 }
 
 } // namespace scheduler

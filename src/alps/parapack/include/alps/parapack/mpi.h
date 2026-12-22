@@ -37,7 +37,6 @@
 
 #include <alps/osiris/dump.h>
 #include <alps/utilities/mpi.hpp>
-#include <boost/throw_exception.hpp>
 #include <cstddef>
 #include <cstring>
 #include <iostream>
@@ -152,7 +151,7 @@ public:
 private:
   void read_bytes(void* p, std::size_t n) {
     if (pos_ + n > buffer_.size())
-      boost::throw_exception(std::runtime_error("MPI message is shorter than its contents"));
+      throw std::runtime_error("MPI message is shorter than its contents");
     std::memcpy(p, buffer_.data() + pos_, n);
     pos_ += n;
   }
@@ -175,7 +174,7 @@ void deserialize(std::string const& buffer, T* values, int n) {
   for (int i = 0; i < n; ++i) dump >> values[i];
   // Bytes left over mean that load() read less than save() wrote.
   if (!dump.at_end())
-    boost::throw_exception(std::runtime_error("MPI message is longer than its contents"));
+    throw std::runtime_error("MPI message is longer than its contents");
 }
 
 inline std::string serialize(std::string const* values, int n) {

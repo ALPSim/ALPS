@@ -98,6 +98,14 @@ is provenance, not a dependency of the build.
   Emanuel Gull confirmed this on 2026-12-03. Rombouts, Heyde and Jachowicz, PRL 82,
   4155 (1999), is not cited: it is a discrete-length lattice formalism that works very
   differently from the continuous-time solver.
+- The two-particle measurement of CT-AUX (`ctaux.FOURPOINT_MEAS_TYPE`) has its own
+  components, which `ctaux` prints at startup instead of `ctaux` by the channels it
+  measures (`ctaux.FOURPOINT_CHANNELS`): `ctaux_ph` adds Dong, Chen and Gull, PRB 100,
+  235107 (2019), for the particle-hole channel, `ctaux_pp` adds Chen, LeBlanc and Gull,
+  PRL 115, 116402 (2015), for the particle-particle channel, and `ctaux_ph_pp` both.
+  Like the DMFT driver's choice of `interaction` or `hirschfye`, the program selects
+  the component at run time; `ctaux --citations` gives `ctaux`. Emanuel Gull chose
+  these papers on 2026-12-04 and 2026-12-05.
 
 Recommendations are application-level; parameter-dependent algorithm selection is
 not inferred.

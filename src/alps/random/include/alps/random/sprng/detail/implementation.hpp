@@ -24,9 +24,7 @@
 #include <cassert>
 #include <stdexcept>
 #include <cstdlib>
-#include <boost/throw_exception.hpp>
 #include <boost/config.hpp>
-#include <boost/assert.hpp>
 #include <boost/parameter/macros.hpp>
 #include <alps/random/parallel/detail/seed_macros.hpp>
 #include <alps/random/sprng/detail/buffer.hpp>
@@ -104,18 +102,18 @@ public:
     int s=p[global_seed|0];
     unsigned int param=p[parameter|0u];
 
-    BOOST_ASSERT(stream < num_stream);
-    BOOST_ASSERT(num_stream < max_streams);
-    BOOST_ASSERT(param < max_param);
+    assert(stream < num_stream);
+    assert(num_stream < max_streams);
+    assert(param < max_param);
     sprng_ptr= ALPS_SPRNG_CALL(init_rng) (sprng_type, stream, num_stream, s, param);
     if (sprng_ptr==0)
-      boost::throw_exception(std::runtime_error("Failed initializing SPRNG generator"));
+      throw std::runtime_error("Failed initializing SPRNG generator");
   }
 
   ALPS_RANDOM_PARALLEL_ITERATOR_SEED_DEFAULT()
 
-  result_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { return 0.; }
-  result_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { return 1.; }
+  result_type min() const { return 0.; }
+  result_type max() const { return 1.; }
 
   /// return the next value
   result_type operator()()

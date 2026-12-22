@@ -72,10 +72,16 @@ right. Look first for:
   [when to add a test](tests/README.md#when-to-add-a-test) should be removed
   before merge. For each test that stays, the author can say which bug it
   would catch.
+- A new test written as a `cmake -P` script, or as a Python script that checks
+  a C++ program, is a Must fix, also when the tests next to it are written
+  that way or an issue suggests it: C++ tests are GoogleTest cases registered
+  with `alps_add_gtest` ([writing a C++ test](tests/README.md#writing-a-c-test)).
+  A test that runs an application gets it as `$<TARGET_FILE:...>`, as the
+  `dca` tests do.
 - A tolerance widened to make a new platform pass needs a numerical reason in
   the pull request ([reference data](tests/README.md#choosing-assertions-and-reference-data)).
 
 ## What to skip
 
-`third_party/`, the generated `CITATION.md`, and `legacy/` unless the pull
-request changes it.
+`third_party/` and the generated `CITATION.md` unless the pull request
+changes them.

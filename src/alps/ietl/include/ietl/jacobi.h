@@ -16,17 +16,26 @@
 
 /* $Id: jacobi.h,v 1.6 2003/09/05 08:12:38 troyer Exp $ */
 
+// Jacobi-Davidson for one extreme (smallest or largest) eigenpair of a
+// Hermitian matrix, without restart: the search space grows by one vector per
+// iteration.
 #ifndef IETL_JACOBI_H
 #define IETL_JACOBI_H
 
 #include <ietl/traits.h>
+#include <ietl/complex.h>
 #include <ietl/fmatrix.h>
-#include <ietl/ietl2lapack.h> 
+#include <ietl/vectorspace.h>
  
 #include <ietl/cg.h>
 #include <ietl/gmres.h>
 
+#include <Eigen/Core>
+#include <Eigen/Eigenvalues>
+#include <Eigen/LU>
+
 #include <complex>
+#include <stdexcept>
 #include <vector>
 
 #include <boost/function.hpp>
@@ -43,14 +52,14 @@ namespace ietl
         typedef typename vectorspace_traits<VS>::scalar_type scalar_type;
         typedef typename ietl::number_traits<scalar_type>::magnitude_type magnitude_type;
         
+        // K is a dense matrix close to A, with elements K(i,j). max_iter is
+        // not used: the correction equation is solved directly with K - theta.
+        // K = A makes this Rayleigh quotient iteration, which can converge to
+        // an interior eigenvalue instead of the extreme one.
         jcd_left_preconditioner(const MATRIX& matrix, const VS& vec, const int& max_iter);
         void operator()(const vector_type& u, const magnitude_type& theta, const vector_type& r, vector_type& t, const magnitude_type& rel_tol);
         
     private:
-        void sysv(const char& uplo, fortran_int_t n, fortran_int_t nrhs, double a[], fortran_int_t lda, fortran_int_t ipiv[], double b[], fortran_int_t ldb, double work[], fortran_int_t lwork, fortran_int_t& info)
-        { LAPACK_DSYSV(&uplo, &n, &nrhs, a, &lda, ipiv, b, &ldb, work, &lwork, &info); };
-        void sysv(const char& uplo, fortran_int_t n, fortran_int_t nrhs, std::complex<double> a[], fortran_int_t lda, fortran_int_t ipiv[], std::complex<double> b[], fortran_int_t ldb, std::complex<double> work[], fortran_int_t lwork, fortran_int_t& info)
-        { LAPACK_ZHESV(&uplo, &n, &nrhs, a, &lda, ipiv, b, &ldb, work, &lwork, &info); };
         MATRIX K;
         VS vecspace_;
         int n_;
@@ -132,7 +141,7 @@ namespace ietl
             vector_type inh = -r;
             
             // initial guess for better convergence
-            t = -r + ietl::dot(r,u)/ietl::dot(u,u)*u;
+            t = -r + ietl::dot(u,r)/ietl::dot(u,u)*u;
             if (max_iter_ > 0)
                 t = gmres(op, inh, t, rel_tol);
         }
@@ -174,17 +183,15 @@ namespace ietl
             vector_type inh = -r;
             
             // initial guess for better convergence
-            t = -r + ietl::dot(r,u)/ietl::dot(u,u)*u;
-            if (max_iter_ > 0)
-                t = solv_(op, inh, t, rel_tol);
+            t = -r + ietl::dot(u,r)/ietl::dot(u,u)*u;
+            t = solv_(op, inh, t, rel_tol);
         }
         
     private:
         Matrix const & matrix_;
         VS vecspace_;
         boost::function<vector_type(jcd_solver_operator<Matrix, VS, vector_type> const &, vector_type const &, vector_type const &, double)> solv_;
-        std::size_t n_, max_iter_;
-        bool verbose_;
+        std::size_t n_;
     };
     
     template <class MATRIX, class VS>
@@ -207,8 +214,7 @@ namespace ietl
                                                                     ITER& iter);
         
     private:
-        void get_extremal_eigenvalue(magnitude_type& theta, std::vector<double>& s, fortran_int_t dim);
-        void get_extremal_eigenvalue(magnitude_type& theta, std::vector<std::complex<double> >& s, fortran_int_t dim);
+        void get_extremal_eigenvalue(magnitude_type& theta, std::vector<scalar_type>& s, int dim);
         MATRIX const & matrix_;
         VS vecspace_;
         int n_;
@@ -232,7 +238,7 @@ namespace ietl
          //  t[i] = -r[i] / ( matrix_(i,i) - theta );
         // std::cout << "Preconditioner, theta = " << theta << std::endl;
         // t = -1*r / (1-theta);
-        t = -r + ietl::dot(r,u)/ietl::dot(u,u)*u;
+        t = -r + ietl::dot(u,r)/ietl::dot(u,u)*u;
     }
     
     template<class Matrix, class VS, class Vector>
@@ -262,76 +268,39 @@ namespace ietl
     vecspace_(vec),
     max_iter_(max_iter)
     {
-        n_ = vecspace_.vec_dimension();
+        n_ = vec_dimension(vecspace_);
     }
     
     template <class MATRIX, class VS>
     void jcd_left_preconditioner<MATRIX, VS>::operator()(const vector_type& u, const magnitude_type& theta, const vector_type& r, vector_type& t, const magnitude_type& rel_tol)
     {
-        // define variables
-        FortranMatrix<scalar_type> Ktmp(n_,n_);
-        vector_type u_hat = new_vector(vecspace_);
-        vector_type vec1  = new_vector(vecspace_);
-        vector_type vec2  = new_vector(vecspace_);
-        magnitude_type mu, norm;
+        // One-step approximation of Sleijpen and van der Vorst, with
+        // K_theta = K - theta I:
+        //   t = -K_theta^{-1} r + (u* K_theta^{-1} r)/(u* K_theta^{-1} u) K_theta^{-1} u,
+        // which is orthogonal to u, and the exact correction for K = A.
+        typedef Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic> dense_matrix;
+        typedef Eigen::Matrix<scalar_type, Eigen::Dynamic, 1> dense_vector;
+        dense_matrix Ktheta(n_, n_);
+        for (int j = 0; j < n_; ++j)
+            for (int i = 0; i < n_; ++i)
+                Ktheta(i,j) = K(i,j);
+        Ktheta.diagonal().array() -= theta;
+        Eigen::PartialPivLU<dense_matrix> lu(Ktheta);
         
-        // initialize variables
-        for (int i=0;i<n_;i++) for (int j=0;j<n_;j++)
-            Ktmp(i,j) = K(i,j);
-        for (int i=0;i<n_;i++)
-            Ktmp(i,i) -= theta;
-        
-        // define variables for LAPACK
-        char uplo='U';
-        fortran_int_t n=n_;
-        fortran_int_t nrhs=1;
-        fortran_int_t lda=n;
-        fortran_int_t ldb=n;
-        fortran_int_t lwork=n*n;
-        fortran_int_t info;
-        
-        fortran_int_t *ipiv;
-        ipiv = new fortran_int_t[n];
-        scalar_type *work; 
-        work = new scalar_type[lwork]; 
-        
-        // Solve u_hat from K*u_hat = u,  mu = u^star * u_hat
-        ietl::copy(u,u_hat);
-        sysv(uplo, n, nrhs, Ktmp.data(), lda, ipiv, u_hat.data(), ldb, work, lwork, info);
-        mu = std::real(ietl::dot(u,u_hat));
-        
-        // compute r_tilde = K_tilde^{-1} * r as
-        //   solve r_hat from K*r_hat = r
-        //   r_tilde = r_hat - \frac{u^\star r_hat}{mu} u_hat
-        ietl::copy(r,vec1);
-        for (int i=0;i<n_;i++)
-            Ktmp(i,i) = K(i,i);
-        uplo='L';
-        sysv(uplo, n, nrhs, Ktmp.data(), lda, ipiv, vec1.data(), ldb, work, lwork, info);
-        vec1 -= ietl::dot(u,vec1)/mu*u_hat;
-        vec1*=-1.;
-        
-        // aplly a Krylov subspace method with t_0=0; operator K_tilde ^{-1} A_tilde
-        // and right hand side -r_tilde; given v, z=K_tilde ^{-1} A_tilde v is computed as
-        //   y = (A-\theta I)v
-        //   solve y_hat from K y_hat = y
-        for (int i=0; i<max_iter_; i++) {
-            t = vec1/ietl::two_norm(vec1);
-            ietl::mult(K,t,vec1);
-            for (int j=0;j<n_;j++) for (int k=0;k<n_;k++)
-                Ktmp(j,k) = K(j,k);
-            for (int j=0;j<n_;j++)
-                Ktmp(j,j) -= theta;
-            sysv(uplo, n, nrhs, Ktmp.data(), lda, ipiv, vec1.data(), ldb, work, lwork, info);
-            vec1 -= -ietl::dot(u,vec1)/mu * u_hat;
-            norm = ietl::dot(t,vec1);
-            vec2 = vec1-norm*t;
-            if ( ietl::two_norm(vec2) < rel_tol * std::abs(norm) )
-                break;
+        dense_vector uu(n_), rr(n_);
+        for (int i = 0; i < n_; ++i) {
+            uu(i) = u[i];
+            rr(i) = r[i];
         }
-        
-        delete [] ipiv;
-        delete [] work;
+        dense_vector u_hat = lu.solve(uu);
+        dense_vector r_hat = lu.solve(rr);
+        scalar_type mu = uu.dot(u_hat);  // Eigen's dot conjugates the first argument
+        dense_vector tt = -r_hat + (uu.dot(r_hat) / mu) * u_hat;
+        if (!tt.allFinite())
+            throw std::runtime_error("jcd_left_preconditioner: K - theta is singular");
+        t = r;
+        for (int i = 0; i < n_; ++i)
+            t[i] = tt(i);
     }
     
     // C L A S S :   J A C O B I _ D A V I D S O N ////////////////////////////////////
@@ -448,88 +417,24 @@ namespace ietl
     }
     
     template <class MATRIX, class VS>
-    void jacobi_davidson<MATRIX, VS>::get_extremal_eigenvalue(magnitude_type& theta, std::vector<double>& s, fortran_int_t dim)
+    void jacobi_davidson<MATRIX, VS>::get_extremal_eigenvalue(magnitude_type& theta, std::vector<scalar_type>& s, int dim)
     {
-        FortranMatrix<scalar_type> M_(dim,dim);
-        for (int i=0;i<dim;i++) for (int j=0;j<=i;j++)
-            M_(j,i) = M(j,i);
-        double abstol = atol_;
-        char jobz='V';     char range='I';   char uplo='U';
-        fortran_int_t n=dim;
-        fortran_int_t lda=dim;       
-        fortran_int_t il, iu;
-        if (desired_ == Largest)
-            il = iu = n;
-        else
-            il = iu = 1;
-
-        fortran_int_t m;
-        fortran_int_t ldz=n;
-        fortran_int_t lwork=8*n;
-        fortran_int_t info;
-
-        double vl = 0., vu = 0.;
-
-        double *w = new double[n];
-        double *z = new double[n];
-        double *work = new double[lwork];
-        fortran_int_t *iwork = new fortran_int_t[5*n];
-        fortran_int_t *ifail = new fortran_int_t[n];
-
-        LAPACK_DSYEVX(&jobz, &range, &uplo, &n, M_.data(), &lda, &vl, &vu, &il, &iu, &abstol, &m, w, z, &ldz, work, &lwork, iwork, ifail, &info);
-        
-        theta = w[0];
-        for (int i=0;i<n;i++)
-            s[i] = z[i];
-        
-        delete [] w;
-        delete [] z;
-        delete [] work;
-        delete [] iwork;
-        delete [] ifail;
-    }
-        
-    template <class MATRIX, class VS>
-    void jacobi_davidson<MATRIX, VS>::get_extremal_eigenvalue(magnitude_type& theta, std::vector<std::complex<double> >& s, fortran_int_t dim)
-    {
-        FortranMatrix<scalar_type> M_(dim,dim);
-        for (int i=0;i<dim;i++) for (int j=0;j<=i;j++)
-            M_(j,i) = M(j,i);
-        double abstol = atol_;
-        char jobz='V';     char range='I';   char uplo='U';
-        fortran_int_t n=dim;
-        fortran_int_t lda=dim;
-        fortran_int_t il, iu;
-        if (desired_ == Largest)
-            il = iu = n;
-        else
-            il = iu = 1;
-        fortran_int_t m;
-        fortran_int_t ldz=n;
-        fortran_int_t lwork=8*n;
-        fortran_int_t info; 
-        double vl = 0., vu = 0.;
-
-        double * w = new double[n];
-        std::complex<double> * z = new std::complex<double>[n];
-        std::complex<double> * work = new std::complex<double>[lwork];
-        fortran_int_t *iwork = new fortran_int_t[5*n];
-        fortran_int_t *ifail = new fortran_int_t[n];
-        double * rwork = new double[7*n];
-
-        LAPACK_ZHEEVX(&jobz, &range, &uplo, &n, M_.data(), &lda, &vl, &vu, &il, &iu, &abstol, &m, w, z, &ldz, work, &lwork, rwork, iwork, ifail, &info);
-            
-        theta = w[0];
-        for (int i=0;i<n;i++)
-            s[i] = z[i];
-        
-        
-        delete [] w;
-        delete [] z;
-        delete [] work;
-        delete [] iwork;
-        delete [] ifail;
-        delete [] rwork;
+        // M holds the upper triangle of the projected Hermitian matrix.
+        typedef Eigen::Matrix<scalar_type, Eigen::Dynamic, Eigen::Dynamic> dense_matrix;
+        dense_matrix M_(dim, dim);
+        for (int j = 0; j < dim; ++j)
+            for (int i = 0; i <= j; ++i) {
+                M_(i,j) = M(i,j);
+                M_(j,i) = ietl::conj(M(i,j));
+            }
+        Eigen::SelfAdjointEigenSolver<dense_matrix> solver(M_);
+        if (solver.info() != Eigen::Success)
+            throw std::runtime_error("jacobi_davidson: the projected eigenproblem failed");
+        // eigenvalues come in ascending order
+        const int k = (desired_ == Largest) ? dim - 1 : 0;
+        theta = solver.eigenvalues()(k);
+        for (int i = 0; i < dim; ++i)
+            s[i] = solver.eigenvectors()(i,k);
     }
     
 }

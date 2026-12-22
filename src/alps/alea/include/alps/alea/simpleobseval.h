@@ -33,7 +33,6 @@
 #include <alps/alea/type_tag.hpp>
 
 #include <boost/config.hpp>
-#include <boost/functional.hpp>
 
 #include <algorithm>
 #include <iostream>
@@ -46,13 +45,13 @@ class RealVectorObsevaluatorXMLHandler;
 struct ObservableNamingHelper {
   template<typename T>
   static std::string generate(T const& t,
-    typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0) {
+    typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0) {
     return boost::lexical_cast<std::string, T>(t);
   }
 
   template<typename T>
   static std::string generate(T const&,
-    typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0) {
+    typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0) {
     return "(unnamed object)";
   }
 

@@ -81,11 +81,4 @@ has no such hook.
     };
 }
 
-// Deprecated ALPS 2.x names, present only with the legacy layer (ALPS_LEGACY_API).
-#if defined(__has_include)
-#  if __has_include(<alps/legacy/ngs_signal.hpp>)
-#    include <alps/legacy/ngs_signal.hpp>
-#  endif
-#endif
-
 #endif
