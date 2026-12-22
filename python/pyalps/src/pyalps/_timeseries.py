@@ -258,20 +258,24 @@ def autocorrelation_limit(x, limit):
 
 # ---- views -----------------------------------------------------------
 
+def _cut(values, cutoff):
+    """The number of measurements to cut; a negative one counts from the length."""
+    cut = cutoff + len(values) if cutoff < 0 else cutoff
+    if not 0 <= cut <= len(values):
+        raise ValueError("cannot cut %d of %d measurements" % (cutoff, len(values)))
+    return cut
+
+
 def cut_head_distance(x, cutoff):
     """The time series without its first `cutoff` measurements."""
     values = _values(x)
-    if cutoff < 0:
-        cutoff += len(values)
-    return _series(values[cutoff:], view=True)
+    return _series(values[_cut(values, cutoff):], view=True)
 
 
 def cut_tail_distance(x, cutoff):
     """The time series without its last `cutoff` measurements."""
     values = _values(x)
-    if cutoff < 0:
-        cutoff += len(values)
-    return _series(values[:len(values) - cutoff], view=True)
+    return _series(values[:len(values) - _cut(values, cutoff)], view=True)
 
 
 def _position_at_most(values, limit):

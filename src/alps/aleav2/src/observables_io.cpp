@@ -625,7 +625,10 @@ observable_result join(const std::vector<observable_result> &runs)
     numbers.mean.assign(size, 0.);
     numbers.error.assign(size, 0.);
     numbers.converged.assign(size, CONVERGED);
-    bool equal_bins = true;
+    numbers.variance.assign(size, 0.);
+    numbers.tau.assign(size, 0.);
+    bool own_bins = true;
+    uint64_t bin_size = 0;
     for (const observable_result &run : runs) {
         if (run.size() != size || run.is_histogram())
             throw std::invalid_argument("Only results with the same number of components can be joined");
@@ -633,8 +636,11 @@ observable_result join(const std::vector<observable_result> &runs)
         // Own bins only: not those of a signed observable, which hold the
         // samples times the sign, nor the parts of a function of results.
         const observable_result::impl &parts = access::get(run);
-        equal_bins = equal_bins && run.has_bins() && run.sign().empty() && parts.parts.size() == 1
-                     && parts.batch && !parts.function && run.bin_size() == first.bin_size();
+        if (run.count() == 0)
+            continue;
+        own_bins = own_bins && parts.batch && !parts.function;
+        if (own_bins)
+            bin_size = std::max(bin_size, parts.batch->store().batch_size());
     }
     if (numbers.count == 0)
         return stored_result("", numbers);
@@ -642,23 +648,57 @@ observable_result join(const std::vector<observable_result> &runs)
         if (run.count() == 0)
             continue;
         const double weight = double(run.count()) / double(numbers.count);
-        const std::vector<double> mean = run.mean_vector(), error = run.error_vector();
+        const std::vector<double> mean = run.mean_vector(), error = run.error_vector(),
+            variance = run.variance_vector(), tau = run.tau_vector();
         const std::vector<error_convergence> converged = run.converged_vector();
         for (size_t i = 0; i != size; ++i) {
             numbers.mean[i] += weight * mean[i];
             numbers.error[i] += weight * weight * error[i] * error[i];
+            numbers.variance[i] += weight * variance[i];
+            numbers.tau[i] += weight * tau[i];
             numbers.converged[i] = std::max(numbers.converged[i], converged[i]);
         }
     }
     for (double &error : numbers.error)
         error = std::sqrt(error);
-    if (equal_bins) {
-        numbers.bin_size = first.bin_size();
-        for (const observable_result &run : runs)
-            for (const std::vector<double> &bin : run.bin_means())
-                numbers.bins.push_back(bin);
+    const observable_result joined = stored_result("", numbers);
+    if (!own_bins)
+        return joined;
+
+    // Bins of the length `bin_size`; the last one of each run may hold less.
+    std::vector<std::vector<double> > sums;
+    std::vector<uint64_t> counts;
+    for (const observable_result &run : runs) {
+        if (run.count() == 0)
+            continue;
+        const batch_data<double> &store = access::get(run).batch->store();
+        bool open = false;
+        for (size_t b = 0; b != store.num_batches(); ++b) {
+            const uint64_t count = store.count()(b);
+            if (count == 0)
+                continue;
+            if (!open || counts.back() + count > bin_size) {
+                sums.push_back(std::vector<double>(size, 0.));
+                counts.push_back(0);
+                open = true;
+            }
+            for (size_t i = 0; i != size; ++i)
+                sums.back()[i] += store.batch()(i, b);
+            counts.back() += count;
+        }
     }
-    return stored_result("", numbers);
+    batch_data<double> store(size, sums.size());
+    store.set_batch_size(bin_size);
+    for (size_t b = 0; b != sums.size(); ++b) {
+        store.count()(b) = counts[b];
+        for (size_t i = 0; i != size; ++i)
+            store.batch()(i, b) = sums[b][i];
+    }
+    impl_pointer out(new observable_result::impl(access::get(joined)));
+    out->batch.reset(new batch_result<double>(store));
+    out->parts.push_back(out->batch);
+    access::with_bins(out->declaration) = true;
+    return access::make_result(out);
 }
 
 observable_result stored_histogram(const std::string &name, std::int64_t min, const std::vector<std::uint64_t> &counts)
@@ -857,10 +897,10 @@ std::string pack(const result_set &results)
     out << PACK_MAGIC << static_cast<uint64_t>(access::results(results).size());
     for (const auto &named : access::results(results)) {
         const observable_result::impl &self = access::get(named.second);
+        if (self.derived)
+            throw std::invalid_argument("'" + named.first + "' is a function of results. Pack the results it is made of.");
         if (self.stored)
             throw std::invalid_argument("'" + named.first + "' was read from a result file and cannot be packed");
-        if (self.is_function())
-            throw std::invalid_argument("'" + named.first + "' is a function of results. Pack the results it is made of.");
         observable declaration(self.declaration);
         access::name(declaration) = named.first;
         pack_declaration(out, declaration);

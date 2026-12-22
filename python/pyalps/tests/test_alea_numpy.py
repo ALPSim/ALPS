@@ -4,6 +4,7 @@ series functions, and how errors combine."""
 import numpy as np
 import pytest
 
+import pyalps
 from pyalps import alea
 
 
@@ -94,3 +95,83 @@ def test_results_without_bins_only_scale_and_shift(tmp_path):
         a.sqrt()
     with pytest.raises(ValueError, match="no bins"):
         a + a
+
+
+def test_numpy_operands_and_functions():
+    a, b = alea.MCScalarData(2.0, 0.1), alea.MCScalarData(3.0, 0.2)
+    objects = np.array([a, b], dtype=object)
+    for product in (objects * a, a * objects):
+        assert [p.mean for p in product] == [4.0, 6.0]
+        assert product[0].error == pytest.approx(0.4)
+    assert (np.ones((2, 3)) * a).shape == (2, 3)
+    assert np.sqrt(a).error == a.sqrt().error
+    vector = alea.MCVectorData([1.0, 4.0], [0.1, 0.1])
+    assert np.sqrt(vector).mean.tolist() == [1.0, 2.0]
+    assert (np.array([1.0, 2.0]) - vector).mean.tolist() == [0.0, -2.0]
+    for wrong in (None, "1", np.array([1j, 2j])):
+        with pytest.raises(TypeError):
+            vector * wrong
+
+
+def test_long_vectors_with_errors():
+    # Dense gradients would need 80 GB here.
+    n = 100000
+    x = alea.MCVectorData(np.arange(1.0, n + 1), np.full(n, 0.5))
+    y = 2 * x - x
+    assert np.all(y.error == 0.5)
+    assert (y[7] - x[7]).error == 0.0
+    assert alea.MCVectorData([1.0, 2.0], [np.inf, 1.0]).error.tolist() == [np.inf, 1.0]
+
+
+def test_components_and_scaling_are_exact():
+    # 5000 samples leave a bin that is not full.
+    observable = alea.RealVectorObservable("x")
+    for sample in np.random.default_rng(6).normal(size=(5000, 2)):
+        observable << sample
+    x = observable.result()
+    for i in range(2):
+        for name in ("mean", "error", "tau", "variance"):
+            assert getattr(x[i], name) == getattr(x, name)[i]
+        assert x[i].bins.tolist() == x.bins[:, i].tolist()
+    y = np.array([2.0, -3.0]) * x + 1
+    assert y.error.tolist() == (np.array([2.0, 3.0]) * x.error).tolist()
+    assert y.tau.tolist() == x.tau.tolist()
+    # The bin that is not full takes part in functions as before.
+    np.testing.assert_allclose((y * y).mean, ((x * [2.0, -3.0] + 1) * y).mean, rtol=1e-13)
+
+
+def test_merged_runs_keep_bins_of_different_length():
+    rng = np.random.default_rng(7)
+    long, short = alea.RealObservable("x"), alea.RealObservable("x")
+    samples = rng.normal(size=16384 + 4096) + 3
+    for sample in samples[:16384]:
+        long << sample
+    for sample in samples[16384:]:
+        short << sample
+    merged = alea.MCScalarData()
+    merged.merge(long.result())
+    assert merged.count == 16384 and long.count == 16384
+    merged.merge(short.result())
+    assert merged.has_bins and long.count == 16384
+    assert merged.mean == pytest.approx(samples.mean(), rel=1e-12)
+    assert merged.variance == pytest.approx(1.0, abs=0.05)
+    # Each bin has its own weight, so x * x / x is x.
+    ratio = merged * merged / merged
+    assert ratio.mean == pytest.approx(merged.mean, rel=1e-12)
+    assert ratio.error == pytest.approx(merged.error, rel=0.2)
+
+
+def test_saved_vector_loads_with_its_errors(tmp_path):
+    path = str(tmp_path / "parm.task1.out.h5")
+    alea.MCVectorData([1.0, 2.0], [0.1, 0.2]).save(path, "/simulation/results/v")
+    with pyalps.hdf5.archive(path, "a") as archive:
+        archive["/parameters/L"] = 2
+    loaded = pyalps.loadMeasurements([path], ["v"])[0][0]
+    assert loaded.y.error.tolist() == [0.1, 0.2]
+
+
+def test_cuts_beyond_the_length_are_refused():
+    with pytest.raises(ValueError):
+        alea.cut_tail(np.arange(10.0), _distance=11)
+    with pytest.raises(ValueError):
+        alea.cut_head(np.arange(10.0), _distance=-11)

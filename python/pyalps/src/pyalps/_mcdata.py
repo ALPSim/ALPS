@@ -20,8 +20,10 @@ A value is the sum of two independent parts:
 
 import copy as _copy
 import numbers as _numbers
+import operator as _operator
 
 import numpy as _np
+from scipy import sparse as _sparse
 
 from .cxx import pyalea_c as _results
 from .cxx.pyngshdf5_c import hdf5_archive_impl as _archive_type
@@ -44,11 +46,84 @@ def _vector(values):
     return out
 
 
+# A gradient is a matrix with a row per component of the value and a column per
+# component of the source. It is sparse for long vectors, where a dense one
+# would need memory quadratic in the length.
+
+def _identity(n):
+    return _np.eye(n) if n <= 32 else _sparse.identity(n, format="csr")
+
+
+def _scale_rows(factors, matrix):
+    """factors[i] * matrix[i]; a matrix of one row stands for equal rows."""
+    if matrix.shape[0] == 1 and len(factors) != 1:
+        matrix = matrix[_np.zeros(len(factors), dtype=int)]
+    if _sparse.issparse(matrix):
+        return _sparse.diags(factors, format="csr") @ matrix
+    return factors[:, None] * matrix
+
+
+def _is_zero(matrix):
+    return matrix.count_nonzero() == 0 if _sparse.issparse(matrix) else not _np.any(matrix)
+
+
+def _squared_errors(matrix, sigma):
+    """The squared error of each row, for independent errors `sigma`."""
+    if _sparse.issparse(matrix):
+        entries = matrix.tocoo()
+        return _np.bincount(entries.row, (entries.data * sigma[entries.col]) ** 2, matrix.shape[0])
+    # An entry of 0 means independent, also if the error is infinite.
+    return (_np.where(matrix == 0, 0.0, matrix) ** 2
+            * _np.where(matrix == 0, 0.0, sigma) ** 2).sum(axis=1)
+
+
+def _is_numeric(x):
+    """Is `x` a real number, or a list or array of real numbers?"""
+    if isinstance(x, (str, bytes)) or x is None:
+        return False
+    return isinstance(x, _numbers.Real) or _np.asarray(x).dtype.kind in "biuf"
+
+
+def _elementwise(x):
+    """An array whose entries are numbers or MCScalarData."""
+    if isinstance(x, MCScalarData):
+        items, shape = [x], ()
+    elif isinstance(x, MCVectorData):
+        items, shape = list(x), (len(x),)
+    else:
+        return x
+    out = _np.empty(len(items), dtype=object)
+    out[:] = items
+    return out.reshape(shape)
+
+
 class _MCData:
     """Common implementation; see the module documentation."""
 
-    # numpy defers to our reflected operators instead of looping over us.
-    __array_ufunc__ = None
+    def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
+        # numpy functions and operators of arrays: np.sqrt(x), array * x. An
+        # array of objects or of several dimensions is combined entry by entry.
+        if method == "__call__" and not kwargs:
+            if len(inputs) == 1 and ufunc in _UFUNC_UNARY:
+                return self._unary(_UFUNC_UNARY[ufunc])
+            if len(inputs) == 2 and ufunc in _UFUNC_BINARY:
+                other = inputs[1] if inputs[0] is self else inputs[0]
+                if isinstance(other, _MCData) or (_is_numeric(other) and _np.ndim(other) <= 1):
+                    return (self._binary(other, _UFUNC_BINARY[ufunc]) if inputs[0] is self
+                            else self._binary(other, _UFUNC_BINARY[ufunc], True))
+        return getattr(ufunc, method)(*[_elementwise(x) for x in inputs], **kwargs)
+
+    def _operator(self, other, op, reflected=False):
+        if isinstance(other, _MCData):
+            return self._binary(other, op, reflected)
+        if isinstance(other, (list, tuple)):
+            other = _np.array(other)
+        if _is_numeric(other) and _np.ndim(other) <= 1:
+            return self._binary(other, op, reflected)
+        if isinstance(other, _np.ndarray) and other.dtype.kind in "biufO":
+            a, b = _elementwise(self), other
+            return _PYTHON[op](b, a) if reflected else _PYTHON[op](a, b)
+        return NotImplemented
 
     def _init(self, core=None, mean=None, grad=None, count=0):
         self._core = core
@@ -93,7 +168,7 @@ class _MCData:
         if self._core is not None:
             square += _np.asarray(self._core.error_vector) ** 2
         for source, g in self._grad.items():
-            square += _np.broadcast_to(((g * source.sigma) ** 2).sum(axis=1), (n,))
+            square += _np.broadcast_to(_squared_errors(g, source.sigma), (n,))
         return _np.sqrt(square)
 
     def _measured(self, name):
@@ -138,10 +213,9 @@ class _MCData:
         grad = {}
         for derivative, g in terms:
             for source, matrix in g.items():
-                part = _np.asarray(derivative)[:, None] * matrix
-                part = _np.broadcast_to(part, (n, matrix.shape[1]))
+                part = _scale_rows(_np.asarray(derivative, dtype=float), matrix)
                 grad[source] = grad[source] + part if source in grad else part
-        return {s: m for s, m in grad.items() if _np.any(m)}
+        return {s: m for s, m in grad.items() if not _is_zero(m)}
 
     def _binary(self, other, op, reflected=False):
         kind = self._kind(other)
@@ -159,16 +233,24 @@ class _MCData:
         if a._core is None and b._core is None:
             return kind._make(mean=mean, grad=grad, count=max(a._count, b._count))
         if a._core is not None and b._core is not None:
-            core = _LAYER[op](a._core, b._core)
-        elif a._core is not None and len(mb) == 1:
-            core = _LAYER[op](a._core, float(mb[0]))
-        elif b._core is not None and len(ma) == 1:
-            core = _LAYER[op](float(ma[0]), b._core)
-        elif a._core is not None:
-            core = _results.transform(lambda x: f(x, mb), [a._core])
-        else:
+            core = _PYTHON[op](a._core, b._core)
+        elif op == "div" and b._core is not None:
             core = _results.transform(lambda x: f(ma, x), [b._core])
+        else:
+            measured, x = (a, mb) if a._core is not None else (b, ma)
+            x = _np.broadcast_to(x, (n,))
+            scale = {"add": 1.0, "mul": x, "div": 1.0 / x if op == "div" else None,
+                     "sub": 1.0 if measured is a else -1.0}[op]
+            shift = {"add": x, "sub": -x if measured is a else x}.get(op, 0.0)
+            core = measured._linear(range(n) if measured._size() == n else [0] * n,
+                                    scale, shift, kind is MCScalarData)
         return kind._make(core=core, grad=grad)
+
+    def _linear(self, components, scale, shift, scalar):
+        """These components of the measured result, scaled and shifted; exact."""
+        components = list(components)
+        scale, shift = (_np.broadcast_to(x, (len(components),)).tolist() for x in (scale, shift))
+        return _results.linear(self._core, components, scale, shift, scalar)
 
     def _unary(self, op, *args):
         f, df = _UNARY[op]
@@ -183,14 +265,14 @@ class _MCData:
             core = _results.transform(lambda x: f(x, *args), [self._core])
         return type(self)._make(core=core, grad=grad)
 
-    def __add__(self, other): return self._binary(other, "add")
-    def __radd__(self, other): return self._binary(other, "add", True)
-    def __sub__(self, other): return self._binary(other, "sub")
-    def __rsub__(self, other): return self._binary(other, "sub", True)
-    def __mul__(self, other): return self._binary(other, "mul")
-    def __rmul__(self, other): return self._binary(other, "mul", True)
-    def __truediv__(self, other): return self._binary(other, "div")
-    def __rtruediv__(self, other): return self._binary(other, "div", True)
+    def __add__(self, other): return self._operator(other, "add")
+    def __radd__(self, other): return self._operator(other, "add", True)
+    def __sub__(self, other): return self._operator(other, "sub")
+    def __rsub__(self, other): return self._operator(other, "sub", True)
+    def __mul__(self, other): return self._operator(other, "mul")
+    def __rmul__(self, other): return self._operator(other, "mul", True)
+    def __truediv__(self, other): return self._operator(other, "div")
+    def __rtruediv__(self, other): return self._operator(other, "div", True)
 
     # In place: other references see the new value.
     def __iadd__(self, other): return self._set(self + other)
@@ -237,13 +319,15 @@ class _MCData:
 
     def merge(self, other):
         """Add the measurements of an independent run, in place."""
+        if other._core is None and other._count == 0:
+            return self
+        if self._core is None and self._count == 0:
+            return self._set(+other)
         if self._core is not None and other._core is not None and not self._grad and not other._grad:
             self._core = _results.join([self._core, other._core])
             return self
         if self._core is None and other._core is None:
             total = self._count + other._count
-            if total == 0:
-                return self
             merged = (self * self._count + other * other._count) / total
             merged._count = total
             return self._set(merged)
@@ -346,7 +430,7 @@ class MCVectorData(_MCData):
         error = _np.zeros(len(mean)) if error is None else _vector(error)
         if len(error) != len(mean):
             raise ValueError("%d means but %d errors" % (len(mean), len(error)))
-        grad = {_Source(error): _np.eye(len(mean))} if _np.any(error) else {}
+        grad = {_Source(error): _identity(len(mean))} if _np.any(error) else {}
         self._init(mean=mean, grad=grad, count=1)
 
     @property
@@ -366,13 +450,13 @@ class MCVectorData(_MCData):
 
     def _select(self, indices, kind):
         indices = list(indices)
-        grad = {s: g[indices] if g.shape[0] > 1 else _np.repeat(g, len(indices), axis=0)
+        grad = {s: g[indices if g.shape[0] > 1 else [0] * len(indices)]
                 for s, g in self._grad.items()}
         if self._core is None:
             return kind._make(mean=self._mean[indices], grad=grad, count=self._count)
         if not indices:
             return kind._make(mean=_np.zeros(0))
-        core = _results.select(self._core, indices, kind is MCScalarData)
+        core = self._linear(indices, 1.0, 0.0, kind is MCScalarData)
         return kind._make(core=core, grad=grad)
 
     def __getitem__(self, key):
@@ -424,11 +508,12 @@ _BINARY = {
     "div": (lambda a, b: a / b, lambda a, b: 1.0 / b, lambda a, b: -a / (b * b)),
 }
 
-_LAYER = {
-    "add": lambda a, b: a + b,
-    "sub": lambda a, b: a - b,
-    "mul": lambda a, b: a * b,
-    "div": lambda a, b: a / b,
+_PYTHON = {
+    "add": _operator.add, "sub": _operator.sub, "mul": _operator.mul, "div": _operator.truediv,
+}
+
+_UFUNC_BINARY = {
+    _np.add: "add", _np.subtract: "sub", _np.multiply: "mul", _np.divide: "div",
 }
 
 _UNARY = {
@@ -453,4 +538,13 @@ _UNARY = {
     "asinh": (_np.arcsinh, lambda x: 1.0 / _np.sqrt(x * x + 1.0)),
     "acosh": (_np.arccosh, lambda x: 1.0 / _np.sqrt(x * x - 1.0)),
     "atanh": (_np.arctanh, lambda x: 1.0 / (1.0 - x * x)),
+}
+
+_UFUNC_UNARY = {
+    _np.negative: "neg", _np.absolute: "abs", _np.fabs: "abs", _np.square: "sq",
+    _np.sqrt: "sqrt", _np.cbrt: "cbrt", _np.exp: "exp", _np.log: "log",
+    _np.sin: "sin", _np.cos: "cos", _np.tan: "tan",
+    _np.arcsin: "asin", _np.arccos: "acos", _np.arctan: "atan",
+    _np.sinh: "sinh", _np.cosh: "cosh", _np.tanh: "tanh",
+    _np.arcsinh: "asinh", _np.arccosh: "acosh", _np.arctanh: "atanh",
 }

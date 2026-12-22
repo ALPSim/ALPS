@@ -69,9 +69,11 @@ observable_result stored_result(const std::string &name, const stored_numbers &n
 
 /**
  * The results of independent runs as one: counts add up, the mean is the
- * mean of all samples and its error that of independent runs. Bins of equal
- * length are kept, in the order given, so that the result can enter functions
- * of results; if their lengths differ, it has none. Histograms add their counts.
+ * mean of all samples and its error that of independent runs; variance and
+ * autocorrelation time are averages weighted with the counts. The bins are
+ * kept, in the order given, so that the result can enter functions of results.
+ * If their lengths differ, shorter ones are added up to the longest. There are
+ * none if a run has no bins of its own. Histograms add their counts.
  */
 observable_result join(const std::vector<observable_result> &runs);
 

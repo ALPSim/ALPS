@@ -121,6 +121,7 @@ struct observable_result::impl
         : declaration(declaration_)
         , size(0)
         , count(0)
+        , derived(false)
         , convergence(CONVERGED)
     { }
 
@@ -142,6 +143,7 @@ struct observable_result::impl
     // evaluated from measured bins and never from the bins of another function.
     std::vector<batch_pointer> parts;
     vector_function function;
+    bool derived;                       // made from other results, not measured
     error_convergence convergence;      // worst of the parts, without the own
     mutable jackknife_pointer jackknife;    // of a function, on demand for a ratio
     mutable batch_pointer evaluated;        // its pseudo-values, on demand
@@ -168,9 +170,6 @@ struct observable_result::impl
     std::string unreadable;
 
     bool measured() const { return autocorr || simple; }
-
-    /** Made by `transform`: it comes from bins but has no samples itself */
-    bool is_function() const { return jackknife && !function; }
 
     /** Do mean and error come from a jackknife? */
     bool by_jackknife() const { return function || jackknife; }

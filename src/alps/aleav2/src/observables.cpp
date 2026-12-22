@@ -3,7 +3,6 @@
  * All rights reserved. Use is subject to license terms. See LICENSE.TXT
  */
 #include "observables_impl.hpp"
-#include <alps/alea/observables_io.hpp>
 
 #include <memory>
 #include <ostream>
@@ -240,6 +239,7 @@ observable_result transform(const vector_function &f, const std::vector<observab
         throw std::invalid_argument("A function of results needs at least one observable_result");
 
     std::shared_ptr<observable_result::impl> derived(new observable_result::impl(observable("")));
+    derived->derived = true;
     std::vector<jackknife_pointer> values;
     for (const observable_result &operand : operands) {
         operand.impl_->need_bins();
@@ -301,36 +301,86 @@ observable_result operator*(const observable_result &a, const observable_result 
 observable_result operator/(const observable_result &a, const observable_result &b) { return binary(a, b, divide); }
 namespace {
 
-/**
- * scale * a + shift. A result with bins goes through the jackknife like any
- * function. One without bins is transformed exactly: this is linear in a and
- * involves nothing else, so it needs no assumption about correlations.
- */
 observable_result affine(const observable_result &a, double scale, double shift)
 {
-    if (a.has_bins() || a.is_histogram() || a.count() == 0)
-        return apply([scale, shift](double x) { return scale * x + shift; }, a);
-    stored_numbers numbers;
-    numbers.count = a.count();
-    numbers.scalar = a.is_scalar();
-    numbers.labels = a.labels();
-    numbers.mean = a.mean_vector();
-    numbers.error = a.error_vector();
-    numbers.variance = a.variance_vector();
-    numbers.tau = a.tau_vector();
-    numbers.converged = a.converged_vector();
-    for (size_t i = 0; i != a.size(); ++i) {
-        numbers.mean[i] = scale * numbers.mean[i] + shift;
-        numbers.error[i] *= std::abs(scale);
-        numbers.variance[i] *= scale * scale;
-        std::vector<double> levels = a.binning_errors(i);
-        for (double &error : levels)
-            error *= std::abs(scale);
-        numbers.binning_errors.push_back(levels);
-    }
-    return stored_result("", numbers);
+    const size_t n = a.size();
+    std::vector<size_t> components(n);
+    std::iota(components.begin(), components.end(), size_t(0));
+    return linear(a, components, std::vector<double>(n, scale), std::vector<double>(n, shift), a.is_scalar());
 }
 
+}
+
+observable_result linear(const observable_result &a, const std::vector<std::size_t> &components,
+                         const std::vector<double> &scale, const std::vector<double> &shift, bool scalar)
+{
+    typedef observables_access access;
+    const observable_result::impl &source = access::get(a);
+    source.need_values();
+    const size_t n = components.size();
+    if (n == 0 || scale.size() != n || shift.size() != n || (scalar && n != 1))
+        throw std::invalid_argument("linear needs a component, a factor and a shift for each component of the result");
+    for (size_t component : components) {
+        if (component >= source.size)
+            throw std::out_of_range(quoted(source.declaration.name()) + " has no component " + std::to_string(component));
+    }
+
+    std::shared_ptr<observable_result::impl> out(new observable_result::impl(observable("")));
+    out->size = n;
+    out->count = source.count;
+    out->derived = true;
+    access::is_vector(out->declaration) = !scalar;
+    access::with_bins(out->declaration) = source.has_bins();
+    if (a.labels().size() == source.size)
+        for (size_t component : components)
+            access::labels(out->declaration).push_back(a.labels()[component]);
+
+    std::shared_ptr<observable_result::impl::stored_values> stored(new observable_result::impl::stored_values);
+    const std::vector<double> mean = a.mean_vector(), error = a.error_vector(), variance = a.variance_vector(),
+        tau = a.tau_vector();
+    const std::vector<error_convergence> convergence = a.converged_vector();
+    for (size_t i = 0; i != n; ++i) {
+        const size_t k = components[i];
+        stored->mean.push_back(scale[i] * mean[k] + shift[i]);
+        stored->error.push_back(std::abs(scale[i]) * error[k]);
+        stored->variance.push_back(scale[i] * scale[i] * variance[k]);
+        stored->tau.push_back(tau[k]);
+        stored->convergence.push_back(convergence[k]);
+        const std::vector<double> levels = a.binning_errors(k);
+        stored->binning_errors.resize(levels.size(), std::vector<double>(n));
+        for (size_t level = 0; level != levels.size(); ++level)
+            stored->binning_errors[level][i] = std::abs(scale[i]) * levels[level];
+    }
+    out->stored = stored;
+
+    if (source.batch && !source.function) {
+        batch_data<double> store(n, source.batch->store().num_batches());
+        store.set_batch_size(source.batch->store().batch_size());
+        store.count() = source.batch->store().count();
+        for (size_t bin = 0; bin != store.num_batches(); ++bin)
+            for (size_t i = 0; i != n; ++i)
+                store.batch()(i, bin) = scale[i] * source.batch->store().batch()(components[i], bin)
+                                        + shift[i] * double(store.count()(bin));
+        out->batch.reset(new batch_result<double>(store));
+        out->parts.push_back(out->batch);
+    } else if (source.has_bins()) {
+        // A signed observable or a function of results
+        const vector_function inner = source.function;
+        const vector_function scaled = [components, scale, shift](const std::vector<double> &value) {
+            std::vector<double> out(components.size());
+            for (size_t i = 0; i != out.size(); ++i)
+                out[i] = scale[i] * value[components[i]] + shift[i];
+            return out;
+        };
+        if (source.jackknife) {
+            out->jackknife = jackknife_function(scaled, {source.jackknife}, "");
+        } else {
+            // Read from a file: its bins are looked at when they are needed.
+            out->parts = source.parts;
+            out->function = [inner, scaled](const std::vector<double> &means) { return scaled(inner(means)); };
+        }
+    }
+    return access::make_result(out);
 }
 
 observable_result operator+(const observable_result &a, double b) { return affine(a, 1., b); }
@@ -489,7 +539,7 @@ void observable_set::merge(const result_set &other)
     // Look at everything first: a merge that fails changes nothing.
     for (const auto &named : other.impl_->results) {
         const observable_result::impl &theirs = *named.second.impl_;
-        if (theirs.is_function())
+        if (theirs.derived)
             throw std::invalid_argument(quoted(named.first) + " is a function of results. Merge the results it is made of.");
         if (theirs.stored || !theirs.unreadable.empty()) {
             throw std::invalid_argument(
@@ -720,10 +770,10 @@ std::vector<int64_t> result_set::impl::agree(const reducer &r) const
     for (const auto &named : results) {
         const observable_result::impl &mine = *named.second.impl_;
         const observable &declaration = mine.declaration;
-        if (mine.stored || !mine.unreadable.empty())
-            problem = quoted(named.first) + " was read from a result file and cannot be reduced";
-        else if (mine.is_function())
+        if (mine.derived)
             problem = quoted(named.first) + " is a function of results. Reduce the results it is made of.";
+        else if (mine.stored || !mine.unreadable.empty())
+            problem = quoted(named.first) + " was read from a result file and cannot be reduced";
         else if (!declaration.sign_.empty() && !results.count(declaration.sign_))
             problem = quoted(named.first) + " cannot be reduced without its sign " + quoted(declaration.sign_);
         held << named.first.size() << ' ' << named.first << ' ' << declaration.sign_.size() << ' ' << declaration.sign_

@@ -174,61 +174,11 @@ NB_MODULE(pyalea_c, m) {
     }, nb::arg("mean"), nb::arg("error"), nb::arg("count"), nb::arg("scalar"),
        nb::arg("variance") = std::vector<double>(), nb::arg("tau") = std::vector<double>());
 
-    // The components `indices` of a result: its numbers for them, and its
-    // bins if it has its own.
-    m.def("select", [](result const & self, std::vector<std::size_t> const & indices, bool scalar) {
-        alea::observable_result const & a = self.get();
-        for (std::size_t i : indices)
-            if (i >= a.size())
-                throw nb::index_error("component out of range");
-        if (a.is_histogram())
-            throw nb::value_error("components of a histogram cannot be selected");
-        // Measured bins come along when they hold every sample; otherwise,
-        // as for a function of results, the components are a function.
-        std::vector<std::vector<double> > bins;
-        if (a.has_bins()) {
-            try {
-                bins = a.bin_means();
-            } catch (std::logic_error const &) {
-                bins.clear();
-            }
-            if (!a.sign().empty() || bins.empty() || bins.size() * a.bin_size() != a.count()) {
-                auto pick = [indices](std::vector<double> const & x) {
-                    std::vector<double> y;
-                    for (std::size_t i : indices)
-                        y.push_back(x[i]);
-                    return y;
-                };
-                return wrap(alea::transform(pick, {a}));
-            }
-        }
-        alea::stored_numbers numbers;
-        if (!bins.empty()) {
-            numbers.bin_size = a.bin_size();
-            for (std::vector<double> const & bin : bins) {
-                std::vector<double> picked;
-                for (std::size_t i : indices)
-                    picked.push_back(bin[i]);
-                numbers.bins.push_back(picked);
-            }
-        }
-        numbers.count = a.count();
-        numbers.scalar = scalar;
-        std::vector<double> const mean = a.mean_vector(), error = a.error_vector(),
-            variance = a.variance_vector(), tau = a.tau_vector();
-        std::vector<alea::error_convergence> const converged = a.converged_vector();
-        for (std::size_t i : indices) {
-            numbers.mean.push_back(mean[i]);
-            numbers.error.push_back(error[i]);
-            numbers.variance.push_back(variance[i]);
-            numbers.tau.push_back(tau[i]);
-            numbers.converged.push_back(converged[i]);
-            numbers.binning_errors.push_back(a.binning_errors(i));
-            if (!a.labels().empty())
-                numbers.labels.push_back(a.labels()[i]);
-        }
-        return wrap(alea::stored_result("", numbers));
-    }, nb::arg("result"), nb::arg("indices"), nb::arg("scalar"));
+    // Components of a result, scaled and shifted; see alps::alea::linear.
+    m.def("linear", [](result const & self, std::vector<std::size_t> const & components,
+                       std::vector<double> const & scale, std::vector<double> const & shift, bool scalar) {
+        return wrap(alea::linear(self.get(), components, scale, shift, scalar));
+    }, nb::arg("result"), nb::arg("components"), nb::arg("scale"), nb::arg("shift"), nb::arg("scalar"));
 
     using R = result;
     nb::class_<R>(m, "result")
