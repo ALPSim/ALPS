@@ -119,8 +119,15 @@ TEST(MpiReduce, AleaV2UnequalRuns)
         return;
 
     EXPECT_NEAR(autocorr_reduced.mean()[0], sum / total_length, 1e-13);
-    for (std::size_t level = 0; level < autocorr_reduced.nlevel(); ++level)
-        EXPECT_EQ(autocorr_reduced.level(level).count(), total_length) << "level " << level;
+    EXPECT_EQ(autocorr_reduced.count(), total_length);
+    for (std::size_t level = 0; level < autocorr_reduced.nlevel(); ++level) {
+        // Runs shorter than a batch have none in that level.
+        const std::size_t batch = std::size_t(1) << level;
+        std::size_t in_batches = 0;
+        for (std::size_t rank = 0; rank < s.size; ++rank)
+            in_batches += length(rank) / batch * batch;
+        EXPECT_EQ(autocorr_reduced.level(level).count(), in_batches) << "level " << level;
+    }
     EXPECT_EQ(batch_reduced.count(), total_length);
     EXPECT_NEAR(batch_reduced.mean()[0], sum / total_length, 1e-13);
     // The longest run alone fills all 256 batches with 128 samples each. With

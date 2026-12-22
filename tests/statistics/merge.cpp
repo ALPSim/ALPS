@@ -28,6 +28,16 @@ struct estimate {
     double mean, error;
 };
 
+// The lowest level holds every sample, and the others full batches only.
+void expect_full_batches(const alps::alea::autocorr_result<double> & result)
+{
+    for (std::size_t level = 1; level < result.nlevel(); ++level) {
+        const double length = std::size_t(1) << level;
+        EXPECT_EQ(result.level(level).count2(), length * result.level(level).count()) << "level " << level;
+        EXPECT_GT(result.level(level).count(), 0) << "level " << level;
+    }
+}
+
 // The split point: half, or a place that is not a bin boundary at any level.
 class SplitMerge : public ::testing::TestWithParam<std::size_t> {
   protected:
@@ -111,9 +121,7 @@ TEST_P(SplitMerge, AleaV2Autocorr)
     };
     ASSERT_NO_THROW(merge());
     expect_whole({merged.count(), merged.mean()[0], merged.stderror()[0]}, "ALEA v2 autocorr");
-    // Whichever of the two is the longer one, every level holds all samples.
-    for (std::size_t level = 0; level < merged.nlevel(); ++level)
-        EXPECT_EQ(merged.level(level).count(), n) << "level " << level;
+    expect_full_batches(merged);
 
     if (GetParam() * 2 == n) {
         // Split at a bin boundary of every level below the top: the per-level
@@ -219,8 +227,8 @@ TEST(ManyRuns, AleaV2EmptyRun)
     EXPECT_TRUE(before == acc.result());
 }
 
-// Levels that are added late still hold the samples of every earlier run.
-TEST(ManyRuns, AleaV2LevelsHoldEverySample)
+// Neither levels that are added late nor merged runs bring in unfinished batches.
+TEST(ManyRuns, AleaV2FullBatches)
 {
     alps::alea::autocorr_acc<double> acc(1);
     std::size_t total = 0;
@@ -233,8 +241,36 @@ TEST(ManyRuns, AleaV2LevelsHoldEverySample)
             acc << 0.5;
         total += length + 500;
         const alps::alea::autocorr_result<double> merged = acc.result();
-        for (std::size_t level = 0; level < merged.nlevel(); ++level)
-            ASSERT_EQ(merged.level(level).count(), total) << "level " << level;
+        ASSERT_EQ(merged.count(), total);
+        expect_full_batches(merged);
+    }
+}
+
+// Many runs of a length that leaves an unfinished batch at every level, so that
+// one batch in two to five would be an unfinished one.
+TEST(ManyRuns, AleaV2UnfinishedBatches)
+{
+    const struct { double phi; std::size_t runs, length; } cases[] = {{0, 100, 600}, {0, 127, 520}, {0.9, 100, 4800}};
+    for (const auto & test : cases) {
+        const int repeats = 20;
+        const double exact = ar1_exact_error(test.phi, test.length) / std::sqrt(double(test.runs));
+        double square = 0, tau = 0;
+        for (int r = 0; r < repeats; ++r) {
+            alps::alea::autocorr_acc<double> pooled(1);
+            for (std::size_t k = 0; k < test.runs; ++k) {
+                alps::alea::autocorr_acc<double> run(1);
+                for (double value : ar1_series(1000 * r + k + 1, test.phi, test.length))
+                    run << value;
+                pooled << run.finalize();
+            }
+            const alps::alea::autocorr_result<double> result = pooled.finalize();
+            EXPECT_EQ(result.count(), test.runs * test.length);
+            square += std::pow(result.stderror()[0], 2) / repeats;
+            tau += result.tau()[0] / repeats;
+        }
+        const double exact_tau = test.phi / (1 - test.phi);
+        EXPECT_NEAR(std::sqrt(square) / exact, 1, 0.06) << test.runs << " runs of " << test.length;
+        EXPECT_NEAR(tau, exact_tau, 0.06 + 0.1 * exact_tau) << test.runs << " runs of " << test.length;
     }
 }
 

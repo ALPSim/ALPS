@@ -189,7 +189,8 @@ public:
     const column<T> &mean() const { return level_[0].mean(); }
 
     /**
-     * Returns bias-corrected sample variance.
+     * Returns bias-corrected variance of the batch means, not of a single
+     * sample, which is `level(0).var()` for a batch size of 1.
      *
      * This and the following estimates are taken from the highest level that
      * holds at least `min_batches` batches.
@@ -244,6 +245,9 @@ public:
     /** Highest level with at least `min_batches` batches, or 0 */
     size_t find_level(uint64_t min_batches) const;
 
+    /** Standard error of the mean as the batches of a level give it */
+    column<var_type> level_error(size_t level) const;
+
     /** Mean number of samples in the batches of a level */
     uint64_t batch_size(size_t level) const;
 
@@ -255,6 +259,11 @@ public:
 
     size_t nlevel() const { return level_.size(); }
 
+    /**
+     * The batches of one level. The lowest level holds every sample, the others
+     * only their full batches: `count()`, `mean()` and `stderror()` of such a
+     * level are those of its batches, see `level_error` for that of the mean.
+     */
     const level_result_type &level(size_t i) const { return level_[i]; }
 
     level_result_type &level(size_t i) { return level_[i]; }

@@ -189,6 +189,9 @@ protected:
 
     void add_bundle(var_acc *cascade);
 
+    /** Forget the batch that is being filled */
+    void drop_unfinished() { current_.reset(); }
+
     void finalize_to(var_result<T,Strategy> &result, var_acc *cascade);
 
 private:

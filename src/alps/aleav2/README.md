@@ -170,10 +170,12 @@ Merging an `autocorr_result` into an `autocorr_acc` works for runs of different
 lengths. The imported code gave added levels the batch size of the lowest level
 and did not update the sample count, which left the accumulator unusable when
 the result had more levels, and left the samples of a shorter result out of the
-higher levels. Added levels now continue the hierarchy, and the samples of the
-shorter side enter the levels it lacks as one partial batch. The same holds for
-`autocorr_result::reduce`. `tests/statistics/merge.cpp` and `mpi_reduce.cpp`
-check that every level holds every sample.
+higher levels. Added levels now continue the hierarchy. The lowest level holds
+every sample; the levels above it hold only full batches, in a single run as
+well as after merging or `autocorr_result::reduce`. The imported code entered
+the unfinished batch of every run into the variance with the same weight as a
+full one, which made the error of 32 to 127 merged runs up to 40% too large.
+`tests/statistics/merge.cpp` and `mpi_reduce.cpp` check this.
 
 The five accumulators can be saved while running and continued later:
 `save_state` and `load_state` write and read everything, including unfinished

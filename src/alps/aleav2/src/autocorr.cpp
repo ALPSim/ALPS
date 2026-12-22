@@ -66,15 +66,6 @@ void autocorr_acc<T>::add_level()
     // add a new level on top and push back the nextlevel
     nextlevel_ *= granularity_;
     level_.push_back(var_acc<T>(size(), nextlevel_));
-
-    // The running batch of the level below moves up when it is full. What that
-    // level has finished does not: it has finished samples if runs were merged
-    // into it. They enter here as one batch.
-    const var_data<T> &finished = level_[nlevel() - 2].store();
-    if (finished.count() != 0) {
-        const column<T> sum = finished.data();
-        level_.back().add(make_adapter(sum), finished.count(), nullptr);
-    }
 }
 
 template <typename T>
@@ -108,29 +99,17 @@ autocorr_acc<T> &autocorr_acc<T>::operator<<(const autocorr_result<T> &other)
             || (other.granularity_ != 0 && other.granularity_ != granularity_))
         throw std::invalid_argument("Merged runs must have the same batch size and granularity");
 
-    // Levels that both have are merged batch by batch. Where this accumulator
-    // is the shorter one, its own samples reach the added levels as they do in
-    // a single run: when a batch below fills up, or when the result is taken.
-    const size_t other_nlevel = other.nlevel();
-    while (nlevel() < other_nlevel)
+    // The full batches of each level are put together. A run that is too short
+    // for a level has none there.
+    while (nlevel() < other.nlevel())
         add_level();
-    for (size_t i = 0; i != other_nlevel; ++i)
+    for (size_t i = 0; i != other.nlevel(); ++i)
         level_[i] << other.level(i);
-
-    const bool has_higher_level = nlevel() > other_nlevel;
 
     // As in a single run, the highest level must be too large to fill up.
     count_ += other.count();
     while (count_ >= nextlevel_)
         add_level();
-
-    // Levels above those of the result know nothing of its samples yet. They
-    // enter there as one batch.
-    if (has_higher_level) {
-        const column<T> sum = other.mean() * double(other.count());
-        level_[other_nlevel].add(make_adapter(sum), other.count(),
-                                 level_.data() + other_nlevel + 1);
-    }
     return *this;
 }
 
@@ -159,14 +138,17 @@ void autocorr_acc<T>::finalize_to(autocorr_result<T> &result)
     result.batch_size_ = batch_size_;
     result.granularity_ = granularity_;
 
-    // Finalize each level.
-    // NOTE: it is imperative to do this in bottom-up order, since it collects
-    //       the left-over data in the current batch from the low-lying levels
-    //       and propagates them upwards.
-    for (size_t i = 0; i != level_.size() - 1; ++i)
-        level_[i].finalize_to(result.level_[i], level_.data() + i + 1);
-
-    level_[nlevel() - 1].finalize_to(result.level_[nlevel() - 1], nullptr);
+    // The lowest level takes its last batch as it is, so that it holds every
+    // sample. The unfinished batches of the others are left out: the error
+    // estimate relies on batches of equal length, and merged runs have an
+    // unfinished batch each.
+    level_[0].finalize_to(result.level_[0], nullptr);
+    for (size_t i = 1; i != level_.size(); ++i) {
+        level_[i].drop_unfinished();
+        level_[i].finalize_to(result.level_[i], nullptr);
+    }
+    while (result.nlevel() > 1 && result.level_.back().count() == 0)
+        result.level_.pop_back();
     level_.clear();     // signal invalidity
 }
 
@@ -246,7 +228,7 @@ size_t autocorr_result<T>::find_level(uint64_t min_batches) const
 template <typename T>
 double autocorr_result<T>::count2(uint64_t min_batches) const
 {
-    return level_[find_level(min_batches)].count2();
+    return double(count()) * count() / observations(min_batches);
 }
 
 template <typename T>
@@ -261,13 +243,24 @@ column<typename autocorr_result<T>::var_type> autocorr_result<T>::var(uint64_t m
 template <typename T>
 column<typename autocorr_result<T>::var_type> autocorr_result<T>::stderror(uint64_t min_batches) const
 {
-    return level_[find_level(min_batches)].stderror();
+    return level_error(find_level(min_batches));
 }
 
 template <typename T>
 double autocorr_result<T>::observations(uint64_t min_batches) const
 {
-    return level_[find_level(min_batches)].observations();
+    const size_t level = find_level(min_batches);
+    return level == 0 ? level_[0].observations() : double(count()) / level_[level].batch_size();
+}
+
+template <typename T>
+column<typename autocorr_result<T>::var_type> autocorr_result<T>::level_error(size_t level) const
+{
+    // The batches of a level tell the spread, but the mean is that of all samples.
+    column<var_type> error = level_[level].stderror();
+    if (level != 0)
+        error *= std::sqrt(double(level_[level].count()) / count());
+    return error;
 }
 
 template <typename T>
@@ -293,9 +286,9 @@ std::vector<error_convergence> autocorr_result<T>::converged(uint64_t min_batche
         return std::vector<error_convergence>(size(), MAYBE_CONVERGED);
 
     std::vector<error_convergence> conv(size(), CONVERGED);
-    const column<var_type> err = level_[lvl].stderror();
+    const column<var_type> err = level_error(lvl);
     for (size_t i = lvl + 1 - range; i != lvl; ++i) {
-        const column<var_type> this_err = level_[i].stderror();
+        const column<var_type> this_err = level_error(i);
         for (size_t k = 0; k != size(); ++k) {
             if (!std::isfinite(std::abs(err[k]))) {
                 conv[k] = NOT_CONVERGED;    // no comparison with NaN holds
@@ -319,20 +312,11 @@ void autocorr_result<T>::reduce(const reducer &r, bool pre_commit, bool post_com
     internal::check_valid(*this);
 
     if (pre_commit) {
-        // Bring all instances to the same number of levels. To the levels a
-        // shorter run lacks, its samples are one batch.
+        // Bring all instances to the same number of levels. A shorter run has
+        // no full batches in the levels it lacks.
         const size_t needs_levels = r.get_max(nlevel());
-        if (nlevel() < needs_levels) {
-            var_data<T> one_batch(size());
-            if (count() != 0) {
-                one_batch.data() = mean();
-                one_batch.data2().fill(0);
-                one_batch.count() = count();
-                one_batch.count2() = double(count()) * count();
-            }
-            const level_result_type all(one_batch);
-            level_.resize(needs_levels, all);
-        }
+        if (nlevel() < needs_levels)
+            level_.resize(needs_levels, level_result_type(var_data<T>(size())));
 
         for (size_t i = 0; i != nlevel(); ++i)
             level_[i].reduce(r, true, false);
