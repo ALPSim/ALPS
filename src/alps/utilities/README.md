@@ -37,7 +37,7 @@ means it was moved as it was, and the note says what modernization remains.
 | `vmusage.hpp` | Process memory usage | carried over; Linux `/proc` only |
 | `vectorio.hpp` | Reading and writing whitespace-separated vectors | carried over; Boost stream idioms |
 | `encode.hpp` | HDF5 name escaping | carried over; Boost Software License notice, `boost::lexical_cast` |
-| `resize.hpp` | `alps::resize_same_as()` for containers and multi-arrays | carried over; used by `numerics` and ALEA |
+| `resize.hpp` | `alps::resize_same_as()` for containers and multi-arrays | carried over; used by `numerics` |
 | `data.hpp` | `alps::data()` for contiguous containers | carried over; overlaps `std::data` |
 
 `alps/testing/fp_compare.hpp`, ALPSCore's floating-point comparison

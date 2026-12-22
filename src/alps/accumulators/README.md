@@ -111,8 +111,7 @@ autocorrelation times against the exact values of an AR(1) process.
 
 ## Known limitations
 
-These are properties of the imported ALPSCore code; ALEA's observables share
-the first.
+These are properties of the imported ALPSCore code.
 
 - The variance is accumulated as the sum of squares minus the squared sum.
   It loses precision when the mean is large compared with the spread: for

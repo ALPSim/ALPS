@@ -2,7 +2,7 @@
 # Copyright (C) 2026 by the ALPS collaboration
 # SPDX-License-Identifier: MIT
 """RealObservable and friends: observables of <alps/alea/observables.hpp>
-under the names of ALEA, for Python simulations such as the code-01 tutorials.
+under the names they had in ALPS 3.0, for Python simulations such as the code-01 tutorials.
 """
 
 import numpy as _np
