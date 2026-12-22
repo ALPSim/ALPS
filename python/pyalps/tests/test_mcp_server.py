@@ -269,10 +269,12 @@ def test_stdio_server_lists_tools(tmp_path):
 
     async def tools():
         parameters = StdioServerParameters(command=sys.executable, args=["-m", "pyalps_mcp"], env=environment)
-        async with stdio_client(parameters) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                return {tool.name for tool in (await session.list_tools()).tools}
+        # The server's stderr needs a real file: under pytest's capture, sys.stderr has no file descriptor.
+        with open(tmp_path / "server.log", "w") as errlog:
+            async with stdio_client(parameters, errlog=errlog) as (read, write):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    return {tool.name for tool in (await session.list_tools()).tools}
 
     assert asyncio.run(asyncio.wait_for(tools(), 60)) == {
         "alps_info", "list_models", "describe_model", "list_lattices", "describe_lattice",
