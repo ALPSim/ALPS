@@ -71,13 +71,23 @@ TYPED_TEST(LinearSolvers, OneStepSolution)
         EXPECT_LT(this->error(a, ietl::ietl_bicgstabl<T>(l, 10)(a, this->b, this->x0, 1e-12)), 1e-12);
 }
 
-// diag(1,0) x = (0,1) has no solution. The result must stay finite.
+// Singular systems without a solution: GMRES returns the least-squares solution
+// in its Krylov space. Rounding leaves the vanishing pivot at about 1e-17, not 0.
 TYPED_TEST(LinearSolvers, GmresWithASingularMatrix)
 {
-    matrix<TypeParam> a = matrix<TypeParam>::Zero(2, 2);
+    using T = TypeParam;
+    const vector<T> zero = vector<T>::Zero(2);
+    matrix<T> a = matrix<T>::Zero(2, 2);
     a(0, 0) = 1.;
-    vector<TypeParam> b = vector<TypeParam>::Zero(2);
-    b(1) = 1.;
-    const vector<TypeParam> x = ietl::ietl_gmres(5)(a, b, vector<TypeParam>(vector<TypeParam>::Zero(2)), 1e-10);
-    EXPECT_EQ(x.norm(), 0.);
+    vector<T> b(2);
+    for (double b0 : {0., 1.}) {
+        b << b0, 1.;
+        const vector<T> x = ietl::ietl_gmres(5)(a, b, zero, 1e-10);
+        EXPECT_LT((x - b0 * b).norm(), 1e-12) << "b0 = " << b0;
+    }
+
+    a.setConstant(0.1);
+    b << 1., 0.3;
+    const vector<T> x = ietl::ietl_gmres(5)(a, b, zero, 1e-10);
+    EXPECT_LT((x - 5. * b).norm(), 1e-12);
 }
