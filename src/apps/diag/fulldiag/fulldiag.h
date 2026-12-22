@@ -21,10 +21,8 @@
 
 #include <alps/plot.h>
 
-#include <alps/numeric/matrix.hpp>
-#include <alps/numeric/matrix/ublas_sparse_functions.hpp>
+#include <Eigen/Core>
 
-#include <boost/numeric/ublas/io.hpp>
 #include <boost/algorithm/string/trim.hpp>
 
 // All eigenvalues of the Hermitian matrix m (upper triangle), in ascending
@@ -43,19 +41,18 @@ template <class Matrix, class Vector>
 void diagonalize_hermitian(const char jobz, Matrix& m, Vector& w, bool low_memory)
 {
   namespace lapack = alps::numeric::lapack;
-  int const n = lapack::to_int(num_rows(m));
-  int const lda = lapack::to_int(m.stride2());
+  int const n = lapack::to_int(m.rows());
   if (low_memory)
-    diagonalize_qr(jobz, n, &m(0,0), lda, &w[0]);
+    diagonalize_qr(jobz, n, m.data(), n, &w[0]);
   else
-    lapack::eigh(jobz, 'U', n, &m(0,0), lda, &w[0]);
+    lapack::eigh(jobz, 'U', n, m.data(), n, &w[0]);
 }
 
 template <class T>
-class FullDiagMatrix : public DiagMatrix<T,alps::numeric::matrix<T> >
+class FullDiagMatrix : public DiagMatrix<T,Eigen::Matrix<T,Eigen::Dynamic,Eigen::Dynamic> >
 {
 public:
-  typedef DiagMatrix<T,alps::numeric::matrix<T> > super_type;
+  typedef DiagMatrix<T,Eigen::Matrix<T,Eigen::Dynamic,Eigen::Dynamic> > super_type;
   typedef T value_type;
   typedef typename super_type::magnitude_type magnitude_type;
   typedef typename super_type::matrix_type matrix_type;
@@ -569,11 +566,10 @@ template <class T>
 std::vector<T> FullDiagMatrix<T>::calculate(operator_matrix_type const& m) const
 {
   std::vector<value_type> av;
-  for (unsigned i=0; i < num_cols(this->matrix()); ++i) {
-    alps::numeric::column_view<matrix_type const> const v(this->matrix(),i);
-    //av.push_back(scalar_product(conj(v),m*v)); // scalar_product uses conj_mult [M. Pikulski]
-    av.push_back(scalar_product(v,m*v));
-  }
+  // <v|m|v> for every eigenvector v: dot conjugates its left side
+  const matrix_type& vectors = this->matrix();
+  for (Eigen::Index i=0; i < vectors.cols(); ++i)
+    av.push_back(vectors.col(i).dot(m*vectors.col(i)));
   return av;
 }
 
@@ -583,18 +579,22 @@ void FullDiagMatrix<T>::append_eigenvectors(std::vector<value_type>& v) const
 {
   // the columns hold the eigenvectors in order of increasing energy;
   // save the lowest NUMBER_EIGENVALUES of them, or all
-  unsigned const n = this->number_eigenvalues(num_cols(this->matrix()));
-  v.reserve(v.size() + std::size_t(n) * num_rows(this->matrix()));
+  unsigned const n = this->number_eigenvalues(this->matrix().cols());
+  v.reserve(v.size() + std::size_t(n) * this->matrix().rows());
   for (unsigned i=0;i<n;++i)
-    for (unsigned j=0;j<num_rows(this->matrix());++j)
+    for (unsigned j=0;j<this->matrix().rows();++j)
       v.push_back(this->matrix()(j,i));
 }
 
 template <class T>
 void FullDiagMatrix<T>::print_eigenvectors(std::ostream& os) const
 {
-  for (unsigned i=0;i<num_cols(this->matrix());++i)
-    os << "Eigenvector# " << i << ":\n" << alps::numeric::column_view<matrix_type const>(this->matrix(),i) << "\n";
+  for (unsigned i=0;i<this->matrix().cols();++i) {
+    os << "Eigenvector# " << i << ":\n[";
+    for (unsigned j=0;j<this->matrix().rows();++j)
+      os << (j ? ", " : "") << this->matrix()(j,i);
+    os << "]\n\n";
+  }
 }
 
 template <class T>

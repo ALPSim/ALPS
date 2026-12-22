@@ -8,9 +8,8 @@ Sources use `include/`, `src/` and `tests/` where applicable. Public include spe
 | --- | --- | --- |
 | `utilities/` | Utility functions, general helpers, signal handling, type traits and NGS configuration helpers | `ALPS::utilities` |
 | `containers/` | Fixed-capacity containers, ALPS multi-array storage and Boost serialization | `ALPS::containers` |
-| `numerics/` | Numerical helpers, array mathematics and matrix/vector interfaces | `ALPS::numerics` |
-| `numeric_io/` | HDF5 adapters for numerical matrices and vectors | `ALPS::numeric_io` |
-| `numeric_xml/` | Optional matrix XML output adapter | `ALPS::numeric_xml` |
+| `numerics/` | Numerical helpers, array mathematics and BLAS/LAPACK wrappers | `ALPS::numerics` |
+| `numeric_io/` | HDF5 adapter for Eigen matrices and vectors | `ALPS::numeric_io` |
 | `ietl/` | Iterative eigensolver headers under `include/ietl/` | `ALPS::headers` |
 | `hdf5/` | Archive API, container adapters, shared context registry and signal cleanup | `ALPS::hdf5` |
 | `params/` | ALPSCore's parameters (`<alps/params.hpp>`, `<alps/dictionary.hpp>`, `<alps/params/*.hpp>`): typed definitions, values supplied as text by INI, parameter and XML files, HDF5 groups and Python, and HDF5 checkpoints; and the adapters from parameter and XML files and to `alps::Parameters` (`<alps/ngs/make_*.hpp>`). See [its README](params/README.md) | `ALPS::params`; `adapters/` contributes to `ALPS::alps` |
@@ -38,7 +37,7 @@ Subsystem tests follow their source owner. Python package tests live in `python/
 
 ## Library boundaries
 
-`ALPS::configuration`, `ALPS::containers`, `ALPS::numerics`, `ALPS::numeric_io`, `ALPS::numeric_xml` and `ALPS::solver_headers` are interface targets. `ALPS::containers` supplies storage, while `ALPS::numerics` adds numerical algorithms and BLAS/LAPACK. Numerical archive adapters belong to `ALPS::numeric_io`, which combines numerics and HDF5; `ALPS::numeric_xml` combines numerics and XML output. See the [SDK usage and migration instructions](#using-the-installed-sdk).
+`ALPS::configuration`, `ALPS::containers`, `ALPS::numerics`, `ALPS::numeric_io` and `ALPS::solver_headers` are interface targets. `ALPS::containers` supplies storage, while `ALPS::numerics` adds numerical algorithms and BLAS/LAPACK. Numerical archive adapters belong to `ALPS::numeric_io`, which combines numerics and HDF5. See the [SDK usage and migration instructions](#using-the-installed-sdk).
 
 Utilities, HDF5, typed params, ALPSCore's accumulators and Monte Carlo simulation base, Osiris, XML and command-line parsing are separate runtime libraries. `ALPS::alps` links them transitively. The params adapters from parameter and XML files and to the older `Parameters` remain in `params/adapters/` and are compiled into `ALPS::alps`; their `<alps/ngs/make_*.hpp>` headers are exposed through the aggregate interface.
 
@@ -83,14 +82,12 @@ A program that needs only part of ALPS can request a component, for example `fin
 
 Reading ALPS parameter and XML files (`make_parameters_from_file`, `make_parameters_from_xml`) and converting to the older `Parameters` still require `ALPS::alps`. `ALPS::headers` exposes the compile interface without linking; `ALPS::fortran` supplies the C++ Fortran bridge and its GNU Fortran compatibility flag. Package discovery still checks the SDK's complete dependency set, whichever components are requested.
 
-Numerical archive consumers link `ALPS::numeric_io` and explicitly include `<alps/hdf5/matrix.hpp>` or `<alps/hdf5/numeric_vector.hpp>`. For example:
+Matrices and vectors are Eigen types. To store them in HDF5 archives, link `ALPS::numeric_io` and include `<alps/hdf5/eigen.hpp>`. For example:
 
 ```cmake
 find_package(ALPS CONFIG REQUIRED COMPONENTS numeric_io)
 target_link_libraries(my_simulation PRIVATE ALPS::numeric_io)
 ```
-
-`<alps/numeric/matrix.hpp>` no longer includes its HDF5 adapter automatically. See the [migration notes](../../CHANGELOG.md#migration) for this include requirement and the `<alps/xml/matrix.hpp>` adapter retaining matrix XML output.
 
 An SDK built with applications also exports executable targets such as `ALPS::spinmc` and the solver libraries `ALPS::maxent`, `ALPS::cthyb` and `ALPS::ctint`. Require them with `find_package(ALPS CONFIG REQUIRED COMPONENTS applications solvers)`. The solver API is in `<alps/solvers.hpp>`. Python extensions that share ALPS objects with pyalps use its separate [downstream CMake package](../../python/pyalps/README.md#downstream-native-extensions).
 

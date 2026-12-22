@@ -28,13 +28,10 @@
  *
  **************************************************************************/
 
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <boost/numeric/ublas/matrix_expression.hpp>
-
+#include <Eigen/Core>
 #include <Eigen/Eigenvalues>
 
-#include <ietl/interface/ublas.h>
+#include <ietl/interface/eigen.h>
 #include <ietl/vectorspace.h>
 #include <ietl/jacobi.h>
 #include <ietl/iteration.h>
@@ -44,8 +41,8 @@
 #include <cmath>
 #include <limits>
 
-typedef boost::numeric::ublas::matrix<double, boost::numeric::ublas::column_major> Matrix; 
-typedef boost::numeric::ublas::vector<double> Vector;
+typedef Eigen::MatrixXd Matrix;
+typedef Eigen::VectorXd Vector;
 
 int main() {
     // Creation of an example matrix:
@@ -83,11 +80,7 @@ int main() {
     
     {
         std::cout << "Dense diagonalization says: ";
-        Eigen::MatrixXd dense(N, N);
-        for (int i = 0; i < N; ++i)
-            for (int j = 0; j < N; ++j)
-                dense(i,j) = mat(i,j);
-        Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(dense, Eigen::EigenvaluesOnly);
+        Eigen::SelfAdjointEigenSolver<Matrix> solver(mat, Eigen::EigenvaluesOnly);
         std::cout << solver.eigenvalues().head(3).transpose() << std::endl;
     }
     

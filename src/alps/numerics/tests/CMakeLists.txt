@@ -19,12 +19,7 @@
 
 foreach(
   name
-  matrix_unit_tests
-  matrix_column_view
-  matrix_transpose_view
-  matrix_hdf5
-  matrix_deprecated_hdf5_format_test
-  matrix_ublas_sparse_functions
+  eigen_hdf5
   accumulate_if
   vector_functions
   vector_valarray_conversion
@@ -33,11 +28,8 @@ foreach(
   add_executable(${name} ${name}.C)
 
   target_link_libraries(${name} PRIVATE ALPS::numerics)
-  target_compile_definitions(${name} PRIVATE ALPS_DISABLE_MATRIX_ELEMENT_ITERATOR_WARNING)
-  if(name STREQUAL "matrix_deprecated_hdf5_format_test")
+  if(name STREQUAL "eigen_hdf5")
     alps_add_gtest(${name} COMPONENT numeric LABELS compatibility hdf5)
-  elseif(name STREQUAL "matrix_hdf5")
-    alps_add_gtest(${name} COMPONENT numeric LABELS integration hdf5)
   else()
     alps_add_gtest(${name} COMPONENT numeric)
   endif()
@@ -47,9 +39,9 @@ endforeach()
 # property of this build, not of the installed library, so it is a private
 # definition on the one target that needs it rather than a macro in the
 # installed alps/version.h.
-target_compile_definitions(matrix_deprecated_hdf5_format_test
+target_compile_definitions(eigen_hdf5
                            PRIVATE ALPS_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
-foreach(target IN ITEMS matrix_hdf5 matrix_deprecated_hdf5_format_test)
+foreach(target IN ITEMS eigen_hdf5)
   target_link_libraries(${target} PRIVATE ALPS::numeric_io)
 endforeach()

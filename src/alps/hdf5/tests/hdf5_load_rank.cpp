@@ -10,17 +10,13 @@
 #include <alps/hdf5/complex.hpp>
 #include <alps/hdf5/multi_array.hpp>
 #include <alps/hdf5/stdarray.hpp>
-#include <alps/hdf5/ublas/matrix.hpp>
-#include <alps/hdf5/ublas/vector.hpp>
 #include <alps/hdf5/valarray.hpp>
 #include <alps/hdf5/vector.hpp>
-#include <alps/hdf5/matrix.hpp>
+#include <alps/hdf5/eigen.hpp>
 #include <alps/testing/temporary_directory.hpp>
 
 #include <boost/array.hpp>
 #include <boost/multi_array.hpp>
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/vector.hpp>
 
 #include <array>
 #include <complex>
@@ -28,8 +24,6 @@
 #include <type_traits>
 #include <valarray>
 #include <vector>
-
-namespace ublas = boost::numeric::ublas;
 
 template <typename T> class LoadRank : public ::testing::Test {
 protected:
@@ -72,7 +66,7 @@ TYPED_TEST(LoadRank, OneDimensionalContainers) {
   using T = TypeParam;
   EXPECT_EQ(this->load("/line", std::vector<T>(1)).size(), 3u);
   EXPECT_EQ(this->load("/line", std::valarray<T>(1)).size(), 3u);
-  EXPECT_EQ(this->load("/line", ublas::vector<T>(1)).size(), 3u);
+  EXPECT_EQ(this->load("/line", Eigen::Matrix<T, Eigen::Dynamic, 1>(1)).size(), 3);
   EXPECT_EQ((this->load("/line", std::array<T, 3>())[2]), T(2));
   EXPECT_EQ((this->load("/line", boost::array<T, 3>())[2]), T(2));
   EXPECT_EQ(this->load("/line", boost::multi_array<T, 1>(boost::extents[1])).num_elements(), 3u);
@@ -82,7 +76,7 @@ TYPED_TEST(LoadRank, OneDimensionalContainers) {
     return;
   EXPECT_THROW(this->load("/matrix", std::vector<T>(1)), alps::hdf5::archive_error);
   EXPECT_THROW(this->load("/matrix", std::valarray<T>(1)), alps::hdf5::archive_error);
-  EXPECT_THROW(this->load("/matrix", ublas::vector<T>(1)), alps::hdf5::archive_error);
+  EXPECT_THROW(this->load("/matrix", Eigen::Matrix<T, Eigen::Dynamic, 1>(1)), alps::hdf5::archive_error);
   EXPECT_THROW((this->load("/matrix", std::array<T, 3>())), alps::hdf5::archive_error);
   EXPECT_THROW((this->load("/matrix", boost::array<T, 3>())), alps::hdf5::archive_error);
 }
@@ -91,20 +85,21 @@ TYPED_TEST(LoadRank, OneDimensionalContainers) {
 // data. Complex rank-1 data is stored as (3, 2), which has two entries.
 TYPED_TEST(LoadRank, TwoDimensionalContainers) {
   using T = TypeParam;
-  ublas::matrix<T> matrix = this->load("/matrix", ublas::matrix<T>(1, 1));
-  EXPECT_EQ(matrix.size1(), 3u);
-  EXPECT_EQ(matrix.size2(), 4u);
-  EXPECT_EQ(matrix(2, 3), T(11));
+  typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> eigen_matrix;
+  // An Eigen matrix is stored column by column: the first axis counts its columns.
+  eigen_matrix matrix = this->load("/matrix", eigen_matrix(1, 1));
+  EXPECT_EQ(matrix.cols(), 3);
+  EXPECT_EQ(matrix.rows(), 4);
+  EXPECT_EQ(matrix(3, 2), T(11));
   boost::multi_array<T, 2> array = this->load("/matrix", boost::multi_array<T, 2>(boost::extents[1][1]));
   EXPECT_EQ(array.shape()[0], 3u);
   EXPECT_EQ(array.shape()[1], 4u);
   EXPECT_EQ(array[2][3], T(11));
 
-  EXPECT_THROW(this->load("/line", ublas::matrix<T>(1, 1)), alps::hdf5::archive_error);
-  EXPECT_THROW(this->load("/cube", ublas::matrix<T>(1, 1)), alps::hdf5::archive_error);
   EXPECT_THROW(this->load("/line", boost::multi_array<T, 2>(boost::extents[1][1])), alps::hdf5::archive_error);
   EXPECT_THROW(this->load("/cube", boost::multi_array<T, 2>(boost::extents[1][1])), alps::hdf5::archive_error);
-  EXPECT_THROW(this->load("/cube", alps::numeric::matrix<T>(1, 1)), alps::hdf5::archive_error);
+  EXPECT_THROW(this->load("/line", eigen_matrix(1, 1)), alps::hdf5::archive_error);
+  EXPECT_THROW(this->load("/cube", eigen_matrix(1, 1)), alps::hdf5::archive_error);
 }
 
 // Empty arrays load as empty, whatever the target held before. An all-zero
@@ -112,27 +107,13 @@ TYPED_TEST(LoadRank, TwoDimensionalContainers) {
 // element extent, since there is no element to take it from.
 TYPED_TEST(LoadRank, EmptyData) {
   using T = TypeParam;
-  EXPECT_EQ(this->load("/empty", ublas::matrix<T>(2, 2)).size1(), 0u);
   EXPECT_EQ(this->load("/empty", boost::multi_array<T, 2>(boost::extents[2][2])).num_elements(), 0u);
   boost::multi_array<T, 2> rows = this->load("/empty_rows", boost::multi_array<T, 2>(boost::extents[2][2]));
   EXPECT_EQ(rows.shape()[0], 0u);
   EXPECT_EQ(rows.shape()[1], 3u);
-  EXPECT_EQ(this->load("/empty_rows", ublas::matrix<T>(2, 2)).size2(), 3u);
-}
-
-// ublas containers did not compare the stored data's complexness with
-// theirs, so real (n, 2) data loaded as n complex numbers.
-TEST(LoadRankUblas, RejectsRealDataForComplexElements) {
-  alps::testing::TemporaryDirectory temporary;
-  std::string const name = (temporary.path() / "real.h5").string();
-  {
-    alps::hdf5::archive ar(name, "w");
-    ar["/pairs"] << boost::multi_array<double, 2>(boost::extents[3][2]);
-    ar["/cube"] << boost::multi_array<double, 3>(boost::extents[3][4][2]);
-  }
-  alps::hdf5::archive ar(name, "r");
-  ublas::vector<std::complex<double>> vector(1);
-  EXPECT_THROW(ar["/pairs"] >> vector, alps::hdf5::archive_error);
-  ublas::matrix<std::complex<double>> matrix(1, 1);
-  EXPECT_THROW(ar["/cube"] >> matrix, alps::hdf5::archive_error);
+  typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> eigen_matrix;
+  EXPECT_EQ(this->load("/empty", eigen_matrix(2, 2)).size(), 0);
+  eigen_matrix empty_columns = this->load("/empty_rows", eigen_matrix(2, 2));
+  EXPECT_EQ(empty_columns.cols(), 0);
+  EXPECT_EQ(empty_columns.rows(), 3);
 }
