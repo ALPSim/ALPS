@@ -18,7 +18,6 @@
 #ifndef ALPS_NUMERIC_CONJ_HPP
 #define ALPS_NUMERIC_CONJ_HPP
 
-#include <alps/numeric/matrix/entity.hpp>
 #include <complex>
 #include <type_traits>
 
@@ -32,25 +31,6 @@ typename std::enable_if<std::is_fundamental<T>::value,T>::type conj (T x)
 }
 
 // if std::complex<T> is used std::conj will be called by argument dependent look-up
-
-template <class T>
-typename std::enable_if<std::is_fundamental<T>::value,void>::type conj_inplace(T& t, tag::scalar)
-{
-}
-
-template <class T>
-void conj_inplace(std::complex<T>& x, tag::scalar)
-{
-  static_assert(std::is_fundamental<T>::value);
-  using std::conj;
-  x = conj(x);
-}
-
-template <typename T>
-void conj_inplace(T& t)
-{
-    conj_inplace(t, typename get_entity<T>::type());
-}
 
 } }  // end namespace alps::numeric
 
