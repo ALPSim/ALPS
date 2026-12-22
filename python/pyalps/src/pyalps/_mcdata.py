@@ -8,14 +8,16 @@ A value is the sum of two independent parts:
 - a result of ``<alps/alea/observables.hpp>`` (bound in ``pyalps.cxx.pyalea_c``), for
   values measured or loaded from a file. Functions of results with bins
   propagate errors by the jackknife over the bins, so correlations between
-  observables of one simulation are kept. A result without bins, such as one
-  read from XML, only scales and shifts by numbers; other functions of it are
-  refused.
+  observables of one simulation are kept.
 - a linear dependence on independent numbers with errors, made with
   ``MCScalarData(mean, error)`` or ``MCVectorData(mean, error)``. Functions of
   them propagate errors to first order and remember which numbers a value
   depends on, so that ``x + x`` has twice the error of ``x`` and ``x - x``
   none, as in the ``uncertainties`` package.
+
+A result without bins, such as one read from XML, enters functions like such a
+number, but its correlation with other results is not known: functions of two of
+them are refused, unless one is exact, with an error of 0.
 """
 
 import copy as _copy
@@ -37,6 +39,40 @@ class _Source:
 
     def __init__(self, sigma):
         self.sigma = sigma
+
+
+class _Unbinned(_Source):
+    """The numbers of the result `core`, which has no bins."""
+    __slots__ = ("core",)
+
+    def __init__(self, core, sigma):
+        super().__init__(sigma)
+        self.core = core
+
+    def __eq__(self, other):
+        return isinstance(other, _Unbinned) and self.core is other.core
+
+    def __hash__(self):
+        return id(self.core)
+
+
+_REMEDY = ("If they are independent, combine numbers with errors, "
+           "MCScalarData(x.mean, x.error) or MCVectorData(x.mean, x.error).")
+
+
+def _refuse_unknown_correlations(core, grad):
+    """Raise if errors would be added up of numbers that may be correlated."""
+    unbinned = [source for source in grad if isinstance(source, _Unbinned)]
+    if not unbinned:
+        return
+    several = core is not None or len(unbinned) > 1
+    if not several:
+        matrix = grad[unbinned[0]]
+        entries = matrix != 0
+        several = _np.any(_np.asarray(entries.sum(axis=1)) > 1)
+    if several:
+        raise ValueError("the correlation of a result that has no bins with another result, or "
+                         "between its components, is not known. " + _REMEDY)
 
 
 def _vector(values):
@@ -197,7 +233,7 @@ class _MCData:
 
     @property
     def has_bins(self):
-        """Can the measured part enter functions of results other than scaling?"""
+        """Can the value enter functions together with other results?"""
         return self._core is None or bool(self._core.has_bins)
 
     # ---- arithmetic ---------------------------------------------------
@@ -233,11 +269,31 @@ class _MCData:
                     grad[source] = part
         return grad
 
+    def _has_unbinned(self):
+        return any(isinstance(source, _Unbinned) for source in self._grad)
+
+    def _first_order(self):
+        """The value with a result that has no bins as numbers with errors."""
+        core = self._core
+        if core is None or core.has_bins:
+            return self
+        sigma = _np.asarray(core.error_vector, dtype=float)
+        grad = dict(self._grad)
+        if _np.any(sigma):
+            # Components without an error are exact.
+            grad[_Unbinned(core, sigma)] = _scale_rows((sigma != 0).astype(float), _identity(len(sigma)))
+        return type(self)._make(mean=self._means(), grad=grad, count=core.count)
+
     def _binary(self, other, op, reflected=False):
         kind = self._kind(other)
         a, b = self, self._operand(other)
         if reflected:
             a, b = b, a
+        # A result without bins scales and shifts by numbers as a result.
+        if b._core is not None and (op == "div" or a._core is not None or a._has_unbinned()):
+            b = b._first_order()
+        if a._core is not None and (b._core is not None or b._has_unbinned()):
+            a = a._first_order()
         f, da, db = _BINARY[op]
         ma, mb = a._means(), b._means()
         if len(ma) != len(mb) and 1 not in (len(ma), len(mb)):
@@ -246,10 +302,14 @@ class _MCData:
         n = len(mean)
         grad = self._combine([(_np.broadcast_to(da(ma, mb), (n,)), a._grad),
                               (_np.broadcast_to(db(ma, mb), (n,)), b._grad)], n)
+        _refuse_unknown_correlations(a._core if a._core is not None else b._core, grad)
         if a._core is None and b._core is None:
             return kind._make(mean=mean, grad=grad, count=max(a._count, b._count))
         if a._core is not None and b._core is not None:
-            core = _PYTHON[op](a._core, b._core)
+            try:
+                core = _PYTHON[op](a._core, b._core)
+            except ValueError as e:
+                raise ValueError("%s. %s" % (e, _REMEDY)) from None
         elif op == "div" and b._core is not None:
             core = _results.transform(lambda x: f(ma, x), [b._core])
         else:
@@ -269,6 +329,8 @@ class _MCData:
         return _results.linear(self._core, components, scale, shift, scalar)
 
     def _unary(self, op, *args):
+        if op != "neg" and self._core is not None and not self._core.has_bins:
+            return self._first_order()._unary(op, *args)
         f, df = _UNARY[op]
         m = self._means()
         grad = self._combine([(df(m, *args), self._grad)], len(m))
@@ -489,6 +551,8 @@ class MCVectorData(_MCData):
         """The sum of all components, also for ``numpy.sum``."""
         if axis not in (None, 0, -1) or dtype is not None or out is not None:
             raise TypeError("the sum of an MCVectorData is over all components")
+        if self._core is not None and not self._core.has_bins:
+            return self._first_order().sum()
         n = self._size()
         ones = _np.ones((1, n))
         grad = {}
@@ -496,6 +560,7 @@ class MCVectorData(_MCData):
             total = n * g if g.shape[0] == 1 and n != 1 else _np.asarray(ones @ g)
             if not _is_zero(total):
                 grad[source] = total
+        _refuse_unknown_correlations(self._core, grad)
         if self._core is None:
             return MCScalarData._make(mean=_np.array([self._mean.sum()]), grad=grad, count=self._count)
         core = _results.transform(lambda x: [x.sum()], [self._core])

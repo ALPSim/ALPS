@@ -83,18 +83,64 @@ def test_measured_results_combine_by_jackknife():
     np.testing.assert_allclose((x[0] + c).error, np.hypot(x.error[0], 0.5), rtol=1e-12)
 
 
-def test_results_without_bins_only_scale_and_shift(tmp_path):
+def test_functions_of_a_result_without_bins(tmp_path):
     path = str(tmp_path / "stored.h5")
-    alea.MCScalarData(2.0, 0.1).save(path, "/simulation/results/a")
-    a = alea.MCScalarData()
-    a.load(path, "/simulation/results/a")
-    assert not a.has_bins
+
+    def loaded(value, name):
+        value.save(path, "/simulation/results/" + name)
+        result = type(value)()
+        result.load(path, "/simulation/results/" + name)
+        assert not result.has_bins
+        return result
+
+    a = loaded(alea.MCScalarData(2.0, 0.1), "a")
     assert (3 * a - 1).error == pytest.approx(0.3)
     assert (a / alea.MCScalarData(4.0, 0.2)).error == pytest.approx(np.hypot(0.1 / 4, 2 * 0.2 / 16))
-    with pytest.raises(ValueError, match="no bins"):
-        a.sqrt()
-    with pytest.raises(ValueError, match="no bins"):
-        a + a
+    # To first order, and a value stays correlated with itself.
+    assert a.sqrt().error == pytest.approx(0.05 / np.sqrt(2))
+    assert (1 / a).error == pytest.approx(0.1 / 4)
+    assert (a + a).error == pytest.approx(0.2)
+    assert (a * a / a - a).error == pytest.approx(0, abs=1e-15)
+    # The correlation with other results is not known, unless one is exact.
+    b, volume = loaded(alea.MCScalarData(3.0, 0.2), "b"), loaded(alea.MCScalarData(8.0), "V")
+    measured = alea.RealObservable("x")
+    for sample in np.random.default_rng(3).normal(1, 1, size=1024):
+        measured << sample
+    x = measured.result()
+    for wrong in (lambda: a + b, lambda: a.sq() * b.sq(), lambda: x * a, lambda: a.sq() / x):
+        with pytest.raises(ValueError, match="correlation.*MCScalarData"):
+            wrong()
+    assert (a * volume).error == pytest.approx(0.8)
+    assert (x / volume).error == pytest.approx(x.error / 8)
+    # The same holds for the components of a vector.
+    v = loaded(alea.MCVectorData([1.0, 2.0], [0.1, 0.0]), "v")
+    assert (v * v).error == pytest.approx([0.2, 0])
+    assert v.sum().error == pytest.approx(0.1)
+    w = loaded(alea.MCVectorData([1.0, 2.0], [0.1, 0.1]), "w").sq()
+    with pytest.raises(ValueError, match="correlation"):
+        w.sum()
+    with pytest.raises(ValueError, match="correlation"):
+        w[0] + w[1]
+
+
+def test_functions_of_a_loaded_function(tmp_path):
+    path = str(tmp_path / "function.h5")
+    observable = alea.RealObservable("E")
+    for sample in np.random.default_rng(4).normal(3, 1, size=8192):
+        observable << sample
+    energy = observable.result()
+    squared = energy * energy
+    squared.save(path, "/simulation/results/E2")
+    energy.save(path, "/simulation/results/E")
+    loaded, e = alea.MCScalarData(), alea.MCScalarData()
+    loaded.load(path, "/simulation/results/E2")
+    e.load(path, "/simulation/results/E")
+    assert (loaded.mean, loaded.error) == pytest.approx((squared.mean, squared.error))
+    assert loaded.log().error == pytest.approx(squared.log().error, rel=1e-3)
+    # The correlation with the measured result is kept.
+    assert (loaded / e).error == pytest.approx(e.error, rel=1e-3)
+    with pytest.raises(RuntimeError, match="no bins of its own"):
+        loaded.bins
 
 
 def test_numpy_operands_and_functions():

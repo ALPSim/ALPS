@@ -160,8 +160,8 @@ NB_MODULE(pyalea_c, m) {
         return wrap(alea::join(values));
     }, nb::arg("runs"));
 
-    // A result of these numbers, without bins: it scales and shifts by
-    // numbers exactly, but cannot enter other functions of results.
+    // A result of these numbers, without bins: it only scales and shifts by
+    // numbers. _mcdata.py propagates its error through other functions.
     m.def("stored", [](std::vector<double> const & mean, std::vector<double> const & error,
                        std::uint64_t count, bool scalar, std::vector<double> const & variance,
                        std::vector<double> const & tau) {
