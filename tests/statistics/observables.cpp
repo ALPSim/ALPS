@@ -184,7 +184,9 @@ TEST(Observables, FunctionsAreOneJackknifeOverMeasuredBins)
     EXPECT_THROW(a * results["rare"], std::invalid_argument);
 }
 
-// <s O> / <s> = 1.5 with the error of signed_ratio.cpp.
+// The sign s is +1 with probability 0.8, and O = 1 + 0.3 s + xi. The
+// samples are s O: <s O> = 0.9 and <s> = 0.6, so the ratio is 1.5. Its error
+// follows from Var(s O) = 1.64, Var(s) = 0.64 and Cov(s O, s) = 0.64.
 TEST(Observables, SignedObservableIsARatioByJackknife)
 {
     const double exact_error = std::sqrt((1.64 / 0.36 + 0.81 * 0.64 / 0.1296 - 2 * 0.9 * 0.64 / 0.216) / n);
@@ -207,6 +209,10 @@ TEST(Observables, SignedObservableIsARatioByJackknife)
     EXPECT_NEAR(ratio.error(), expected.error, 1e-11);
     EXPECT_NEAR(1.5, ratio.mean(), 4 * exact_error);
     EXPECT_NEAR(1.0, ratio.error() / exact_error, 0.25);
+
+    // The covariance is that of the ratio; its bins would be those of s O.
+    EXPECT_NEAR(ratio.covariance()[0][0], ratio.error() * ratio.error(), 1e-14);
+    EXPECT_THROW(ratio.bin_means(), std::logic_error);
 
     // In a function, the signed observable is still numerator over sign.
     const jackknife squared =
@@ -268,6 +274,11 @@ TEST(Observables, DeclarationsAndReset)
     EXPECT_EQ(set["x"].count(), 0u);
     EXPECT_EQ(set["h"].count(), 0u);
     EXPECT_EQ(copy["x"].count(), 1u);
+    EXPECT_THROW(set["x"] << std::vector<double>(), std::invalid_argument);
+    EXPECT_THROW(set["h"] << std::vector<double>(), std::invalid_argument);
+    // A ratio needs bins.
+    EXPECT_THROW(set << observable("s").signed_by("Sign").without_bins(), std::invalid_argument);
+    EXPECT_THROW(set << histogram("s", 0, 1).signed_by("Sign"), std::invalid_argument);
     // After a reset the size may be chosen again.
     set["x"] << std::vector<double>({1., 2.});
     EXPECT_EQ(set.results()["x"].size(), 2u);

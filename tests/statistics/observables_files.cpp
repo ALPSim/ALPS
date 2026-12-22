@@ -176,31 +176,32 @@ TEST(ObservableFiles, PackedResultsMergeLikeTheOriginals)
     EXPECT_THROW(unpack("not packed results"), std::runtime_error);
 }
 
-// Bins of earlier versions: an evaluated result (marked "@cannotrebin", as
-// ALEA's mcdata and ALPSCore write it) holds bin means, the observable of a
-// running simulation bin sums.
+// Bins of earlier versions: a result of pyalps or ALPSCore (marked
+// "@cannotrebin") holds bin means, an observable as measured bin sums, and so
+// does one an evaluator wrote, which has no "@binsize".
 TEST(ObservableFiles, EarlierBinsAreMeansOrSums)
 {
     alps::testing::TemporaryDirectory temporary;
     const std::string name = (temporary.path() / "earlier.h5").string();
     {
         alps::hdf5::archive archive(name, "w");
-        for (const char * group : {"/r/evaluated", "/r/running"}) {
+        for (const char * group : {"/r/pyalps", "/r/measured", "/r/evaluator"}) {
             const std::string path = group;
-            const bool evaluated = path == "/r/evaluated";
+            const bool means = path == "/r/pyalps";
             archive[path + "/count"] << std::uint64_t(64);
             archive[path + "/mean/value"] << 2.5;
             archive[path + "/mean/error"] << 0.5;
-            archive[path + "/timeseries/data"] << (evaluated ? std::vector<double>({1., 2., 3., 4.})
-                                                             : std::vector<double>({16., 32., 48., 64.}));
-            archive[path + "/timeseries/data/@binsize"] << std::uint64_t(16);
-            if (evaluated)
+            archive[path + "/timeseries/data"] << (means ? std::vector<double>({1., 2., 3., 4.})
+                                                         : std::vector<double>({16., 32., 48., 64.}));
+            if (path != "/r/evaluator")
+                archive[path + "/timeseries/data/@binsize"] << std::uint64_t(16);
+            if (means)
                 archive[path + "/@cannotrebin"] << false;
         }
     }
     alps::hdf5::archive archive(name, "r");
     const result_set results = load_results(archive, "/r");
-    for (const char * group : {"evaluated", "running"}) {
+    for (const char * group : {"pyalps", "measured", "evaluator"}) {
         SCOPED_TRACE(group);
         const observable_result r = results[group];
         ASSERT_TRUE(r.has_bins());
@@ -210,4 +211,63 @@ TEST(ObservableFiles, EarlierBinsAreMeansOrSums)
         for (std::size_t i = 0; i < 4; ++i)
             EXPECT_EQ(bins[i][0], i + 1.);
     }
+}
+
+// A file that already holds results or a checkpoint has only the new ones
+// afterwards, and a handle taken before a checkpoint is loaded stays valid.
+TEST(ObservableFiles, WritingAgainLeavesNothingBehind)
+{
+    alps::testing::TemporaryDirectory temporary;
+    const std::string name = (temporary.path() / "again.h5").string();
+    observable_set first, second;
+    first << observable("x") << observable("gone");
+    second << observable("x").without_bins();
+    for (int i = 0; i != 512; ++i) {
+        first["x"] << std::vector<double>({double(i), 1.});
+        first["gone"] << 1.;
+        second["x"] << double(i % 2);
+    }
+    {
+        alps::hdf5::archive archive(name, "w");
+        for (const observable_set *set : {&first, &second}) {
+            save_results(archive, "/r", set->results());
+            save_checkpoint(archive, "/c", *set);
+        }
+    }
+    alps::hdf5::archive archive(name, "r");
+    const observable_result x = load_results(archive, "/r")["x"];
+    EXPECT_EQ(x.mean(), 0.5);
+    EXPECT_FALSE(x.has_bins());
+
+    observable_set continued;
+    continued << observable("x").without_bins();
+    alps::alea::accumulator handle = continued["x"];
+    load_checkpoint(archive, "/c", continued);
+    EXPECT_EQ(continued.names(), std::vector<std::string>({"x"}));
+    handle << 1.;
+    EXPECT_EQ(continued["x"].count(), 513u);
+}
+
+// Functions of results have no samples to send or merge.
+TEST(ObservableFiles, FunctionsOfResultsAreNotSentOrMerged)
+{
+    observable_set set;
+    set << observable("a@b/c");
+    for (int i = 0; i != 512; ++i)
+        set["a@b/c"] << double(i % 4);
+    result_set results = set.results();
+    results.insert("twice", results["a@b/c"] * results["a@b/c"]);
+    EXPECT_THROW(pack(results), std::invalid_argument);
+    observable_set merged;
+    EXPECT_THROW(merged.merge(results), std::invalid_argument);
+    results.erase("twice");
+    results.insert("other name", results["a@b/c"]);
+    observable_set renamed;
+    renamed.merge(results.select({"other name"}));
+    EXPECT_EQ(renamed.results()["other name"].mean(), 1.5);
+
+    alps::testing::TemporaryDirectory temporary;
+    alps::hdf5::archive archive((temporary.path() / "names.h5").string(), "w");
+    save_results(archive, "/r", results);
+    EXPECT_EQ(load_results(archive, "/r")["a@b/c"].mean(), 1.5);
 }

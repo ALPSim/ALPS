@@ -124,6 +124,9 @@ struct observable_result::impl
 
     bool measured() const { return autocorr || simple; }
 
+    /** Made by `transform`: it refers to bins but has no samples itself */
+    bool is_function() const { return function && !stored && !batch; }
+
     void need_samples() const
     {
         if (count == 0)
@@ -200,6 +203,16 @@ struct accumulator::impl
     std::unique_ptr<autocorr_acc<double> > autocorr;
     std::unique_ptr<batch_acc<double> > batch;
 
+    void swap(impl &other)
+    {
+        std::swap(declaration, other.declaration);
+        std::swap(size, other.size);
+        counts.swap(other.counts);
+        simple.swap(other.simple);
+        autocorr.swap(other.autocorr);
+        batch.swap(other.batch);
+    }
+
     void reset()
     {
         size = 0;
@@ -214,7 +227,7 @@ struct accumulator::impl
     /** Fix the number of components, at the first sample or the first merge */
     void set_size(size_t new_size)
     {
-        if (size == new_size)
+        if (size == new_size && size != 0)
             return;
         const size_t expected = size != 0 ? size : declaration.components_;
         if (new_size == 0 || (expected != 0 && expected != new_size)) {
@@ -263,6 +276,14 @@ struct observable_set::impl
 struct result_set::impl
 {
     std::map<std::string, observable_result> results;
+
+    /**
+     * Collective: check that all instances can be reduced and hold the same
+     * observables, and throw on every instance if not. Returns, for each
+     * observable that is not a histogram, twice the number of components,
+     * plus one for a vector.
+     */
+    std::vector<int64_t> agree(const reducer &r) const;
 
     /** Give signed observables the bins of their sign */
     void link(std::map<std::string, std::shared_ptr<observable_result::impl> > &parts)

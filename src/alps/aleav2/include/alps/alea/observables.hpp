@@ -264,12 +264,15 @@ public:
     /** Number of samples in a full bin */
     std::uint64_t bin_size() const;
 
-    /** Means of the full bins in time order, one vector per bin */
+    /**
+     * Means of the full bins in time order, one vector per bin. For a measured
+     * observable; one that is signed, or a function of results, throws.
+     */
     std::vector<std::vector<double> > bin_means() const;
 
     /**
      * Covariance of the means of components `i` and `j`, at `[i][j]`, from the
-     * full bins. For a measured observable with bins.
+     * full bins, for a signed observable or a function of results by jackknife.
      */
     std::vector<std::vector<double> > covariance() const;
 
@@ -364,7 +367,8 @@ public:
     /**
      * Collect the results of all instances of a parallel run, as `merge` does
      * for one run after the other. All instances must have declared the same
-     * observables. Instances without the result are left with an empty set.
+     * observables; otherwise, and for functions of results or results read
+     * from a file, this throws on every instance. Instances without the result are left with an empty set.
      * Results that no other set shares are reduced in place, without a copy;
      * if the reduction fails, the set is then left empty.
      */

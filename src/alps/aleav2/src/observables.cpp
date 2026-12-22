@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <ostream>
+#include <sstream>
 #include <vector>
 
 namespace alps { namespace alea {
@@ -165,8 +166,8 @@ std::uint64_t observable_result::bin_size() const
 std::vector<std::vector<double> > observable_result::bin_means() const
 {
     impl_->need_bins();
-    if (!impl_->batch)
-        throw std::logic_error("A function of results has no bins of its own");
+    if (!impl_->batch || impl_->function)
+        throw std::logic_error("A function of results, or the ratio of a signed observable, has no bins of its own");
     const batch_data<double> &store = impl_->batch->store();
     std::vector<std::vector<double> > bins;
     for (size_t i = 0; i != store.num_batches(); ++i) {
@@ -178,8 +179,20 @@ std::vector<std::vector<double> > observable_result::bin_means() const
 
 std::vector<std::vector<double> > observable_result::covariance() const
 {
+    const size_t n = size();
+    impl_->need_bins();
+    if (impl_->function) {
+        // The jackknife gives the covariance along with the error.
+        const batch_result<double> &jackknife = impl_->evaluate();
+        const eigen<double>::matrix of_mean = jackknife.cov() / jackknife.observations();
+        std::vector<std::vector<double> > cov(n, std::vector<double>(n));
+        for (size_t k = 0; k != n; ++k)
+            for (size_t l = 0; l != n; ++l)
+                cov[k][l] = of_mean(k, l);
+        return cov;
+    }
     const std::vector<std::vector<double> > bins = bin_means();
-    const size_t m = bins.size(), n = size();
+    const size_t m = bins.size();
     if (m < 2)
         throw std::runtime_error(quoted(impl_->declaration.name()) + " has fewer than two full bins");
     std::vector<double> mean(n, 0.);
@@ -333,6 +346,8 @@ accumulator::accumulator(const observable &declaration) : impl_(new impl(declara
 void accumulator::add(const double *value, std::size_t size)
 {
     impl &self = *impl_;
+    if (size == 0)
+        throw std::invalid_argument("A sample of " + quoted(self.declaration.name()) + " has no components");
     if (self.declaration.histogram_) {
         const double offset = *value - self.declaration.min_;
         if (size != 1 || offset != std::floor(offset) || offset < 0 || offset >= self.counts.size()) {
@@ -401,6 +416,10 @@ observable_set &observable_set::operator<<(const observable &declaration)
 {
     if (declaration.name().empty())
         throw std::invalid_argument("An observable needs a name");
+    if (!declaration.sign_.empty() && !declaration.with_bins_) {
+        throw std::invalid_argument(quoted(declaration.name()) + " is signed by " + quoted(declaration.sign_)
+                                    + " and needs bins for the ratio");
+    }
     if (!impl_->observables.insert(std::make_pair(declaration.name(), accumulator(declaration))).second)
         throw std::invalid_argument("The observable " + quoted(declaration.name()) + " is declared twice");
     return *this;
@@ -465,8 +484,13 @@ void observable_set::merge(const result_set &other)
 {
     for (const auto &named : other.impl_->results) {
         const observable_result::impl &theirs = *named.second.impl_;
-        if (!has(named.first))
-            *this << theirs.declaration;
+        if (theirs.is_function())
+            throw std::invalid_argument(quoted(named.first) + " is a function of results. Merge the results it is made of.");
+        if (!has(named.first)) {
+            observable declaration(theirs.declaration);
+            declaration.name_ = named.first;
+            *this << declaration;
+        }
         accumulator::impl &mine = *(*this)[named.first].impl_;
         if (mine.declaration.histogram_ != theirs.declaration.histogram_
             || mine.declaration.with_bins_ != theirs.declaration.with_bins_
@@ -667,12 +691,57 @@ std::unique_ptr<R> take_or_copy(std::shared_ptr<const R> &held, bool sole)
 
 }
 
+std::vector<int64_t> result_set::impl::agree(const reducer &r) const
+{
+    std::string problem;
+    std::ostringstream held;
+    for (const auto &named : results) {
+        const observable_result::impl &mine = *named.second.impl_;
+        const observable &declaration = mine.declaration;
+        if (mine.stored)
+            problem = quoted(named.first) + " was read from a result file and cannot be reduced";
+        else if (mine.is_function())
+            problem = quoted(named.first) + " is a function of results. Reduce the results it is made of.";
+        else if (!declaration.sign_.empty() && !results.count(declaration.sign_))
+            problem = quoted(named.first) + " cannot be reduced without its sign " + quoted(declaration.sign_);
+        held << named.first.size() << ' ' << named.first << ' ' << declaration.sign_.size() << ' ' << declaration.sign_
+             << ' ' << declaration.with_bins_ << ' ' << declaration.histogram_ << ' ' << declaration.min_
+             << ' ' << mine.counts.size() << ' ';
+    }
+    if (r.get_max(problem.empty() ? 0 : 1) != 0) {
+        throw std::invalid_argument(problem.empty() ? std::string("The results of another process cannot be reduced")
+                                                    : problem);
+    }
+    const int64_t digest = std::hash<std::string>()(held.str()) >> 2;
+    const int64_t highest = r.get_max(digest), lowest = -r.get_max(-digest);
+    if (highest != lowest) {
+        throw std::invalid_argument("The processes do not hold the same observables: names, kinds"
+                                    " or histogram ranges differ");
+    }
+
+    std::vector<int64_t> sizes;
+    for (const auto &named : results) {
+        const observable_result::impl &mine = *named.second.impl_;
+        if (mine.declaration.histogram_)
+            continue;
+        sizes.push_back(r.get_max(2 * int64_t(mine.size) + (mine.declaration.vector_ ? 1 : 0)));
+        if (mine.size != 0 && int64_t(mine.size) != sizes.back() / 2)
+            problem = quoted(named.first) + " differs in size between processes";
+    }
+    if (r.get_max(problem.empty() ? 0 : 1) != 0) {
+        throw std::invalid_argument(problem.empty() ? std::string("An observable differs in size between processes")
+                                                    : problem);
+    }
+    return sizes;
+}
+
 void result_set::reduce(const reducer &outer)
 {
     // All observables first post their reductions, then one commit sends the
     // small ones together, then each collects its result.
     const grouping_reducer r(outer);
     const reducer_setup setup = r.get_setup();
+    const std::vector<int64_t> sizes = impl_->agree(r);
     struct pending
     {
         std::shared_ptr<observable_result::impl> reduced;
@@ -684,6 +753,7 @@ void result_set::reduce(const reducer &outer)
     std::map<std::string, std::shared_ptr<observable_result::impl> > parts;
     std::vector<pending> all;
     all.reserve(impl_->results.size());
+    std::vector<int64_t>::const_iterator size = sizes.begin();
     // If a result of this set was changed for the reduction and the reduction
     // fails, the set is left empty rather than with a part of its data.
     bool changed = false;
@@ -697,8 +767,6 @@ void result_set::reduce(const reducer &outer)
     for (const auto &named : impl_->results) {
         // Results are created mutable and only held as const.
         observable_result::impl &mine = const_cast<observable_result::impl &>(*named.second.impl_);
-        if (mine.stored)
-            throw std::invalid_argument(quoted(named.first) + " was read from a result file and cannot be reduced");
         // A result no other set shares is replaced by its reduction below, so
         // its data can be reduced in place. Its own references to bins go
         // first, those of a signed observable to the bins of its sign too;
@@ -721,12 +789,12 @@ void result_set::reduce(const reducer &outer)
             continue;
         }
 
-        // An instance without samples does not know the number of components.
-        p.reduced->size = r.get_max(mine.size);
+        // An instance without samples learns the number of components here.
+        p.reduced->size = *size / 2;
+        p.reduced->declaration.vector_ = *size % 2 != 0;
+        ++size;
         if (p.reduced->size == 0)
             continue;
-        if (mine.size != 0 && mine.size != p.reduced->size)
-            throw std::invalid_argument(quoted(named.first) + " differs in size between instances");
         if (mine.declaration.with_bins_) {
             if (mine.autocorr)
                 p.autocorr = take_or_copy(mine.autocorr, sole);

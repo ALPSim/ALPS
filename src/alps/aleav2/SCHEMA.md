@@ -28,7 +28,7 @@ This file defines that layout and the rules the implementation follows.
    this by sqrt(N / (N - 1)) for N samples; that factor is not kept.
 5. **Functions of results are jackknife over aligned bins, or an error.**
    `a * b`, `a / b` and `f(a)` need bins on every operand, with equal counts and
-   lengths (after re-binning to the coarser length). There is no fallback that
+   lengths. There is no fallback that
    treats operands as uncorrelated.
 6. **Results and checkpoints are different things on disk.** Results follow this
    schema. Checkpoints hold the state needed to continue a run and carry no
@@ -61,11 +61,12 @@ One group per observable, in the places results are stored today, for example
 | `covariance/value` | new, optional | vector observables that ask for it |
 
 `timeseries/data` holds bin means. In 3.1 files it has two meanings: evaluated
-results (also those of ALPSCore) hold bin means there and either mark the
-group with `@cannotrebin` or do not record the bin length, while the
-observables a simulation writes while running hold bin sums together with
-`@binsize`. The reader tells the cases apart by `@alea_schema`,
-`@cannotrebin` and `@binsize`, as ALEA's `mcdata` did.
+results that pyalps wrote (also those of ALPSCore) hold bin means there and mark
+the group with `@cannotrebin`, while observables as measured, and results that
+an evaluator of the scheduler wrote, hold bin sums. The reader tells the cases
+apart by `@alea_schema` and `@cannotrebin`, as ALEA's `mcdata` did. An evaluator
+does not record the bin length either; it is then `count` over the number of
+bins.
 
 No longer written, because they are internals of one implementation: `sum`,
 `sum2`, `timeseries/logbinning`, `timeseries/logbinning2`,

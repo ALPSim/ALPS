@@ -45,8 +45,33 @@ void need_group(hdf5::archive &ar, const std::string &group)
         ar.create_group(group);
 }
 
-void write_header(hdf5::archive &ar, const std::string &group, const char *kind)
+/**
+ * Remove a stored result whose layout differs from the one about to be
+ * written, so that nothing of it is left beside the new numbers. One of the
+ * same layout is overwritten in place, which does not make the file grow.
+ */
+void clear_other_layout(hdf5::archive &ar, const std::string &group, const char *kind, const observable_result &result)
 {
+    if (!ar.is_group(group))
+        return;
+    const observable_result::impl &self = access::get(result);
+    const bool values = self.count != 0 && !access::is_histogram(self.declaration);
+    const bool bins = values && self.batch && !self.function;
+    std::string old_kind;
+    if (ar.is_attribute(group + "/@alea_schema") && ar.is_attribute(group + "/@kind"))
+        ar[group + "/@kind"] >> old_kind;
+    if (old_kind == kind && ar.is_data(group + "/mean/value") == values
+        && ar.is_data(group + "/timeseries/data") == bins
+        && ar.is_data(group + "/binning/error") == (values && !result.binning_errors(0).empty())
+        && ar.is_data(group + "/labels") == (values && !result.labels().empty())
+        && ar.is_attribute(group + "/@sign") == (self.function && !access::sign(self.declaration).empty()))
+        return;
+    ar.delete_group(group);
+}
+
+void write_header(hdf5::archive &ar, const std::string &group, const char *kind, const observable_result &result)
+{
+    clear_other_layout(ar, group, kind, result);
     need_group(ar, group);
     ar[group + "/@alea_schema"] << RESULT_SCHEMA;
     ar[group + "/@kind"] << std::string(kind);
@@ -71,7 +96,7 @@ void write_plain(hdf5::archive &ar, const std::string &group, const observable_r
 {
     const observable_result::impl &self = access::get(result);
     if (access::is_histogram(self.declaration)) {
-        write_header(ar, group, "histogram");
+        write_header(ar, group, "histogram", result);
         ar[group + "/count"] << self.count;
         ar[group + "/histogram"] << self.counts;
         // As in ALPS 2, @max is one past the last value counted.
@@ -82,7 +107,7 @@ void write_plain(hdf5::archive &ar, const std::string &group, const observable_r
     }
 
     const bool scalar = result.is_scalar();
-    write_header(ar, group, scalar ? "scalar" : "vector");
+    write_header(ar, group, scalar ? "scalar" : "vector", result);
     ar[group + "/count"] << self.count;
     if (self.count == 0)
         return;
@@ -213,15 +238,14 @@ impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::
     out->stored = stored;
 
     // Bins, for functions of results. "timeseries/data" holds bin means in
-    // files of this schema, in the evaluated results of ALPS 2 to 3.1 and in
-    // those of ALPSCore; the last two mark the group with "@cannotrebin" (or
-    // do not record the bin length), as ALEA's mcdata reads them. The
-    // observables a 2.x to 3.1 simulation wrote while running hold bin sums.
+    // files of this schema and in groups marked "@cannotrebin": those of
+    // ALEA's mcdata (pyalps) and of ALPSCore. Observables of ALPS 2 to 3.1,
+    // as measured or as an evaluator wrote them, hold bin sums; an evaluator
+    // does not record the bin length.
     const std::string data = group + "/timeseries/data";
     if (ar.is_data(data)) {
         const bool has_binsize = ar.is_attribute(data + "/@binsize");
-        const bool sums = has_binsize && !ar.is_attribute(group + "/@alea_schema")
-                          && !ar.is_attribute(group + "/@cannotrebin");
+        const bool sums = !ar.is_attribute(group + "/@alea_schema") && !ar.is_attribute(group + "/@cannotrebin");
         uint64_t binsize = 0;
         if (has_binsize)
             ar[data + "/@binsize"] >> binsize;
@@ -364,7 +388,7 @@ void save_results(hdf5::archive &ar, const std::string &path, const result_set &
         write_plain(ar, path + "/" + hdf5_name_encode(signed_name(access::sign(self.declaration), named.first)),
                     access::make_result(raw));
 
-        write_header(ar, group, named.second.is_scalar() ? "scalar" : "vector");
+        write_header(ar, group, named.second.is_scalar() ? "scalar" : "vector", named.second);
         ar[group + "/@sign"] << access::sign(self.declaration);
         ar[group + "/count"] << self.count;
         if (self.count != 0)
@@ -381,7 +405,7 @@ void save_result(hdf5::archive &ar, const std::string &group, const observable_r
         write_plain(ar, group, result);
         return;
     }
-    write_header(ar, group, result.is_scalar() ? "scalar" : "vector");
+    write_header(ar, group, result.is_scalar() ? "scalar" : "vector", result);
     ar[group + "/count"] << self.count;
     if (self.count != 0)
         write_statistics(ar, group, result);
@@ -435,17 +459,45 @@ result_set load_results(hdf5::archive &ar, const std::string &path)
     return out;
 }
 
+namespace {
+
+std::string checkpoint_kind(const observable &declaration)
+{
+    return access::is_histogram(declaration) ? "histogram" : access::with_bins(declaration) ? "binned" : "simple";
+}
+
+}
+
 void save_checkpoint(hdf5::archive &ar, const std::string &path, const observable_set &set)
 {
     need_group(ar, path);
     ar[path + "/@alea_state"] << CHECKPOINT_VERSION;
+    // Observables that an earlier checkpoint in the same place had and this
+    // set has not, or has in another form
+    for (const std::string &child : ar.list_children(path)) {
+        const std::string group = path + "/" + child;
+        if (!ar.is_group(group) || !ar.is_attribute(group + "/@kind"))
+            continue;
+        const std::string name = hdf5_name_decode(child);
+        std::string old_kind;
+        uint64_t old_size = 0;
+        ar[group + "/@kind"] >> old_kind;
+        if (ar.is_attribute(group + "/@size"))
+            ar[group + "/@size"] >> old_size;
+        if (set.has(name)) {
+            const accumulator::impl &self = access::get(set[name]);
+            if (old_kind == checkpoint_kind(self.declaration) && old_size == self.size
+                && ar.is_data(group + "/labels") == !access::labels(self.declaration).empty())
+                continue;
+        }
+        ar.delete_group(group);
+    }
     for (const auto &named : access::observables(set)) {
         const accumulator::impl &self = access::get(named.second);
         observable declaration(self.declaration);
         const std::string group = path + "/" + hdf5_name_encode(named.first);
         need_group(ar, group);
-        ar[group + "/@kind"] << std::string(access::is_histogram(self.declaration) ? "histogram"
-                                             : access::with_bins(self.declaration) ? "binned" : "simple");
+        ar[group + "/@kind"] << checkpoint_kind(self.declaration);
         ar[group + "/@sign"] << access::sign(declaration);
         ar[group + "/@bins"] << static_cast<uint64_t>(access::num_bins(declaration));
         ar[group + "/@components"] << static_cast<uint64_t>(access::components(declaration));
@@ -520,8 +572,11 @@ void load_checkpoint(hdf5::archive &ar, const std::string &path, observable_set 
                 self.batch->load_state(state, "batch");
             }
         }
-        access::observables(set).erase(declaration.name());
-        access::observables(set).insert(std::make_pair(declaration.name(), loaded));
+        // Handles to an observable that is already in the set stay valid.
+        if (set.has(declaration.name()))
+            access::get(set[declaration.name()]).swap(self);
+        else
+            access::observables(set).insert(std::make_pair(declaration.name(), loaded));
     }
 }
 
@@ -534,6 +589,8 @@ std::string pack(const result_set &results)
         const observable_result::impl &self = access::get(named.second);
         if (self.stored)
             throw std::invalid_argument("'" + named.first + "' was read from a result file and cannot be packed");
+        if (self.is_function())
+            throw std::invalid_argument("'" + named.first + "' is a function of results. Pack the results it is made of.");
         observable declaration(self.declaration);
         access::name(declaration) = named.first;
         pack_declaration(out, declaration);

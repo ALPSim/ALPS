@@ -296,3 +296,27 @@ TEST(MpiReduce, LargeObservableInPieces)
     for (std::size_t i : {std::size_t(0), (std::size_t(1) << 19) - 1, std::size_t(1) << 19, n - 1})
         EXPECT_NEAR(mean[i], 0.5 * (comm.size() - 1) + 1e-6 * i + 0.5, 1e-12) << i;
 }
+
+// Ranks that do not agree all learn it, instead of waiting for each other or
+// adding up different things.
+TEST(MpiReduce, DisagreementThrowsOnEveryRank)
+{
+    using namespace alps::alea;
+    alps::mpi::communicator comm;
+    if (comm.size() == 1)
+        return;
+    const bool last = comm.rank() == comm.size() - 1;
+    observable_set names, sizes, ranges, functions;
+    names << observable(last ? "a" : "b");
+    names[last ? "a" : "b"] << 1.;
+    sizes << observable("x");
+    sizes["x"] << std::vector<double>(last ? 2 : 3, 1.);
+    ranges << histogram("h", 0, last ? 3 : 4);
+    functions << observable("x");
+    for (int i = 0; i != 256; ++i)
+        functions["x"] << double(i % 4);
+    result_set derived = functions.results();
+    derived.insert("f", derived["x"] * derived["x"]);
+    for (result_set results : {names.results(), sizes.results(), ranges.results(), derived})
+        EXPECT_THROW(results.reduce(mpi_reducer(comm, 0)), std::invalid_argument);
+}
