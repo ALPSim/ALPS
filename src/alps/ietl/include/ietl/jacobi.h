@@ -408,8 +408,8 @@ namespace ietl
             rel_tol = 1. / pow(2.,double(iter.iterations()+1));
             vector_type told = t;
             // The solver amplifies the levels next to its shift. theta starts inside
-            // the spectrum, so begin with a Krylov space and then shift outwards by
-            // |r|, as in jd.h: the search would settle on an interior level.
+            // the spectrum, where the search would settle on a level. So begin with a
+            // Krylov space of 10 vectors, then shift outwards by |r| (see jd.h).
             const magnitude_type norm_r = ietl::two_norm(r);
             const magnitude_type shift = desired_ == Largest ? theta + norm_r : theta - norm_r;
             if (iter.iterations() < 10)

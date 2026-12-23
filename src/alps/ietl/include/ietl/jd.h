@@ -565,7 +565,7 @@ namespace solver {
             // spectrum, where the search would settle on a level and miss the wanted
             // ones. So build the first search space from residuals (a Krylov space),
             // then move the shift outwards by norm_r, which vanishes at convergence.
-            if(k == 0 && m < m_min)
+            if(m < m_min)
                 t = r;
             else
                 solver(search_highest ? Theta[0] + norm_r : Theta[0] - norm_r, r, t, iter); //solver is allowed to change r

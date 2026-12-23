@@ -155,18 +155,18 @@ TYPED_TEST(Eigensolvers, JacobiDavidsonWithAnAccurateInnerSolver)
     const int n = 1000;
     for (double sign : {1., -1.}) {
         diagonal_matrix<T> a{vector<T>(n)};
-        a.d(0) = -0.5 * sign;
-        a.d(1) = -0.3 * sign;
+        a.d(0) = -500 * sign;
+        a.d(1) = -300 * sign;
         for (int i = 2; i < n; ++i)
-            a.d(i) = sign * (i - 2) / (n - 3);
+            a.d(i) = sign * 1000 * (i - 2) / (n - 3);
         const space<T> large(n);
         ietl::jcd_gmres_solver<diagonal_matrix<T>, space<T>> gmres(a, large, 20);
         for (unsigned seed = 1; seed <= 10; ++seed) {
             ietl::jacobi_davidson<diagonal_matrix<T>, space<T>> jd(a, large, sign > 0 ? ietl::Smallest : ietl::Largest);
-            ietl::basic_iteration<double> iter(100, 1e-9, 1e-9);
+            ietl::basic_iteration<double> iter(100, 1e-9, 1e-6);
             const auto result = jd.calculate_eigenvalue(generator<T>(seed), gmres, iter);
             EXPECT_EQ(iter.error_code(), 0);
-            EXPECT_NEAR(result.first, -0.5 * sign, 1e-9) << "seed " << seed;
+            EXPECT_NEAR(result.first, -500 * sign, 1e-6) << "seed " << seed;
         }
     }
 }
