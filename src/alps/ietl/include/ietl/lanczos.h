@@ -291,6 +291,10 @@ private:
     int i = 0;
     for(eigenvectors_itr = eigvectors.begin(); 
         eigenvectors_itr != eigvectors.end(); eigenvectors_itr++) {
+      // Lanczos vectors after a tiny beta are not orthogonal to the earlier ones.
+      magnitude_type const norm = ietl::two_norm(*eigenvectors_itr);
+      if(norm != 0) // zero: not calculated
+        *eigenvectors_itr /= norm;
       *eig_vectors = *eigenvectors_itr;
       eig_vectors++;
       ietl::mult(matrix_, *eigenvectors_itr, vec3);

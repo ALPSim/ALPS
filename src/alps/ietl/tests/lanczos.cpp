@@ -142,3 +142,33 @@ TEST(LanczosLimits, TooFewLevelsIsAnError)
     solver.calculate_eigenvalues(iter, generator<double>());
     EXPECT_EQ(iter.error_code(), 0);
 }
+
+// All levels equal up to rounding or a tiny spread: beta is tiny but not zero,
+// and the next Lanczos vector is not orthogonal to the first.
+TYPED_TEST(Lanczos, NearlyConstantMatrix)
+{
+    using T = TypeParam;
+    const int n = 10;
+    for (double spread : {0., 1e-13}) {
+        matrix<T> a = 0.3 * matrix<T>::Identity(n, n);
+        for (int i = 0; i < n; ++i)
+            a(i, i) += spread * i;
+        for (unsigned seed = 1; seed <= 5; ++seed) {
+            const space<T> vs(n);
+            ietl::lanczos<matrix<T>, space<T>> solver(a, vs);
+            ietl::lanczos_iteration_nlowest<double> iter(40, 1);
+            solver.calculate_eigenvalues(iter, generator<T>(seed));
+            const std::vector<double> found = solver.eigenvalues();
+            ASSERT_EQ(found.size(), 1u);
+            EXPECT_NEAR(found[0], 0.3, 1e-11);
+            if (spread == 0.)
+                EXPECT_EQ(solver.diagonal().size(), 1u);
+            std::vector<vector<T>> vectors;
+            ietl::Info<double> info;
+            solver.eigenvectors(found.begin(), found.end(), std::back_inserter(vectors), info, generator<T>(seed));
+            EXPECT_EQ(info.error_info(0), ietl::Info<double>::ok);
+            EXPECT_NEAR(vectors[0].norm(), 1., 1e-12) << "spread " << spread << ", seed " << seed;
+            EXPECT_LT(residual(a, 0.3, vectors[0]), 1e-11);
+        }
+    }
+}
