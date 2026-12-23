@@ -123,6 +123,26 @@ TEST(SpinmcExact, SmallSystems) {
     }
 }
 
+// Two of the four equally likely states have m^2 = 1, the others 0.
+// Two accepted flips per sweep preserve parity and give a constant series.
+TEST(SpinmcExact, FreeIsingDimerLocalParity) {
+    Parameters parameters = {{"LATTICE", "dimer"}, {"MODEL", "Ising"}, {"S", "1"}, {"T", "1.25"},
+                             {"J", "0"}, {"UPDATE", "local"}, {"THERMALIZATION", "1000"},
+                             {"SWEEPS", "40000"}, {"SEED", "2873"}};
+    mc_hypothesis::family family(2);
+    for (bool onsite : {false, true}) {
+        if (onsite)
+            parameters.emplace_back("D", "0");
+        const std::string label = onsite ? "D=0" : "D omitted";
+        SCOPED_TRACE(label + " (SEED=" + seed(parameters) + ")");
+        alps::testing::TemporaryDirectory work;
+        const ProgramResult result = spinmc(work.path(), {parameters});
+        ASSERT_TRUE(result.ok()) << result.report();
+        const auto averages = mc_hypothesis::read_averages(work.path() / "task1.out.xml");
+        family.expect(label, averages, {{"Magnetization^2", 0.5}});
+    }
+}
+
 // A negative T, both T and beta, a two-component Potts field (only the second
 // number was used), cluster updates for an antiferromagnetic Potts model, and
 // both J' and J1 stop with an error instead of a result.
