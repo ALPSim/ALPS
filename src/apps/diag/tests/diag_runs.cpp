@@ -73,6 +73,45 @@ INSTANTIATE_TEST_SUITE_P(Applications, DiagInvalidParameter,
                          ::testing::Values(SPARSEDIAG_EXECUTABLE, FULLDIAG_EXECUTABLE),
                          [](const auto& info) { return info.index == 0 ? "sparsediag" : "fulldiag"; });
 
+class DiagMomentumSectors : public ::testing::TestWithParam<const char*> {};
+
+// MEASURE_LOCAL is not evaluated in momentum sectors: the program says so.
+TEST_P(DiagMomentumSectors, WarnsThatLocalMeasurementsAreLeftOut) {
+    alps::testing::TemporaryDirectory work;
+    const std::string ring = parameter("LATTICE", "chain lattice") + parameter("MODEL", "spin") +
+                             parameter("L", "6") + parameter("J", "1") + parameter("CONSERVED_QUANTUMNUMBERS", "Sz") +
+                             parameter("Sz_total", "0") + parameter("MEASURE_LOCAL[Local Sz]", "Sz");
+    write_file(work.path() / "sectors.in.xml", task(ring));
+    write_file(work.path() / "sites.in.xml", task(ring + parameter("TRANSLATION_SYMMETRY", "false")));
+    write_file(work.path() / "job.in.xml", job({"sectors", "sites"}));
+    const ProgramResult result = run({GetParam(), "job.in.xml"}, work.path());
+    ASSERT_TRUE(result.ok()) << result.report();
+    const std::string warning = "MEASURE_LOCAL is not evaluated in momentum sectors";
+    const auto first = result.err.find(warning);
+    ASSERT_NE(first, std::string::npos) << result.report();
+    EXPECT_EQ(result.err.find(warning, first + 1), std::string::npos) << "printed more than once\n" << result.report();
+    EXPECT_EQ(read_file(work.path() / "sectors.out.xml").find("Local Sz</"), std::string::npos);
+}
+
+INSTANTIATE_TEST_SUITE_P(Applications, DiagMomentumSectors,
+                         ::testing::Values(SPARSEDIAG_EXECUTABLE, FULLDIAG_EXECUTABLE),
+                         [](const auto& info) { return info.index == 0 ? "sparsediag" : "fulldiag"; });
+
+// A field h = x on the 2x2x1 inhomogeneous anisotropic cubic lattice: without
+// exchange the ground state has the spins at x = 1 down, E = -2 * 1/2 = -1.
+TEST(SparsediagInhomogeneousLattice, AnisotropicCubicLatticeTakesSiteDependentFields) {
+    alps::testing::TemporaryDirectory work;
+    write_file(work.path() / "task.in.xml",
+               task(parameter("LATTICE", "inhomogeneous anisotropic simple cubic lattice") + parameter("L", "2") +
+                    parameter("W", "2") + parameter("H", "1") + parameter("MODEL", "spin") + parameter("J", "0") +
+                    parameter("h", "x")));
+    write_file(work.path() / "job.in.xml", job({"task"}));
+    const ProgramResult result = run({SPARSEDIAG_EXECUTABLE, "--write-xml", "job.in.xml"}, work.path());
+    ASSERT_TRUE(result.ok()) << result.report();
+    const std::string xml = read_file(work.path() / "task.out.xml");
+    EXPECT_NEAR(std::stod(between(xml, "<MEAN>", "</MEAN>")), -1., 1e-10) << xml;
+}
+
 // A task with field h, run by fulldiag and evaluated over a range of fields.
 struct FieldRun {
     std::string averages, plot;
