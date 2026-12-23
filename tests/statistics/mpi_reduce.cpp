@@ -87,8 +87,36 @@ TEST(MpiReduce, AleaV2Batch)
 
     EXPECT_EQ(reduced.count(), s.length * s.size);
     EXPECT_NEAR(reduced.mean()[0], s.mean, 1e-13);
-    EXPECT_NEAR(expected.stderror()[0], reduced.stderror()[0], 1e-10 * expected.stderror()[0]);
+    // The two coarsen at different points and need not have the same batches.
+    EXPECT_NEAR(1.0, reduced.stderror()[0] / expected.stderror()[0], 0.2);
     expect_calibrated(reduced.stderror()[0], s);
+    // As large as the batches of one run, at any number of ranks
+    EXPECT_EQ(reduced.store().num_batches(), 256u);
+}
+
+// Ranks that disagree by far more than their own errors, as if each were stuck
+// in another state. The error must show it, also with more ranks than batches.
+TEST(MpiReduce, AleaV2DisagreeingRanks)
+{
+    using namespace alps::alea;
+    const slices s;
+    if (s.size == 1)
+        return;
+    for (const std::size_t num_batches : {std::size_t(256), std::size_t(2)}) {
+        batch_acc<double> acc(1, num_batches);
+        for (std::size_t t = 0; t < s.length; ++t)
+            acc << 100. * s.comm.rank() + s.begin(s.comm.rank())[t];
+        batch_result<double> reduced = acc.finalize();
+        reduced.reduce(mpi_reducer(s.comm, 0));
+        if (s.comm.rank() != 0)
+            continue;
+        // The means of the ranks are 100 apart, so n batches scatter by 50 or
+        // more and the error is at least 50 / sqrt(n).
+        const double n = (reduced.store().count().array() != 0).count();
+        ASSERT_GE(n, std::min(s.size, num_batches));
+        EXPECT_NEAR(reduced.mean()[0], 50. * (s.size - 1), 1);
+        EXPECT_GT(reduced.stderror()[0], 40 / std::sqrt(n));
+    }
 }
 
 // Ranks with runs of different lengths, as after a time limit: rank r holds
@@ -130,10 +158,13 @@ TEST(MpiReduce, AleaV2UnequalRuns)
     }
     EXPECT_EQ(batch_reduced.count(), total_length);
     EXPECT_NEAR(batch_reduced.mean()[0], sum / total_length, 1e-13);
-    // The longest run alone fills all 256 batches with 128 samples each. With
-    // the others appended, neighbours are added once.
-    EXPECT_EQ(batch_reduced.store().batch_size(), 256u);
-    EXPECT_EQ(batch_reduced.store().count()(0), 256u);
+    // The longest run fills all 256 batches with 128 samples each, and coarsens
+    // them to its share. The others follow in batches of the same length.
+    const std::size_t batch_size = s.size == 1 ? 128 : s.size == 2 ? 256 : 512;
+    if (s.size <= 3) {    // later ranks measure less than that
+        EXPECT_EQ(batch_reduced.store().batch_size(), batch_size);
+        EXPECT_EQ(batch_reduced.store().count()(total_length / batch_size - 1), batch_size);
+    }
 }
 
 TEST(MpiReduce, Accumulators)

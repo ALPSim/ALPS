@@ -109,16 +109,28 @@ public:
             coarsen();
     }
 
-    /** Write to columns starting at `begin`; returns the number of full batches */
-    size_t store(batch_data<T> &data, size_t begin=0) const
+    /** Write to columns starting at `begin`; the partial batch extends the last full one */
+    void store_from(batch_data<T> &data, size_t begin) const
     {
         for (size_t i = 0; i != full_.size(); ++i) {
             data.batch().col(begin + i) = full_[i];
             data.count()(begin + i) = count_[i];
         }
+        const size_t last = begin + (full_.empty() ? 0 : full_.size() - 1);
+        data.batch().col(last) += partial_;
+        data.count()(last) += partial_count_;
+    }
+
+    /** Write to the store, which must have room; returns the number of full batches */
+    size_t store(batch_data<T> &data) const
+    {
+        for (size_t i = 0; i != full_.size(); ++i) {
+            data.batch().col(i) = full_[i];
+            data.count()(i) = count_[i];
+        }
         if (partial_count_ != 0) {
-            data.batch().col(begin + full_.size()) = partial_;
-            data.count()(begin + full_.size()) = partial_count_;
+            data.batch().col(full_.size()) = partial_;
+            data.count()(full_.size()) = partial_count_;
         }
         data.set_batch_size(batch_size_);
         return full_.size();
@@ -141,6 +153,32 @@ private:
     column<T> partial_;
     uint64_t partial_count_;
 };
+
+/**
+ * Move the non-empty batches to the front. The batch size becomes that of the
+ * shortest one, as the whole run of an instance may be shorter than a batch.
+ */
+template <typename T>
+void close_gaps(batch_data<T> &data)
+{
+    size_t used = 0;
+    uint64_t batch_size = data.batch_size();
+    for (size_t i = 0; i != data.num_batches(); ++i) {
+        const uint64_t count = data.count()(i);
+        if (count == 0)
+            continue;
+        while (batch_size > count && batch_size % 2 == 0)
+            batch_size /= 2;
+        if (used != i) {
+            data.batch().col(used) = data.batch().col(i);
+            data.count()(used) = count;
+            data.batch().col(i).setZero();
+            data.count()(i) = 0;
+        }
+        ++used;
+    }
+    data.set_batch_size(batch_size);
+}
 
 }
 
@@ -405,21 +443,23 @@ void batch_result<T>::reduce(const reducer &r, bool pre_commit, bool post_commit
     internal::check_valid(*this);
     const reducer_setup setup = r.get_setup();
 
-    // Each instance writes its batches to its own columns of a wider store, so
-    // that the sum over instances puts them side by side: `slots` columns for
-    // full batches and one for the partial batch.
-    if (pre_commit) {
-        reduce_num_batches_ = num_batches();
-        size_t slots = reduce_num_batches_;
-        if (setup.count > 1)
-            slots = std::max<size_t>(2, std::min<size_t>(slots, 2 * slots / setup.count));
-
+    // Each instance writes to its own share of the columns, so that the sum
+    // over instances puts the batches side by side. With more instances than
+    // columns, neighbouring instances share one and add up their whole runs.
+    // Batches of one run never spread over the runs of others: the scatter of
+    // the batches then includes that between instances. The store has the same
+    // number of columns at any number of instances.
+    if (pre_commit && setup.count > 1) {
+        const size_t columns = r.get_max(num_batches());
+        const size_t share = std::max<size_t>(1, columns / setup.count);
         batch_list<T> mine(*store_);
-        mine.fit(slots);
+        while (mine.num_full() > share)
+            mine.coarsen();
         mine.coarsen_to(r.get_max(mine.batch_size()));
 
-        store_.reset(new batch_data<T>(size(), setup.count * (slots + 1)));
-        mine.store(*store_, setup.pos * (slots + 1));
+        store_.reset(new batch_data<T>(size(), columns));
+        mine.store_from(*store_, columns < setup.count ? setup.pos * columns / setup.count : setup.pos * share);
+        store_->set_batch_size(mine.batch_size());
         r.reduce(view<T>(store_->batch().data(), store_->batch().size()));
         r.reduce(view<uint64_t>(store_->count().data(), store_->num_batches()));
     }
@@ -427,14 +467,10 @@ void batch_result<T>::reduce(const reducer &r, bool pre_commit, bool post_commit
         r.commit();
     }
     if (post_commit) {
-        if (setup.have_result) {
-            batch_list<T> all(*store_);
-            all.fit(reduce_num_batches_);
-            store_.reset(new batch_data<T>(size(), reduce_num_batches_));
-            all.store(*store_);
-        } else {
+        if (!setup.have_result)
             store_.reset();   // free data
-        }
+        else if (setup.count > 1)
+            close_gaps(*store_);
     }
 }
 

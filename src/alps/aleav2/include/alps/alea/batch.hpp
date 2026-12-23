@@ -247,10 +247,11 @@ public:
     /**
      * Collect measurements from different instances using sum-reducer.
      *
-     * The batches of the instances are appended in the order of the instances
-     * and brought back to the number of batches of this result. To bound the
-     * size of the reduction, each instance first reduces its own batches to
-     * about twice its share of that number.
+     * The batches of the instances are put side by side, in the order of the
+     * instances, after each has coarsened its own to its share of the number
+     * of batches. With more instances than batches, each batch holds the whole
+     * runs of neighbouring instances. Differences between the instances thus
+     * enter the error, as they do when runs are merged one after the other.
      */
     void reduce(const reducer &r) { reduce(r, true, true); }
 
@@ -268,7 +269,6 @@ protected:
 
 private:
     std::unique_ptr< batch_data<value_type> > store_;
-    size_t reduce_num_batches_ = 0;     // number of batches before a reduction
 
     friend class batch_acc<T>;
 };

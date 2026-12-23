@@ -159,10 +159,14 @@ samples fill one batch after the other, and when all are full, neighbours are
 added and the batch size doubles. The imported code reused the freed batches in
 an order given by a Galois sequence (`internal/galois.hpp`, removed with
 `src/galois.cpp` and `tests/galois.cpp`), which left batches of two sizes out of
-time order. Merging a result into an accumulator, and reducing results over MPI
-ranks, now appends the batches instead of adding them batch by batch, so the
-batches grow with the pooled statistics; the imported code mixed unrelated
-stretches of the series and kept the batch size of a single run. `batch_data`
+time order. Merging a result into an accumulator appends the
+batches instead of adding them batch by batch, so the batches grow with the
+pooled statistics; the imported code mixed unrelated stretches of the series and
+kept the batch size of a single run. Reducing results over MPI ranks gives each
+rank its share of the batches, so that ranks that disagree show in the error;
+the memory does not grow with the number of ranks. With more ranks than batches,
+neighbouring ranks add up their whole runs. The imported code added the i-th
+batches of all ranks, which hides a difference between them. `batch_data`
 records the batch size, and the serialized result stores it as `@batch_size`.
 `tests/statistics/same_stream.cpp` and `merge.cpp` check this.
 
