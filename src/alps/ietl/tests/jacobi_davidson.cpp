@@ -76,6 +76,30 @@ TYPED_TEST(JacobiDavidson, ManyInnerSteps)
     }
 }
 
+// The first Ritz values lie inside the band. An accurate inner solver must not
+// draw the search to a level there, which is most likely for a large matrix.
+TYPED_TEST(JacobiDavidson, AccurateInnerSolverFindsTheOuterLevels)
+{
+    using T = TypeParam;
+    const int n = 1000;
+    for (double sign : {1., -1.}) {
+        diagonal_preconditioner<T> a{vector<T>(n)}; // used as a diagonal matrix
+        a.inverse(0) = -0.5 * sign;
+        a.inverse(1) = -0.3 * sign;
+        for (int i = 2; i < n; ++i)
+            a.inverse(i) = sign * (i - 2) / (n - 3);
+        space<T> vs(n);
+        for (unsigned seed = 1; seed <= 10; ++seed) {
+            ietl::jd<diagonal_preconditioner<T>, space<T>> solver(a, vs);
+            ietl::jd_iteration<double> iter(200);
+            generator<T> gen(seed);
+            solver.eigensystem(iter, gen, 2, ietl::ietl_gmres(20), sign < 0);
+            EXPECT_NEAR(solver.eigenvalue(0), -0.5 * sign, 1e-8) << "seed " << seed;
+            EXPECT_NEAR(solver.eigenvalue(1), -0.3 * sign, 1e-8) << "seed " << seed;
+        }
+    }
+}
+
 TYPED_TEST(JacobiDavidson, PreconditionedLevels)
 {
     using T = TypeParam;
