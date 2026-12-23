@@ -57,6 +57,7 @@ User-facing changes and migration notes are recorded here, starting with the bui
 - `<ietl/simple_arnoldi.h>` returned an eigenvalue of about 0 that the matrix does not have, with no error, for example for minus a convection-diffusion operator. It now orthogonalizes its Krylov basis twice and tests the residuals of the wanted Ritz pairs.
 - `<ietl/bandlanczos.h>` compiles again (it had not since 2011). Its starting vectors differ (all were equal, so a block of p behaved like one vector), it no longer reports a spurious eigenvalue 0, and it throws when it does not converge instead of returning unconverged values.
 - `ietl::ietl_gmres`, the default solver of the Jacobi-Davidson correction equation, is correct for complex systems and uses its last Krylov vector. `ietl::jcd_left_preconditioner` compiles, and `ietl::jcd_solver` no longer reads an uninitialized member.
+- `alps::accumulators`: the error and autocorrelation time of merged runs, such as the ranks of an MPI simulation, come from all their bins (#625). They used bins that fit a single run, so many runs that are not much longer than the autocorrelation time gave errors that were too small: by a factor of 0.43 for 100 runs of 1,000 samples with autocorrelation time 9. This affects `hybridization`, `ct-hyb-segment`, `ctaux`, the second interaction-expansion solver and simulations built on `alps::mcbase` or `pyalps.ngs`. Errors of single runs change by at most 0.4%, and their autocorrelation times by about 1%. An accumulator can go on measuring after `merge`.
 
 ### Removed
 

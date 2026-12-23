@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <vector>
 
 namespace acc = alps::accumulators;
 
@@ -91,4 +92,66 @@ TEST(AccumulatorCalibration, AR1) {
     // No binning ignores the correlation: its error is the naive
     // sqrt(var / N), smaller by sqrt((1 - phi) / (1 + phi)).
     EXPECT_NEAR(std::sqrt((1 - phi) / (1 + phi)), avg.no_binning_error / error, 0.02);
+}
+
+// Merged runs have enough bins to use longer ones than each run alone.
+// Averages the squared error over the replicas, whose expectation is exact.
+TEST(AccumulatorCalibration, AR1MergedRuns) {
+    const int runs = 100, replicas = 20;
+    // Bins of 512 leave out half of the first runs and none of the second.
+    for (long length : {1000L, 1024L}) {
+        double square = 0, tau = 0;
+        for (int r = 0; r < replicas; ++r) {
+            acc::accumulator_set merged;
+            merged << acc::LogBinningAccumulator<double>("x");
+            normal xi(1000003u * r + 17);
+            for (int run = 0; run < runs; ++run) {
+                acc::accumulator_set one;
+                one << acc::LogBinningAccumulator<double>("x");
+                double x = xi();
+                for (long t = 0; t < length; ++t) {
+                    one["x"] << x;
+                    x = phi * x + std::sqrt(1 - phi * phi) * xi();
+                }
+                merged.merge(one);
+            }
+            const acc::result_set results(merged);
+            square += std::pow(results["x"].error<double>(), 2) / replicas;
+            tau += results["x"].autocorrelation<double>() / replicas;
+        }
+        const double exact = exact_error(length) / std::sqrt(double(runs));
+        EXPECT_NEAR(1.0, std::sqrt(square) / exact, 0.08) << length;
+        EXPECT_NEAR(phi / (1 - phi), tau, 0.15 * phi / (1 - phi)) << length;
+    }
+}
+
+// A merged accumulator can go on measuring, vectors too. The mean is far from 0,
+// so that a single bin of a wrong length would dominate the error.
+TEST(AccumulatorCalibration, AR1MeasuringAfterAMerge) {
+    typedef std::vector<double> vector;
+    const double mean = 100;
+    const long cases[][3] = {{1000, 300, 20000}, {1000, 5000, 20000}, {0, 1000, 20000}, {3, 5, 20000}};
+    const int replicas = 40;
+    for (const auto & lengths : cases) {
+        double square = 0;
+        for (int r = 0; r < replicas; ++r) {
+            acc::accumulator_set merged, other;
+            merged << acc::LogBinningAccumulator<vector>("x");
+            other << acc::LogBinningAccumulator<vector>("x");
+            normal xi(1000003u * r + 17);
+            for (int part = 0; part < 3; ++part) {
+                acc::accumulator_set & target = part == 1 ? other : merged;
+                double x = xi();
+                for (long t = 0; t < lengths[part]; ++t) {
+                    target["x"] << vector{mean + x, mean - 2 * x};
+                    x = phi * x + std::sqrt(1 - phi * phi) * xi();
+                }
+                if (part == 1)
+                    merged.merge(other);
+            }
+            square += std::pow(acc::result_set(merged)["x"].error<vector>().at(1) / 2, 2) / replicas;
+        }
+        const long total = lengths[0] + lengths[1] + lengths[2];
+        EXPECT_NEAR(1.0, std::sqrt(square) / exact_error(total), 0.12) << lengths[0] << " and " << lengths[1];
+    }
 }
