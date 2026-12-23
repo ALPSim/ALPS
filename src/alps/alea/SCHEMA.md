@@ -73,7 +73,7 @@ bins. ALPS 3.1 takes the bins of a group without `@cannotrebin` for sums, so
 schema 1 writes that attribute too.
 
 A time series observable of pyalps stores every sample, as bins of length 1.
-Functions of results take such a series in at most 128 longer bins, since
+Functions of results take a series of 256 or more samples in at most 128 longer bins, since
 consecutive samples are not independent.
 
 A function of results has `@nonlinearoperations` (or, in 3.1 files,
