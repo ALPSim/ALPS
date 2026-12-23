@@ -39,8 +39,8 @@ The imported copyright and license notices are retained in [COPYRIGHT.TXT](COPYR
 | ALPSCore path | Here | Relationship |
 | --- | --- | --- |
 | `accumulators/include/alps/accumulators.hpp` | `include/alps/accumulators.hpp` | Copied |
-| `accumulators/include/alps/accumulators/**` | `include/alps/accumulators/**` | Copied, except that `convergence.hpp` and `feature/binning_analysis.hpp` gain includes (see below) |
-| `accumulators/src/*.cpp`, `accumulators/src/feature/*.cpp` (11 files) | `src/`, `src/feature/` | Copied, except `mpi.cpp` (see below) |
+| `accumulators/include/alps/accumulators/**` | `include/alps/accumulators/**` | Copied, except `convergence.hpp`, `feature/binning_analysis.hpp` and `feature/max_num_binning.hpp` (see below) |
+| `accumulators/src/*.cpp`, `accumulators/src/feature/*.cpp` (11 files) | `src/`, `src/feature/` | Copied, except `mpi.cpp`, `feature/binning_analysis.cpp` and `feature/max_num_binning.cpp` (see below) |
 | `accumulators/test/*.cpp` (31 files), `accumulators/test/accumulator_generator.hpp` | `tests/` | Copied, except two include lines (see below) |
 | `utilities/test/vector_comparison_predicates.hpp` | `tests/vector_comparison_predicates.hpp` | Copied |
 | `utilities/include/alps/testing/unique_file.hpp`, `utilities/src/unique_file.cpp` | `tests/support/` in the repository root | Copied; shared test support |
@@ -90,18 +90,9 @@ One change to `FullBinningAccumulator` results, marked `ALPS:` in
   Operations on two results and nonlinear functions still use the jackknife.
   `tests/linear_transform_error.cpp`, ALPS's own, tests this.
 
-One change to the errors of merged runs, in `feature/binning_analysis.hpp` and
-`src/feature/binning_analysis.cpp`:
-
-- The error comes from the longest bins of which the merged runs have at least
-  128. ALPSCore chose the bin length that fits the longest single run, so many
-  short runs gave errors that were too small. The samples of each run that fill
-  no bin of that length count in the mean, and the error takes this into
-  account. That also changes the error of a single run, by at most 0.4%.
-- Measuring can go on after `merge`: all levels then start new bins, counted from
-  the merge (`tau/ac_offset` in files). It threw if the merged accumulator had
-  more binning levels, and closed bins of a wrong length otherwise.
-  `tests/ar1_calibration.cpp` tests both.
+One change to merged runs, marked `ALPS:` in `src/feature/binning_analysis.cpp`:
+the error comes from the longest bins of which all runs together have at least
+128, and measuring can go on after `merge` (#625).
 
 One test change:
 

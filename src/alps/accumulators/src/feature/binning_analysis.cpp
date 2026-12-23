@@ -102,6 +102,8 @@ namespace alps {
                 // least 128. From the \chi^2 distribution, 256 bins can be
                 // worked out to give a ~90% confidence interval for an
                 // accuracy of 10%.
+                // ALPS: ALPSCore chooses the bins from the longest single run,
+                // so its bins are too short for many short runs.
                 bin_level = std::min<std::size_t>(bin_level, binning_depth() - 1);
 
                 typedef typename alps::accumulators::error_type<B>::type error_type;
@@ -164,7 +166,7 @@ namespace alps {
                 using alps::numeric::check_size;
 
                 B::operator()(val);
-                // After a merge all levels start new bins, so that every bin has its full length
+                // ALPS: after a merge all levels start new bins, so that every bin has its full length
                 const typename count_type<B>::type since = B::count() - m_ac_offset;
                 while (m_ac_partial.size() < m_ac_sum2.size()) {
                     m_ac_partial.push_back(T());
