@@ -91,3 +91,33 @@ TYPED_TEST(LinearSolvers, GmresWithASingularMatrix)
     const vector<T> x = ietl::ietl_gmres(5)(a, b, zero, 1e-10);
     EXPECT_LT((x - 5. * b).norm(), 1e-12);
 }
+
+// CG returns its iterate with the smallest residual, BiCGSTAB(l) its last one.
+TYPED_TEST(LinearSolvers, CgAndBicgstablWithASingularMatrix)
+{
+    using T = TypeParam;
+    const auto residual_ratio = [](matrix<T> const& a, vector<T> const& b, vector<T> const& x) {
+        return (b - a * x).norm() / b.norm();
+    };
+    vector<T> zero = vector<T>::Zero(2);
+    matrix<T> a = matrix<T>::Zero(2, 2);
+    a(0, 0) = 1.;
+    vector<T> b(2);
+    for (double b0 : {0., 1.}) {
+        b << b0, 1.;
+        EXPECT_LE(residual_ratio(a, b, ietl::ietl_cg(5)(a, b, zero, 1e-10)), 1. + 1e-12);
+        for (unsigned l : {1u, 2u, 4u})
+            EXPECT_LE(residual_ratio(a, b, ietl::ietl_bicgstabl<T>(l, 5)(a, b, zero, 1e-10)), 1. + 1e-12) << "l = " << l;
+    }
+
+    // Rounding instead of exact zeros. The null space part of the BiCGSTAB(l)
+    // iterates grows, but they stay finite.
+    a = with_spectrum<T>({0., 1., 1.2, 1.4, 1.6, 1.8});
+    b = random_vector<T>(6, 5);
+    zero = vector<T>::Zero(6);
+    const vector<T> x = ietl::ietl_cg(200)(a, b, zero, 1e-10);
+    EXPECT_LE(residual_ratio(a, b, x), 1. + 1e-12);
+    EXPECT_LT(x.norm(), 1e6 * b.norm());
+    for (unsigned l : {1u, 2u, 4u})
+        EXPECT_TRUE(ietl::ietl_bicgstabl<T>(l, 200)(a, b, zero, 1e-10).allFinite()) << "l = " << l;
+}

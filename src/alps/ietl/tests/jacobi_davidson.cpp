@@ -64,6 +64,18 @@ TYPED_TEST(JacobiDavidson, HighestLevels)
     this->check(solver, {1., 74. / 75.});
 }
 
+// Many BiCGSTAB(l) steps exhaust the Krylov space of the correction equation,
+// which is close to singular. The correction must stay finite.
+TYPED_TEST(JacobiDavidson, ManyInnerSteps)
+{
+    for (unsigned seed = 1; seed <= 20; ++seed) {
+        ietl::jd<matrix<TypeParam>, space<TypeParam>> solver(this->a, this->vs);
+        ietl::jd_iteration<double> iter(200);
+        generator<TypeParam> gen(seed);
+        EXPECT_NO_THROW(solver.eigensystem(iter, gen, 2, ietl::ietl_bicgstabl<TypeParam>(1, 40))) << "seed " << seed;
+    }
+}
+
 TYPED_TEST(JacobiDavidson, PreconditionedLevels)
 {
     using T = TypeParam;
