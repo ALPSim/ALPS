@@ -390,6 +390,9 @@
       <BOUNDARY dimension="3" type="open"/>
     </FINITELATTICE>
     <UNITCELL ref="anisotropic3d"/>
+    <INHOMOGENEOUS>
+      <VERTEX/>
+    </INHOMOGENEOUS>
   </LATTICEGRAPH>
   <LATTICEGRAPH name="inhomogeneous anisotropic square lattice">
     <FINITELATTICE>
