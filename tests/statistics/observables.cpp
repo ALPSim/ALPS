@@ -179,6 +179,23 @@ TEST(Observables, FunctionsAreOneJackknifeOverMeasuredBins)
     EXPECT_NEAR(3.0, written.mean(), 4 * std::sqrt(24.0 / n));
     EXPECT_NEAR(1.0, written.error() / std::sqrt(24.0 / n), 0.25);
 
+    // A step evaluates its own function only, at the means and once per bin,
+    // and never at a point that was not measured.
+    std::size_t calls = 0;
+    observable_result sum = alps::alea::transform([&calls](const std::vector<double> & m) {
+        ++calls;
+        if (std::abs(m[0] - 3) > 1)
+            throw std::domain_error("far from the mean of B");
+        return m;
+    }, {b});
+    const std::size_t once = calls;
+    EXPECT_LE(once, 129u);
+    for (int i = 1; i != 50; ++i)
+        sum = sum + b;
+    EXPECT_EQ(calls, once);
+    EXPECT_NEAR(sum.mean(), 50 * b.mean(), 1e-10);
+    EXPECT_NEAR(sum.error() / (50 * (b * 1.0).error()), 1, 1e-10);
+
     // No bins, or bins that do not line up: an error, not a guess.
     EXPECT_THROW(a * results["plain"], std::invalid_argument);
     EXPECT_THROW(a * results["rare"], std::invalid_argument);

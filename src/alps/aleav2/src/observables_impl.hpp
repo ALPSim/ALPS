@@ -12,8 +12,6 @@
 
 #include <alps/alea/autocorr.hpp>
 #include <alps/alea/batch.hpp>
-#include <alps/alea/propagation.hpp>
-#include <alps/alea/transform.hpp>
 #include <alps/alea/variance.hpp>
 
 #include <algorithm>
@@ -34,38 +32,81 @@ inline std::vector<double> to_vector(const column<double> &in)
     return std::vector<double>(in.data(), in.data() + in.size());
 }
 
-/** A function of the means of several batch results, for the jackknife */
-struct function_transformer
-    : public transformer<double>
-{
-    function_transformer(const vector_function &f, size_t in_size)
-        : f_(f)
-        , in_size_(in_size)
-        , out_size_(f(std::vector<double>(in_size, 1.)).size())
-    { }
-
-    column<double> operator()(const column<double> &in) const
-    {
-        const std::vector<double> out = f_(to_vector(in));
-        if (out.size() != out_size_)
-            throw std::logic_error("A function of results changed its number of components");
-        column<double> res(out.size());
-        std::copy(out.begin(), out.end(), res.data());
-        return res;
-    }
-
-    size_t in_size() const { return in_size_; }
-
-    size_t out_size() const { return out_size_; }
-
-private:
-    vector_function f_;
-    size_t in_size_, out_size_;
-};
-
 inline std::string quoted(const std::string &name)
 {
     return name.empty() ? std::string("a function of results") : "'" + name + "'";
+}
+
+/**
+ * What a jackknife needs to know of a result: its value from all bins, and its
+ * value without each of the bins. A function of results only combines these
+ * numbers of its operands, however they came about.
+ */
+struct jackknife_values
+{
+    column<double> full;
+    eigen<double>::matrix left_out;         // one column per bin
+    eigen<uint64_t>::row count;             // samples in each bin
+    uint64_t batch_size;
+};
+
+typedef std::shared_ptr<const jackknife_values> jackknife_pointer;
+
+/** The jackknife values of a measured mean */
+inline jackknife_pointer leave_one_out(const batch_data<double> &bins)
+{
+    std::shared_ptr<jackknife_values> out(new jackknife_values);
+    const column<double> sum = bins.batch().rowwise().sum();
+    const uint64_t count = bins.count().sum();
+    out->full = sum / double(count);
+    out->left_out.resize(bins.size(), bins.num_batches());
+    for (size_t i = 0; i != bins.num_batches(); ++i)
+        out->left_out.col(i) = (sum - bins.batch().col(i)) / double(count - bins.count()(i));
+    out->count = bins.count();
+    out->batch_size = bins.batch_size();
+    return out;
+}
+
+/** The jackknife values of `f` of the operands, whose bins must line up */
+inline jackknife_pointer jackknife_function(const vector_function &f, const std::vector<jackknife_pointer> &operands,
+                                            const std::string &name)
+{
+    const jackknife_values &first = *operands.front();
+    size_t size = 0;
+    for (const jackknife_pointer &operand : operands) {
+        if (operand->count.size() != first.count.size() || operand->count != first.count) {
+            throw std::invalid_argument(
+                "The bins needed for " + quoted(name) + " do not line up: its operands"
+                " were not measured the same number of times, or with different numbers of bins");
+        }
+        size += operand->full.size();
+    }
+
+    std::vector<double> arguments(size);
+    // Column `bin` of the values without a bin, or the values from all bins for -1
+    const auto evaluate = [&](ptrdiff_t bin) {
+        double *next = arguments.data();
+        for (const jackknife_pointer &operand : operands) {
+            const double *begin = bin < 0 ? operand->full.data() : operand->left_out.col(bin).data();
+            next = std::copy(begin, begin + operand->full.size(), next);
+        }
+        return f(arguments);
+    };
+
+    std::shared_ptr<jackknife_values> out(new jackknife_values);
+    const std::vector<double> full = evaluate(-1);
+    out->full.resize(full.size());
+    std::copy(full.begin(), full.end(), out->full.data());
+    out->left_out.resize(full.size(), first.count.size());
+    for (ptrdiff_t bin = 0; bin != first.count.size(); ++bin) {
+        const std::vector<double> value = evaluate(bin);
+        if (value.size() != full.size())
+            throw std::logic_error("A function of results changed its number of components");
+        std::copy(value.begin(), value.end(), out->left_out.col(bin).data());
+    }
+    out->count = first.count;
+    out->batch_size = first.batch_size;
+    return out;
 }
 
 }
@@ -94,15 +135,16 @@ struct observable_result::impl
     std::shared_ptr<const autocorr_result<double> > autocorr;
     batch_pointer batch;
 
-    // How mean and error follow from bins: `function` of the means of `parts`,
-    // one after the other. An observable with bins is its only part and has no
-    // function. A signed observable is the ratio of two parts. A function of
-    // results has the parts of its operands, so that it is always evaluated
-    // from measured bins and never from the bins of another function.
+    // How mean and error follow from bins: `function` of the means of `parts`.
+    // An observable with bins is its only part and has no function. A signed
+    // observable is the ratio of two parts. A function of results has no parts
+    // but its jackknife values, made from those of its operands: it is always
+    // evaluated from measured bins and never from the bins of another function.
     std::vector<batch_pointer> parts;
     vector_function function;
     error_convergence convergence;      // worst of the parts, without the own
-    mutable batch_pointer evaluated;
+    mutable jackknife_pointer jackknife;    // of a function, on demand for a ratio
+    mutable batch_pointer evaluated;        // its pseudo-values, on demand
 
     // The binning analysis of `autocorr`: one row per bin length with at
     // least two bins, one column per component. Evaluated once, on demand.
@@ -127,8 +169,13 @@ struct observable_result::impl
 
     bool measured() const { return autocorr || simple; }
 
-    /** Made by `transform`: it refers to bins but has no samples itself */
-    bool is_function() const { return function && !stored && !batch; }
+    /** Made by `transform`: it comes from bins but has no samples itself */
+    bool is_function() const { return jackknife && !function; }
+
+    /** Do mean and error come from a jackknife? */
+    bool by_jackknife() const { return function || jackknife; }
+
+    bool has_bins() const { return !parts.empty() || jackknife; }
 
     void need_samples() const
     {
@@ -148,42 +195,39 @@ struct observable_result::impl
     void need_bins() const
     {
         need_values();
-        if (parts.empty()) {
+        if (!has_bins()) {
             throw std::invalid_argument(
                 quoted(declaration.name()) + " has no bins and cannot enter a function of results");
         }
     }
 
-    size_t parts_size() const
+    /** The values to use in a function; throws if the bins of a ratio do not line up */
+    jackknife_pointer jackknife_operand() const
     {
-        size_t sum = 0;
+        if (jackknife)
+            return jackknife;
+        if (!function)
+            return leave_one_out(parts.front()->store());
+        std::vector<jackknife_pointer> operands;
         for (const batch_pointer &part : parts)
-            sum += part->size();
-        return sum;
+            operands.push_back(leave_one_out(part->store()));
+        jackknife = jackknife_function(function, operands, declaration.name());
+        return jackknife;
     }
 
-    /** The jackknife over the parts; throws if their bins do not line up */
+    /** The pseudo-values of the jackknife, whose mean and scatter are the result */
     const batch_result<double> &evaluate() const
     {
         if (evaluated)
             return *evaluated;
-
-        const batch_data<double> &first = parts.front()->store();
-        batch_data<double> joined(parts_size(), first.num_batches());
-        joined.count() = first.count();
-        joined.set_batch_size(first.batch_size());
-        size_t row = 0;
-        for (const batch_pointer &part : parts) {
-            if (part->store().num_batches() != first.num_batches() || part->store().count() != first.count()) {
-                throw std::invalid_argument(
-                    "The bins needed for " + quoted(declaration.name()) + " do not line up: its operands"
-                    " were not measured the same number of times, or with different numbers of bins");
-            }
-            joined.batch().middleRows(row, part->size()) = part->store().batch();
-            row += part->size();
-        }
-        const function_transformer tf(function, joined.size());
-        evaluated.reset(new batch_result<double>(transform(jackknife_prop(), tf, batch_result<double>(joined))));
+        const jackknife_pointer values = jackknife_operand();
+        const double total = double(values->count.sum());
+        batch_data<double> pseudo(values->full.size(), values->count.size());
+        pseudo.count() = values->count;
+        pseudo.set_batch_size(values->batch_size);
+        for (size_t i = 0; i != pseudo.num_batches(); ++i)
+            pseudo.batch().col(i) = values->full * total - values->left_out.col(i) * (total - double(values->count(i)));
+        evaluated.reset(new batch_result<double>(pseudo));
         return *evaluated;
     }
 };

@@ -496,6 +496,7 @@ void save_results(hdf5::archive &ar, const std::string &path, const result_set &
                 raw->parts.push_back(raw->batch);
             raw->function = nullptr;
             raw->convergence = CONVERGED;
+            raw->jackknife.reset();
             raw->evaluated.reset();
         }
         if (self.raw || !self.stored) {

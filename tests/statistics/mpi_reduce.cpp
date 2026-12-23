@@ -249,6 +249,32 @@ TEST(MpiReduce, ObservableSet)
     EXPECT_NEAR(square.error(), expected_square.error(), 1e-10 * expected_square.error());
 }
 
+// A function of results and a signed observable take their errors from the bins
+// and must show ranks that disagree, too.
+TEST(MpiReduce, DisagreeingRanksShowInFunctions)
+{
+    using namespace alps::alea;
+    const slices s;
+    if (s.size == 1)
+        return;
+    observable_set set;
+    set << observable("Sign") << observable("x") << observable("signed").signed_by("Sign");
+    for (std::size_t t = 0; t < s.length; ++t) {
+        const double value = 100. * s.comm.rank() + s.begin(s.comm.rank())[t];
+        set["Sign"] << 1.;
+        set["x"] << value;
+        set["signed"] << value;
+    }
+    result_set reduced = set.results();
+    reduced.reduce(mpi_reducer(s.comm, 0));
+    if (s.comm.rank() != 0)
+        return;
+    // At most 128 bins that scatter by 50 or more
+    EXPECT_GT(reduced["signed"].error(), 50 / std::sqrt(128.));
+    EXPECT_GT((reduced["x"] + reduced["x"]).error(), 100 / std::sqrt(128.));
+    EXPECT_EQ(reduced["signed"].converged(), NOT_CONVERGED);
+}
+
 TEST(MpiReduce, Accumulators)
 {
     namespace acc = alps::accumulators;

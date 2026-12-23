@@ -85,7 +85,7 @@ std::vector<double> observable_result::mean_vector() const
     impl_->need_values();
     if (impl_->stored)
         return impl_->stored->mean;
-    if (impl_->function)
+    if (impl_->by_jackknife())
         return to_vector(impl_->evaluate().mean());
     return to_vector(impl_->autocorr ? impl_->autocorr->mean() : impl_->simple->mean());
 }
@@ -95,7 +95,7 @@ std::vector<double> observable_result::error_vector() const
     impl_->need_values();
     if (impl_->stored)
         return impl_->stored->error;
-    if (impl_->function)
+    if (impl_->by_jackknife())
         return to_vector(impl_->evaluate().stderror());
     return to_vector(impl_->autocorr ? impl_->autocorr->stderror() : impl_->simple->stderror());
 }
@@ -105,7 +105,7 @@ std::vector<double> observable_result::variance_vector() const
     impl_->need_values();
     if (impl_->stored)
         return impl_->stored->variance;
-    if (impl_->function)
+    if (impl_->by_jackknife())
         return std::vector<double>(impl_->size, std::numeric_limits<double>::quiet_NaN());
     return to_vector(impl_->autocorr ? impl_->autocorr->level(0).var() : impl_->simple->var());
 }
@@ -115,7 +115,7 @@ std::vector<double> observable_result::tau_vector() const
     impl_->need_values();
     if (impl_->stored)
         return impl_->stored->tau;
-    if (impl_->function || !impl_->autocorr)
+    if (impl_->by_jackknife() || !impl_->autocorr)
         return std::vector<double>(impl_->size, std::numeric_limits<double>::quiet_NaN());
     return to_vector(impl_->autocorr->tau());
 }
@@ -155,18 +155,18 @@ error_convergence observable_result::converged() const { return only(converged_v
 
 const std::vector<std::string> &observable_result::labels() const { return impl_->declaration.labels_; }
 
-bool observable_result::has_bins() const { return !impl_->parts.empty(); }
+bool observable_result::has_bins() const { return impl_->has_bins(); }
 
 std::uint64_t observable_result::bin_size() const
 {
     impl_->need_bins();
-    return impl_->parts.front()->store().batch_size();
+    return impl_->parts.empty() ? impl_->jackknife->batch_size : impl_->parts.front()->store().batch_size();
 }
 
 std::vector<std::vector<double> > observable_result::bin_means() const
 {
     impl_->need_bins();
-    if (!impl_->batch || impl_->function)
+    if (!impl_->batch || impl_->by_jackknife())
         throw std::logic_error("A function of results, or the ratio of a signed observable, has no bins of its own");
     const batch_data<double> &store = impl_->batch->store();
     std::vector<std::vector<double> > bins;
@@ -181,7 +181,7 @@ std::vector<std::vector<double> > observable_result::covariance() const
 {
     const size_t n = size();
     impl_->need_bins();
-    const batch_result<double> &bins = impl_->function ? impl_->evaluate() : *impl_->batch;
+    const batch_result<double> &bins = impl_->by_jackknife() ? impl_->evaluate() : *impl_->batch;
     if (bins.observations() < 2)
         throw std::runtime_error(quoted(impl_->declaration.name()) + " has fewer than two bins");
     const eigen<double>::matrix of_mean = bins.cov() / bins.observations();
@@ -201,7 +201,7 @@ std::vector<double> observable_result::binning_errors(std::size_t i) const
         return errors;
     }
     // A ratio or another function of results has no binning analysis.
-    if (!impl_->autocorr || impl_->function)
+    if (!impl_->autocorr || impl_->by_jackknife())
         return errors;
     // Levels with one batch only say nothing. Each level is evaluated for all
     // components at once, so asking for every component stays linear.
@@ -238,33 +238,17 @@ observable_result transform(const vector_function &f, const std::vector<observab
     if (operands.empty())
         throw std::invalid_argument("A function of results needs at least one observable_result");
 
-    // The function of the parts of all operands: each operand first becomes
-    // its own means, then `f` is applied to those.
     std::shared_ptr<observable_result::impl> derived(new observable_result::impl(observable("")));
-    std::vector<vector_function> inner;
-    std::vector<size_t> inner_size;
+    std::vector<jackknife_pointer> values;
     for (const observable_result &operand : operands) {
-        const observable_result::impl &source = *operand.impl_;
-        source.need_bins();
-        derived->parts.insert(derived->parts.end(), source.parts.begin(), source.parts.end());
+        operand.impl_->need_bins();
         for (error_convergence component : operand.converged_vector())
             derived->convergence = std::max(derived->convergence, component);
-        inner.push_back(source.function);
-        inner_size.push_back(source.parts_size());
+        values.push_back(operand.impl_->jackknife_operand());
     }
-    derived->function = [f, inner, inner_size](const std::vector<double> &means) {
-        std::vector<double> arguments;
-        std::vector<double>::const_iterator begin = means.begin();
-        for (size_t i = 0; i != inner.size(); ++i) {
-            const std::vector<double> part(begin, begin + inner_size[i]);
-            const std::vector<double> value = inner[i] ? inner[i](part) : part;
-            arguments.insert(arguments.end(), value.begin(), value.end());
-            begin += inner_size[i];
-        }
-        return f(arguments);
-    };
+    derived->jackknife = jackknife_function(f, values, derived->declaration.name());
     derived->count = operands.front().count();
-    derived->size = derived->evaluate().size();
+    derived->size = derived->jackknife->full.size();
 
     observable_result out;
     out.impl_ = derived;
@@ -778,6 +762,7 @@ void result_set::reduce(const reducer &outer)
         if (sole) {
             changed = true;
             mine.parts.clear();
+            mine.jackknife.reset();
             mine.evaluated.reset();
             mine.binning.reset();
         }

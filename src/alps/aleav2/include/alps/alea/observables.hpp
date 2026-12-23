@@ -307,8 +307,10 @@ private:
  * A function of results by jackknife: `f` maps the means of all operands, one
  * after the other, to the means of the result. The mean is corrected for the
  * bias of a nonlinear `f`, so it is not exactly `f` of the means: the square
- * of a result that is zero within its error can be negative. Every operand needs bins, and
- * the bins must hold the same numbers of samples; otherwise this throws
+ * of a result that is zero within its error can be negative. `f` is called at
+ * the means of all bins, first, and of all bins but one, and at no other point;
+ * later functions of the result do not call it again. Every operand needs bins,
+ * and the bins must hold the same numbers of samples; otherwise this throws
  * `std::invalid_argument`. A result of one component is a number.
  */
 observable_result transform(const std::function<std::vector<double>(const std::vector<double> &)> &f,
