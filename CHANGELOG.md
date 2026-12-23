@@ -58,6 +58,8 @@ User-facing changes and migration notes are recorded here, starting with the bui
 - `<ietl/simple_arnoldi.h>` returned an eigenvalue of about 0 that the matrix does not have, with no error, for example for minus a convection-diffusion operator. It now orthogonalizes its Krylov basis twice and tests the residuals of the wanted Ritz pairs.
 - `<ietl/bandlanczos.h>` compiles again (it had not since 2011). Its starting vectors differ (all were equal, so a block of p behaved like one vector), it no longer reports a spurious eigenvalue 0, and it throws when it does not converge instead of returning unconverged values.
 - `ietl::ietl_gmres`, the default solver of the Jacobi-Davidson correction equation, is correct for complex systems and uses its last Krylov vector. `ietl::jcd_left_preconditioner` compiles, and `ietl::jcd_solver` no longer reads an uninitialized member.
+- Every application stops with an error on a model with n-site terms on a lattice that defines no n-site groups, or whose groups' types match none of the terms. `fulldiag`, `sparsediag` and `dmrg` left the terms out and solved a different Hamiltonian; the other applications now refuse n-site terms on any lattice (#370).
+- `dmrg` refuses to resume a checkpoint in a sweep beyond `SWEEPS` and says which `SWEEPS` is needed. It jumped to the final sweep and reported the result as if it were a `SWEEPS` run (#495).
 
 ### Removed
 

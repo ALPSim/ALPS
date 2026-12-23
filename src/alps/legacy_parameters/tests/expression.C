@@ -95,6 +95,11 @@ TEST(Expression, RejectsUnclosedArgumentList) {
   EXPECT_THROW(alps::Expression("sqrt("), std::runtime_error);
 }
 
+TEST(Expression, RejectsTruncatedInput) {
+  for (char const * text : {"(1+2", "(1,2", "1+", "2^", "2*"})
+    EXPECT_THROW(alps::Expression{std::string(text)}, std::runtime_error) << text;
+}
+
 TEST(Expression, PreservesDefaultRandomSequence) {
   // Rounded references from expression.output. Each random function has its
   // own default engine; exercise calls in the same order as the legacy test.
