@@ -297,9 +297,10 @@ namespace solver {
 // add its other states: further copies can come late or be missing from the k_max
 // results. bandlanczos resolves degeneracies up to its number of start vectors.
 //
-// It converges to levels close to the start vector, the more so the better the
-// correction equation is solved. From a random start vector it can miss the lowest
-// levels: start from an approximation to the ground state.
+// It can converge to levels inside the spectrum and miss the wanted ones without an
+// error, if the start vector hardly overlaps with them or m_min is small. Keep m_min
+// near its default of 10: with 1 or 2, random start vectors often missed levels. An
+// approximation to the ground state is a safer start vector than a random one.
     template <class MATRIX, class VS>
     class jd {
     public:
@@ -562,7 +563,14 @@ namespace solver {
             } while (ietl::two_norm(t) < kappa * norm_t);
 
             // correction equation
-            solver(Theta[0], r, t, iter); //solver is allowed to change r
+            // It amplifies the levels next to its shift. Theta[0] starts inside the
+            // spectrum, where the search would settle on a level and miss the wanted
+            // ones. So build the first search space from residuals (a Krylov space),
+            // then move the shift outwards by norm_r, which vanishes at convergence.
+            if(m < m_min)
+                t = r;
+            else
+                solver(search_highest ? Theta[0] + norm_r : Theta[0] - norm_r, r, t, iter); //solver is allowed to change r
 
             //assure t is orthogonal to Q
             do {

@@ -2,6 +2,16 @@
 
 #include "test_matrices.hpp"
 
+// ietl/jacobi.h finds the matrix product only if it is declared first.
+template <class T> struct diagonal_matrix { ietl_test::vector<T> d; };
+namespace ietl {
+template <class T>
+void mult(diagonal_matrix<T> const& a, ietl_test::vector<T> const& x, ietl_test::vector<T>& y)
+{
+    y = a.d.cwiseProduct(x);
+}
+}
+
 #include <ietl/bicgstabl.h>
 #include <ietl/inverse.h>
 #include <ietl/iteration.h>
@@ -135,6 +145,30 @@ TYPED_TEST(Eigensolvers, JacobiDavidsonFindsBothEnds)
     check(ietl::Largest, 1., gmres);
     check(ietl::Smallest, -5., bicgstab);
     check(ietl::Largest, 1., bicgstab);
+}
+
+// The first Ritz values lie inside the band. An accurate inner solver must not
+// draw the search to a level there, which is most likely for a large matrix.
+TYPED_TEST(Eigensolvers, JacobiDavidsonWithAnAccurateInnerSolver)
+{
+    using T = TypeParam;
+    const int n = 1000;
+    for (double sign : {1., -1.}) {
+        diagonal_matrix<T> a{vector<T>(n)};
+        a.d(0) = -500 * sign;
+        a.d(1) = -300 * sign;
+        for (int i = 2; i < n; ++i)
+            a.d(i) = sign * 1000 * (i - 2) / (n - 3);
+        const space<T> large(n);
+        ietl::jcd_gmres_solver<diagonal_matrix<T>, space<T>> gmres(a, large, 20);
+        for (unsigned seed = 1; seed <= 10; ++seed) {
+            ietl::jacobi_davidson<diagonal_matrix<T>, space<T>> jd(a, large, sign > 0 ? ietl::Smallest : ietl::Largest);
+            ietl::basic_iteration<double> iter(100, 1e-9, 1e-6);
+            const auto result = jd.calculate_eigenvalue(generator<T>(seed), gmres, iter);
+            EXPECT_EQ(iter.error_code(), 0);
+            EXPECT_NEAR(result.first, -500 * sign, 1e-6) << "seed " << seed;
+        }
+    }
 }
 
 // |A v| vanishes with the eigenvalue and cannot be the scale of its residual.
