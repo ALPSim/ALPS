@@ -36,7 +36,7 @@ installed (>= 1.14) or fetched (pinned 1.18.0; offline:
 `-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=/path`).
 
 Native MaxEnt reference tests need NumPy and h5py in the CMake-selected
-Python. Python suites, after the editable install in CONTRIBUTING.md:
+Python. Python suites, after the [editable install](../CONTRIBUTING.md#build):
 
 ```sh
 python -m pytest python/pyalps/tests -q -rs
@@ -121,6 +121,6 @@ pending a consolidation decision, and the per-component inventories are in
 ## CI
 
 Pull requests report one aggregate `CI` check that selects the affected areas
-(see [CI coverage](../CONTRIBUTING.md#ci-coverage)); weekly and release runs
+(see [CI workflows](../.github/scripts/ci/README.md#workflows)); weekly and release runs
 cover the compatibility matrix. Timing programs are not correctness gates and
 shared-runner wall times are not regression thresholds.
