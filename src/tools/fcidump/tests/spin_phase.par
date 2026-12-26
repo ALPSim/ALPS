@@ -1,0 +1,14 @@
+LATTICE="chain lattice"
+L=3
+MODEL_LIBRARY="spin_orbit_models.xml"
+MODEL="spin-dependent phase"
+t=1
+s=0.5
+U=4
+Bz=0.25
+Vup=1
+Vdn=0.5
+P=0.5
+Q=0.25
+Nup_total=2
+Ndown_total=1

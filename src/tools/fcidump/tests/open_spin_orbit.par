@@ -1,0 +1,5 @@
+LATTICE="chain lattice"
+L=2
+MODEL_LIBRARY="spin_orbit_models.xml"
+MODEL="open spin-orbit"
+U=4
