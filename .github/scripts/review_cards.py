@@ -27,6 +27,7 @@ it would do.
 import json
 import os
 import subprocess
+import sys
 
 ORG, PROJECT = "ALPSim", 5
 OWNER = "ALPSim"
@@ -84,9 +85,13 @@ query($org: String!, $number: Int!, $after: String) {
 
 
 def gh(*args, body=None):
-    out = subprocess.run(["gh", *args], input=None if body is None else json.dumps(body),
-                         capture_output=True, text=True, check=True).stdout
-    return json.loads(out) if out.strip() else None
+    result = subprocess.run(["gh", *args], input=None if body is None else json.dumps(body),
+                            capture_output=True, text=True)
+    if result.returncode:
+        # The exception alone shows only the exit status; this is GitHub's reason.
+        sys.stderr.write(result.stderr)
+        raise subprocess.CalledProcessError(result.returncode, result.args, result.stdout, result.stderr)
+    return json.loads(result.stdout) if result.stdout.strip() else None
 
 
 def graphql(query, **variables):
@@ -113,6 +118,21 @@ def marker(repo, pr, login):
     return f"<!-- review-card {OWNER}/{repo}#{pr} @{login} -->"
 
 
+def change_card(card, query, **variables):
+    """Run a mutation on a card, given by the ID it is looked up with, and skip
+    it if the card is gone.
+
+    Another run can remove a card after this one read the board: the run for a
+    merge or a review of one PR can overlap the one that updates every PR."""
+    try:
+        graphql(query, **variables)
+    except subprocess.CalledProcessError as e:
+        # Only the card may be missing; a missing field or project is an error.
+        if f"Could not resolve to a node with the global id of '{card}'" not in e.output + e.stderr:
+            raise
+        print("  already removed")
+
+
 def set_text(project, item, field, value):
     """Set a text field on a card unless it already holds value."""
     if (item[field] or {}).get("text") != value and not DRY_RUN:
@@ -120,9 +140,15 @@ def set_text(project, item, field, value):
 
 
 def set_field(project, item, field, value):
-    graphql("""mutation($project: ID!, $item: ID!, $field: ID!, $value: ProjectV2FieldValue!) {
+    change_card(item, """mutation($project: ID!, $item: ID!, $field: ID!, $value: ProjectV2FieldValue!) {
         updateProjectV2ItemFieldValue(input: {projectId: $project, itemId: $item, fieldId: $field, value: $value}) {
           projectV2Item { id } } }""", project=project["id"], item=item, field=field, value=value)
+
+
+def set_title(draft, title):
+    change_card(draft, """mutation($draft: ID!, $title: String!) {
+        updateProjectV2DraftIssue(input: {draftIssueId: $draft, title: $title}) { draftIssue { id } } }""",
+                draft=draft, title=title)
 
 
 def owner_option(project, login):
@@ -199,9 +225,10 @@ def add_card(project, title, body, author_id):
 
 def remove(project, card, why):
     print(f"  removing {why}")
-    if not DRY_RUN:
-        graphql("""mutation($project: ID!, $item: ID!) {
-            deleteProjectV2Item(input: {projectId: $project, itemId: $item}) { deletedItemId } }""",
+    if DRY_RUN:
+        return
+    change_card(card["id"], """mutation($project: ID!, $item: ID!) {
+        deleteProjectV2Item(input: {projectId: $project, itemId: $item}) { deletedItemId } }""",
                 project=project["id"], item=card["id"])
 
 
@@ -294,9 +321,7 @@ def main():
                 if card["content"]["title"] != title:
                     print(f"  title of {login}'s card: {title}")
                     if not DRY_RUN:
-                        graphql("""mutation($draft: ID!, $title: String!) {
-                            updateProjectV2DraftIssue(input: {draftIssueId: $draft, title: $title}) { draftIssue { id } } }""",
-                                draft=card["content"]["id"], title=title)
+                        set_title(card["content"]["id"], title)
                 continue
             print(f"  card for reviewer {login}")
             if DRY_RUN:
