@@ -6,7 +6,6 @@
 // binomial standard deviations; seeds are fixed, so the outcome is too.
 #include "streams.hpp"
 
-#include <alps/alea.h>
 #include <alps/alea.hpp>
 #include <alps/accumulators.hpp>
 
@@ -29,14 +28,13 @@ struct counts {
 };
 
 struct coverage {
-    counts alea, accumulators, batch, autocorr;
+    counts accumulators, batch, autocorr;
 };
 
 coverage run(double phi) {
     namespace acc = alps::accumulators;
     coverage result;
     for (int r = 0; r < streams; ++r) {
-        alps::RealObservable alea("x");
         acc::accumulator_set set;
         set << acc::LogBinningAccumulator<double>("x");
         alps::alea::batch_acc<double> batch(1);
@@ -44,12 +42,10 @@ coverage run(double phi) {
         statistics_test::ar1 source(7919u * r + 1, phi);
         for (std::size_t t = 0; t < n; ++t) {
             const double x = source();
-            alea << x;
             set["x"] << x;
             batch << x;
             autocorr << x;
         }
-        result.alea.add(alea.mean(), alea.error());
         const acc::result_set results(set);
         result.accumulators.add(results["x"].mean<double>(), results["x"].error<double>());
         const alps::alea::batch_result<double> batch_result = batch.finalize();
@@ -74,7 +70,6 @@ void expect_nominal(const counts & c, const char * library) {
 TEST(Coverage, Uncorrelated)
 {
     const coverage result = run(0.0);
-    expect_nominal(result.alea, "ALEA");
     expect_nominal(result.accumulators, "accumulators");
     expect_nominal(result.batch, "ALEA v2 batch");
     expect_nominal(result.autocorr, "ALEA v2 autocorr");
@@ -83,7 +78,6 @@ TEST(Coverage, Uncorrelated)
 TEST(Coverage, Correlated)
 {
     const coverage result = run(0.9);
-    expect_nominal(result.alea, "ALEA");
     expect_nominal(result.accumulators, "accumulators");
     expect_nominal(result.batch, "ALEA v2 batch");
     expect_nominal(result.autocorr, "ALEA v2 autocorr");

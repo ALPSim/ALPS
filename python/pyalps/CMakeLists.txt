@@ -197,8 +197,7 @@ install(FILES "${ALPS_DATA_DIR}/CITATION.cff" "${ALPS_DATA_DIR}/CITATIONS.yaml"
 
 # scikit-build owns Python sources. CMake owns native build and runtime resources.
 install(FILES _build_support/pyalpsConfig.cmake DESTINATION pyalps/cmake)
-install(FILES cpp/export_simulation.hpp cpp/save_observable_to_hdf5.hpp
-  DESTINATION pyalps/include/pyalps)
+install(FILES cpp/export_simulation.hpp DESTINATION pyalps/include/pyalps)
 if(NOT EXISTS "${ALPS_DATA_DIR}/xml/ALPS.xsl")
   message(FATAL_ERROR "The ALPS SDK is missing its XML resources: ${ALPS_DATA_DIR}/xml")
 endif()
@@ -207,7 +206,7 @@ install(DIRECTORY "${ALPS_DATA_DIR}/xml/" DESTINATION pyalps/xml
 install(FILES "${ALPS_DATA_DIR}/licenses/xdr/LICENSE" DESTINATION pyalps/licenses/xdr)
 # Preserve the legal notices shipped by the linked SDK's imported components.
 # Older SDKs and optional components may have no corresponding directory.
-foreach(component IN ITEMS aleav2 gf accumulators params mc params/iniparser)
+foreach(component IN ITEMS alea gf accumulators params mc params/iniparser)
   foreach(notice IN ITEMS COPYRIGHT.TXT LICENSE.TXT LICENSE AUTHORS)
     if(EXISTS "${ALPS_DATA_DIR}/licenses/${component}/${notice}")
       install(FILES "${ALPS_DATA_DIR}/licenses/${component}/${notice}"

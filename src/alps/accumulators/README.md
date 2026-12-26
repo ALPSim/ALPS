@@ -6,10 +6,10 @@ with `<alps/accumulators.hpp>` and `<alps/accumulators/*.hpp>`. It is copied
 from ALPSCore at commit `7146b9e1f017938a94e5dae35d88467cc5ba7969`
 (2026-09-25).
 
-It replaces ALPS's own NGS accumulators (`alps::accumulator`,
-`<alps/ngs/accumulator/*.hpp>`) and the NGS observables over ALEA
-(`alps::mcobservables`, `<alps/ngs/mcobservables.hpp>`). ALEA itself,
-`<alps/alea.h>` in `alea/`, is unchanged.
+`alps::mcbase` and the solvers built on it (`hybridization`, `ct-hyb-segment`,
+the second interaction-expansion solver and `ctaux`) and `pyalps.ngs` measure
+with it. The scheduler, parapack and their applications measure with the
+observables of `<alps/alea/observables.hpp>` ([ALEA v2](../alea/README.md)).
 
 ## Building and linking
 
@@ -115,8 +115,7 @@ autocorrelation times against the exact values of an AR(1) process.
 
 ## Known limitations
 
-These are properties of the imported ALPSCore code; ALEA's observables share
-the first.
+These are properties of the imported ALPSCore code.
 
 - The variance is accumulated as the sum of squares minus the squared sum.
   It loses precision when the mean is large compared with the spread: for

@@ -1,20 +1,19 @@
 # Result schema for Monte Carlo observables
 
-`alps::alea::save_results` writes this layout and `load_results` reads it. The
-simulations of ALPS still write the layout of the legacy classes. The
-conformance tests in `tests/statistics` are written against this file.
+`alps::alea::save_results` writes this layout: the results of the scheduler,
+parapack and their applications, and those of `pyalps.alea`. `alps::mcbase`
+simulations and `pyalps.ngs` write the layout of `alps::accumulators`, which
+this file does not describe. The conformance tests in `tests/statistics` are
+written against this file.
 
-ALPS has three implementations of Monte Carlo statistics today: the legacy
-classes behind `<alps/alea.h>`, `alps::accumulators`, and this directory. They
-store results in three different HDF5 layouts. The plan is to keep one
-implementation (this one, with an ALPS observable layer on top) and one layout.
-This file defines that layout and the rules the implementation follows.
+`alps::alea::load_results` also reads the files of ALPS 2 to 3.1, written by
+the classes behind `<alps/alea.h>` (called the ALEA of 3.1 below).
 
 ## Design rules
 
 1. **Safe defaults.** The default error of an autocorrelated observable is
    taken from the longest bin length that still has at least 128 bins. This is
-   the rule the legacy classes and `alps::accumulators` use. If no bin length
+   the rule the ALEA of 3.1 and `alps::accumulators` use. If no bin length
    above 1 qualifies, the autocorrelation time is NaN and the result is marked
    as maybe converged. A naive error is never reported with tau = 0.
 2. **Equal-length, time-ordered bins.** An observable keeps up to B bins of
@@ -24,7 +23,7 @@ This file defines that layout and the rules the implementation follows.
    from a binning analysis, plus 128 bins for jackknife. An observable can be
    declared without bins.
 4. **Textbook estimators.** The standard error from M bin means is
-   sqrt(sum of squared deviations / (M (M - 1))). The legacy classes multiply
+   sqrt(sum of squared deviations / (M (M - 1))). The ALEA of 3.1 multiplied
    this by sqrt(N / (N - 1)) for N samples; that factor is not kept.
 5. **Functions of results are jackknife over aligned bins, or an error.**
    `a * b`, `a / b` and `f(a)` need bins on every operand, with equal counts and
@@ -33,9 +32,9 @@ This file defines that layout and the rules the implementation follows.
 6. **Results and checkpoints are different things on disk.** Results follow this
    schema. Checkpoints hold the state needed to continue a run and carry no
    compatibility promise between releases.
-7. **One vocabulary.** The legacy class names are not kept as aliases.
-8. **Sizes are learned at the first sample,** as with legacy vector
-   observables.
+7. **One vocabulary.** The class names of 3.1 are not kept as aliases.
+8. **Sizes are learned at the first sample,** as with the vector
+   observables of 3.1.
 
 ## Results
 
@@ -68,13 +67,13 @@ One group per observable, in the places results are stored today, for example
 results that pyalps wrote (also those of ALPSCore) hold bin means there and mark
 the group with `@cannotrebin`, while observables as measured, and results that
 an evaluator of the scheduler wrote, hold bin sums. The reader tells the cases
-apart by `@alea_schema` and `@cannotrebin`, as ALEA's `mcdata` did. An evaluator
+apart by `@alea_schema` and `@cannotrebin`, as the `mcdata` of 3.1 did. An evaluator
 does not record the bin length either; it is then `count` over the number of
 bins. ALPS 3.1 takes the bins of a group without `@cannotrebin` for sums, so
 schema 1 writes that attribute too.
 
 A time series observable of pyalps stores every sample, as bins of length 1.
-Functions of results take such a series in at most 128 longer bins, since
+Functions of results take a series of 256 or more samples in at most 128 longer bins, since
 consecutive samples are not independent.
 
 A function of results has `@nonlinearoperations` (or, in 3.1 files,
@@ -91,7 +90,7 @@ No longer written, because they are internals of one implementation: `sum`,
 `timeseries/partialbin`, `timeseries/partialbin2`, `timeseries/data2`.
 `binning/*` carries what `pyalps.loadBinningAnalysis` computes from them.
 
-The convergence flag follows the legacy classes (`SimpleBinning::converged_errors`).
+The convergence flag follows the rule of the ALEA of 3.1.
 Let e be the error at the chosen bin length. The errors at the three next
 shorter bin lengths are looked at in turn, shortest first: one that is at least
 e sets the flag to converged, one below 0.824 e sets it to not converged, and
@@ -113,7 +112,7 @@ version is raised whenever the state changes.
 
 - Schema 1 files.
 - Files written by ALPS 2.x to 3.1: the kind is inferred from the datasets that
-  are present, as the legacy reader does, and `mean/value`, `mean/error`,
+  are present, as the reader of 3.1 did, and `mean/value`, `mean/error`,
   `tau/value` and the convergence flag are returned as stored.
   `tests/statistics/fixtures/legacy_observables.h5` is such a file, with the
   numbers a reader must return in `legacy_observables.expected`.
@@ -127,7 +126,7 @@ version is raised whenever the state changes.
   last full bin are not dropped). The bins in a file are the full ones only, so
   a function of results that were read from it differs slightly from the same
   function in the simulation.
-- A short run reports NaN for tau and "maybe converged" where the unrepaired code
-  in this directory reports the naive error (rule 1).
+- A short run reports NaN for tau and "maybe converged" where
+  ALPSCore's ALEA reports the naive error (rule 1).
 - Scripts that read `sum`, `sum2` or `timeseries/logbinning*` directly from a
   result file need to use `binning/*` or the pyalps loaders.

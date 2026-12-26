@@ -1,7 +1,6 @@
 # Copyright (C) 2026 ALPS collaboration. SPDX-License-Identifier: MIT
 # ALPSCore's accumulators tests, copied with publication pointers removed, and ALPS's own
-# ar1_calibration and linear_transform_error. The legacy_alea/ and legacy_accumulator/ directories hold
-# older NGS tests and are not built.
+# ar1_calibration and linear_transform_error.
 foreach(name testharness assign_acc get_results add_accumulators count divide_accumulators
              unary_ops mean merge mult_by_constant weighted nonexistent acc_count_test
              mean_err_count save_load save_load2 vec_const_binop_simple binop_with_constant

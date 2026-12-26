@@ -546,7 +546,7 @@ void observable_set::merge(const result_set &other)
         if (theirs.stored || !theirs.unreadable.empty()) {
             throw std::invalid_argument(
                 quoted(named.first) + " was read from a result file. Runs are merged from their"
-                " checkpoints or before they are written, not from stored results.");
+                " checkpoints or before they are written; alps::alea::join combines stored results.");
         }
         if (!has(named.first))
             continue;

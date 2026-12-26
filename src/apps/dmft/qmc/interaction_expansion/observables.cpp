@@ -15,10 +15,9 @@
 
 #include "interaction_expansion.hpp"
 #include <complex>
+#include <valarray>
 #include <alps/alea/observables.hpp>
 #include <alps/scheduler/montecarlo.h>
-#include <alps/osiris/dump.h>
-#include <alps/osiris/std/vector.h>
 
 
 

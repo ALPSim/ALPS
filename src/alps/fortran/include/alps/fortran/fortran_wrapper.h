@@ -95,7 +95,7 @@ namespace alps
 	}
 
       /**
-       * @brief ObservableSetの初期化
+       * @brief alps::alea::observable_setの初期化
        *
        * ユーザーアプリケーションのalps_init_observables_を呼び出す。
        * @param[in] params パラメータコンテナ

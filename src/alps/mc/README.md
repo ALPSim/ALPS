@@ -22,9 +22,8 @@ ALPS's own files here:
   could report the time to the next check.
 - `tests/runner*.cpp`, tests of a simulation run, checkpointed and resumed, on
   one process and over MPI. They were the NGS scheduler's tests.
-- `<alps/ngs/detail/export_sim_to_python.hpp>` and
-  `<alps/python/save_observable_to_hdf5.hpp>`, which forward to pyalps's
-  headers for older Python exports.
+- `<alps/ngs/detail/export_sim_to_python.hpp>`, which forwards to
+  pyalps's header for older Python exports.
 
 ## Provenance
 

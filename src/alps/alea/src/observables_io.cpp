@@ -368,7 +368,7 @@ impl_pointer read_plain(hdf5::archive &ar, const std::string &group, const std::
 
     // Bins, for functions of results. "timeseries/data" holds bin means in
     // files of this schema and in groups marked "@cannotrebin": those of
-    // ALEA's mcdata (pyalps) and of ALPSCore. Observables of ALPS 2 to 3.1,
+    // the mcdata of pyalps 3.1 and of ALPSCore. Observables of ALPS 2 to 3.1,
     // as measured or as an evaluator wrote them, hold bin sums; an evaluator
     // does not record the bin length. For a function of results ALPS 2 to 3.1
     // write the function of each bin there, whose mean is not the function of

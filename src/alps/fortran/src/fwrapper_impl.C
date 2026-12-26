@@ -362,15 +362,15 @@ void alps_restore_(void* data, int* count,  int* type, int* caller, int lchar)
 }
 
 /**
- * @brief alps::ObservableSetにObservableを追加する
+ * @brief alps::alea::observable_setにobservableを追加する
  * @param[in] count Observableに渡す値の要素数
  * @param[in] type  Observableに渡す値の型
  * @param[in] name  Observableの名前
  * @param[in] caller alps::fortran_wrapper インスタンスへのポインタ
  * @param[in] lname nameの長さ
  *
- * count > 1 のとき、[Int|Real]VectorObservableが追加される。
- * count == 1のとき、[Int|Real]Observableが追加される。
+ * count > 1 のとき、ベクトルのobservableになる。
+ * 値は型によらず実数として測定される。
  */
 void alps_init_observable_(int* count, int* type, char* name, int* caller, int lname)
 {
@@ -393,7 +393,7 @@ void alps_init_observable_(int* count, int* type, char* name, int* caller, int l
 }
 
 /**
- * @brief alps::Observableにデータを加算する
+ * @brief alps::alea::observableにデータを加算する
  * @param[in] data 加算する値
  * @param[in] count dataの要素数
  * @param[in] type  dataの型

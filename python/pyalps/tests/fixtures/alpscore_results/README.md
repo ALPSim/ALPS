@@ -12,9 +12,9 @@ stored counts, means, errors and binning analyses; that output is
 `expected.json`. `test_alpscore_results.py` checks that
 `pyalps.loadMeasurements` and `pyalps.loadBinningAnalysis` return those values.
 
-ALPSCore's results differ from ALEA's where pyalps looks:
+ALPSCore's results differ from those of the ALEA of ALPS 3.1 where pyalps looks:
 
-| Result | ALEA | ALPSCore |
+| Result | ALEA of 3.1 | ALPSCore |
 | --- | --- | --- |
 | Binning analysis | `timeseries/logbinning`, `logbinning2` and `logbinning_counts`, from which pyalps computes the errors | `error_bins`: the error at each binning level |
 | Autocorrelation time | `tau/value` | `tau` |
@@ -22,7 +22,7 @@ ALPSCore's results differ from ALEA's where pyalps looks:
 | Full-binning time series `timeseries/data` | bin sums | bin means, marked with `@cannotrebin` |
 
 Count, `mean/value`, `mean/error` and the time series' `@binsize` and
-`@maxbinnum` attributes match. ALEA's `MCScalarData` and `MCVectorData`
+`@maxbinnum` attributes match. pyalps' `MCScalarData` and `MCVectorData`
 divide the bins by `@binsize` unless `@cannotrebin` is present, so they load
 ALPSCore's bin means unchanged. They do not see ALPSCore's `tau`.
 
