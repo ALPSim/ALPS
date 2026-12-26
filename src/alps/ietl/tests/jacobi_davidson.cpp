@@ -143,6 +143,25 @@ TYPED_TEST(JacobiDavidson, LevelsAboveATarget)
     }
 }
 
+// The solver must not settle on a level before the one next to the target is in
+// its search space. That depends on the start vector.
+TYPED_TEST(JacobiDavidson, LevelNextToTheTarget)
+{
+    const matrix<TypeParam> even = with_spectrum<TypeParam>(levels_below_band({}, 80));
+    const double level = 60. / 79., target = 59.7 / 79.;
+    int missed = 0;
+    for (unsigned seed = 1; seed <= 40; ++seed) {
+        ietl::jd<matrix<TypeParam>, space<TypeParam>> solver(even, this->vs);
+        ietl::jd_iteration<double> iter(300);
+        ietl::ietl_gmres gmres(60);
+        generator<TypeParam> gen(seed);
+        solver.eigensystem_harmonic(iter, gen, 1, target, gmres);
+        missed += std::abs(solver.eigenvalue(0) - level) > 1e-6;
+    }
+    // A miss stays possible, and which seed has it depends on rounding.
+    EXPECT_LE(missed, 1);
+}
+
 // A level just below the target gives a large harmonic Ritz value, which must
 // not loosen the convergence test.
 TYPED_TEST(JacobiDavidson, TargetJustAboveALevel)
