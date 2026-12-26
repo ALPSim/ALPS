@@ -19,6 +19,7 @@
 #include <boost/property_map/property_map.hpp>
 #include <boost/random/uniform_int.hpp>
 #include <vector>
+#include <type_traits>
 
 #include "potts.h"
 #include "ising.h"
@@ -92,7 +93,9 @@ void local_update(const Graph& graph, MomentMap& moment,
     delta_E += spinfactor[vertex]*site_energy_change(moment[vertex], h, update)  * g;
     
     // step iv)
-    if (delta_E<0 || rng() < exp(-beta*delta_E)) 
+    // Mix N and N-1 Ising attempts to break parity locking at sweep boundaries.
+    if ((delta_E<0 || rng() < exp(-beta*delta_E)) &&
+        (steps != 0 || !std::is_same<moment_type, IsingMoment>::value || rng() < 0.5))
       moment[vertex].update(update);
   }
 }
@@ -138,8 +141,10 @@ void local_update_self(const Graph& graph, MomentMap& moment,
     delta_E += onsite_energy_change(moment[vertex], selfinteraction[vertex],update);
     
     // step iv)
-    if (delta_E<0 || rng() < exp(-beta*delta_E))
-      moment[vertex].update(update); 
+    // Mix N and N-1 Ising attempts to break parity locking at sweep boundaries.
+    if ((delta_E<0 || rng() < exp(-beta*delta_E)) &&
+        (steps != 0 || !std::is_same<moment_type, IsingMoment>::value || rng() < 0.5))
+      moment[vertex].update(update);
   }
 }
 
