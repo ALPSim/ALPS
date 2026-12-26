@@ -15,6 +15,16 @@ target_include_directories(dmrg_signals PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.."
 target_link_libraries(dmrg_signals PRIVATE ALPS::alps)
 alps_add_gtest(dmrg_signals COMPONENT dmrg)
 
+if(TARGET dmrg)
+  # A run of the dmrg program: the form and storage order of the SAVE_MPS output.
+  add_executable(dmrg_mps_metadata dmrg_mps_metadata.cpp)
+  target_link_libraries(dmrg_mps_metadata PRIVATE ALPS::alps)
+  target_compile_definitions(dmrg_mps_metadata PRIVATE
+    DMRG_EXECUTABLE="$<TARGET_FILE:dmrg>")
+  add_dependencies(dmrg_mps_metadata dmrg)
+  alps_add_gtest(dmrg_mps_metadata COMPONENT dmrg LABELS integration TIMEOUT 120)
+endif()
+
 if(TARGET dmrg AND TARGET parameter2xml)
   add_test(NAME dmrg_scratch_cleanup
     COMMAND ${CMAKE_COMMAND}
