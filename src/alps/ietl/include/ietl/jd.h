@@ -34,6 +34,7 @@
 #include <exception>
 #include <iostream>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -291,6 +292,14 @@ namespace solver {
         }
 }//end namespace solver///////////////////////////////////////////////////////////
 
+// Jacobi-Davidson for Hermitian matrices. Each accepted eigenpair is accurate, but
+// one start vector sees a degenerate level as a single one until rounding errors
+// add its other states: further copies can come late or be missing from the k_max
+// results. bandlanczos resolves degeneracies up to its number of start vectors.
+//
+// It converges to levels close to the start vector, the more so the better the
+// correction equation is solved. From a random start vector it can miss the lowest
+// levels: start from an approximation to the ground state.
     template <class MATRIX, class VS>
     class jd {
     public:
@@ -331,7 +340,11 @@ namespace solver {
                 jdqr <solver_type,IT,GEN> (lp_solver, iter, gen, k_max, search_highest);
             }
 
-        //jdqr with harmonic ritz values
+        // Interior eigenvalues, from harmonic Ritz values: levels above the target
+        // tau, starting next to it. Keep tau away from the eigenvalues, by
+        // more than about 1e-3 of the width of the spectrum. In rare cases the
+        // level next to the target is missed without an error; repeat the search
+        // with another start vector to check.
         template <class SOLV, class IT, class GEN>
         void eigensystem_harmonic(IT& iter, GEN& gen, size_type k_max, real_type tau, SOLV& f)    
             {
@@ -400,6 +413,7 @@ namespace solver {
         vector_set_type VA;
         V.reserve(m_max);
         VA.reserve(m_max);
+        X_.resize(Lambda_.size()); // drop an unconverged vector of a call that threw
         X_.reserve(X_.size()+k_max);
         
         X_.resize( X_.size()+1 ); //X_.back() == u
@@ -586,6 +600,7 @@ namespace solver {
         W.reserve(iter.m_max());
         vector_type t = new_vector(vspace_);
 
+        X_.resize(Lambda_.size()); // drop an unconverged vector of a call that threw
         X_.reserve(X_.size()+k_max);
         X_.resize(X_.size()+1);
 
@@ -597,6 +612,13 @@ namespace solver {
             t -= ietl::dot(X_[i],t)*X_[i];
 
         size_t m = 0, k = 0;
+        const auto not_converged = [&] {
+            std::ostringstream msg;
+            msg << iter.error_msg() << ": found " << k << " of " << k_max << " levels above the target " << tau
+                << ". Move the target if it is close to an eigenvalue, or allow more iterations.";
+            return msg.str();
+        };
+        const magnitude_type target_resolution = 0.01;
 
         while(true) //k<k_max
         {
@@ -648,7 +670,19 @@ namespace solver {
             while(iter.finished(norm_r,theta + tau)) 
             {
                 if(iter.error_code() == 1)
-                    throw std::runtime_error(iter.error_msg());
+                    throw std::runtime_error(not_converged());
+
+                // W = (A - tau) V is accumulated. Close to an eigenvalue A - tau is nearly
+                // singular and W loses its digits, so check the pair itself.
+                vector_type r_true = new_vector(vspace_);
+                ietl::mult(A_, X_.back(), r_true);
+                r_true -= (theta + tau) * X_.back();
+                magnitude_type overlap = 0;
+                for(size_t i = 0; i + 1 < X_.size(); ++i)
+                    overlap = std::max<magnitude_type>(overlap, std::abs(ietl::dot(X_[i], X_.back())));
+                if(overlap > 1e-3 || ietl::two_norm(r_true) > 10 * std::max(
+                        iter.absolute_tolerance(), iter.relative_tolerance() * std::abs(theta + tau)))
+                    throw std::runtime_error("inaccurate eigenpair, the target is too close to an eigenvalue.");
 
                 if(verbose_ > 0)
                     std::cout << "Accepted eigenpair #"<< k+1 << "\t" << theta + tau << "\t Residual: " << norm_r << "\n";
@@ -736,10 +770,16 @@ namespace solver {
 
             }// restart
 
-            theta += tau;
-
-            // correction equation
-            solver(theta, r, t, iter); //solver is allowed to change r
+            // correction equation. It amplifies the levels next to its shift. Shifted by
+            // the Ritz value theta + tau, it converges faster, but can settle on a
+            // level before the one next to the target is in the search space. So shift
+            // by the target until norm_r, the distance within which the Ritz value has
+            // an eigenvalue, is small compared to the distance from the target. For a
+            // single level, always shift by the target. With several, that would spoil
+            // the search space for the next ones if the first is close to the target.
+            const bool resolved = norm_r < target_resolution * std::abs(theta);
+            const real_type shift = k_max > 1 && resolved ? theta + tau : tau;
+            solver(shift, r, t, iter); //solver is allowed to change r
 
             //assure t is orthogonal to Q
             norm_w = ietl::two_norm(t);
@@ -753,7 +793,7 @@ namespace solver {
 
             ++iter;
             if(iter.error_code() == 1)
-                throw std::runtime_error(iter.error_msg());
+                throw std::runtime_error(not_converged());
             if(verbose_ > 1)
                 std::cout << "JD iteration " << iter.iterations() << "\tresid = " << norm_r << "\n";         
         } //main loop

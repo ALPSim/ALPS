@@ -10,16 +10,13 @@ target_sources(alps_headers INTERFACE
     include/ietl/fmatrix.h
     include/ietl/gmres.h
     include/ietl/ietl2lapack.h
-    include/ietl/interface/blas.h
     include/ietl/interface/blitz.h
-    include/ietl/interface/mtl.h
     include/ietl/interface/eigen.h
     include/ietl/interface/valarray.h
     include/ietl/inverse.h
     include/ietl/iteration.h
     include/ietl/jacobi.h
     include/ietl/jd.h
-    include/ietl/krylov_wrapper.h
     include/ietl/lanczos.h
     include/ietl/matrix.h
     include/ietl/power.h

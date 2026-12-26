@@ -379,6 +379,8 @@ private:
       ++iter;
       ++n;
     }
+    if(super_type::exhausted() && !iter.finished(*this))
+      iter.fail(2, "the Krylov space of the start vector has fewer levels than wanted");
   } // generation of alpha, beta of T matrix ends.
 
 

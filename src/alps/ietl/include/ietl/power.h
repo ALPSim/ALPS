@@ -17,7 +17,12 @@
 #ifndef IETL_POWER_H
 #define IETL_POWER_H
 
+// Include the interface of the vector type (e.g. ietl/interface/eigen.h) first.
 #include <ietl/traits.h>
+#include <ietl/vectorspace.h>
+#include <cmath>
+#include <complex>
+#include <utility>
 
 namespace ietl {
   template <class MATRIX, class GEN, class IT, class VS>
@@ -31,6 +36,7 @@ namespace ietl {
     vector_type vec1 = new_vector(vec);
     ietl::generate(vec1,start);
     project(vec1,vec);
+    vec1 *= 1./ietl::two_norm(vec1);
     vector_type vec2 = new_vector(vec);     
     scalar_type lambda;
     magnitude_type residual; 
@@ -43,7 +49,7 @@ namespace ietl {
       residual = ietl::two_norm(vec1); 
       vec1=(1./ietl::two_norm(vec2))*vec2;  
       ++iter;
-    } while(!iter.finished(residual,lambda));    
+    } while(!iter.finished(residual,std::abs(lambda)));    
     return std::make_pair(lambda,vec1);
   }         
 }
