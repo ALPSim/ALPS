@@ -339,6 +339,28 @@ TEST(ManyRuns, AleaV2BatchSizeNotRecorded)
     EXPECT_NEAR(result.mean()[0], 90 / 34., 1e-15);
 }
 
+// Batches of unequal length, as after a reduction over ranks some of which ran
+// longer: 10 with the samples of 30 ranks, 90 with those of one.
+TEST(ManyRuns, AleaV2UnequalBatches)
+{
+    const int replicas = 400;
+    statistics_test::normal xi(99);
+    double squared_error = 0, variance_of_mean = 0;
+    for (int r = 0; r < replicas; ++r) {
+        alps::alea::batch_data<double> data(1, 100);
+        for (int i = 0; i < 100; ++i) {
+            data.count()(i) = i < 10 ? 30 : 1;
+            data.batch()(0, i) = std::sqrt(double(data.count()(i))) * xi();
+        }
+        const alps::alea::batch_result<double> result(data);
+        squared_error += std::pow(result.stderror()[0], 2) / replicas;
+        variance_of_mean += std::pow(result.mean()[0], 2) / replicas;
+        EXPECT_NEAR(result.cov()(0, 0) / result.observations(), std::pow(result.stderror()[0], 2), 1e-14);
+    }
+    EXPECT_NEAR(squared_error * 390, 1, 0.03);      // 390 samples of variance 1
+    EXPECT_NEAR(variance_of_mean * 390, 1, 0.25);
+}
+
 // The variance of a constant may round to a negative number.
 TEST(Constants, AleaV2HasNoError)
 {

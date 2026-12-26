@@ -1,8 +1,8 @@
 # Result schema for Monte Carlo observables
 
-Status: draft for review. Nothing in the tree writes this schema yet. It is the
-target that the consolidation of the statistics code works towards, and the
-conformance tests in `tests/statistics` are written against it.
+`alps::alea::save_results` writes this layout and `load_results` reads it. The
+simulations of ALPS still write the layout of the legacy classes. The
+conformance tests in `tests/statistics` are written against this file.
 
 ALPS has three implementations of Monte Carlo statistics today: the legacy
 classes behind `<alps/alea.h>`, `alps::accumulators`, and this directory. They
@@ -28,7 +28,7 @@ This file defines that layout and the rules the implementation follows.
    this by sqrt(N / (N - 1)) for N samples; that factor is not kept.
 5. **Functions of results are jackknife over aligned bins, or an error.**
    `a * b`, `a / b` and `f(a)` need bins on every operand, with equal counts and
-   lengths (after re-binning to the coarser length). There is no fallback that
+   lengths. There is no fallback that
    treats operands as uncorrelated.
 6. **Results and checkpoints are different things on disk.** Results follow this
    schema. Checkpoints hold the state needed to continue a run and carry no
@@ -47,18 +47,34 @@ One group per observable, in the places results are stored today, for example
 | --- | --- | --- |
 | `@alea_schema` | new | integer, `1` |
 | `@kind` | new | `scalar`, `vector` or `histogram` |
-| `@value_type` | new | `real` or `complex` |
+| `@value_type` | new | `real` |
 | `count` | unchanged | number of samples |
 | `mean/value`, `mean/error` | unchanged | scalar, or 1-d array for a vector |
 | `mean/error_convergence` | unchanged | 0 converged, 1 maybe converged, 2 not converged |
 | `variance/value` | unchanged | variance of a single sample |
 | `tau/value` | unchanged | integrated autocorrelation time; NaN if not available |
 | `labels` | unchanged | labels of vector components |
-| `timeseries/data`, `@binsize`, `@binningtype` | unchanged | equal-length, time-ordered bin means |
+| `timeseries/data`, `@binsize`, `@binningtype` | see below | time-ordered bin means |
+| `timeseries/count` | new | samples in each bin; only if the bins differ in length, as after a reduction of runs of different lengths |
+| `@cannotrebin` | see below | `0`, if there are bins |
 | `@sign`, and the sibling `"<sign> * <name>"` | unchanged | signed observables |
 | `histogram`, `@min`, `@max`, `@stepsize` | unchanged | integer histograms |
 | `binning/binsize`, `binning/error` | new | error of the mean at each bin length |
-| `covariance/value` | new, optional | vector observables that ask for it |
+
+`timeseries/data` holds bin means. In 3.1 files it has two meanings: evaluated
+results that pyalps wrote (also those of ALPSCore) hold bin means there and mark
+the group with `@cannotrebin`, while observables as measured, and results that
+an evaluator of the scheduler wrote, hold bin sums. The reader tells the cases
+apart by `@alea_schema` and `@cannotrebin`, as ALEA's `mcdata` did. An evaluator
+does not record the bin length either; it is then `count` over the number of
+bins. ALPS 3.1 takes the bins of a group without `@cannotrebin` for sums, so
+schema 1 writes that attribute too.
+
+In 3.1 files a function of results (`@nonlinearoperations` or `@cannotrebin` is
+1) has the function of each bin in `timeseries/data`. Their mean is not the
+function of the means, so the reader takes its bins from `jacknife/data` (the
+estimate J0 from all k bins, then the estimates Ji without bin i) as
+k J0 - (k - 1) Ji, and has no bins if that is missing.
 
 No longer written, because they are internals of one implementation: `sum`,
 `sum2`, `timeseries/logbinning`, `timeseries/logbinning2`,
@@ -75,13 +91,12 @@ With fewer than four bin lengths the flag is maybe converged.
 
 ## Checkpoints
 
-Restart state is stored beside the results, not inside them:
+Restart state is stored beside the results, not inside them: scheduler and
+parapack clones keep it in
+`/simulation/realizations/0/clones/<n>/measurements/<name>`.
 
-- `/simulation/realizations/0/clones/<n>/checkpoint/<name>` for scheduler and
-  parapack clones,
-- `/checkpoint/measurements/<name>` for `alps::mcbase` simulations.
-
-Each group carries `@alea_state` (an integer version) and the accumulator type.
+`measurements` carries `@alea_state` (an integer version), and each observable
+in it its `@kind`.
 A checkpoint with another version is refused with a message that says so. The
 version is raised whenever the state changes.
 
@@ -99,7 +114,10 @@ version is raised whenever the state changes.
 
 ## Changes a user can see
 
-- Error bars change by the relative amount 1/(2N) for N samples (rule 4).
+- Error bars change by a few parts in a thousand (rule 4, and samples after the
+  last full bin are not dropped). The bins in a file are the full ones only, so
+  a function of results that were read from it differs slightly from the same
+  function in the simulation.
 - A short run reports NaN for tau and "maybe converged" where the unrepaired code
   in this directory reports the naive error (rule 1).
 - Scripts that read `sum`, `sum2` or `timeseries/logbinning*` directly from a

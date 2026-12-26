@@ -165,9 +165,36 @@ void autocorr_acc<T>::save_state(serializer &s, const std::string &key) const
     serialize(s, "count", static_cast<uint64_t>(count_));
     serialize(s, "nextlevel", static_cast<uint64_t>(nextlevel_));
 
+    // One array for all levels, which has one level per column: a dataset for
+    // each number would make the file of a small observable many times larger.
+    column<uint64_t> count(nlevel()), target(nlevel()), current_count(nlevel());
+    column<double> count2(nlevel());
+    for (size_t i = 0; i != nlevel(); ++i) {
+        count[i] = level_[i].store_->count();
+        count2[i] = level_[i].store_->count2();
+        target[i] = level_[i].current_.target();
+        current_count[i] = level_[i].current_.count();
+    }
     s.enter("level");
+    serialize(s, "count", count);
+    serialize(s, "count2", count2);
+    serialize(s, "target", target);
+    serialize(s, "current_count", current_count);
+    typename eigen<T>::matrix sums(size_, nlevel());
     for (size_t i = 0; i != nlevel(); ++i)
-        level_[i].save_state(s, std::to_string(i));
+        sums.col(i) = level_[i].store_->data();
+    serialize(s, "sum", sums);
+    sums.setZero();
+    for (size_t i = 0; i != nlevel(); ++i) {
+        if (current_count[i] != 0)
+            sums.col(i) = level_[i].current_.sum();
+    }
+    serialize(s, "current_sum", sums);
+    sums.resize(0, 0);
+    typename eigen<var_type>::matrix sums2(size_, nlevel());
+    for (size_t i = 0; i != nlevel(); ++i)
+        sums2.col(i) = level_[i].store_->data2();
+    serialize(s, "sum2", sums2);
     s.exit();
 }
 
@@ -183,10 +210,34 @@ void autocorr_acc<T>::load_state(deserializer &s, const std::string &key)
     count_ = internal::read_uint(s, "count");
     nextlevel_ = internal::read_uint(s, "nextlevel");
 
-    level_.assign(new_nlevel, level_acc_type(size_));
+    column<uint64_t> count(new_nlevel), target(new_nlevel), current_count(new_nlevel);
+    column<double> count2(new_nlevel);
     s.enter("level");
+    deserialize(s, "count", count);
+    deserialize(s, "count2", count2);
+    deserialize(s, "target", target);
+    deserialize(s, "current_count", current_count);
+    level_.clear();
+    for (size_t i = 0; i != new_nlevel; ++i) {
+        level_.push_back(level_acc_type(size_, target[i]));
+        level_[i].store_->count() = count[i];
+        level_[i].store_->count2() = count2[i];
+        level_[i].current_.count() = current_count[i];
+    }
+    typename eigen<T>::matrix sums(size_, new_nlevel);
+    deserialize(s, "sum", sums);
     for (size_t i = 0; i != new_nlevel; ++i)
-        level_[i].load_state(s, std::to_string(i));
+        level_[i].store_->data() = sums.col(i);
+    deserialize(s, "current_sum", sums);
+    for (size_t i = 0; i != new_nlevel; ++i) {
+        if (current_count[i] != 0)
+            level_[i].current_.sum() = sums.col(i);
+    }
+    sums.resize(0, 0);
+    typename eigen<var_type>::matrix sums2(size_, new_nlevel);
+    deserialize(s, "sum2", sums2);
+    for (size_t i = 0; i != new_nlevel; ++i)
+        level_[i].store_->data2() = sums2.col(i);
     s.exit();
 }
 

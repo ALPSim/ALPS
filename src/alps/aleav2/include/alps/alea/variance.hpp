@@ -161,6 +161,12 @@ public:
     /** Add computed vector to the accumulator */
     var_acc &operator<<(const computed<T> &src) { add(src, 1, nullptr); return *this; }
 
+    /**
+     * Add one sample of `size()` components from contiguous memory. With a
+     * batch size of one, it goes to the sums directly, without a batch.
+     */
+    void add_sample(const T *value);
+
     /** Merge partial result into accumulator */
     var_acc &operator<<(const var_result<T,Strategy> &result);
 
@@ -237,6 +243,11 @@ public:
 
     var_result &operator=(const var_result &other);
 
+    /** Takes the data of `other`, which is left without data */
+    var_result(var_result &&other) noexcept = default;
+
+    var_result &operator=(var_result &&other) noexcept = default;
+
     /** Returns `false` if `finalize()` has been called, `true` otherwise */
     bool valid() const { return (bool)store_; }
 
@@ -290,6 +301,7 @@ private:
 
     friend class var_acc<T,Strategy>;
     friend class autocorr_result<T>;
+    friend class result_set;    // reduces a whole set in one commit
 };
 
 /** Check if two results are identical */

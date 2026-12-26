@@ -5,6 +5,7 @@
 #include "streams.hpp"
 
 #include <alps/alea.hpp>
+#include <alps/alea/observables.hpp>
 #include <alps/accumulators.hpp>
 #include <alps/utilities/mpi.hpp>
 
@@ -12,6 +13,7 @@
 
 #include <cmath>
 #include <numeric>
+#include <random>
 #include <vector>
 
 namespace {
@@ -167,6 +169,112 @@ TEST(MpiReduce, AleaV2UnequalRuns)
     }
 }
 
+// After such a reduction the bins differ in length. The error of a ratio and
+// the covariance still have to be the scatter of the reduced means.
+TEST(MpiReduce, UnequalRunsErrorIsScatter)
+{
+    using namespace alps::alea;
+    alps::mpi::communicator comm;
+    const std::size_t replicas = 300, length = 4096 >> (2 * comm.rank());
+    std::mt19937_64 engine(17 + comm.rank());
+    std::normal_distribution<double> normal;
+    double error = 0, covariance = 0, ratios = 0, ratios2 = 0, means2 = 0;
+    for (std::size_t replica = 0; replica < replicas; ++replica) {
+        observable_set set;
+        set << observable("Sign") << observable("x").signed_by("Sign");
+        for (std::size_t t = 0; t < length; ++t) {
+            const double sign = normal(engine) > -0.8 ? 1 : -1;
+            set["Sign"] << sign;
+            set["x"] << sign * normal(engine);
+        }
+        result_set reduced = set.results();
+        reduced.reduce(mpi_reducer(comm, 0));
+        if (comm.rank() != 0)
+            continue;
+        const double ratio = reduced["x"].mean(), mean = reduced["Sign"].mean() - (1 - 2 * 0.2118553985833967);
+        error += reduced["x"].error() / replicas;
+        covariance += reduced["Sign"].covariance()[0][0] / replicas;
+        ratios += ratio / replicas;
+        ratios2 += ratio * ratio / replicas;
+        means2 += mean * mean / replicas;
+    }
+    if (comm.rank() != 0)
+        return;
+    // 300 replicas know a standard deviation to 4%.
+    EXPECT_NEAR(error / std::sqrt(ratios2 - ratios * ratios), 1, 0.15);
+    EXPECT_NEAR(std::sqrt(covariance / means2), 1, 0.15);
+}
+
+// The observable layer: a set reduced over the ranks is the set of the runs
+// merged one after the other. Rank 0 has not measured "late" at all.
+TEST(MpiReduce, ObservableSet)
+{
+    using namespace alps::alea;
+    const slices s;
+    const auto fill_set = [&s](int rank) {
+        observable_set set;
+        set << observable("x") << observable("plain").without_bins() << observable("late") << histogram("h", 0, 1);
+        for (std::size_t t = 0; t < s.length; ++t) {
+            const double value = s.begin(rank)[t];
+            set["x"] << value;
+            set["plain"] << value;
+            set["h"] << (value > 0 ? 1 : 0);
+            if (rank != 0)
+                set["late"] << std::vector<double>({value, -value});
+        }
+        return set;
+    };
+    result_set reduced = fill_set(s.comm.rank()).results();
+    reduced.reduce(mpi_reducer(s.comm, 0));
+    if (s.comm.rank() != 0) {
+        EXPECT_TRUE(reduced.names().empty());
+        return;
+    }
+
+    observable_set serial = fill_set(0);
+    for (std::size_t rank = 1; rank < s.size; ++rank)
+        serial.merge(fill_set(rank).results());
+    const result_set expected = serial.results();
+
+    EXPECT_EQ(reduced["x"].count(), s.length * s.size);
+    EXPECT_NEAR(reduced["x"].mean(), s.mean, 1e-13);
+    EXPECT_NEAR(reduced["x"].error(), expected["x"].error(), 1e-10 * expected["x"].error());
+    expect_calibrated(reduced["x"].error(), s);
+    EXPECT_NEAR(reduced["plain"].error(), expected["plain"].error(), 1e-10 * expected["plain"].error());
+    EXPECT_EQ(reduced["h"].histogram(), expected["h"].histogram());
+    EXPECT_EQ(reduced["late"].count(), s.length * (s.size - 1));
+    EXPECT_NEAR(reduced["late"].mean_vector()[1], expected["late"].mean_vector()[1], 1e-13);
+    // The bins of the reduced set line up for a function of results.
+    const observable_result square = reduced["x"] * reduced["x"], expected_square = expected["x"] * expected["x"];
+    EXPECT_NEAR(square.error(), expected_square.error(), 1e-10 * expected_square.error());
+}
+
+// A function of results and a signed observable take their errors from the bins
+// and must show ranks that disagree, too.
+TEST(MpiReduce, DisagreeingRanksShowInFunctions)
+{
+    using namespace alps::alea;
+    const slices s;
+    if (s.size == 1)
+        return;
+    observable_set set;
+    set << observable("Sign") << observable("x") << observable("signed").signed_by("Sign");
+    for (std::size_t t = 0; t < s.length; ++t) {
+        const double value = 100. * s.comm.rank() + s.begin(s.comm.rank())[t];
+        set["Sign"] << 1.;
+        set["x"] << value;
+        set["signed"] << value;
+    }
+    result_set reduced = set.results();
+    reduced.reduce(mpi_reducer(s.comm, 0));
+    if (s.comm.rank() != 0)
+        return;
+    // At most 128 bins that scatter by 50 or more
+    EXPECT_GT(reduced["signed"].error(), 50 / std::sqrt(128.));
+    EXPECT_GT((reduced["x"] + reduced["x"]).error(), 100 / std::sqrt(128.));
+    EXPECT_EQ(reduced["signed"].converged(), NOT_CONVERGED);
+}
+
 TEST(MpiReduce, Accumulators)
 {
     namespace acc = alps::accumulators;
@@ -192,4 +300,86 @@ TEST(MpiReduce, Accumulators)
     EXPECT_NEAR(results["x"].mean<double>(), s.mean, 1e-13);
     EXPECT_NEAR(expected["x"].error<double>(), results["x"].error<double>(), 1e-10 * expected["x"].error<double>());
     expect_calibrated(results["x"].error<double>(), s);
+}
+
+// A set's results are reduced in place unless something else holds them; then
+// they are copied and stay as they were. Both ways give the same numbers.
+TEST(MpiReduce, SharedResultsAreCopied)
+{
+    using namespace alps::alea;
+    const slices s;
+    observable_set set;
+    set << observable("x") << observable("plain").without_bins();
+    for (std::size_t t = 0; t < s.length; ++t) {
+        set["x"] << s.begin(s.comm.rank())[t];
+        set["plain"] << std::vector<double>({s.begin(s.comm.rank())[t], 1.0});
+    }
+    const result_set before = set.results();
+    result_set shared = before;
+    shared.reduce(mpi_reducer(s.comm, 0));
+    result_set alone = set.results();
+    alone.reduce(mpi_reducer(s.comm, 0));
+
+    const result_set fresh = set.results();
+    for (const char *name : {"x", "plain"}) {
+        EXPECT_EQ(before[name].count(), s.length);
+        EXPECT_EQ(before[name].mean_vector(), fresh[name].mean_vector());
+        EXPECT_EQ(before[name].error_vector(), fresh[name].error_vector());
+    }
+    if (s.comm.rank() != 0)
+        return;
+    for (const char *name : {"x", "plain"}) {
+        EXPECT_EQ(alone[name].count(), s.length * s.size);
+        EXPECT_EQ(alone[name].mean_vector(), shared[name].mean_vector());
+        EXPECT_EQ(alone[name].error_vector(), shared[name].error_vector());
+    }
+}
+
+// The reducer sends a large observable in pieces of 4 MiB; every piece lands
+// in its place.
+TEST(MpiReduce, LargeObservableInPieces)
+{
+    using namespace alps::alea;
+    alps::mpi::communicator comm;
+    const std::size_t n = (std::size_t(1) << 19) + 5;   // just over one piece of doubles
+    observable_set set;
+    set << observable("big").without_bins();
+    std::vector<double> x(n);
+    for (int sample = 0; sample < 2; ++sample) {
+        for (std::size_t i = 0; i < n; ++i)
+            x[i] = comm.rank() + 1e-6 * i + sample;
+        set["big"] << x;
+    }
+    result_set results = set.results();
+    results.reduce(mpi_reducer(comm, 0));
+    if (comm.rank() != 0)
+        return;
+    const std::vector<double> mean = results["big"].mean_vector();
+    ASSERT_EQ(mean.size(), n);
+    for (std::size_t i : {std::size_t(0), (std::size_t(1) << 19) - 1, std::size_t(1) << 19, n - 1})
+        EXPECT_NEAR(mean[i], 0.5 * (comm.size() - 1) + 1e-6 * i + 0.5, 1e-12) << i;
+}
+
+// Ranks that do not agree all learn it, instead of waiting for each other or
+// adding up different things.
+TEST(MpiReduce, DisagreementThrowsOnEveryRank)
+{
+    using namespace alps::alea;
+    alps::mpi::communicator comm;
+    if (comm.size() == 1)
+        return;
+    const bool last = comm.rank() == comm.size() - 1;
+    observable_set names, sizes, ranges, functions;
+    names << observable(last ? "a" : "b");
+    names[last ? "a" : "b"] << 1.;
+    sizes << observable("x");
+    sizes["x"] << std::vector<double>(last ? 2 : 3, 1.);
+    ranges << histogram("h", 0, last ? 3 : 4);
+    functions << observable("x");
+    for (int i = 0; i != 256; ++i)
+        functions["x"] << double(i % 4);
+    result_set derived = functions.results();
+    derived.insert("f", derived["x"] * derived["x"]);
+    for (result_set results : {names.results(), sizes.results(), ranges.results(), derived})
+        EXPECT_THROW(results.reduce(mpi_reducer(comm, 0)), std::invalid_argument);
 }
