@@ -92,6 +92,13 @@ def test_python_helpers_use_resolved_executable(sdk, monkeypatch, capfd, helper,
     assert "ALPS_BIN_PATH" not in os.environ
 
 
+def test_run_application_passes_the_check_intervals(sdk, monkeypatch, capfd):
+    # --Tmin and --Tmax are the names the scheduler reads (alps/scheduler/src/scheduler/options.C)
+    monkeypatch.setattr(pyalps.tools, "_resolve_executable", lambda name: str(sdk / name))
+    pyalps.runApplication("spinmc", "job.in.xml", Tmin=1, Tmax=5)
+    assert "job.in.xml\n--Tmin\n1\n--Tmax\n5\n" in capfd.readouterr().out
+
+
 @pytest.mark.parametrize("relative", [False, True])
 def test_explicit_path_and_literal_arguments(sdk, tmp_path, monkeypatch, capfd, relative):
     monkeypatch.chdir(tmp_path)
