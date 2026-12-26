@@ -54,6 +54,22 @@ namespace alps {
 
 namespace parapack {
 
+namespace {
+
+// The results of the measurements, with what the evaluator adds to them
+std::vector<alps::alea::result_set> evaluated(abstract_evaluator& evaluator,
+  std::vector<alps::alea::observable_set> const& obs) {
+  std::vector<alps::alea::result_set> measured, results;
+  for (alps::alea::observable_set const& m : obs) measured.push_back(m.results());
+  std::vector<alps::alea::observable_set> merged;
+  evaluator.load(measured, merged);
+  for (alps::alea::observable_set const& m : merged) results.push_back(m.results());
+  evaluator.evaluate(results);
+  return results;
+}
+
+} // end namespace
+
 int start(int argc, char **argv) {
   #ifndef BOOST_NO_EXCEPTIONS
   try {
@@ -353,24 +369,22 @@ int run_sequential(int argc, char **argv) {
     p["WORKER_SEED"] = p["SEED"];
     p["DISORDER_SEED"] = p["SEED"];
     std::cout << "[input parameters]\n" << p << std::flush;
-    std::vector<alps::ObservableSet> obs;
+    std::vector<alps::alea::observable_set> obs;
     boost::shared_ptr<alps::parapack::abstract_worker>
       worker = worker_factory::make_worker(p);
     worker->init_observables(p, obs);
     bool thermalized = worker->is_thermalized();
-    if (thermalized) for (std::size_t r = 0; r < obs.size(); ++r) obs[r].reset(true);
+    if (thermalized) for (std::size_t r = 0; r < obs.size(); ++r) obs[r].reset();
     while (worker->progress() < 1.0) {
       worker->run(obs);
       if (!thermalized && worker->is_thermalized()) {
-        for (std::size_t r = 0; r < obs.size(); ++r) obs[r].reset(true);
+        for (std::size_t r = 0; r < obs.size(); ++r) obs[r].reset();
         thermalized = true;
       }
     }
-    std::vector<alps::ObservableSet> obs_out;
     boost::shared_ptr<alps::parapack::abstract_evaluator>
       evaluator = evaluator_factory::make_evaluator(p);
-    evaluator->load(obs, obs_out);
-    evaluator->evaluate(obs_out);
+    std::vector<alps::alea::result_set> obs_out = evaluated(*evaluator, obs);
     std::cerr << "[speed]\nelapsed time = "
               << static_cast<double>(std::clock() - tm) / CLOCKS_PER_SEC << " sec\n";
     std::cout << "[results]\n";
@@ -744,18 +758,18 @@ int run_sequential_mpi(int argc, char** argv) {
     p["WORKER_SEED"] = alps::rank_seed(static_cast<unsigned int>(p["SEED"]), world.rank());
     p["DISORDER_SEED"] = p["SEED"];
     if (world.rank() == 0) std::cout << "[input parameters]\n" << p << std::flush;
-    std::vector<alps::ObservableSet> obs;
+    std::vector<alps::alea::observable_set> obs;
     boost::shared_ptr<alps::parapack::abstract_worker>
       worker = parallel_worker_factory::make_worker(world, p);
     worker->init_observables(p, obs);
     bool thermalized = worker->is_thermalized();
     if (thermalized) {
-      for (alps::ObservableSet& o : obs) { o.reset(true); }
+      for (alps::alea::observable_set& o : obs) { o.reset(); }
     }
     while (worker->progress() < 1.0) {
       worker->run(obs);
       if (!thermalized && worker->is_thermalized()) {
-        for (alps::ObservableSet& o : obs) { o.reset(true); }
+        for (alps::alea::observable_set& o : obs) { o.reset(); }
         thermalized = true;
       }
     }
@@ -764,11 +778,9 @@ int run_sequential_mpi(int argc, char** argv) {
       std::cerr << "[speed]\nelapsed time = "
                 << static_cast<double>(std::clock() - tm) / CLOCKS_PER_SEC << " sec" << std::endl;
     }
-    std::vector<alps::ObservableSet> obs_out;
     boost::shared_ptr<alps::parapack::abstract_evaluator>
       evaluator = evaluator_factory::make_evaluator(p);
-    evaluator->load(obs, obs_out);
-    evaluator->evaluate(obs_out);
+    std::vector<alps::alea::result_set> obs_out = evaluated(*evaluator, obs);
     for (int r = 0; r < world.size(); ++r) {
       if (world.rank() == r) {
         std::cout << "[results " << r << "]\n";
@@ -814,61 +826,10 @@ int run_sequential_mpi(int argc, char** argv) {
 
 #ifdef ALPS_HAVE_MPI
 
-int start_mpi(int argc, char** argv) {
-  if (alps::handle_cli_information(argc, argv, worker_factory::citation_component(), [&] {
-    option help(1, argv, false);
-    help.print(std::cout);
-  })) return 0;
+namespace {
 
-  alps::mpi::environment env(argc, argv);
-  alps::mpi::communicator world;
-  option opt(argc, argv, /* for_evaluate = */ false);
-  if (!opt.valid) {
-    if (world.rank() == 0) {
-      std::cerr << "Error: unknown command line option(s)\n";
-      opt.print(std::cerr);
-    }
-    return 127;
-  }
-
-  if (world.rank() == 0) print_copyright(std::cout);
-
-  boost::posix_time::ptime end_time =
-    boost::posix_time::second_clock::local_time() + opt.time_limit;
-  int num_total_threads;
-  if (opt.default_total_threads)
-    num_total_threads = world.size();
-  else if (opt.auto_total_threads)
-    num_total_threads = max_threads() * world.size();
-  else
-    num_total_threads = opt.num_total_threads;
-  if (num_total_threads % world.size() != 0) {
-    if (world.rank() == 0)
-      std::cerr << "Error: number of total threads is not a multiple of number of processes\n"
-                << "  number of total threads (-r)     : " << num_total_threads << std::endl
-                << "  number of processes              : " << world.size() << std::endl;
-    return 127;
-  }
-  if (num_total_threads % opt.threads_per_clone != 0) {
-    if (world.rank() == 0)
-      std::cerr << "Error: number of total threads is not a multiple of number of threads per "
-                << "clone\n"
-                << "  number of total threads (-r)     : " << num_total_threads << std::endl
-                << "  number of threads per clone (-p) : " << opt.threads_per_clone << std::endl;
-    return 127;
-  }
-  if (num_total_threads / opt.threads_per_clone > world.size()) {
-    if (world.rank() == 0)
-      std::cerr << "Error: number of thread groups is larger than number of processes\n"
-                << "  number of total threads (-r)     : " << num_total_threads << std::endl
-                << "  number of threads per clone (-p) : " << opt.threads_per_clone << std::endl
-                << "  number of thread groups          : " << num_total_threads << " / "
-                << opt.threads_per_clone << " = " << (num_total_threads / opt.threads_per_clone)
-                << std::endl
-                << "  number of processes              : " << world.size() << std::endl;
-    return 127;
-  }
-  
+int run_jobfiles_mpi(alps::mpi::communicator const& world, option const& opt,
+                     int num_total_threads, boost::posix_time::ptime const& end_time) {
   for (std::string const& file_str : opt.jobfiles) {
     process_helper_mpi
       process(world, world.size() * opt.threads_per_clone / num_total_threads);
@@ -1217,6 +1178,73 @@ int start_mpi(int argc, char** argv) {
     if (world.rank() == 0) master_lock.release();
   }
   return 0;
+}
+
+} // end namespace
+
+int start_mpi(int argc, char** argv) {
+  if (alps::handle_cli_information(argc, argv, worker_factory::citation_component(), [&] {
+    option help(1, argv, false);
+    help.print(std::cout);
+  })) return 0;
+
+  alps::mpi::environment env(argc, argv);
+  alps::mpi::communicator world;
+  option opt(argc, argv, /* for_evaluate = */ false);
+  if (!opt.valid) {
+    if (world.rank() == 0) {
+      std::cerr << "Error: unknown command line option(s)\n";
+      opt.print(std::cerr);
+    }
+    return 127;
+  }
+
+  if (world.rank() == 0) print_copyright(std::cout);
+
+  boost::posix_time::ptime end_time =
+    boost::posix_time::second_clock::local_time() + opt.time_limit;
+  int num_total_threads;
+  if (opt.default_total_threads)
+    num_total_threads = world.size();
+  else if (opt.auto_total_threads)
+    num_total_threads = max_threads() * world.size();
+  else
+    num_total_threads = opt.num_total_threads;
+  if (num_total_threads % world.size() != 0) {
+    if (world.rank() == 0)
+      std::cerr << "Error: number of total threads is not a multiple of number of processes\n"
+                << "  number of total threads (-r)     : " << num_total_threads << std::endl
+                << "  number of processes              : " << world.size() << std::endl;
+    return 127;
+  }
+  if (num_total_threads % opt.threads_per_clone != 0) {
+    if (world.rank() == 0)
+      std::cerr << "Error: number of total threads is not a multiple of number of threads per "
+                << "clone\n"
+                << "  number of total threads (-r)     : " << num_total_threads << std::endl
+                << "  number of threads per clone (-p) : " << opt.threads_per_clone << std::endl;
+    return 127;
+  }
+  if (num_total_threads / opt.threads_per_clone > world.size()) {
+    if (world.rank() == 0)
+      std::cerr << "Error: number of thread groups is larger than number of processes\n"
+                << "  number of total threads (-r)     : " << num_total_threads << std::endl
+                << "  number of threads per clone (-p) : " << opt.threads_per_clone << std::endl
+                << "  number of thread groups          : " << num_total_threads << " / "
+                << opt.threads_per_clone << " = " << (num_total_threads / opt.threads_per_clone)
+                << std::endl
+                << "  number of processes              : " << world.size() << std::endl;
+    return 127;
+  }
+
+  try {
+    return run_jobfiles_mpi(world, opt, num_total_threads, end_time);
+  } catch (std::exception const& excp) {
+    // Leaving with an exception aborts all processes (see
+    // alps::mpi::environment) before start() can print it.
+    std::cerr << "Error: " << excp.what() << std::endl;
+    throw;
+  }
 }
 
 #else // ALPS_HAVE_MPI

@@ -12,8 +12,9 @@
 *****************************************************************************/
 
 #include <alps/parapack/clone.h>
+#include <alps/scheduler/montecarlo.h>
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
   alps::oxstream os(std::cout);
   os << alps::start_tag("CLONES");
   for (int i = 1; i < argc; ++i) {
@@ -22,14 +23,17 @@ int main(int argc, char** argv) {
     alps::clone_info info;
     ar["/parameters"] >> params;
     ar["/log/alps"] >> info;
-    std::vector<alps::ObservableSet> obs;
+    std::vector<alps::alea::observable_set> obs;
     alps::load_observable(ar, info.clone_id(), obs);
     os << alps::start_tag("CLONE")
        << alps::attribute("dumpfile", argv[i])
        << params;
-    for (alps::ObservableSet const& m : obs) m.write_xml(os);
+    for (alps::alea::observable_set const& m : obs) alps::scheduler::write_xml_averages(os, m.results());
     info.write_xml(os);
     os << alps::end_tag("CLONE");
   }
   os << alps::end_tag("CLONES");
+} catch (std::exception const& err) {
+  std::cerr << "poutput: " << err.what() << std::endl;
+  return 1;
 }
