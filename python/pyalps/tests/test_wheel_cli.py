@@ -124,7 +124,7 @@ def test_entry_points_cover_bundled_programs(wheel_cli):
         if entry.group == "console_scripts"
     }
     programs = {p.name for p in (package / "bin").iterdir() if p.is_file()}
-    assert set(entries) == programs | {"alps-xml", "convert2text", "plot2text", "plot2gp", "plot2xmgr"}
+    assert set(entries) == programs | {"alps-xml", "convert2text", "plot2text", "plot2gp", "plot2xmgr", "alps-mcp"}
     for name, entry in entries.items():
         assert (scripts / name).is_file()
         assert callable(entry.load())
