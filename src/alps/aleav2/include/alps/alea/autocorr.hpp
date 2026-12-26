@@ -93,7 +93,14 @@ public:
     /** Add computed vector to the accumulator */
     autocorr_acc& operator<<(const computed<T>& src){ add(src, 1); return *this; }
 
-    /** Merge partial result into accumulator */
+    /**
+     * Merge partial result into accumulator
+     *
+     * Both must have been measured with the same batch size and granularity.
+     * The result may itself be the outcome of merges or of an MPI reduction.
+     * A result read from a file of ALPS 3.1 does not say how it was measured;
+     * there the caller has to know.
+     */
     autocorr_acc &operator<<(const autocorr_result<T> &result);
 
     /** Returns sample size, i.e., number of accumulated data points */
@@ -108,6 +115,12 @@ public:
     size_t nlevel() const { return level_.size(); }
 
     const level_acc_type &level(size_t i) const { return level_[i]; }
+
+    /** Write the state of the running accumulator, to continue it later */
+    void save_state(serializer &s, const std::string &key) const;
+
+    /** Replace the accumulator by one written with `save_state` */
+    void load_state(deserializer &s, const std::string &key);
 
 protected:
     void add(const computed<T> &source, uint64_t count);
@@ -137,6 +150,9 @@ extern template class autocorr_acc<double>;
 extern template class autocorr_acc<std::complex<double> >;
 
 
+/** Outcome of the check whether an error estimate has converged */
+enum error_convergence { CONVERGED = 0, MAYBE_CONVERGED = 1, NOT_CONVERGED = 2 };
+
 /**
  * Result for the integrated autocorrelation time.
  *
@@ -151,7 +167,11 @@ public:
     typedef var_result<T, circular_var> level_result_type;
 
 public:
-    autocorr_result(size_t nlevel=0) : level_(nlevel) { }
+    autocorr_result(size_t nlevel=0, uint64_t batch_size=0, size_t granularity=0)
+        : level_(nlevel)
+        , batch_size_(batch_size)
+        , granularity_(granularity)
+    { }
 
     /** Returns `false` if `finalize()` has been called, `true` otherwise */
     bool valid() const { return !level_.empty(); }
@@ -163,25 +183,52 @@ public:
     uint64_t count() const { return level_[0].count(); }
 
     /** Returns sum of squared samples sizes */
-    double count2() const;
+    double count2(uint64_t min_batches=DEFAULT_MIN_BATCHES) const;
 
     /** Returns sample mean */
     const column<T> &mean() const { return level_[0].mean(); }
 
-    /** Returns bias-corrected sample variance */
-    column<var_type> var() const;
+    /**
+     * Returns bias-corrected variance of the batch means, not of a single
+     * sample, which is `level(0).var()` for a batch size of 1.
+     *
+     * This and the following estimates are taken from the highest level that
+     * holds at least `min_batches` batches.
+     */
+    column<var_type> var(uint64_t min_batches=DEFAULT_MIN_BATCHES) const;
 
     /** Returns bias-corrected standard error of the mean */
-    column<var_type> stderror() const;
+    column<var_type> stderror(uint64_t min_batches=DEFAULT_MIN_BATCHES) const;
 
-    /** Returns integrated auto-correlation time */
-    column<var_type> tau() const;
+    /**
+     * Returns integrated auto-correlation time.
+     *
+     * If no level above the lowest holds `min_batches` batches, the run is too
+     * short to say anything about correlations and the result is NaN.
+     */
+    column<var_type> tau(uint64_t min_batches=DEFAULT_MIN_BATCHES) const;
 
     /** Returns number of observations consistent with var/stderror */
-    double observations() const;
+    double observations(uint64_t min_batches=DEFAULT_MIN_BATCHES) const;
 
     /** Is sample size sufficient to estimate integrated auto-correlation time? */
-    bool tau_available() const { return find_level(DEFAULT_MIN_SAMPLES) > 0; }
+    bool tau_available(uint64_t min_batches=DEFAULT_MIN_BATCHES) const
+    {
+        return find_level(min_batches) > 0;
+    }
+
+    /**
+     * Has the standard error stopped growing with the batch size?
+     *
+     * Compares the error at the chosen level with the errors at the three
+     * levels below it, lowest first: one that is at least as large gives
+     * `CONVERGED`, one below 0.824 of it `NOT_CONVERGED`, one below 0.9 of it
+     * `MAYBE_CONVERGED` unless already `NOT_CONVERGED`. With fewer than four
+     * levels to look at the answer is `MAYBE_CONVERGED`. These are the rules of
+     * the ALPS 2 binning analysis. An error that is not finite is
+     * `NOT_CONVERGED`.
+     */
+    std::vector<error_convergence> converged(uint64_t min_batches=DEFAULT_MIN_BATCHES) const;
 
     /** Collect measurements from different instances using sum-reducer */
     void reduce(const reducer &r) { reduce(r, true, true); }
@@ -195,12 +242,28 @@ public:
     /** Write some info about the result to a stream */
     friend std::ostream &operator<< <>(std::ostream &, const autocorr_result &);
 
-    size_t find_level(uint64_t min_samples) const;
+    /** Highest level with at least `min_batches` batches, or 0 */
+    size_t find_level(uint64_t min_batches) const;
 
+    /** Standard error of the mean as the batches of a level give it */
+    column<var_type> level_error(size_t level) const;
+
+    /** Mean number of samples in the batches of a level */
     uint64_t batch_size(size_t level) const;
+
+    /** Batch size the accumulator was set up with, or 0 if not recorded */
+    uint64_t nominal_batch_size() const { return batch_size_; }
+
+    /** Increment between levels of the accumulator, or 0 if not recorded */
+    size_t granularity() const { return granularity_; }
 
     size_t nlevel() const { return level_.size(); }
 
+    /**
+     * The batches of one level. The lowest level holds every sample, the others
+     * only their full batches: `count()`, `mean()` and `stderror()` of such a
+     * level are those of its batches, see `level_error` for that of the mean.
+     */
     const level_result_type &level(size_t i) const { return level_[i]; }
 
     level_result_type &level(size_t i) { return level_[i]; }
@@ -208,9 +271,19 @@ public:
 protected:
     void reduce(const reducer &r, bool do_pre_commit, bool do_post_commit);
 
+    /**
+     * Minimum number of batches behind an error estimate.
+     *
+     * The relative uncertainty of an error from M batches is 1/sqrt(2(M-1)),
+     * about 6% here. A larger minimum makes that smaller, but uses shorter
+     * batches, which under-estimate the error of a correlated series.
+     */
+    const static uint64_t DEFAULT_MIN_BATCHES = 128;
+
 private:
-    const static size_t DEFAULT_MIN_SAMPLES = 1024;
     std::vector<level_result_type> level_;
+    uint64_t batch_size_;
+    size_t granularity_;
 
     friend class autocorr_acc<T>;
 };

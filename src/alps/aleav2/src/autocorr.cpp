@@ -6,7 +6,13 @@
 #include <alps/alea/serialize.hpp>
 
 #include <alps/alea/internal/util.hpp>
+#include <alps/alea/internal/state.hpp>
 #include <alps/alea/internal/format.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
 
 namespace alps { namespace alea {
 
@@ -81,16 +87,29 @@ template <typename T>
 autocorr_acc<T> &autocorr_acc<T>::operator<<(const autocorr_result<T> &other)
 {
     internal::check_valid(*this);
+    internal::check_valid(other);
+    if (size() != other.size())
+        throw size_mismatch();
+    if (other.count() == 0)
+        return *this;
 
-    // ensure we have enough levels to hold other data
-    for (size_t i = nlevel(); i < other.nlevel(); ++i)
-        level_.push_back(var_acc<T>(size_, batch_size_));
+    // Not to be read off the levels: merged batches can be longer than the
+    // batch size, unfinished ones are shorter.
+    if ((other.batch_size_ != 0 && other.batch_size_ != batch_size_)
+            || (other.granularity_ != 0 && other.granularity_ != granularity_))
+        throw std::invalid_argument("Merged runs must have the same batch size and granularity");
 
-    // merge the levels
-    // FIXME handle the highers other level by doing proper mergin
+    // The full batches of each level are put together. A run that is too short
+    // for a level has none there.
+    while (nlevel() < other.nlevel())
+        add_level();
     for (size_t i = 0; i != other.nlevel(); ++i)
         level_[i] << other.level(i);
 
+    // As in a single run, the highest level must be too large to fill up.
+    count_ += other.count();
+    while (count_ >= nextlevel_)
+        add_level();
     return *this;
 }
 
@@ -116,16 +135,59 @@ void autocorr_acc<T>::finalize_to(autocorr_result<T> &result)
 {
     internal::check_valid(*this);
     result.level_.resize(level_.size());
+    result.batch_size_ = batch_size_;
+    result.granularity_ = granularity_;
 
-    // Finalize each level.
-    // NOTE: it is imperative to do this in bottom-up order, since it collects
-    //       the left-over data in the current batch from the low-lying levels
-    //       and propagates them upwards.
-    for (size_t i = 0; i != level_.size() - 1; ++i)
-        level_[i].finalize_to(result.level_[i], level_.data() + i + 1);
-
-    level_[nlevel() - 1].finalize_to(result.level_[nlevel() - 1], nullptr);
+    // The lowest level takes its last batch as it is, so that it holds every
+    // sample. The unfinished batches of the others are left out: the error
+    // estimate relies on batches of equal length, and merged runs have an
+    // unfinished batch each.
+    level_[0].finalize_to(result.level_[0], nullptr);
+    for (size_t i = 1; i != level_.size(); ++i) {
+        level_[i].drop_unfinished();
+        level_[i].finalize_to(result.level_[i], nullptr);
+    }
+    while (result.nlevel() > 1 && result.level_.back().count() == 0)
+        result.level_.pop_back();
     level_.clear();     // signal invalidity
+}
+
+template <typename T>
+void autocorr_acc<T>::save_state(serializer &s, const std::string &key) const
+{
+    internal::check_valid(*this);
+    internal::serializer_sentry group(s, key);
+    internal::write_state_header(s, internal::STATE_AUTOCORR);
+    serialize(s, "@size", static_cast<uint64_t>(size_));
+    serialize(s, "@batch_size", static_cast<uint64_t>(batch_size_));
+    serialize(s, "@granularity", static_cast<uint64_t>(granularity_));
+    serialize(s, "@nlevel", static_cast<uint64_t>(nlevel()));
+    serialize(s, "count", static_cast<uint64_t>(count_));
+    serialize(s, "nextlevel", static_cast<uint64_t>(nextlevel_));
+
+    s.enter("level");
+    for (size_t i = 0; i != nlevel(); ++i)
+        level_[i].save_state(s, std::to_string(i));
+    s.exit();
+}
+
+template <typename T>
+void autocorr_acc<T>::load_state(deserializer &s, const std::string &key)
+{
+    internal::deserializer_sentry group(s, key);
+    internal::read_state_header(s, internal::STATE_AUTOCORR);
+    size_ = internal::read_uint(s, "@size");
+    batch_size_ = internal::read_uint(s, "@batch_size");
+    granularity_ = internal::read_uint(s, "@granularity");
+    const size_t new_nlevel = internal::read_uint(s, "@nlevel");
+    count_ = internal::read_uint(s, "count");
+    nextlevel_ = internal::read_uint(s, "nextlevel");
+
+    level_.assign(new_nlevel, level_acc_type(size_));
+    s.enter("level");
+    for (size_t i = 0; i != new_nlevel; ++i)
+        level_[i].load_state(s, std::to_string(i));
+    s.exit();
 }
 
 template class autocorr_acc<double>;
@@ -154,62 +216,94 @@ uint64_t autocorr_result<T>::batch_size(size_t i) const
 }
 
 template <typename T>
-size_t autocorr_result<T>::find_level(uint64_t min_samples) const
+size_t autocorr_result<T>::find_level(uint64_t min_batches) const
 {
-    // TODO: this can be done in O(1)
-    for (unsigned i = nlevel(); i != 0; --i) {
-        if (level(i-1).count() / level(i-1).batch_size() >= min_samples)
+    for (size_t i = nlevel(); i != 0; --i) {
+        if (level(i-1).count() / level(i-1).batch_size() >= min_batches)
             return i - 1;
     }
     return 0;
 }
 
 template <typename T>
-double autocorr_result<T>::count2() const
+double autocorr_result<T>::count2(uint64_t min_batches) const
 {
-    size_t lvl = find_level(DEFAULT_MIN_SAMPLES);
-
-    return level_[lvl].count2();
+    return double(count()) * count() / observations(min_batches);
 }
 
 template <typename T>
-column<typename autocorr_result<T>::var_type> autocorr_result<T>::var() const
+column<typename autocorr_result<T>::var_type> autocorr_result<T>::var(uint64_t min_batches) const
 {
-    size_t lvl = find_level(DEFAULT_MIN_SAMPLES);
-
     // The question is whether to return the ensemble variance or the batch
     // variance here.  We opt for the batch variance, because it makes
     // everything consistent with each other.
-    //return level_[lvl].batch_size() * level_[lvl].var();
-    return level_[lvl].var();
+    return level_[find_level(min_batches)].var();
 }
 
 template <typename T>
-column<typename autocorr_result<T>::var_type> autocorr_result<T>::stderror() const
+column<typename autocorr_result<T>::var_type> autocorr_result<T>::stderror(uint64_t min_batches) const
 {
-    size_t lvl = find_level(DEFAULT_MIN_SAMPLES);
-
-    return level_[lvl].stderror();
-}
-
-
-template <typename T>
-double autocorr_result<T>::observations() const
-{
-    size_t lvl = find_level(DEFAULT_MIN_SAMPLES);
-
-    return level_[lvl].observations();
+    return level_error(find_level(min_batches));
 }
 
 template <typename T>
-column<typename autocorr_result<T>::var_type> autocorr_result<T>::tau() const
+double autocorr_result<T>::observations(uint64_t min_batches) const
 {
-    size_t lvl = find_level(DEFAULT_MIN_SAMPLES);
+    const size_t level = find_level(min_batches);
+    return level == 0 ? level_[0].observations() : double(count()) / level_[level].batch_size();
+}
+
+template <typename T>
+column<typename autocorr_result<T>::var_type> autocorr_result<T>::level_error(size_t level) const
+{
+    // The batches of a level tell the spread, but the mean is that of all samples.
+    column<var_type> error = level_[level].stderror();
+    if (level != 0)
+        error *= std::sqrt(double(level_[level].count()) / count());
+    return error;
+}
+
+template <typename T>
+column<typename autocorr_result<T>::var_type> autocorr_result<T>::tau(uint64_t min_batches) const
+{
+    const size_t lvl = find_level(min_batches);
+    if (lvl == 0)
+        return column<var_type>::Constant(size(), std::numeric_limits<double>::quiet_NaN());
+
     const column<var_type> &var0 = level_[0].var();
     const column<var_type> &varn = level_[lvl].var();
-    const double n = level_[lvl].batch_size();
+    const double n = double(level_[lvl].batch_size()) / level_[0].batch_size();
 
     return (0.5 * n * varn.array() / var0.array() - 0.5).matrix();
+}
+
+template <typename T>
+std::vector<error_convergence> autocorr_result<T>::converged(uint64_t min_batches) const
+{
+    const size_t range = 4;
+    const size_t lvl = find_level(min_batches);
+    if (lvl + 1 < range)
+        return std::vector<error_convergence>(size(), MAYBE_CONVERGED);
+
+    std::vector<error_convergence> conv(size(), CONVERGED);
+    const column<var_type> err = level_error(lvl);
+    for (size_t i = lvl + 1 - range; i != lvl; ++i) {
+        const column<var_type> this_err = level_error(i);
+        for (size_t k = 0; k != size(); ++k) {
+            if (!std::isfinite(std::abs(err[k]))) {
+                conv[k] = NOT_CONVERGED;    // no comparison with NaN holds
+                continue;
+            }
+            const double ratio = std::abs(this_err[k]), full = std::abs(err[k]);
+            if (ratio >= full)
+                conv[k] = CONVERGED;
+            else if (ratio < 0.824 * full)
+                conv[k] = NOT_CONVERGED;
+            else if (ratio < 0.9 * full && conv[k] != NOT_CONVERGED)
+                conv[k] = MAYBE_CONVERGED;
+        }
+    }
+    return conv;
 }
 
 template <typename T>
@@ -218,12 +312,12 @@ void autocorr_result<T>::reduce(const reducer &r, bool pre_commit, bool post_com
     internal::check_valid(*this);
 
     if (pre_commit) {
-        // initialize reduction: we may need to amend the number of levels
-        size_t needs_levels = r.get_max(nlevel());
-        for (size_t i = nlevel(); i != needs_levels; ++i)
-            level_.push_back(level_result_type(var_data<T>(size())));
+        // Bring all instances to the same number of levels. A shorter run has
+        // no full batches in the levels it lacks.
+        const size_t needs_levels = r.get_max(nlevel());
+        if (nlevel() < needs_levels)
+            level_.resize(needs_levels, level_result_type(var_data<T>(size())));
 
-        // TODO: figure out if this is statistically sound
         for (size_t i = 0; i != nlevel(); ++i)
             level_[i].reduce(r, true, false);
     }
@@ -254,6 +348,8 @@ void serialize(serializer &s, const std::string &key, const autocorr_result<T> &
     // Write size and nlevel as 64-bit integers for consistency
     serialize(s, "@size", static_cast<uint64_t>(self.size()));
     serialize(s, "@nlevel", static_cast<uint64_t>(self.nlevel()));
+    serialize(s, "@batch_size", static_cast<uint64_t>(self.batch_size_));
+    serialize(s, "@granularity", static_cast<uint64_t>(self.granularity_));
 
     s.enter("level");
     for (size_t i = 0; i != self.nlevel(); ++i)
@@ -279,6 +375,10 @@ void deserialize(deserializer &s, const std::string &key, autocorr_result<T> &se
     uint64_t new_nlevel;
     deserialize(s, "@nlevel", new_nlevel);
     self.level_.resize(new_nlevel);
+
+    // ALPS 3.1 did not write these
+    self.batch_size_ = s.has("@batch_size") ? internal::read_uint(s, "@batch_size") : 0;
+    self.granularity_ = s.has("@granularity") ? internal::read_uint(s, "@granularity") : 0;
 
     s.enter("level");
     for (size_t i = 0; i != self.nlevel(); ++i)

@@ -66,6 +66,11 @@ public:
 
     // Deserialization methods
 
+    bool has(const std::string &key) override {
+        const std::string path = get_path(key);
+        return key[0] == '@' ? archive_->is_attribute(path) : archive_->is_data(path);
+    }
+
     std::vector<size_t> get_shape(const std::string &key) override {
         return get_extent(get_path(key));
     }
