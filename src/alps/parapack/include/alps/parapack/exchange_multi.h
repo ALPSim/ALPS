@@ -80,8 +80,8 @@ public:
     if (head_ && head_.rank() == 0) {
       if (comm_.rank() != 0) {
         std::cerr << "Error: total number of processes should be a multiple of PROCESS_PER_WORKER\n";
-        boost::throw_exception(std::runtime_error(
-          "total number of processes should be a multiple of PROCESS_PER_WORKER"));
+        throw std::runtime_error(
+          "total number of processes should be a multiple of PROCESS_PER_WORKER");
       }
     }
     
@@ -90,8 +90,8 @@ public:
       boost::tie(nrep_local_, offset_local_) = calc_nrep(head_.rank());
       if (nrep_local_ == 0) {
         std::cerr << "Error: number of replicas is smaller than number of processes\n";
-        boost::throw_exception(std::runtime_error(
-          "number of replicas is smaller than number of processes"));
+        throw std::runtime_error(
+          "number of replicas is smaller than number of processes");
       }
     }
     broadcast(work_, nrep_local_, 0);

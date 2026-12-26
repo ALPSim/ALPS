@@ -39,8 +39,8 @@ The imported copyright and license notices are retained in [COPYRIGHT.TXT](COPYR
 | ALPSCore path | Here | Relationship |
 | --- | --- | --- |
 | `accumulators/include/alps/accumulators.hpp` | `include/alps/accumulators.hpp` | Copied |
-| `accumulators/include/alps/accumulators/**` | `include/alps/accumulators/**` | Copied, except that `convergence.hpp` and `feature/binning_analysis.hpp` gain includes (see below) |
-| `accumulators/src/*.cpp`, `accumulators/src/feature/*.cpp` (11 files) | `src/`, `src/feature/` | Copied, except `mpi.cpp` (see below) |
+| `accumulators/include/alps/accumulators/**` | `include/alps/accumulators/**` | Copied, except `convergence.hpp`, `feature/binning_analysis.hpp` and `feature/max_num_binning.hpp` (see below) |
+| `accumulators/src/*.cpp`, `accumulators/src/feature/*.cpp` (11 files) | `src/`, `src/feature/` | Copied, except `mpi.cpp`, `feature/binning_analysis.cpp` and `feature/max_num_binning.cpp` (see below) |
 | `accumulators/test/*.cpp` (31 files), `accumulators/test/accumulator_generator.hpp` | `tests/` | Copied, except two include lines (see below) |
 | `utilities/test/vector_comparison_predicates.hpp` | `tests/vector_comparison_predicates.hpp` | Copied |
 | `utilities/include/alps/testing/unique_file.hpp`, `utilities/src/unique_file.cpp` | `tests/support/` in the repository root | Copied; shared test support |
@@ -61,12 +61,13 @@ READMEs. The CMake files and this README are ALPS's own.
 
 ### Local changes
 
+ALPS replaces the Boost facilities that have a C++17 equivalent with that equivalent, such as `static_assert` for `BOOST_STATIC_ASSERT` and `std::unique_ptr` for `boost::scoped_ptr`, and throws exceptions directly instead of through `boost::throw_exception`. This changes no behavior.
+
 Two imported headers relied on their includers for some declarations. Each now
 includes what it needs, so it compiles on its own, and a comment marks the
 addition:
 
-- `alps/accumulators/convergence.hpp` includes `<boost/throw_exception.hpp>`
-  and `<stdexcept>`.
+- `alps/accumulators/convergence.hpp` includes `<stdexcept>`.
 - `alps/accumulators/feature/binning_analysis.hpp` includes
   `feature/error.hpp`, whose `error_type` it uses.
 
@@ -88,6 +89,10 @@ One change to `FullBinningAccumulator` results, marked `ALPS:` in
   data differs from it: by 7.5% for an AR(1) process with coefficient 0.8.
   Operations on two results and nonlinear functions still use the jackknife.
   `tests/linear_transform_error.cpp`, ALPS's own, tests this.
+
+One change to merged runs, marked `ALPS:` in `src/feature/binning_analysis.cpp`:
+the error comes from the longest bins of which all runs together have at least
+128, and measuring can go on after `merge` (#625).
 
 One test change:
 

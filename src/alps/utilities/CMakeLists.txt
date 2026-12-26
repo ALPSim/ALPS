@@ -58,7 +58,6 @@ target_sources(alps_utilities PUBLIC
   FILES
     include/alps/cctype.h
     include/alps/factory.h
-    include/alps/lambda.hpp
     include/alps/ngs/config.hpp
     include/alps/ngs/hash.hpp
     include/alps/ngs/sleep.hpp
@@ -66,7 +65,6 @@ target_sources(alps_utilities PUBLIC
     include/alps/testing/fp_compare.hpp
     include/alps/type_traits/average_type.hpp
     include/alps/type_traits/change_value_type.hpp
-    include/alps/type_traits/covariance_type.hpp
     include/alps/type_traits/element_type.hpp
     include/alps/type_traits/has_value_type.hpp
     include/alps/type_traits/is_complex.hpp

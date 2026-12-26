@@ -15,7 +15,7 @@
 #include <boost/spirit/include/classic_actor.hpp>
 #include <boost/spirit/include/classic_core.hpp>
 #include <boost/lexical_cast.hpp>
-#include <boost/throw_exception.hpp>
+#include <random>
 #include <stdexcept>
 
 namespace alps {
@@ -24,6 +24,14 @@ int hash(int n, int s) {
   static const unsigned int hash_seed = 3777549;
   return (alps::pseudo_des::hash(s, n ^ hash_seed) ^ alps::pseudo_des::hash(s, hash_seed)) &
     ((1<<30) | ((1<<30)-1));
+}
+
+std::uint32_t rank_seed(std::uint32_t seed, int rank) {
+  if (rank == 0) return seed;
+  std::seed_seq seq{seed, static_cast<std::uint32_t>(rank)};
+  std::uint32_t result;
+  seq.generate(&result, &result + 1);
+  return result;
 }
 
 std::string id2string(int id, std::string const& pad) {
@@ -41,7 +49,7 @@ double parse_percentage(std::string const& str) {
   using namespace boost::spirit::classic;
   double r;
   if (!parse(str.c_str(), real_p[assign_a(r)] >> '%' >> end_p, space_p).full)
-    boost::throw_exception(std::runtime_error("error in parsing \"" + str + '\"'));
+    throw std::runtime_error("error in parsing \"" + str + '\"');
   return 0.01 * r;
 }
 

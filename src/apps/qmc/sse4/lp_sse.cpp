@@ -14,7 +14,6 @@
 
 #include <cstdlib>
 #include <stdexcept>
-#include <boost/throw_exception.hpp>
 
 
 void LP_Solve_SSE::init(const vector<double>& v) {
@@ -245,7 +244,7 @@ int LP_Solve_SSE::find_pivot_row(const int s ) const {
         }
     }
     if (min_row < 0)
-        boost::throw_exception(std::runtime_error("# Error in find_pivot_row"));
+        throw std::runtime_error("# Error in find_pivot_row");
     return(min_row);
 }
 
@@ -306,7 +305,7 @@ double LP_Solve_SSE::calc_loc_opt_bounce() {
     // check
     for (int i =0; i < n-1; i++)
         if (w[i] > w[i+1]) 
-            boost::throw_exception(std::runtime_error("Order weights"));
+            throw std::runtime_error("Order weights");
     
     
     if (n == 2) {
@@ -324,7 +323,7 @@ double LP_Solve_SSE::calc_loc_opt_bounce() {
         return(1-y1-y2-y3);
     }
     else
-        boost::throw_exception(std::runtime_error("# Not implemented"));
+        throw std::runtime_error("# Not implemented");
 }
 
 

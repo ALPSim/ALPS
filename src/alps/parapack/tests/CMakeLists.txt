@@ -32,6 +32,7 @@ foreach(
   merge
   option
   percentage
+  rank_seed
   temperature_scan
   time
   version

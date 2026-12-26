@@ -6,14 +6,26 @@
 #include <alps/utilities/signal.hpp>
 #include <alps/mc/mcbase.hpp>
 
+#include <cstdint>
+#include <random>
 #include <stdexcept>
 
 namespace alps {
 
     mcbase::mcbase(parameters_type const & parms, std::size_t seed_offset)
         : parameters(parms)
-        , random(std::size_t(parameters["SEED"]) + seed_offset)
+        , random(static_cast<int>(parameters["SEED"].as<long>()))
     {
+        // Stream 0 (rank 0) is the Mersenne twister seeded with SEED. Stream k > 0
+        // is seeded from std::seed_seq{lo(SEED), hi(SEED), lo(k), hi(k)}, so it does
+        // not repeat stream 0 of the job with SEED + k, as SEED + k did.
+        if (seed_offset != 0) {
+            std::uint64_t const seed = static_cast<std::uint64_t>(parameters["SEED"].as<long>());
+            std::uint64_t const stream = seed_offset;
+            std::seed_seq seq{static_cast<std::uint32_t>(seed), static_cast<std::uint32_t>(seed >> 32),
+                              static_cast<std::uint32_t>(stream), static_cast<std::uint32_t>(stream >> 32)};
+            random.engine().seed(seq);
+        }
         alps::signal::listen();
     }
 

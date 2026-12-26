@@ -12,6 +12,7 @@
 #include <alps/cli.hpp>
 #include <alps/utilities/copyright.hpp>
 #include <alps/alea.h>
+#include <alps/input/qwl.hpp>
 #include <alps/plot.h>
 #include <alps/scheduler.h>
 #include <filesystem>
@@ -19,8 +20,15 @@
 #include <string>
 #include <utility>
 #include <valarray>
+#include <algorithm>
+#include <vector>
+#include <iostream>
 
 std::pair<const std::basic_string<char,std::char_traits<char>,std::allocator<char> >,unsigned long> _buggy;
+
+// Relative weight of the highest expansion order above which a temperature
+// is reported as not supported by the cutoff.
+const double CUTOFF_WEIGHT = 1e-8;
 
 void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) {
   alps::ProcessList nowhere;
@@ -28,9 +36,11 @@ void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) 
   alps::Parameters parms=sim.get_parameters();  
   alps::graph_helper<> lattice(parms);
   int Ns=num_sites(lattice.graph());
-  double T_min=new_parms.value_or_default("T_MIN", parms.value_or_default("T_MIN",0.1));
-  double T_max=new_parms.value_or_default("T_MAX", parms.value_or_default("T_MAX",10.));
-  double T_delta=new_parms.value_or_default("DELTA_T", parms.value_or_default("DELTA_T",0.1));
+  const alps::input::qwl_temperature_parameters temperatures=
+    alps::input::read_qwl_temperature_parameters(parms,new_parms);
+  double T_min=temperatures.t_min;
+  double T_max=temperatures.t_max;
+  double T_delta=temperatures.delta_t;
   alps::RealVectorObsevaluator g_=sim.get_measurements()["Coefficients"];
   std::valarray<double> g=g_.mean();
   alps::RealObsevaluator offset=sim.get_measurements()["Offset"];
@@ -41,6 +51,10 @@ void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) 
 
 // calculate thermdynamic properties
 
+  // The coefficients stop at the expansion order CUTOFF. Where the weight of
+  // that order is not negligible, the sums below miss the higher orders and
+  // the results are wrong, without any other sign of it (#387).
+  std::vector<double> truncated;
   for (double T=T_min;T<T_max+T_delta/2.;T+=T_delta) {    
     double logbeta=-log(T);
     double maxx=g[0];
@@ -55,6 +69,8 @@ void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) 
       Sn+=i*factor;
       Sn2+=i*i*factor;
     };
+    if (exp(g[g.size()-1]+logbeta*(g.size()-1)-maxx)/Z > CUTOFF_WEIGHT)
+      truncated.push_back(T);
     double energy       =(offset.mean()-T*Sn/Z)/Ns;
     double free_energy  =offset.mean()/Ns-T*(log(Z)+maxx)/Ns;
     double entropy      =(energy-free_energy)/T;
@@ -64,6 +80,16 @@ void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) 
     entropy_set       << T << entropy;
     specific_heat_set << T << specific_heat;
   };
+  if (!truncated.empty()) {
+    // the truncation grows as T decreases: report the highest affected T
+    double t_max=truncated[0];
+    for (std::size_t i=1;i<truncated.size();++i)
+      t_max=std::max(t_max,truncated[i]);
+    std::cerr << "Warning: " << p.string() << ": at T <= " << t_max
+              << " the expansion order reaches its cutoff (CUTOFF), so the results "
+                 "there are not reliable. Rerun qwl with a larger CUTOFF, or evaluate "
+                 "at higher temperatures only.\n";
+  }
    std::string ss=p.string();
 
   ss.erase(ss.rfind(".out.xml"),8);
@@ -98,9 +124,9 @@ void evaluate(const std::filesystem::path& p, const alps::Parameters new_parms) 
  
   // now calcuate magnetic  observables
 
-  if (bool(parms.value_or_default("MEASURE_MAGNETIC_PROPERTIES",1))) {
-    std::string final=parms.value_or_default("NUMBER_OF_WANG_LANDAU_STEPS","16");
-    alps::RealVectorObsevaluator gf_=sim.get_measurements()["Coefficients "+final];
+  const alps::input::qwl_magnetic_parameters magnetic=alps::input::read_qwl_magnetic_parameters(parms);
+  if (magnetic.measured) {
+    alps::RealVectorObsevaluator gf_=sim.get_measurements()["Coefficients "+magnetic.final_step];
     std::valarray<double> gf=gf_.mean();
     alps::RealVectorObsevaluator m2_=sim.get_measurements()["Uniform Structure Factor Coefficients"];
     std::valarray<double> m2=m2_.mean();

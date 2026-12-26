@@ -11,6 +11,7 @@
 *
 *****************************************************************************/
 
+#include <boost/range/iterator_range.hpp>
 #include <alps/lattice.h>
 #include <alps/parameter_input.hpp>
 #include <alps/parser/xmlstream.h>
@@ -61,7 +62,7 @@ try {
 
   if (unroll) {
     int id = lattice.num_sites();
-    BOOST_FOREACH(const alps::graph_helper<>::bond_descriptor& b, lattice.bonds()) {
+    for (const alps::graph_helper<>::bond_descriptor& b : boost::make_iterator_range(lattice.bonds())) {
       alps::boundary_crossing crossing = get(alps::boundary_crossing_t(), lattice.graph(), b);
       if (crossing) {
         int s = lattice.source(b);
@@ -114,7 +115,7 @@ try {
   oxs << alps::start_tag("GRAPH");
 
   int id = 1;
-  BOOST_FOREACH(const alps::graph_helper<>::site_descriptor& s, lattice.sites()) {
+  for (const alps::graph_helper<>::site_descriptor& s : boost::make_iterator_range(lattice.sites())) {
     oxs << alps::start_tag("VERTEX")
         << alps::attribute("id", id++)
         << alps::attribute("type", lattice.site_type(s));
@@ -126,7 +127,7 @@ try {
     oxs << alps::end_tag("VERTEX");
   }
 
-  BOOST_FOREACH(site_table_t::value_type const& s, outside_sites) {
+  for (site_table_t::value_type const& s : outside_sites) {
     int os = s.get<0>();
     oxs << alps::start_tag("VERTEX")
         << alps::attribute("id", id++)
@@ -143,7 +144,7 @@ try {
 
   id = 1;
   if (unroll) {
-    BOOST_FOREACH(const alps::graph_helper<>::bond_descriptor& b, lattice.bonds()) {
+    for (const alps::graph_helper<>::bond_descriptor& b : boost::make_iterator_range(lattice.bonds())) {
       if (!get(alps::boundary_crossing_t(), lattice.graph(), b)) {
         oxs << alps::start_tag("EDGE")
             << alps::attribute("source", lattice.source(b) + 1)
@@ -157,7 +158,7 @@ try {
       }
     }
   } else {
-    BOOST_FOREACH(const alps::graph_helper<>::bond_descriptor& b, lattice.bonds()) {
+    for (const alps::graph_helper<>::bond_descriptor& b : boost::make_iterator_range(lattice.bonds())) {
       oxs << alps::start_tag("EDGE")
           << alps::attribute("source", lattice.source(b) + 1)
           << alps::attribute("target", lattice.target(b) + 1)
@@ -169,7 +170,7 @@ try {
     }
   }
 
-  BOOST_FOREACH(const bond_table_t::value_type& b, crossing_bonds) {
+  for (const bond_table_t::value_type& b : crossing_bonds) {
     alps::graph_helper<>::bond_descriptor ob = lattice.bond(b.get<0>());
     oxs << alps::start_tag("EDGE")
         << alps::attribute("source", b.get<1>() + 1)

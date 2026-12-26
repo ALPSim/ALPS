@@ -25,12 +25,11 @@
 #include <alps/config.h>
 #include <alps/random/pseudo_des.h>
 #include <alps/random/seed.h>
+#include <random>
 #include <boost/random/mersenne_twister.hpp>
 
-#include <boost/integer_traits.hpp>
-#include <boost/utility.hpp>
-#include <boost/throw_exception.hpp>
-#include <boost/type_traits.hpp>
+#include <limits>
+#include <type_traits>
 #include <boost/generator_iterator.hpp>
 #include <boost/detail/workaround.hpp>
 
@@ -52,7 +51,7 @@ public:
   typedef uint32_t result_type;
   typedef std::vector<result_type> buffer_type;
 
-  BOOST_STATIC_CONSTANT(bool, has_fixed_range = false);
+  static const bool has_fixed_range = false;
 
   /// \brief the constructor
   /// \param b the size of the buffer
@@ -88,6 +87,13 @@ public:
   virtual void seed() =0;
   /// seed with the pseudo_des generator
   virtual void seed(pseudo_des& inigen) = 0;
+  /// seed from a seed sequence; the default seeds with one 32-bit word drawn
+  /// from it, so generators derived outside ALPS keep working
+  virtual void seed(std::seed_seq& seq) {
+    uint32_t word;
+    seq.generate(&word, &word + 1);
+    seed(word);
+  }
   /// write the state to a std::ostream
   virtual void write(std::ostream&) const =0;
   /// read the state from a std::istream
@@ -98,8 +104,8 @@ public:
   /// read the full state (including buffer) from a std::istream
   virtual void read_all(std::istream&) = 0;
 
-  virtual result_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const = 0;
-  virtual result_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const = 0;
+  virtual result_type min() const = 0;
+  virtual result_type max() const = 0;
 
 protected:
   std::vector<result_type> buf_;
@@ -115,7 +121,7 @@ private:
 template <class RNG> class buffered_rng : public buffered_rng_base
 {
 private:
-  BOOST_STATIC_ASSERT( (::boost::is_same<typename RNG::result_type, uint32_t>::value) );
+  static_assert(::std::is_same<typename RNG::result_type, uint32_t>::value);
 
 public:
   /// constructs a default-seeded generator
@@ -132,9 +138,11 @@ public:
   void seed();
   /// seed with the pseudo_des generator
   void seed(pseudo_des& inigen) { seed_with_generator(rng_, inigen); }
+  /// seed from a seed sequence
+  void seed(std::seed_seq& seq) { rng_.seed(seq); }
 
-  result_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { return rng_.min BOOST_PREVENT_MACRO_SUBSTITUTION (); }
-  result_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { return rng_.max BOOST_PREVENT_MACRO_SUBSTITUTION (); }
+  result_type min() const { return rng_.min(); }
+  result_type max() const { return rng_.max(); }
 
   virtual void write(std::ostream&) const;
   virtual void read(std::istream&);

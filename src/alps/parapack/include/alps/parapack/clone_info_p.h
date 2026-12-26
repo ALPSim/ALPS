@@ -47,7 +47,7 @@ protected:
 
   void end_top(std::string const&, xml::tag_type) {
     if (np_ && phase_.hosts_.size() != np_)
-      boost::throw_exception(std::runtime_error("inconsistent number of processes in <EXECUTED>"));
+      throw std::runtime_error("inconsistent number of processes in <EXECUTED>");
   }
 
   void end_child(std::string const& name , xml::tag_type) {
@@ -97,17 +97,17 @@ protected:
 
   void end_top(std::string const&, xml::tag_type) {
     if (np_ && info_.dumpfiles_.size() && info_.dumpfiles_.size() != np_)
-      boost::throw_exception(std::runtime_error(
-        "inconsistent number of checkpoint files in <MCRUN>"));
+      throw std::runtime_error(
+        "inconsistent number of checkpoint files in <MCRUN>");
     if (np_ && info_.worker_seed_.size() && info_.worker_seed_.size() != np_)
-      boost::throw_exception(std::runtime_error("inconsistent number of random seed in <MCRUN>"));
+      throw std::runtime_error("inconsistent number of random seed in <MCRUN>");
   }
 
   void end_child(std::string const& name, xml::tag_type type) {
     if (type == xml::element) {
       if (name == "EXECUTED") {
         if (np_ && phase_.hosts().size() && phase_.hosts().size() != np_)
-          boost::throw_exception(std::runtime_error("inconsistent number of processes in <MCRUN>"));
+          throw std::runtime_error("inconsistent number of processes in <MCRUN>");
         info_.phases_.push_back(phase_);
       } else if (name == "CHECKPOINT") {
         info_.dumpfiles_ .push_back(checkpoint_);

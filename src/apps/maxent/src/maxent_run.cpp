@@ -14,7 +14,6 @@
 #include <alps/utilities/copyright.hpp>
 #include <alps/cli.hpp>
 #include <alps/solvers.hpp>
-#include <boost/bind/bind.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
 #include <iostream>
 #include <sstream>
@@ -29,16 +28,18 @@ bool stop_requested(boost::posix_time::ptime const& end_time) {
 
 void alps::solvers::maxent(alps::params const& input, std::string const& output_file) {
   alps::params parms(input);
-  MaxEntSimulation::define_parameters(parms);
+  alps::input::define_maxent_parameters(parms);
   std::ostringstream missing;
   if (parms.has_missing(missing))
     throw std::invalid_argument("maxent: " + missing.str());
-  MaxEntSimulation simulation(parms, output_file);
+  const alps::input::maxent_parameters values = alps::input::read_maxent_parameters(parms);
+  MaxEntSimulation simulation(values, output_file);
   if (alps::cli_is_master()) {
     alps::print_copyright(std::cout, "maxent");
     std::cout << std::flush;
     parms.has_unused(std::cerr);
   }
-  simulation.run(boost::bind(&stop_requested, boost::posix_time::second_clock::local_time()
-      + boost::posix_time::seconds(static_cast<int>(parms["MAX_TIME"]))));
+  boost::posix_time::ptime const deadline = boost::posix_time::second_clock::local_time()
+      + boost::posix_time::seconds(values.max_time);
+  simulation.run([deadline]() { return stop_requested(deadline); });
 }

@@ -15,7 +15,6 @@
 /* $Id$ */
 #include <alps/parameter/parameters.h>
 #include <alps/parameter/parameters_p.h>
-#include <boost/foreach.hpp>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -28,7 +27,7 @@
 
 #include <alps/hdf5.hpp>
 #include <alps/hdf5/vector.hpp>
-#include <alps/utility/vectorio.hpp>
+#include <alps/utilities/vectorio.hpp>
 
 namespace bs = boost::spirit::classic;
 
@@ -37,12 +36,12 @@ namespace alps {
 void Parameters::push_back(const parameter_type& p, bool allow_overwrite)
 {
   if (p.key().empty())
-    boost::throw_exception(std::runtime_error("empty key"));
+    throw std::runtime_error("empty key");
   if (defined(p.key())) {
     if (allow_overwrite)
       map_.find(p.key())->second->value() = p.value();
     else
-      boost::throw_exception(std::runtime_error("duplicated parameter: " + p.key()));
+      throw std::runtime_error("duplicated parameter: " + p.key());
   } else {
     list_.push_back(p);
     map_[p.key()] = --list_.end();
@@ -66,20 +65,20 @@ void Parameters::copy_undefined(const Parameters& p)
 void Parameters::read_xml(XMLTag tag, std::istream& xml,bool ignore_duplicates)
 {
     if (tag.name!="PARAMETERS")
-      boost::throw_exception(std::runtime_error("<PARAMETERS> element expected"));
+      throw std::runtime_error("<PARAMETERS> element expected");
     if (tag.type==XMLTag::SINGLE)
       return;
     tag = parse_tag(xml);
     while (tag.name!="/PARAMETERS") {
       if(tag.name!="PARAMETER")
-        boost::throw_exception(std::runtime_error("<PARAMETER> element expected in <PARAMETERS>"));
+        throw std::runtime_error("<PARAMETER> element expected in <PARAMETERS>");
       std::string name = tag.attributes["name"];
       if(name=="")
-        boost::throw_exception(std::runtime_error("nonempty name attribute expected in <PARAMETER>"));
+        throw std::runtime_error("nonempty name attribute expected in <PARAMETER>");
       push_back(name, parse_content(xml),ignore_duplicates);
       tag = parse_tag(xml);
       if(tag.name!="/PARAMETER")
-        boost::throw_exception(std::runtime_error("</PARAMETER> expected at end of <PARAMETER> element"));
+        throw std::runtime_error("</PARAMETER> expected at end of <PARAMETER> element");
       tag = parse_tag(xml);
     }
 }
@@ -119,13 +118,13 @@ void Parameters::parse(std::istream& is, bool replace_env) {
     std::string err = "parameter parse error at \"";
     for (int i = 0; itr != buff.end() && i < 32; ++itr, ++i)
       err += (*itr != '\n' ? *itr : ' ');
-    boost::throw_exception(std::runtime_error(err + "\""));
+    throw std::runtime_error(err + "\"");
   }
   if (replace_env) replace_envvar();
 }
 
 void Parameters::replace_envvar() {
-  BOOST_FOREACH(Parameter& p, list_) p.replace_envvar();
+  for (Parameter& p : list_) p.replace_envvar();
 }
 
 namespace {

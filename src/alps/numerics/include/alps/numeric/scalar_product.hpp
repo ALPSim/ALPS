@@ -17,18 +17,33 @@
 #ifndef ALPS_NUMERIC_SCALAR_PRODUCT_HPP
 #define ALPS_NUMERIC_SCALAR_PRODUCT_HPP
 
-#include <alps/numeric/matrix/scalar_product.hpp>
 #include <alps/functional.h>
 #include <alps/type_traits/element_type.hpp>
 
 #include <algorithm>
+#include <cassert>
 #include <functional>
 #include <numeric>
 #include <valarray>
 
 namespace alps { namespace numeric {
 
-// The generic implementation of the scalar_product moved to alps/numeric/matrix/scalar_product.hpp
+template <typename T1, typename T2>
+struct scalar_product_return_type : detail::auto_deduce_multiply_return_type<typename element_type<T1>::type,typename element_type<T2>::type>
+{
+};
+
+/// the scalar product of two sequences, with the elements of the first one conjugated
+template <typename T1, typename T2>
+typename scalar_product_return_type<T1,T2>::type scalar_product(T1 const& t1, T2 const& t2)
+{
+    assert(t1.size() == t2.size());
+    return std::inner_product(t1.begin(), t1.end(), t2.begin()
+        , typename scalar_product_return_type<T1,T2>::type()
+        , std::plus<typename scalar_product_return_type<T1,T2>::type>()
+        , conj_mult<typename T1::value_type, typename T2::value_type>()
+    );
+}
 
 /// \overload
 template <class T>

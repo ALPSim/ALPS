@@ -15,7 +15,6 @@
 /* $Id$ */
 
 #include <alps/model/globaloperator.h>
-#include <boost/foreach.hpp>
 
 void alps::GlobalOperator::substitute_operators(const ModelLibrary& m, const Parameters& p)
 {
@@ -73,7 +72,7 @@ boost::optional<alps::Parameters> alps::GlobalOperator::create_nsite_term(unsign
 alps::Parameters alps::GlobalOperator::create_nsite_terms(std::set<unsigned int> const& types)
 {
   Parameters p;
-  BOOST_FOREACH(unsigned int const& t, types) {
+  for (unsigned int const& t : types) {
     boost::optional<Parameters> newp = create_nsite_term(t);
     if (newp)
       p << newp.get();
@@ -102,7 +101,7 @@ boost::optional<alps::Parameters> alps::GlobalOperator::create_bond_term(unsigne
 alps::Parameters alps::GlobalOperator::create_site_terms(std::set<unsigned int> const& types)
 {
   Parameters p;
-  BOOST_FOREACH(unsigned int const& t, types) {
+  for (unsigned int const& t : types) {
     boost::optional<Parameters> newp = create_site_term(t);
     if (newp)
       p << newp.get();
@@ -113,7 +112,7 @@ alps::Parameters alps::GlobalOperator::create_site_terms(std::set<unsigned int> 
 alps::Parameters alps::GlobalOperator::create_bond_terms(std::set<unsigned int> const& types)
 {
   Parameters p;
-  BOOST_FOREACH(unsigned int const& t, types) {
+  for (unsigned int const& t : types) {
     boost::optional<Parameters> newp = create_bond_term(t);
     if (newp)
       p << newp.get();
@@ -132,7 +131,7 @@ alps::GlobalOperator::GlobalOperator(const XMLTag& intag, std::istream& is)
     tag = parse_tag(is);
     tag = read_xml(tag,is);
     if (tag.name != "/"+intag.name)
-      boost::throw_exception(std::runtime_error("Encountered illegal tag <"+tag.name+"> in element <"+intag.name+">"));
+      throw std::runtime_error("Encountered illegal tag <"+tag.name+"> in element <"+intag.name+">");
   }
 }
 

@@ -30,7 +30,6 @@
 
 #include <boost/tokenizer.hpp>
 #include <boost/algorithm/string/replace.hpp>
-#include <boost/foreach.hpp>
 
 #include <optional>
 #include <sstream>
@@ -99,6 +98,7 @@ private:
   
   void init();
   void use_temporary_directory();
+  void refuse_quantumnumber_changes(std::size_t first, std::string const& kind) const;
   dmtk::BasicOp<value_type > create_site_operator(std::string const& name, alps::SiteOperator const& siteop, int type);
   void build_site_operator(alps::SiteOperator const& siteop, int site, dmtk::Hami<value_type > &);
   void build_bond_operator(alps::BondOperator const& bondop, bond_descriptor const& b, dmtk::Hami<value_type > &this_hami);  
@@ -275,7 +275,7 @@ alps::params DMRGTask<value_type>::read_parameters(const alps::Parameters& parms
   define_parameters(parameters);
   std::ostringstream errors;
   if (parameters.has_missing(errors))
-    boost::throw_exception(std::invalid_argument(errors.str()));
+    throw std::invalid_argument(errors.str());
   return parameters;
 }
 
@@ -294,7 +294,7 @@ void DMRGTask<value_type>::init()
   start_sweep = settings["START_SWEEP"].as<int>();
   start_dir = settings["START_DIR"].as<int>();
   if(start_dir != 0 && start_dir != 1){
-    boost::throw_exception(std::runtime_error("START_DIR can assume the values 0 (left-to-right) or 1 (right-to-left)"));
+    throw std::runtime_error("START_DIR can assume the values 0 (left-to-right) or 1 (right-to-left)");
   }
   start_iter = settings["START_ITER"].as<int>();
   verbose = settings["VERBOSE"].as<int>();
@@ -302,14 +302,14 @@ void DMRGTask<value_type>::init()
   checkpoint.configure(settings);
   if (checkpoint.resume()) {
     if (!checkpoint.enabled())
-      boost::throw_exception(std::invalid_argument("RESUME=1 needs checkpoints, which CHECKPOINT=0 or TEMP_DIRECTORY turn off"));
+      throw std::invalid_argument("RESUME=1 needs checkpoints, which CHECKPOINT=0 or TEMP_DIRECTORY turn off");
     if (start_sweep != 0)
-      boost::throw_exception(std::invalid_argument("RESUME and START_SWEEP cannot be used together"));
+      throw std::invalid_argument("RESUME and START_SWEEP cannot be used together");
   }
   use_vdisk = settings["SCRATCH_IN_MEMORY"].as<bool>();
   keep_checkpoint = settings["KEEP_CHECKPOINT"].as<bool>();
   if (keep_checkpoint && !checkpoint.enabled())
-    boost::throw_exception(std::invalid_argument("KEEP_CHECKPOINT=1 needs checkpoints, which CHECKPOINT=0 or TEMP_DIRECTORY turn off"));
+    throw std::invalid_argument("KEEP_CHECKPOINT=1 needs checkpoints, which CHECKPOINT=0 or TEMP_DIRECTORY turn off");
 
   // read number of states
   nwarmup = settings["NUM_WARMUP_STATES"].as<int>();
@@ -322,7 +322,7 @@ void DMRGTask<value_type>::init()
     for (tokenizer::const_iterator it = state_tokens.begin(); it !=state_tokens.end();++it)
       num_states.push_back(boost::lexical_cast<int>(*it));
     if (num_states.size() < 2*num_sweeps)
-      boost::throw_exception(std::runtime_error("Need to specify either 2*SWEEPS different values in STATES, or one MAXSTATES value"));
+      throw std::runtime_error("Need to specify either 2*SWEEPS different values in STATES, or one MAXSTATES value");
   }
   else if (settings.exists("MAXSTATES")) {
     maxstates = settings["MAXSTATES"].as<int>();
@@ -335,7 +335,7 @@ void DMRGTask<value_type>::init()
       num_states.push_back(maxstates);
   }
   else 
-    boost::throw_exception(std::runtime_error("Need to specify either 2*SWEEPS different values in STATES, or one MAXSTATES value"));
+    throw std::runtime_error("Need to specify either 2*SWEEPS different values in STATES, or one MAXSTATES value");
   if (settings.exists("TEMP_DIRECTORY"))
     temp_directory = settings["TEMP_DIRECTORY"].as<std::string>();
   seed = settings["SEED"].as<long>();
@@ -361,7 +361,7 @@ void DMRGTask<value_type>::init()
       if (parms.defined(conserved_quantumnumber_names[i]+"_total")) {
         int j = std::find(quantumnumber_names.begin(),quantumnumber_names.end(),conserved_quantumnumber_names[i])-quantumnumber_names.begin();
         if (j >= quantumnumber_names.size())
-          boost::throw_exception(std::runtime_error("Quantum number " + conserved_quantumnumber_names[i] + " is not defined in the model" ));
+          throw std::runtime_error("Quantum number " + conserved_quantumnumber_names[i] + " is not defined in the model" );
         conserved_quantumnumber[j] = true;
         // <name>_total can be an expression in the other parameters
         conserved_quantumnumber_value[j] = alps::evaluate<double>(static_cast<std::string>(parms[conserved_quantumnumber_names[i]+"_total"]),parms);
@@ -486,10 +486,13 @@ void DMRGTask<value_type>::dostep()
   // create site terms
   for (site_iterator it = sites().first ; it != sites().second ; ++it)
     build_site_operator(site_term(site_type(*it)),*it, hami);
+  refuse_quantumnumber_changes(0, "<SITETERM>");
 
   // create bond terms
+  std::size_t first_bond_term = hami.size();
   for (bond_iterator it = bonds().first ; it != bonds().second ; ++it)
     build_bond_operator(bond_term(bond_type(*it)),*it, hami);
+  refuse_quantumnumber_changes(first_bond_term, "<BONDTERM>");
 
   // create n-site terms on the n-site groups. The split depends only on the
   // group type and the site types, so do it once per combination.
@@ -522,7 +525,7 @@ void DMRGTask<value_type>::dostep()
 
   // calculate local measurements: one entry per site or bond holding the sum
   // of all terms of the operator with their coefficients (issue #304)
-  BOOST_FOREACH (string_pair const& ex, this->local_expressions) {
+  for (string_pair const& ex : this->local_expressions) {
     if (has_bond_operator(ex.second)) {
       int i=0;
       for (bond_iterator bit=bonds().first; bit!=bonds().second;++bit,++i) {
@@ -546,7 +549,7 @@ void DMRGTask<value_type>::dostep()
   
   // average measurements will be identical loops, but all terms added instead of stored separately
 
-   BOOST_FOREACH (string_pair const& ex, this->average_expressions) {
+   for (string_pair const& ex : this->average_expressions) {
     dmtk::Hami<value_type > meas;
     if (has_bond_operator(ex.second)) {
       for (bond_iterator bit=bonds().first; bit!=bonds().second;++bit)
@@ -576,7 +579,7 @@ void DMRGTask<value_type>::dostep()
   // calculate correlations
   correlation_terms.clear();
   typedef std::pair<std::string,std::pair<std::string,std::string> > string_string_pair_pair;
-  BOOST_FOREACH (string_string_pair_pair const& ex, this->correlation_expressions) {
+  for (string_string_pair_pair const& ex : this->correlation_expressions) {
     alps::SiteOperator ops1 = make_site_term(ex.second.first+"(i)");
     alps::SiteOperator ops2 = make_site_term(ex.second.second+"(i)");
     alps::SiteOperator ops = make_site_term(ex.second.first+"(i)*"+ex.second.second+"(i)");
@@ -693,7 +696,7 @@ void DMRGTask<value_type>::dostep()
     }
     dmtk::random_state() = at.random_state;
     if (use_vdisk)
-      S.load_vdisk(dmtk::tmp_files.committed_files());
+      S.load_vdisk(checkpoint.committed_files());
     S.resume(sweep, dir, iter);
   } else if(start_sweep != 0) {
     S.resume(start_sweep, start_dir, start_iter);
@@ -747,7 +750,7 @@ DMRGTask<value_type>::save_results()
   using alps::numeric::real;
   
   // store local measurements
-  BOOST_FOREACH (string_pair const& ex, this->local_expressions) {
+  for (string_pair const& ex : this->local_expressions) {
     std::vector<value_type> av;
     for (int i=0; i< (has_bond_operator(ex.second) ? num_bonds() : num_sites());++i){
       cout << iter->name() << " " << iter->description() << " " << iter->value() << endl;
@@ -758,18 +761,18 @@ DMRGTask<value_type>::save_results()
   
   // average measurements will be identical loops, but all terms added instead of stored separately
 
-   BOOST_FOREACH (string_pair const& ex, this->average_expressions) {
+   for (string_pair const& ex : this->average_expressions) {
     cout << iter->name() << " " << iter->description() << " " << iter->value() << endl;
     this->average_values[ex.first].push_back(real(iter++->value()));
   }
   
   // correlations
   std::size_t term_index = 0;
-  BOOST_FOREACH (string_string_pair_pair const& ex, this->correlation_expressions) {
+  for (string_string_pair_pair const& ex : this->correlation_expressions) {
     std::vector<value_type> av;
     for (int i=0; i<num_distances();++i){
       value_type sum = 0;
-      BOOST_FOREACH (value_type factor, correlation_terms[term_index]) {
+      for (value_type factor : correlation_terms[term_index]) {
         cout << iter->name() << " " << iter->description() << " " << iter->value() << endl;
         sum += factor*iter++->value();
       }
@@ -801,7 +804,7 @@ DMRGTask<value_type>::extract_mps()
   dmtk::System<value_type > &S = this->system;
   const int L = num_sites();
   if (L < 4)
-    boost::throw_exception(std::runtime_error("SAVE_MPS needs at least 4 sites"));
+    throw std::runtime_error("SAVE_MPS needs at least 4 sites");
   const int n = L/2 - 1;
 
   // dmtk sorts each site basis by quantum numbers; State::i1 keeps the ALPS index
@@ -856,7 +859,7 @@ DMRGTask<value_type>::extract_mps()
           std::size_t old_state = (side == 0 ? st.i1 : st.i2);
           std::size_t s = alps_index[site][side == 0 ? st.i2 : st.i1];
           if (old_state >= old_dim)
-            boost::throw_exception(std::runtime_error("SAVE_MPS: block transformations of the final sweep do not chain"));
+            throw std::runtime_error("SAVE_MPS: block transformations of the final sweep do not chain");
           for (std::size_t j = 0; j < it->col_range().size(); ++j) {
             std::size_t c = c0 + j;
             if (side == 0)
@@ -873,13 +876,13 @@ DMRGTask<value_type>::extract_mps()
   snprintf(file, sizeof(file), "gs_%s_%i_l.dat", "ALPS", n);
   dmtk::VectorState<value_type > gs;
   if (!S.read_file(file, [&](std::istream &in){ gs.read(in); }))
-    boost::throw_exception(std::runtime_error(std::string("SAVE_MPS: could not read ") + file));
+    throw std::runtime_error(std::string("SAVE_MPS: could not read ") + file);
   // read() rebuilds the subspaces only when a quantum number is conserved,
   // but the values are stored by subspace in either case (cf. System::read_gs)
   gs.resize(gs.qn_mask());
   std::size_t da = shapes[n-1][2], ds = alps_index[n].size(), dt = alps_index[n+1].size(), db = shapes[n+2][0];
   if (gs.b1().dim() != da || gs.b2().dim() != ds || gs.b3().dim() != dt || gs.b4().dim() != db)
-    boost::throw_exception(std::runtime_error(std::string("SAVE_MPS: ") + file + " does not match the blocks of the final sweep"));
+    throw std::runtime_error(std::string("SAVE_MPS: ") + file + " does not match the blocks of the final sweep");
   std::vector<value_type> psi(da*ds*dt*db, value_type(0));
   for (typename dmtk::VectorState<value_type>::const_iterator sp = gs.subspace_begin(); sp != gs.subspace_end(); ++sp) {
     const dmtk::StateSpace &ss = *sp;
@@ -981,7 +984,7 @@ DMRGTask<value_type>::create_site_operator(std::string const& name, alps::SiteOp
           dmtk::QN new_dqn;
           new_dqn = block.basis()[j].qn() - block.basis()[i].qn();      
           if(!first && new_dqn != dqn) 
-            boost::throw_exception(std::runtime_error("Matrix elements are inconsistent with change in quantum numbers"));
+            throw std::runtime_error("Matrix elements are inconsistent with change in quantum numbers");
           dqn = new_dqn;
           first = false;
         } 
@@ -1086,6 +1089,25 @@ DMRGTask<value_type>::build_bond_operator(alps::BondOperator const& bondop, bond
   }
 }
 
+// dmtk keeps every block Hamiltonian block diagonal in the quantum numbers of
+// the site basis, conserved or not, and drops a term that changes one of them
+// (issue #296). Refuse the Hamiltonian terms from index first on that do.
+template<class value_type>
+void
+DMRGTask<value_type>::refuse_quantumnumber_changes(std::size_t first, std::string const& kind) const
+{
+  for (std::size_t t = first; t < hami.size(); ++t) {
+    dmtk::QN dqn;
+    for (std::size_t o = 0; o < hami[t].size(); ++o)
+      dqn += hami[t][o].dqn;
+    for (std::size_t i = 0; i < dmtk::QN::max_index(); ++i)
+      if (dqn[i] != 0)
+        throw std::runtime_error("A " + kind + " changes " + dmtk::QN::qn_name(i)
+          + ". dmrg supports only Hamiltonians that conserve every quantum number of the site basis;"
+          + " use fulldiag or sparsediag.");
+  }
+}
+
 // Split an n-site term into products of site operators (nsiteoperator.h).
 // A term with an odd number of fermion operators is refused (building the
 // local table checks it), and so is a term that changes the total of any
@@ -1098,10 +1120,15 @@ DMRGTask<value_type>::split_nsite_operator(alps::NSiteOperator const& op, alps::
   for (std::size_t r = 0; r < p.sites.size(); ++r)
     bases.push_back(basis().site_basis(site_type(p.sites[r])));
   alps::nsite_matrix<value_type> mat = op.template matrix<value_type>(bases,parms);
-  if (!mat.nonconserved.empty())
+  if (!mat.nonconserved.empty()) {
+    std::vector<std::string> qns(mat.nonconserved.begin(), mat.nonconserved.end());
     throw std::runtime_error("<NSITETERM> on n-site groups of type "
-      + std::to_string(p.type) + " changes the total " + *mat.nonconserved.begin()
-      + ". dmrg supports only n-site terms that conserve every quantum number; use fulldiag or sparsediag.");
+      + std::to_string(p.type) + " changes the total " + alps::join_names(qns, "and")
+      + ". dmrg supports only n-site terms that conserve every quantum number. If the term should conserve "
+      + alps::join_names(qns, "and") + ", find the parts that change " + (qns.size() > 1 ? "them" : "it")
+      + "; otherwise use fulldiag or sparsediag on the full space, without fixing "
+      + alps::join_names(qns, "or") + ".");
+  }
   return op.template split<value_type>(bases,parms);
 }
 

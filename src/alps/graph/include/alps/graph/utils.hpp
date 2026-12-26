@@ -18,7 +18,6 @@
 #include <alps/lattice/graphproperties.h>
 #include <alps/lattice/propertymap.h>
 #include <alps/graph/canonical_properties_traits.hpp>
-#include <boost/static_assert.hpp>
 #include <cassert>
 #include <algorithm>
 #include <vector>
@@ -89,8 +88,8 @@ namespace detail {
 template <typename Graph, typename PropertyTag>
 std::vector<typename boost::property_map<Graph,PropertyTag>::type::value_type> get_color_list(PropertyTag tag, Graph const& g)
 {
-    BOOST_STATIC_ASSERT(( boost::is_same<PropertyTag,alps::edge_type_t>::value || boost::is_same<PropertyTag,alps::vertex_type_t>::value ));
-    BOOST_STATIC_ASSERT(( has_property<PropertyTag,Graph>::edge_property || has_property<PropertyTag,Graph>::vertex_property ));
+    static_assert(std::is_same<PropertyTag,alps::edge_type_t>::value || std::is_same<PropertyTag,alps::vertex_type_t>::value);
+    static_assert(has_property<PropertyTag,Graph>::edge_property || has_property<PropertyTag,Graph>::vertex_property);
     using std::sort;
     std::vector<typename boost::property_map<Graph,PropertyTag>::type::value_type> colors;
     typename boost::graph_traits<Graph>::edge_iterator e_it, e_end;
@@ -118,7 +117,7 @@ template <typename Graph>
 bool color_map_covers_all_colors(Graph const& g, std::map<unsigned int, unsigned int> const& map)
 {
     typedef typename boost::property_map<Graph, edge_type_t>::type::value_type edge_type;
-    BOOST_STATIC_ASSERT(( boost::is_same< edge_type, unsigned int>::value ));
+    static_assert(std::is_same< edge_type, unsigned int>::value);
     std::vector<edge_type> colorlist = get_color_list(alps::edge_type_t(),g);
     for(typename std::vector<edge_type>::const_iterator it=colorlist.begin(); it != colorlist.end(); ++it)
     {
@@ -138,7 +137,7 @@ template <typename Graph>
 void remap_edge_types(Graph& g, std::map<unsigned int, unsigned int> const& map)
 {
     typedef typename boost::property_map<Graph, edge_type_t>::type::value_type edge_type;
-    BOOST_STATIC_ASSERT(( boost::is_same< edge_type, unsigned int>::value ));
+    static_assert(std::is_same< edge_type, unsigned int>::value);
     if(!color_map_covers_all_colors(g, map))
         throw std::runtime_error("Map does not cover all colors present in the graph.");
     typename boost::graph_traits<Graph>::edge_iterator it, end;

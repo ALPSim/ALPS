@@ -16,7 +16,6 @@
 #include <algorithm>
 #include <vector>
 #include <boost/algorithm/minmax.hpp>
-#include <boost/algorithm/cxx11/is_sorted.hpp>
 #include <boost/tuple/tuple.hpp>
 #include <boost/tuple/tuple_comparison.hpp>
 #include <boost/graph/graph_traits.hpp>
@@ -115,7 +114,7 @@ bool partition_has_valid_structure(typename alps::graph::partition_type<Graph>::
     bool ok = true;
     // Check if each part is sorted
     for(typename alps::graph::partition_type<Graph>::type::const_iterator it = p.begin(), end = p.end(); it != end; ++it)
-        ok = ok && boost::algorithm::is_sorted(it->begin(), it->end());
+        ok = ok && std::is_sorted(it->begin(), it->end());
     typename boost::graph_traits<Graph>::vertex_iterator vit,vend;
     boost::tie(vit,vend) = vertices(g);
 

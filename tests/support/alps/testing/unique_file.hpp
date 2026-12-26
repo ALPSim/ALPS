@@ -8,13 +8,14 @@
 
 #include <alps/config.hpp>
 #include <string>
-#include <boost/noncopyable.hpp>
 
 namespace alps {
     namespace testing {
         /** @brief Resource manager: manages a file with unique name */
-        class unique_file : private boost::noncopyable {
+        class unique_file {
           public:
+            unique_file(const unique_file&) = delete;
+            unique_file& operator=(const unique_file&) = delete;
             enum action_type {
                 REMOVE_AFTER, ///< Remove the file when destroying the object
                 KEEP_AFTER, ///< Keep the file when destroying the object

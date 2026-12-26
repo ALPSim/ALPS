@@ -12,57 +12,22 @@
 
 #include "alps/hdf5/vector.hpp"
 #include "alps/gf/fourier.hpp"
-#include "alps/params.hpp"
 
 #include "cluster_transform.h"
 
-void define_dca_parameters(alps::params &p){
-  ClusterHelper::define_parameters(p);
-  p.define<bool>("sc.NAMBU", false, "set to true to simulate in nambu space.");
-  p.define<double>("dca.ETA1_INIT", 0, "d-wave initial bias field eta1");
-  p.define<double>("dca.ETA2_INIT", 0, "d-wave initial bias field eta2");
-  p.define<double>("dca.ETA1", 0, "d-wave bias field eta1");
-  p.define<double>("dca.ETA2", 0, "d-wave bias field eta2");
-  p.define<double>("dca.H_INIT", 0, "initial staggered magnetic field. Will be turned off after 1st iteration");
-  p.define<double>("dca.H", 0, "staggered magnetic field");
-  p.define<double>("dca.MU_STAG_INIT", 0, "initial staggered chemical potential (for charge order). Will be turned off after 1st iteration");
-  p.define<double>("dca.MU_STAG", 0, "staggered chemical potential (for charge order)");
-  p.define<double>("U", "Interaction strength. This is used to attach the interacting tail");
-  p.define<double>("V", 0, "nearest-neighbor Interaction strength. This is used to attach the interacting tail in the case of non-local interactions");
-  p.define<std::string>("dca.G0_OMEGA_INPUT", "Location of the input G0 file");
-  p.define<std::string>("dca.G0_OMEGA_OUTPUT", "Location of the output G0 file for continuing iterations");
-  p.define<std::string>("dca.INITIAL_G0", "FREE", "choose ISOLATED or FREE for initial G0s");
-}
-namespace {
-// dca.PHASE never took effect (the dispersion was set up before the phases),
-// and dca.IMBALANCE was averaged away by sc.SPIN_SYMMETRIZATION. Both were
-// removed; refuse parameter files that still turn them on rather than run
-// something else than they ask for.
-const alps::params& reject_removed_parameters(const alps::params& params){
-  for (const char* name : {"dca.PHASE", "dca.IMBALANCE"}) {
-    if (!params.supplied(name)) continue;
-    alps::params check(params);
-    check.define<bool>(name, false, "removed");
-    if (check[name].as<bool>())
-      throw std::invalid_argument(std::string(name) + " was removed from dca; remove it from the parameter file.");
-  }
-  return params;
-}
-}
-
-ClusterTransformer::ClusterTransformer(const alps::params& params) : ClusterHelper(reject_removed_parameters(params)),
-    mu_(params["MU"]),
-    t_(params["t"]),
-    t2_(params["tprime"]),
-    n_flavors_(params["FLAVORS"]),
+ClusterTransformer::ClusterTransformer(const alps::input::dca_cluster_parameters& params) : ClusterHelper(params),
+    mu_(params.mu),
+    t_(params.t),
+    t2_(params.tprime),
+    n_flavors_(params.flavors),
     epsilon_kckl_(n_cluster_sites(), n_lattice_momenta()),
     weight_kl_(n_lattice_momenta()),
-    nfreq_(params["NMATSUBARA"]),
-    beta_(params["BETA"]),
-    U_(params["U"]),
-    V_(params["V"]),
-    g0_input_path_(params["dca.G0_OMEGA_INPUT"].as<std::string>()),
-    initial_g0_(params["dca.INITIAL_G0"].as<std::string>())
+    nfreq_(params.n_matsubara),
+    beta_(params.beta),
+    U_(params.U),
+    V_(params.V),
+    g0_input_path_(params.g0_omega_input),
+    initial_g0_(params.initial_g0)
 {
   compute_integration_weight_and_dispersion();
   compute_dispersion_weights();
@@ -87,12 +52,12 @@ void DoubleCellClusterTransformer::check_momentum_pairs() const{
   }
 }
 
-NambuClusterTransformer::NambuClusterTransformer(const alps::params& params):ClusterTransformer(params),
-    h_init_(params["dca.H_INIT"]), h_(params["dca.H"]),
-    eta1_init_(params["dca.ETA1_INIT"]),
-    eta2_init_(params["dca.ETA2_INIT"]),
-    eta1_(params["dca.ETA1"]),
-    eta2_(params["dca.ETA2"]),
+NambuClusterTransformer::NambuClusterTransformer(const alps::input::dca_cluster_parameters& params):ClusterTransformer(params),
+    h_init_(params.h_init), h_(params.h),
+    eta1_init_(params.eta1_init),
+    eta2_init_(params.eta2_init),
+    eta1_(params.eta1),
+    eta2_(params.eta2),
     dwave_prefactor_kckl_(n_cluster_sites(), n_lattice_momenta())
 {
   if(dimension()!=2) throw std::logic_error("careful. self consistency has d=2 symmetry factors built in! do you know what you're doing?");

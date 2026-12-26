@@ -149,7 +149,7 @@ private:
       if(lambda==0. || fabs(lambda*time)<1e-10)
         return time;
       if ((-lambda*time > log_numeric_limits_double ) && is_thermalized())
-        boost::throw_exception(std::logic_error("Exceeding std::numeric_limits<double>::max() in integrated weight"));        
+        throw std::logic_error("Exceeding std::numeric_limits<double>::max() in integrated weight");        
       return 1./lambda*(1.-std::exp(-lambda*time));
 #endif
     }   // WRun::integrated_weight
@@ -236,8 +236,6 @@ private:
   std::vector<wormhead_type> worm_head;
   std::valarray<double> stat;
   int32_t steps; // steps already done
-  int min_number;
-  int max_number;
   double eta;
   int32_t thermal_sweeps;
   int skip_measurements;
@@ -271,6 +269,7 @@ private:
   kinkvector_type kinks;
   std::vector<state_type> initial_state_;
   std::vector<int> chain_number;
+  std::vector<double> chain_size; // number of sites of each chain
     
   alps::property_map<alps::bond_type_t,graph_type,int>::type bond_type;
   alps::property_map<alps::boundary_crossing_t,graph_type,alps::boundary_crossing>::type boundary_crossing;

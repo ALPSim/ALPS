@@ -16,14 +16,9 @@
 #include <complex>
 #include <stdexcept>
 
-#include <alps/config.h> // needed to set up correct bindings
-#include <boost/numeric/bindings/lapack/driver/gesvd.hpp>
-#include <boost/numeric/bindings/lapack/driver/syev.hpp>
-#include <boost/numeric/bindings/lapack/driver/heev.hpp>
-#include <boost/numeric/bindings/size.hpp>
 #include <boost/numeric/ublas/matrix.hpp>
 #include <boost/numeric/ublas/vector.hpp>
-#include <boost/numeric/bindings/ublas.hpp>
+#include <Eigen/SVD>
 
 //
 // solve_llsp: solving linear least-squares problem
@@ -36,45 +31,27 @@ inline T solve_llsp(
   boost::numeric::ublas::vector<T>& x,
   double tol = 1.0e-10)
 {
-  using namespace boost::numeric;
-#ifdef BOOST_NO_ARGUMENT_DEPENDENT_LOOKUP
-  using ublas::norm_inf; using ublas::norm_2; using ublas::prod;
-#endif
+  typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> eigen_matrix;
+  typedef Eigen::Matrix<T, Eigen::Dynamic, 1> eigen_vector;
 
-  typedef T value_type;
-  typedef ublas::matrix<value_type, R, A> matrix_type;
-  typedef ublas::vector<value_type> vector_type;
+  int const m = a.size1();
+  int const n = a.size2();
 
-  int const m = bindings::size_row(a);
-  int const n = bindings::size_column(a);
-  int const min_mn = std::min BOOST_PREVENT_MACRO_SUBSTITUTION (m, n);
-
-  // temporary storage
-  matrix_type at(a);
-  matrix_type u(m, min_mn);
-  matrix_type vt(min_mn, n);
-  vector_type s(min_mn);
-
-  // call SVD
-  int info = bindings::lapack::gesvd('S','S',at, s, u, vt);
-  if (info != 0) throw std::runtime_error("failed in gesvd");
-
-  // compute the condition number to return lateron
-  T cond = s(0) / s(min_mn-1);
-
-  // inverse S
-  double smax_inv = 1.0 / norm_inf(s);
-  for (int i = 0; i < min_mn; ++i)
-    s(i) = (smax_inv * s(i) > tol) ? (1.0 / s(i)) : 0.0;
-
-  for (int i = 0; i < n; ++i) {
-    x(i) = 0.0;
-    for (int j = 0; j < min_mn; ++j)
-      for (int k = 0; k < m; ++k) x(i) += vt(j,i) * s(j) * u(k,j) * b(k);
+  eigen_matrix ea(m, n);
+  eigen_vector eb(m);
+  for (int i = 0; i < m; ++i) {
+    eb(i) = b(i);
+    for (int j = 0; j < n; ++j) ea(i,j) = a(i,j);
   }
 
+  // SVD; singular values below tol times the largest one count as zero
+  Eigen::JacobiSVD<eigen_matrix> svd(ea, Eigen::ComputeThinU | Eigen::ComputeThinV);
+  svd.setThreshold(tol);
+  eigen_vector const ex = svd.solve(eb);
+  for (int i = 0; i < n; ++i) x(i) = ex(i);
+
   // return the condition number of the Matrix A, i.e. sigma(max)/sigma(min)
-  return cond;
+  return svd.singularValues()(0) / svd.singularValues()(svd.singularValues().size()-1);
 }
 
 #endif // ! LOOPER_LAPACK_H

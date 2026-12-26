@@ -3,7 +3,6 @@
 #include <vector>
 #include <alps/alea.h>
 #include <boost/random.hpp>
-#include <boost/foreach.hpp>
 #include <boost/lexical_cast.hpp>
 
 TEST(AleaMerge, plus) {
@@ -16,7 +15,7 @@ TEST(AleaMerge, plus) {
   const int nsets = 2;
 
   std::vector<alps::ObservableSet> obssets(nsets);
-  BOOST_FOREACH(alps::ObservableSet &obs, obssets){
+  for (alps::ObservableSet &obs : obssets){
     obs << alps::RealObservable("one");
     obs.reset(true);
     for(int i = 0; i < MCS; ++i) obs["one"] << 1.0 + (2 * random() - 1) * 0.3;

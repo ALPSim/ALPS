@@ -17,19 +17,19 @@
 #include "maxent_string.hpp"
 
 
-kernel::kernel(alps::params &p, const vector_type& freq, vector_type &inputGrid):
-ndat_(p["NDAT"]),
-nfreq_(p["NFREQ"]),
-T_(1./static_cast<double>(p["BETA"])),
+kernel::kernel(const alps::input::maxent_parameters &p, const vector_type& freq, vector_type &inputGrid):
+ndat_(p.ndat),
+nfreq_(p.nfreq),
+T_(1./p.beta),
 K_(ndat_,nfreq_)
 {
   //K_.clear();
   K_=matrix_type::Zero(ndat_,nfreq_);
-  std::string dataspace_name = p["DATASPACE"];
-  std::string kernel_name = p["KERNEL"];
+  std::string dataspace_name = p.dataspace;
+  std::string kernel_name = p.kernel;
   to_lower(dataspace_name);
   to_lower(kernel_name);
-  bool ph_symmetry=p["PARTICLE_HOLE_SYMMETRY"];
+  bool ph_symmetry=p.particle_hole_symmetry;
   std::cout<<"using kernel "<<kernel_name<<" in domain "<<dataspace_name;
   if(ph_symmetry) std::cout<<" with ph symmetry"; else std::cout<<" without ph symmetry"; std::cout<<std::endl;
 
@@ -37,12 +37,8 @@ K_(ndat_,nfreq_)
 
   if (dataspace_name == "time") {
     tau_points_.resize(ndat_);
-    for (int i=0; i<ndat_; ++i) {
-      const std::string key = "TAU_" + std::to_string(i);
-      // ALPS: TAU_i override a uniform grid, point by point, for every input.
-      if (!p.defined(key) && p.supplied(key)) p.define<double>(key, "");
-      tau_points_[i] = p.exists(key) ? p[key].as<double>() : i / ((ndat_-1)*T_);
-    }
+    for (int i=0; i<ndat_; ++i)
+      tau_points_[i] = p.tau[i];
     inputGrid = tau_points_;
   }
     
@@ -253,7 +249,7 @@ std::vector<double> scaled_spherical_bessel_i(int lmax, double x) {
 /// sigma_l = (-1)^l for a > 0 and 1 otherwise, which stays finite for any beta omega.
 /// ALPS rejects bosonic Legendre input: upstream applies this fermionic kernel
 /// to bosonic data (its open item B17).
-void kernel::setup_legendre_kernel(const alps::params &/*p*/, const vector_type& freq, const int lmax){
+void kernel::setup_legendre_kernel(const alps::input::maxent_parameters &/*p*/, const vector_type& freq, const int lmax){
     const double beta = 1. / T_;
     for (int j = 0; j < nfreq_; ++j) {
         const double a = 0.5 * beta * freq[j];

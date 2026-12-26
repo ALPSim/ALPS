@@ -25,8 +25,8 @@ inline std::size_t binomial(std::size_t l, std::size_t n)
 {
   double nominator=1;
   double denominator=1;
-  std::size_t n2=std::max BOOST_PREVENT_MACRO_SUBSTITUTION (n,l-n);
-  std::size_t n1=std::min BOOST_PREVENT_MACRO_SUBSTITUTION (n,l-n);
+  std::size_t n2=std::max(n,l-n);
+  std::size_t n1=std::min(n,l-n);
   for (std::size_t i=n2+1;i<=l;i++)
     nominator*=i;
   for (std::size_t i=2;i<=n1;i++)

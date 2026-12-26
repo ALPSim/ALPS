@@ -17,7 +17,6 @@
 #include <alps/osiris/xdrdump.h>
 #include <alps/osiris/std/string.h>
 
-#include <boost/throw_exception.hpp>
 #include <cstdint>
 #include <cstring>
 #include <cstdio>
@@ -189,31 +188,31 @@ uint32_t OXDRDump::getPosition() const
 void OXDRDump::setPosition(uint32_t pos)
 {
   if (!xdr_setpos(&xdr_,pos))
-    boost::throw_exception(std::runtime_error("failed to reposition OXDRDump"));
+    throw std::runtime_error("failed to reposition OXDRDump");
 }
 
 #define ALPS_DUMP_DO_TYPE(T) \
 void OXDRDump::write_simple(T x)  \
 { \
   if (!detail::xdr_helper<T, int(sizeof(T))>::xdr_do_type(&xdr_, const_cast<T*>(&x))) \
-    boost::throw_exception(std::runtime_error("failed to write type "#T" to an OXDRDump"));\
+    throw std::runtime_error("failed to write type "#T" to an OXDRDump");\
 } \
 void OXDRDump::write_array(size_t n, const T* p)  \
 { \
   int l = n; \
   if (!xdr_vector(&xdr_, reinterpret_cast<char*>(const_cast<T*>(p)), l, int(sizeof(T)), &detail::xdr_element<T>)) \
-    boost::throw_exception ( std::runtime_error("failed to write array of type "#T" to an OXDRDump")); \
+    throw std::runtime_error("failed to write array of type "#T" to an OXDRDump"); \
 } \
 void IXDRDump::read_simple(T& x)\
 { \
   if (!detail::xdr_helper<T, int(sizeof(T))>::xdr_do_type(&xdr_, &x)) \
-    boost::throw_exception(std::runtime_error("failed to read type "#T" from an IXDRDump")); \
+    throw std::runtime_error("failed to read type "#T" from an IXDRDump"); \
 } \
 void IXDRDump::read_array(size_t n, T* p) \
 { \
   int l = n; \
   if (!xdr_vector(&xdr_, reinterpret_cast<char*>(p), l, int(sizeof(T)), &detail::xdr_element<T>)) \
-    boost::throw_exception ( std::runtime_error("failed to read array of type "#T" from an IXDRDump")); \
+    throw std::runtime_error("failed to read array of type "#T" from an IXDRDump"); \
 }
 
 ALPS_DUMP_DO_TYPE(bool)
@@ -241,14 +240,14 @@ void OXDRDump::write_string(size_t n,const char *p)
   int l=n; 
   char* ncp = const_cast<char*>(p);
   if (!xdr_string(&xdr_,&ncp,l))
-    boost::throw_exception ( std::runtime_error("failed to write a string to an OXDRDump"));
+    throw std::runtime_error("failed to write a string to an OXDRDump");
 } 
 
 void IXDRDump::read_string(size_t n, char *p) 
 { 
   int l=n; 
   if (!xdr_string(&xdr_,&p,l))
-    boost::throw_exception ( std::runtime_error("failed to read a string from an IXDRDump"));
+    throw std::runtime_error("failed to read a string from an IXDRDump");
 } 
 
 //-----------------------------------------------------------------------
@@ -263,7 +262,7 @@ uint32_t IXDRDump::getPosition() const
 void IXDRDump::setPosition(uint32_t pos)
 {
   if (!xdr_setpos(&xdr_,pos))
-    boost::throw_exception( std::runtime_error("failed to reposition IXDRDump"));
+    throw std::runtime_error("failed to reposition IXDRDump");
 }
 
 //=======================================================================
@@ -283,7 +282,7 @@ void OXDRFileDump::open_file(const std::string& fn,bool append)
       std::string text = "failed to open file \"";
       text += fn;
       text += "\" for writing";
-      boost::throw_exception(std::runtime_error(text));
+      throw std::runtime_error(text);
     }
 }
 
@@ -335,7 +334,7 @@ void IXDRFileDump::open_file(const std::string& fn)
       text += " for reading";
       valid_=false;
 #ifndef BOOST_NO_EXCEPTIONS
-      boost::throw_exception (std::runtime_error(text));
+      throw std::runtime_error(text);
 #else
       std::cerr << "Osiris error: " << text << "\n";
 #endif

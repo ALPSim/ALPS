@@ -16,6 +16,7 @@
 #ifndef DMFT_QMC_WEAK_COUPLING_H
 #define DMFT_QMC_WEAK_COUPLING_H
 
+#include <cstdint>
 #include <iostream>
 #include <vector>
 #include <fstream>
@@ -23,7 +24,8 @@
 #include <cassert>
 #include <cmath>
 #include <string.h>
-#include <alps/numeric/matrix.hpp>
+#include <alps/input/dmft_ctint.hpp>
+#include "resizable_matrix.h"
 #include "types.h"
 #include "green_function.h"
 #include "solver.h"
@@ -166,8 +168,8 @@ private:
 class inverse_m_matrix
 {
 public:
-  alps::numeric::matrix<double> &matrix() { return matrix_;}
-  alps::numeric::matrix<double> const &matrix() const { return matrix_;}
+  resizable_matrix &matrix() { return matrix_;}
+  resizable_matrix const &matrix() const { return matrix_;}
   std::vector<creator> &creators(){ return creators_;}
   const std::vector<creator> &creators() const{ return creators_;}
   std::vector<annihilator> &annihilators(){ return annihilators_;}
@@ -175,7 +177,7 @@ public:
   std::vector<double> &alpha(){ return alpha_;}
   const std::vector<double> &alpha() const{ return alpha_;}
 private:
-  alps::numeric::matrix<double> matrix_;
+  resizable_matrix matrix_;
   std::vector<creator> creators_;         //an array of creation operators c_dagger corresponding to the row of the matrix
   std::vector<annihilator> annihilators_; //an array of to annihilation operators c corresponding to the column of the matrix
   std::vector<double> alpha_;             //an array of doubles corresponding to the alphas of Rubtsov for the c, cdaggers at the same index.
@@ -220,6 +222,8 @@ class InteractionExpansionRun: public alps::scheduler::MCRun
 public:
 
   InteractionExpansionRun(const alps::ProcessList &, const alps::Parameters &parms, int);
+  InteractionExpansionRun(const alps::ProcessList &, const alps::Parameters &parms, int,
+                          const alps::input::dmft_ctint_parameters &input);
   ~InteractionExpansionRun() {}
   bool is_thermalized() const {return true;} //thermalization is done in the constructor. It's not a big deal here.
   void dostep();
@@ -233,7 +237,7 @@ protected:
   
   /*functions*/
   /*io & initialization*/
-  void initialize_simulation(const alps::Parameters&); // called by constructor
+  void initialize_simulation(); // called by constructor
   // in file io.cpp
   void read_bare_green(std::ifstream &G0_omega, std::ifstream &G0_tau);
   void print(std::ostream &os);
@@ -280,7 +284,7 @@ protected:
   const itime_index_t n_tau;                        //number of imag time slices
   const itime_t n_tau_inv;                        //the inverse of n_tau
   const frequency_t n_self;                        //number of self energy (W) binning points
-  const boost::uint64_t mc_steps;                        
+  const std::uint64_t mc_steps;                        
   const unsigned long therm_steps;                
   const unsigned int nruns;                      
   const double max_time_in_seconds;

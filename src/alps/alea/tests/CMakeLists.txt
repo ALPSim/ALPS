@@ -32,6 +32,7 @@ foreach(
   mcdata
   mcdata2
   mcdata_transform_variance
+  mcdata_covariance
   mcanalyze
   mergeobs_plus
   mergeobs_plus2

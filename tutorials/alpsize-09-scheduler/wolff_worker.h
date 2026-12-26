@@ -28,6 +28,7 @@
 *
 *****************************************************************************/
 
+#include <boost/range/iterator_range.hpp>
 #include <alps/parapack/worker.h>
 #include <stack>
 #include <vector>
@@ -69,7 +70,7 @@ public:
       ++cs;
       int sc = stck.top();
       stck.pop();
-      BOOST_FOREACH(alps::graph_helper<>::site_descriptor const& sn, neighbors(sc)) {
+      for (alps::graph_helper<>::site_descriptor const& sn : boost::make_iterator_range(neighbors(sc))) {
         if (spin[sn] == so && random_01() < pc) {
           stck.push(sn);
           spin[sn] = -so;

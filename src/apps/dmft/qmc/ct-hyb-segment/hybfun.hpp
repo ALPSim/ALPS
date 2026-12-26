@@ -13,7 +13,7 @@
  *****************************************************************************/
 
 #include <fstream>
-#include <alps/params.hpp>
+#include <alps/input/ct_hyb_segment.hpp>
 #include <alps/gf/gf.hpp>
 #include <alps/gf/tail.hpp>
 #include <alps/gf/fourier.hpp>
@@ -30,13 +30,13 @@ namespace cthyb_segment {
 class hybfun : public green_function<double>{
   public:
     //constructor
-  hybfun(const alps::params &p);
+  hybfun(const alps::input::ct_hyb_segment_parameters &input);
   double interpolate(double time, int orbital) const;
 
   friend std::ostream &operator<<(std::ostream &os, const hybfun &hyb);
 private:
-  void read_hybridization_function(const alps::params &p);
-  void read_hybridization_from_h5gf(const alps::params &p);
+  void read_hybridization_function(const alps::input::ct_hyb_segment_parameters &input);
+  void read_hybridization_from_h5gf(const alps::input::ct_hyb_segment_parameters &input);
   void hybridization_function_sanity_check(void);
   double beta_;
 };

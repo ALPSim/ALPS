@@ -37,7 +37,7 @@ void IterateOverSites(const GraphType& graph)
   // of the graph, however in ALPS it is always an integer and
   // corresponds to the "id" atribute of the <VERTEX> xml element.
   typedef typename alps::graph_traits<GraphType>::site_descriptor site_descriptor;
-  BOOST_STATIC_ASSERT((boost::is_convertible<site_descriptor, int>::value));
+  static_assert(std::is_convertible<site_descriptor, int>::value);
 
   // We can access some properties of the sites by using a
   // property_map from the boost graph library.

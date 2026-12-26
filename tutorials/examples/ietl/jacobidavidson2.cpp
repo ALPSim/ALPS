@@ -28,22 +28,16 @@
  *
  **************************************************************************/
 
-#include <boost/numeric/ublas/symmetric.hpp>
-#include <boost/numeric/ublas/banded.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <ietl/interface/ublas.h>
+#include <Eigen/Core>
+#include <ietl/interface/eigen.h>
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
+#include <limits>
 #include <chrono>
 
 #include <cassert>
 
-namespace ublas = boost::numeric::ublas;
-
-typedef ublas::symmetric_matrix<double, boost::numeric::ublas::lower> matrix_t;
-typedef ublas::banded_matrix<double> b_matrix_t; 
-typedef ublas::vector<double> vector_t;
-typedef ublas::matrix<double> matrix_type;
+typedef Eigen::MatrixXd matrix_t;
+typedef Eigen::VectorXd vector_t;
 typedef boost::lagged_fibonacci44497 gen_t;
 typedef boost::normal_distribution<double> dist_t;
 // jacobi preconditioner as an example
@@ -59,7 +53,7 @@ typedef boost::normal_distribution<double> dist_t;
             template <class VECTOR>
             void mult( const VECTOR & x, VECTOR & y ) const
             {
-                assert(A_.size2() == x.size());
+                assert(A_.cols() == x.size());
                 if(y.size() != x.size())
                     y = VECTOR(x.size());
 
@@ -94,7 +88,7 @@ int main () {
 
     for(int i=0; i<N ; i++)
         for(int j=0; j < i; j++)
-            A(i,j) = rng();
+            A(i,j) = A(j,i) = rng();
 
     for(int i=0; i<N; i++)
         A(i,i) = rng() * N;
@@ -110,7 +104,9 @@ int main () {
 
     ietl::jd_iteration<double> iter(max_iter, m_min, m_max, rel_tol, abs_tol);
     ietl::jd_iteration<double> iter3(max_iter, m_min, m_max, rel_tol, abs_tol);
-    ietl::jd_iteration<double> iter2(max_iter, m_min, m_max, 0.1, abs_tol);
+    // a rough eigenvalue for the preconditioner's shift; with a tolerance of
+    // 0.1 it is too far off for the preconditioner to help
+    ietl::jd_iteration<double> iter2(max_iter, m_min, m_max, 0.01, abs_tol);
 
     std::cout.precision(10);  
 

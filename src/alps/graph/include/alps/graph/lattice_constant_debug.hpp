@@ -12,6 +12,7 @@
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #ifdef USE_LATTICE_CONSTANT_2D
+#include <type_traits>
 #include <alps/graph/lattice_constant_2d.hpp>
 #define ALPS_GRAPH_LATTICE_CONSTANT
 #endif // USE_LATTICE_CONSTANT_2D
@@ -29,6 +30,9 @@
 #include <boost/array.hpp>
 #include <boost/unordered_set.hpp>
 #include <boost/functional/hash.hpp>
+#include <cassert>
+#include <cstdint>
+#include <limits>
 
 #include <deque>
 #include <vector>
@@ -47,14 +51,14 @@ namespace alps {
         
 #ifdef USE_COMPRESSED_EMBEDDING2
 
-            template<boost::uint64_t N = 2> class compressed_set {
+            template<std::uint64_t N = 2> class compressed_set {
 
                 public:
-                    compressed_set(boost::uint64_t pfx)
+                    compressed_set(std::uint64_t pfx)
                         : prefix(pfx)
                         , count(0)
                         , mask((0x01ul << prefix) - 1)
-                        , mem(new boost::uint64_t[N * (0x01ul << prefix)])
+                        , mem(new std::uint64_t[N * (0x01ul << prefix)])
 //, avgwalk(0)
                     {
                         std::memset(mem, 0x00, (N * (0x01ul << prefix)) << 3);
@@ -64,9 +68,9 @@ namespace alps {
                         delete[] mem;
                     }
 
-                    bool insert(boost::array<boost::uint64_t, N> const & data) {
-                        boost::uint64_t * local_mem = mem + ((hash(&data[0], prefix) ^ (data[0] & mask)) << 0x01);
-                        for (boost::uint64_t offset = 0; offset < mask; ++offset, local_mem += N) {
+                    bool insert(boost::array<std::uint64_t, N> const & data) {
+                        std::uint64_t * local_mem = mem + ((hash(&data[0], prefix) ^ (data[0] & mask)) << 0x01);
+                        for (std::uint64_t offset = 0; offset < mask; ++offset, local_mem += N) {
                             if (local_mem == mem + (N * (0x01ul << prefix)))
                                 local_mem = mem;
                             if ((*local_mem & mask) == 0) {
@@ -85,7 +89,7 @@ namespace alps {
                     std::size_t inline size() {
                         return count;
                     }
-//boost::uint64_t avgwalk;
+//std::uint64_t avgwalk;
 
                 private:
 
@@ -93,19 +97,19 @@ namespace alps {
                     
                     void grow() {
 //double avgdist = avgwalk / double(count);
-                        boost::uint64_t * old_mem = mem;
-                        boost::uint64_t old_mask = mask;
-                        boost::array<boost::uint64_t, N> data;
+                        std::uint64_t * old_mem = mem;
+                        std::uint64_t old_mask = mask;
+                        boost::array<std::uint64_t, N> data;
 
                         ++prefix;
                         count = 0;
 //avgwalk = 0;
                         mask = (0x01ul << prefix) - 1;
-                        mem = new boost::uint64_t[N * (0x01ul << prefix)];
+                        mem = new std::uint64_t[N * (0x01ul << prefix)];
                         std::memset(mem, 0x00, (N * (0x01ul << prefix)) << 3);
-                        for (boost::uint64_t index = 0; index < N * (0x01ul << (prefix - 1)); index += N)
+                        for (std::uint64_t index = 0; index < N * (0x01ul << (prefix - 1)); index += N)
                             if ((old_mem[index] & old_mask) > 0) {
-                                boost::uint64_t pfx = (old_mem[index] & old_mask) - 1 < (index >> 0x01)
+                                std::uint64_t pfx = (old_mem[index] & old_mask) - 1 < (index >> 0x01)
                                     ? (index >> 0x01) - (old_mem[index] & old_mask) + 1
                                     : (0x01ul << (prefix + 1)) + (index >> 0x01) - (old_mem[index] & old_mask) + 1
                                 ;
@@ -118,10 +122,10 @@ namespace alps {
 //std::cout << "resize to " << prefix << ", avg dist " << avgdist << ", avg dist in resize " << avgwalk / double(count) << std::endl;
                     }
 
-                    inline boost::uint64_t hash(boost::uint64_t const * data, boost::uint64_t size) {
+                    inline std::uint64_t hash(std::uint64_t const * data, std::uint64_t size) {
 
                         // True random matrix from http://www.random.org/
-                        static boost::uint64_t const M[] = {
+                        static std::uint64_t const M[] = {
                         // 0
                               0xC97FA6018641C00Aul, 0x313B9FF32EE78E22ul, 0xB09D333C35ECF598ul, 0x70EB494C225C8501ul
                             , 0x871FA0AFF0E8D971ul, 0x2F3E31A6B63EDB46ul, 0xDE4879F9668B2B02ul, 0x851577EB5AF6E261ul
@@ -198,10 +202,10 @@ namespace alps {
 
                         // TODO: check other parity counts, maybe it can be done faster ...
                         // get parity bits from http://graphics.stanford.edu/~seander/bithacks.html#ParityNaive
-                        boost::uint64_t hash = 0;
-                        boost::uint64_t data_0 = data[0] & ~((0x01ul << size) - 1);
-                        for (boost::uint64_t i = 0; i < size; ++i) {
-                            boost::uint64_t parity = (data_0 & M[i]) ^ (data[1] & M[64 + i]);
+                        std::uint64_t hash = 0;
+                        std::uint64_t data_0 = data[0] & ~((0x01ul << size) - 1);
+                        for (std::uint64_t i = 0; i < size; ++i) {
+                            std::uint64_t parity = (data_0 & M[i]) ^ (data[1] & M[64 + i]);
                             parity ^= parity >> 1;
                             parity ^= parity >> 2;
                             parity = (parity & 0x1111111111111111ul) * 0x1111111111111111ul;
@@ -210,10 +214,10 @@ namespace alps {
                         return hash;
                     }
 
-                    boost::uint64_t prefix;
-                    boost::uint64_t count;
-                    boost::uint64_t mask;
-                    boost::uint64_t * mem;
+                    std::uint64_t prefix;
+                    std::uint64_t count;
+                    std::uint64_t mask;
+                    std::uint64_t * mem;
             };
 #endif
 
@@ -222,9 +226,9 @@ namespace alps {
 
                 embedding_generic_type(std::size_t vertices_size, std::size_t edges_size)
                     : hash(0)
-                    , counter(new boost::uint8_t(1))
-                    , vertices(new std::vector<std::vector<boost::uint16_t> >(vertices_size))
-                    , edges(new std::vector<boost::uint64_t>((edges_size >> 6) + ((edges_size & 0x3F) == 0 ? 0 : 1)))
+                    , counter(new std::uint8_t(1))
+                    , vertices(new std::vector<std::vector<std::uint16_t> >(vertices_size))
+                    , edges(new std::vector<std::uint64_t>((edges_size >> 6) + ((edges_size & 0x3F) == 0 ? 0 : 1)))
                 {}
                 
                 embedding_generic_type(embedding_generic_type const & rhs)
@@ -237,7 +241,7 @@ namespace alps {
                     , occCnt(rhs.occCnt)
 #endif
                 {
-                    assert(*counter < boost::integer_traits<boost::uint8_t>::const_max - 1);
+                    assert(*counter < std::numeric_limits<std::uint8_t>::max() - 1);
                     ++*counter;
                 }
 
@@ -257,9 +261,9 @@ namespace alps {
                 }
 
                 std::size_t hash;
-                boost::uint8_t * counter;
-                std::vector<std::vector<boost::uint16_t> > * vertices;
-                std::vector<boost::uint64_t> * edges;                
+                std::uint8_t * counter;
+                std::vector<std::vector<std::uint16_t> > * vertices;
+                std::vector<std::uint64_t> * edges;                
                 
 #ifdef CHECK_COMPRESSED_EMBEDDING
                 std::vector<unsigned> pinning;
@@ -292,7 +296,7 @@ namespace alps {
                 bool operator == (embedding_2d_type const & rhs) const {
                     return !memcmp(&(data[0]), &(rhs.data[0]), data.size());
                 }
-                boost::array<boost::uint8_t, 10> data;
+                boost::array<std::uint8_t, 10> data;
 
 #ifdef CHECK_COMPRESSED_EMBEDDING
                 std::vector<unsigned> pinning;
@@ -348,14 +352,14 @@ namespace alps {
 #ifdef USE_COMPRESSED_EMBEDDING2
             template<typename Subgraph, typename Graph, unsigned SubVertexNum, unsigned CoordNum> void lattice_constant_embedding(
                   std::size_t s
-                , boost::uint64_t & visited
+                , std::uint64_t & visited
                 , std::size_t & index
-                , boost::array<boost::uint64_t, 2> & embedding
+                , boost::array<std::uint64_t, 2> & embedding
                 , Subgraph const & S
                 , std::vector<std::vector<boost::uint_t<8>::fast> > const & distance_to_boarder
                 , std::vector<typename boost::graph_traits<Graph>::vertex_descriptor> const & pinning
             ) {
-                boost::array<boost::uint8_t, 2 * CoordNum> stack;
+                boost::array<std::uint8_t, 2 * CoordNum> stack;
                 std::memset(stack.c_array(), SubVertexNum, 2 * CoordNum);
                 typename boost::graph_traits<Subgraph>::adjacency_iterator s_ai, s_ae;
                 for (boost::tie(s_ai, s_ae) = adjacent_vertices(s, S); s_ai != s_ae; ++s_ai)
@@ -371,7 +375,7 @@ namespace alps {
                 visited |= 0x01ul << s;
                 ++index;
                 // TODO: make expression template
-                for (boost::uint8_t * it = stack.c_array(); it != stack.c_array() + 2 * CoordNum; ++it)
+                for (std::uint8_t * it = stack.c_array(); it != stack.c_array() + 2 * CoordNum; ++it)
                     if (*it < SubVertexNum and !(visited & (0x01ul << *it)))
                         lattice_constant_embedding<Subgraph, Graph, SubVertexNum, CoordNum>(*it, visited, index, embedding, S, distance_to_boarder, pinning);
             }
@@ -381,12 +385,12 @@ namespace alps {
                   std::size_t s
                 , boost::dynamic_bitset<> & visited
                 , std::size_t & index
-                , boost::array<boost::uint8_t, 10> & data
+                , boost::array<std::uint8_t, 10> & data
                 , Subgraph const & S
                 , std::vector<std::vector<boost::uint_t<8>::fast> > const & distance_to_boarder
                 , std::vector<typename boost::graph_traits<Graph>::vertex_descriptor> const & pinning
             ) {
-                boost::array<boost::uint8_t, 2 * CoordNum> stack;
+                boost::array<std::uint8_t, 2 * CoordNum> stack;
                 std::memset(stack.c_array(), SubVertexNum, 2 * CoordNum);
                 typename boost::graph_traits<Subgraph>::adjacency_iterator s_ai, s_ae;
                 for (boost::tie(s_ai, s_ae) = adjacent_vertices(s, S); s_ai != s_ae; ++s_ai)
@@ -401,7 +405,7 @@ namespace alps {
                 visited[s] = true;
                 ++index;
                 // TODO: make expression template
-                for (typename boost::array<boost::uint8_t, 2 * CoordNum>::const_iterator it = stack.begin(); it != stack.end(); ++it)
+                for (typename boost::array<std::uint8_t, 2 * CoordNum>::const_iterator it = stack.begin(); it != stack.end(); ++it)
                     if (*it < SubVertexNum and !visited[*it])
                         lattice_constant_embedding<Subgraph, Graph, SubVertexNum, CoordNum>(*it, visited, index, data, S, distance_to_boarder, pinning);
             }
@@ -425,7 +429,7 @@ namespace alps {
                 , std::vector<typename boost::graph_traits<Graph>::vertex_descriptor> const & pinning
                 , typename partition_type<Subgraph>::type const & subgraph_orbit
                 , std::size_t unit_cell_size
-                , boost::mpl::true_
+                , std::true_type
             ) {
                 throw embedding_found();
             }
@@ -449,13 +453,13 @@ namespace alps {
                 , typename partition_type<Subgraph>::type const & subgraph_orbit
                 , std::size_t unit_cell_size
                 // TODO: make argument, to pass SubVertexNum and CoordNum, so no explicit call is needed ...
-                , boost::mpl::false_
+                , std::false_type
             ) {
 
 #ifdef USE_COMPRESSED_EMBEDDING2
 
                 // TODO: figure out this number, only 40 bits are used per graph, only use one uint64_t!
-                boost::array<boost::uint64_t, 2> embedding;
+                boost::array<std::uint64_t, 2> embedding;
                 std::memset(embedding.c_array(), 0x00, embedding.size() << 3);
 
                 std::size_t start = 0;
@@ -477,7 +481,7 @@ namespace alps {
                         }
                 }
                 // TODO: use uint64_t instead of bitset
-                boost::uint64_t visited = 0x00;
+                std::uint64_t visited = 0x00;
                 std::size_t index = 0;
                 lattice_constant_embedding<Subgraph, Graph, SubVertexNum, CoordNum>(start, visited, index, embedding, S, distance_to_boarder, pinning);
                 matches.insert(embedding);
@@ -487,9 +491,9 @@ namespace alps {
 
 #ifdef CHECK_COMPRESSED_EMBEDDING
                 // if S has more than 20 vertices, chane this
-                boost::array<boost::uint8_t, 20> ordred_vertices_chk;
-                std::memset(ordred_vertices_chk.c_array(), boost::uint8_t(num_vertices(S)), ordred_vertices_chk.size());
-                boost::array<boost::uint8_t, 20> vertices_order;
+                boost::array<std::uint8_t, 20> ordred_vertices_chk;
+                std::memset(ordred_vertices_chk.c_array(), std::uint8_t(num_vertices(S)), ordred_vertices_chk.size());
+                boost::array<std::uint8_t, 20> vertices_order;
                 boost::array<boost::uint_t<32>::fast, 20> ordred_edges;
                 std::memset(ordred_edges.c_array(), 0, num_edges(S));
 
@@ -500,7 +504,7 @@ namespace alps {
                     // TODO: make a lookup table for that and pass the reference at each call ...
                     for (std::size_t i = 0; i < I[vertex]; ++i)
                         index += subgraph_orbit[i].size();
-                    for (; ordred_vertices_chk[index] != boost::uint8_t(num_vertices(S)); ++index)
+                    for (; ordred_vertices_chk[index] != std::uint8_t(num_vertices(S)); ++index)
                         if (
                                distance_to_boarder[0][pinning[vertex]] < distance_to_boarder[0][pinning[ordred_vertices_chk[index]]]
                             or (
@@ -573,18 +577,18 @@ namespace alps {
 
                 embedding_generic_type embedding_generic(subgraph_orbit.size(), num_vertices(S) * (num_vertices(S) + 1) / 2);
             
-                for (std::vector<std::vector<boost::uint16_t> >::iterator it = embedding_generic.vertices->begin(); it != embedding_generic.vertices->end(); ++it)
+                for (std::vector<std::vector<std::uint16_t> >::iterator it = embedding_generic.vertices->begin(); it != embedding_generic.vertices->end(); ++it)
                     it->reserve(subgraph_orbit[it - embedding_generic.vertices->begin()].size());
 
                 std::size_t bits_per_dim = 0;
                 while ((0x01 << ++bits_per_dim) < num_vertices(S));
-                assert((0x01 << (distance_to_boarder.size() * bits_per_dim)) < boost::integer_traits<boost::uint16_t>::const_max);
+                assert((0x01 << (distance_to_boarder.size() * bits_per_dim)) < std::numeric_limits<std::uint16_t>::max());
 
                 std::vector<boost::uint_t<8>::fast> distances(distance_to_boarder.size(), num_vertices(G));
                 for (typename std::vector<typename boost::graph_traits<Graph>::vertex_descriptor>::const_iterator it = pinning.begin(); it != pinning.end(); ++it)
                     for(std::size_t d = 0; d < distance_to_boarder.size(); ++d)
                         distances[d] = (std::min)(distances[d], distance_to_boarder[d][*it]);
-                std::vector<boost::uint16_t> lattice_pinning(pinning.size());
+                std::vector<std::uint16_t> lattice_pinning(pinning.size());
                 for (typename std::vector<typename boost::graph_traits<Graph>::vertex_descriptor>::const_iterator it = pinning.begin(); it != pinning.end(); ++it) {
                     lattice_pinning[it - pinning.begin()] = *it % unit_cell_size;
                     for(std::size_t d = 0; d < distance_to_boarder.size(); ++d) {
@@ -593,15 +597,15 @@ namespace alps {
                     }
                     (*embedding_generic.vertices)[I[it - pinning.begin()]].push_back(lattice_pinning[it - pinning.begin()]);
                 }
-                for (std::vector<std::vector<boost::uint16_t> >::iterator it = embedding_generic.vertices->begin(); it != embedding_generic.vertices->end(); ++it) {
+                for (std::vector<std::vector<std::uint16_t> >::iterator it = embedding_generic.vertices->begin(); it != embedding_generic.vertices->end(); ++it) {
                     using boost::hash_combine;
                     std::sort(it->begin(), it->end());
-                    for (std::vector<boost::uint16_t>::const_iterator jt = it->begin(); jt != it->end(); ++jt)
+                    for (std::vector<std::uint16_t>::const_iterator jt = it->begin(); jt != it->end(); ++jt)
                         hash_combine(embedding_generic.hash, *jt);
                 }
 
-                for (std::vector<boost::uint16_t>::iterator it = lattice_pinning.begin(); it != lattice_pinning.end(); ++it) {
-                    std::vector<boost::uint16_t>::iterator jt = (*embedding_generic.vertices)[I[it - lattice_pinning.begin()]].begin();
+                for (std::vector<std::uint16_t>::iterator it = lattice_pinning.begin(); it != lattice_pinning.end(); ++it) {
+                    std::vector<std::uint16_t>::iterator jt = (*embedding_generic.vertices)[I[it - lattice_pinning.begin()]].begin();
                     for (; *jt != *it; ++jt);
                     *it = jt - (*embedding_generic.vertices)[I[it - lattice_pinning.begin()]].begin();
                     for (std::size_t i = 0; i < I[it - lattice_pinning.begin()]; ++i)
@@ -615,7 +619,7 @@ namespace alps {
                     std::size_t index = v1 * num_vertices(S) - (v1 - 1) * v1 / 2 + v2 - v1;
                     (*embedding_generic.edges)[index >> 6] |= 0x01 << (index & 0x3F);
                 }
-                for (std::vector<boost::uint64_t>::const_iterator it = embedding_generic.edges->begin(); it != embedding_generic.edges->end(); ++it) {
+                for (std::vector<std::uint64_t>::const_iterator it = embedding_generic.edges->begin(); it != embedding_generic.edges->end(); ++it) {
                     using boost::hash_combine;
                     hash_combine(embedding_generic.hash, *it);
                 }
@@ -645,8 +649,8 @@ namespace alps {
 
                         {
                             boost::array<boost::uint_t<8>::fast, 2> min_dist_to_boarder = { {
-                                  boost::integer_traits<boost::uint8_t>::const_max - 1
-                                , boost::integer_traits<boost::uint8_t>::const_max - 1
+                                  std::numeric_limits<std::uint8_t>::max() - 1
+                                , std::numeric_limits<std::uint8_t>::max() - 1
                             } };
                             boost::array<boost::uint_t<8>::fast, 2> max_dist_to_boarder = { { 0, 0} };
                             for (boost::uint_t<8>::fast i = 0; i < it_generic->pinning.size(); ++i) {
@@ -674,8 +678,8 @@ namespace alps {
 
                         {
                             boost::array<boost::uint_t<8>::fast, 2> min_dist_to_boarder = { {
-                                  boost::integer_traits<boost::uint8_t>::const_max - 1
-                                , boost::integer_traits<boost::uint8_t>::const_max - 1
+                                  std::numeric_limits<std::uint8_t>::max() - 1
+                                , std::numeric_limits<std::uint8_t>::max() - 1
                             } };
                             boost::array<boost::uint_t<8>::fast, 2> max_dist_to_boarder = { { 0, 0} };
                             for (boost::uint_t<8>::fast i = 0; i < pinning.size(); ++i) {
@@ -714,8 +718,8 @@ namespace alps {
                         std::cout << std::endl;
                         {
                             boost::array<boost::uint_t<8>::fast, 2> min_dist_to_boarder = { {
-                                  boost::integer_traits<boost::uint8_t>::const_max - 1
-                                , boost::integer_traits<boost::uint8_t>::const_max - 1
+                                  std::numeric_limits<std::uint8_t>::max() - 1
+                                , std::numeric_limits<std::uint8_t>::max() - 1
                             } };
                             boost::array<boost::uint_t<8>::fast, 2> max_dist_to_boarder = { { 0, 0} };
                             for (boost::uint_t<8>::fast i = 0; i < it_2d->pinning.size(); ++i) {
@@ -745,8 +749,8 @@ namespace alps {
                         std::cout << std::endl;                        
                         {
                             boost::array<boost::uint_t<8>::fast, 2> min_dist_to_boarder = { {
-                                  boost::integer_traits<boost::uint8_t>::const_max - 1
-                                , boost::integer_traits<boost::uint8_t>::const_max - 1
+                                  std::numeric_limits<std::uint8_t>::max() - 1
+                                , std::numeric_limits<std::uint8_t>::max() - 1
                             } };
                             boost::array<boost::uint_t<8>::fast, 2> max_dist_to_boarder = { { 0, 0} };
                             for (boost::uint_t<8>::fast i = 0; i < pinning.size(); ++i) {
@@ -780,7 +784,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::vertex_descriptor const & g
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::true_
+                , std::true_type
             ) {
                 return get(alps::vertex_type_t(), S)[s] == get(alps::vertex_type_t(), G)[g];
             } 
@@ -790,7 +794,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::edge_descriptor const & g_e
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::true_
+                , std::true_type
             ) {
                 return get(alps::edge_type_t(), S)[s_e] == get(alps::edge_type_t(), G)[g_e];
             }
@@ -800,7 +804,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::vertex_descriptor const & g
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::false_
+                , std::false_type
             ) {
                 return true;
             }
@@ -810,7 +814,7 @@ namespace alps {
                 , typename boost::graph_traits<Graph>::edge_descriptor const & g_e
                 , Subgraph const & S
                 , Graph const & G
-                , boost::mpl::false_
+                , std::false_type
             ) {
                 return true;
             }
@@ -945,16 +949,16 @@ namespace alps {
                 , ExitOnMatch exit_on_match
             ) {
                 // Assume the vertex desciptor is an unsigned integer type (since we want to use it as an index for a vector)
-                BOOST_STATIC_ASSERT((boost::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value));
+                static_assert(std::is_unsigned<typename alps::graph_traits<Subgraph>::vertex_descriptor>::value);
                 assert(num_vertices(S) > 0);
                 // if larger, extend the space
                 assert(num_vertices(S) < 21);
                 assert(num_edges(S) < 21);
 
-                BOOST_STATIC_ASSERT((boost::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value));
+                static_assert(std::is_unsigned<typename alps::graph_traits<Graph>::vertex_descriptor>::value);
                 assert(num_vertices(G) > 0);
                 
-                // make sure, that a distance in one direction fits in a boost::uint8_t
+                // make sure, that a distance in one direction fits in a std::uint8_t
                 assert(num_vertices(G) < 256 * 256);
 
                 // If the lattice has more than 2 dimensions improve lattice_constant_insert
@@ -1053,7 +1057,7 @@ namespace alps {
             for(unsigned v = 0; v < unit_cell_size; ++v)
                 V.push_back(cell_id * unit_cell_size + v);
 
-            return detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, unit_cell_size, boost::mpl::false_());
+            return detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, unit_cell_size, std::false_type());
         }
 
         template<typename Subgraph, typename Graph> bool is_embeddable(
@@ -1066,7 +1070,7 @@ namespace alps {
 
             try {
                 std::vector<typename boost::graph_traits<Graph>::vertex_descriptor> V(1, v);
-                detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, 1, boost::mpl::true_());
+                detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, 1, std::true_type());
                 return false;
             } catch (detail::embedding_found e) {
                 return true;
@@ -1084,7 +1088,7 @@ namespace alps {
                 typename boost::graph_traits<Graph>::vertex_iterator vt, ve;
                 for (boost::tie(vt, ve) = vertices(G); vt != ve; ++vt) {
                     std::vector<typename boost::graph_traits<Graph>::vertex_descriptor> V(1, *vt);
-                    detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, 1, boost::mpl::true_());
+                    detail::lattice_constant_impl(S, G, V, distance_to_boarder, subgraph_orbit, 1, std::true_type());
                 }
                 return false;
             } catch (detail::embedding_found e) {
