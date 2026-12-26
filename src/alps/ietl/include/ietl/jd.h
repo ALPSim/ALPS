@@ -34,6 +34,7 @@
 #include <exception>
 #include <iostream>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -341,9 +342,9 @@ namespace solver {
 
         // Interior eigenvalues, from harmonic Ritz values: levels above the target
         // tau, starting next to it. Keep tau away from the eigenvalues, by
-        // more than about 1e-3 of the width of the spectrum. Solve the
-        // correction equation well (20 or more GMRES steps), or levels next to
-        // the target can be missed.
+        // more than about 1e-3 of the width of the spectrum. In rare cases the
+        // level next to the target is missed without an error; repeat the search
+        // with another start vector to check.
         template <class SOLV, class IT, class GEN>
         void eigensystem_harmonic(IT& iter, GEN& gen, size_type k_max, real_type tau, SOLV& f)    
             {
@@ -618,7 +619,13 @@ namespace solver {
             t -= ietl::dot(X_[i],t)*X_[i];
 
         size_t m = 0, k = 0;
-        const magnitude_type target_resolution = 0.1;
+        const auto not_converged = [&] {
+            std::ostringstream msg;
+            msg << iter.error_msg() << ": found " << k << " of " << k_max << " levels above the target " << tau
+                << ". Move the target if it is close to an eigenvalue, or allow more iterations.";
+            return msg.str();
+        };
+        const magnitude_type target_resolution = 0.01;
 
         while(true) //k<k_max
         {
@@ -670,7 +677,7 @@ namespace solver {
             while(iter.finished(norm_r,theta + tau)) 
             {
                 if(iter.error_code() == 1)
-                    throw std::runtime_error(iter.error_msg());
+                    throw std::runtime_error(not_converged());
 
                 // W = (A - tau) V is accumulated. Close to an eigenvalue A - tau is nearly
                 // singular and W loses its digits, so check the pair itself.
@@ -770,11 +777,15 @@ namespace solver {
 
             }// restart
 
-            // correction equation. An eigenvalue lies within norm_r of the Ritz value
-            // theta + tau. While that does not tell it from the levels around the
-            // target, shift by the target, or the iteration converges to whatever
-            // level the Ritz value happens to be near.
-            const real_type shift = norm_r < target_resolution * std::abs(theta) ? theta + tau : tau;
+            // correction equation. It amplifies the levels next to its shift. Shifted by
+            // the Ritz value theta + tau, it converges faster, but can settle on a
+            // level before the one next to the target is in the search space. So shift
+            // by the target until norm_r, the distance within which the Ritz value has
+            // an eigenvalue, is small compared to the distance from the target. For a
+            // single level, always shift by the target. With several, that would spoil
+            // the search space for the next ones if the first is close to the target.
+            const bool resolved = norm_r < target_resolution * std::abs(theta);
+            const real_type shift = k_max > 1 && resolved ? theta + tau : tau;
             solver(shift, r, t, iter); //solver is allowed to change r
 
             //assure t is orthogonal to Q
@@ -789,7 +800,7 @@ namespace solver {
 
             ++iter;
             if(iter.error_code() == 1)
-                throw std::runtime_error(iter.error_msg());
+                throw std::runtime_error(not_converged());
             if(verbose_ > 1)
                 std::cout << "JD iteration " << iter.iterations() << "\tresid = " << norm_r << "\n";         
         } //main loop
