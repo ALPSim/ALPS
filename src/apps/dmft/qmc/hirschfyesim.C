@@ -23,7 +23,6 @@
 #include "fouriertransform.h"
 #include <alps/alea.h>
 #include <cmath>
-#include <alps/numeric/matrix.hpp>
 
 #include <filesystem>
 #include <Eigen/LU>
@@ -210,10 +209,10 @@ void HirschFyeRun::dostep()
     int s=Green_up.rows();
     int s3=s*s*s;
     int s2=s*s;
-    static alps::numeric::vector<double> G_ijkl_uu(s*s*s, 0);
-    static alps::numeric::vector<double> G_ijkl_dd(s*s*s, 0);
-    static alps::numeric::vector<double> G_ijkl_du(s*s*s, 0);
-    static alps::numeric::vector<double> G_ijkl_ud(s*s*s, 0);
+    static std::vector<double> G_ijkl_uu(s*s*s, 0.);
+    static std::vector<double> G_ijkl_dd(s*s*s, 0.);
+    static std::vector<double> G_ijkl_du(s*s*s, 0.);
+    static std::vector<double> G_ijkl_ud(s*s*s, 0.);
     static int fpsteps=0;
     fpsteps++;
     for(int j=0;j<s;++j){
@@ -227,10 +226,10 @@ void HirschFyeRun::dostep()
           double gdlk=Green_down(l, k);
           double guli=Green_up(l, 0);
           double gdli=Green_down(l, 0);
-          G_ijkl_uu(j*s2+k*s+l)+=guji*gulk-gujk*guli; //check review formula 154
-          G_ijkl_dd(j*s2+k*s+l)+=gdji*gdlk-gdjk*gdli;
-          G_ijkl_ud(j*s2+k*s+l)+=guji*gdlk;;
-          G_ijkl_du(j*s2+k*s+l)+=gdji*gulk;
+          G_ijkl_uu[j*s2+k*s+l]+=guji*gulk-gujk*guli; //check review formula 154
+          G_ijkl_dd[j*s2+k*s+l]+=gdji*gdlk-gdjk*gdli;
+          G_ijkl_ud[j*s2+k*s+l]+=guji*gdlk;;
+          G_ijkl_du[j*s2+k*s+l]+=gdji*gulk;
         }
       }
     }
@@ -241,10 +240,10 @@ void HirschFyeRun::dostep()
       std::valarray<double> G_ijkl_ud_va(s*s*s);
       std::valarray<double> G_ijkl_du_va(s*s*s);
       for(int i=0;i<s*s*s;++i){
-        G_ijkl_uu_va[i]=G_ijkl_uu(i)/meas_int;
-        G_ijkl_ud_va[i]=G_ijkl_ud(i)/meas_int;
-        G_ijkl_du_va[i]=G_ijkl_du(i)/meas_int;
-        G_ijkl_dd_va[i]=G_ijkl_dd(i)/meas_int;
+        G_ijkl_uu_va[i]=G_ijkl_uu[i]/meas_int;
+        G_ijkl_ud_va[i]=G_ijkl_ud[i]/meas_int;
+        G_ijkl_du_va[i]=G_ijkl_du[i]/meas_int;
+        G_ijkl_dd_va[i]=G_ijkl_dd[i]/meas_int;
       }
       
       measurements.get<SimpleRealVectorObservable>("G_fourpoint_uu")<<G_ijkl_uu_va;
