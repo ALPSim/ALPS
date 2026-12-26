@@ -154,11 +154,13 @@ TEST(LoopRefusedParameters, GreenFunction) {
 // them, instead of a result that silently ignores them:
 // - MEASURE[Green Function]: the worm has no estimator for it (it reported zeros).
 // - MIN_NUMBER, MAX_NUMBER: read but never used (#386).
+// - NONLOCAL=0 with a diagonal bond term: gave the result for V=0 (#616).
 TEST(WormRefusedParameters, NameWhatTheyCannotHonour) {
     const std::vector<std::pair<std::string, std::string>> refused = {
         {"MEASURE[Green Function]=true", "MEASURE[Green Function] is not available in the worm application"},
         {"MIN_NUMBER=1", "MIN_NUMBER and MAX_NUMBER have no effect"},
-        {"MAX_NUMBER=2", "MIN_NUMBER and MAX_NUMBER have no effect"}};
+        {"MAX_NUMBER=2", "MIN_NUMBER and MAX_NUMBER have no effect"},
+        {"V=1\nNONLOCAL=0", "NONLOCAL=0 ignores diagonal bond terms"}};
     for (const auto& [line, message] : refused) {
         alps::testing::TemporaryDirectory work;
         prepare(work.path(), "parm", "LATTICE=\"chain lattice\"\nL=4\nMODEL=\"hardcore boson\"\nt=1\nmu=0.2\nT=1\n"
