@@ -9,7 +9,6 @@
     ".github/scripts/citations/requirements.txt",
     "CITATION.cff",
     "CITATIONS.yaml",
-    "CITATION.md",
     ".github/scripts/ci/**",
     "tests/ci/test_fingerprint.py",
     "CMakeLists.txt",

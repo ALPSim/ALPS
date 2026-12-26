@@ -203,7 +203,7 @@ install(
   COMPONENT build)
 include(cmake/legacy/ALPSLegacyInterfaces.cmake)
 install(
-  FILES CHANGELOG.md CITATION.md CONTRIBUTING.md LICENSE.txt README.md
+  FILES CHANGELOG.md CONTRIBUTING.md LICENSE.txt README.md
   DESTINATION ${CMAKE_INSTALL_DATADIR}/alps
   COMPONENT libraries)
 

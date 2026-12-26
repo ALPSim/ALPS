@@ -15,6 +15,7 @@ User-facing changes and migration notes are recorded here, starting with the bui
 - `pyalps.loadEigenvectors(files, sectors={'Sz': 0})` reads only the matching sectors, and gives each sector's labels in `props['sector']`.
 - `fulldiag` and `sparsediag` parameter `EIGENVECTOR_FILES=sector` writes each sector's basis and eigenvectors to a file of its own (`parm.task1.sector0.h5`, ...) as soon as the sector is done, instead of keeping all of them in memory until the end of the run. The result file links to these files, so `pyalps.loadEigenvectors` and other HDF5 readers see the same layout (version 1.1). The default, `single`, is unchanged.
 - `alps::hdf5::archive::set_deflate(level)` compresses the numeric datasets written after it with gzip (deflate) and HDF5's shuffle filter, which every HDF5 reader decodes. The existing `c` mode uses szip, which many HDF5 builds and readers lack.
+- Every application prints its recommended citations as BibTeX with `--bibtex`, with the reference keys of `CITATIONS.yaml`, and the startup notice says so. `CITATION.bib`, with every ALPS reference, is installed next to `CITATION.cff` in `share/alps` and in the pyalps wheel (#553). The generated `CITATION.md` moved out of the repository root; it is still installed as `share/alps/CITATION.md`.
 
 ### Changed
 
