@@ -121,6 +121,8 @@ struct observable_result::impl
         : declaration(declaration_)
         , size(0)
         , count(0)
+        , derived(false)
+        , pseudo(false)
         , convergence(CONVERGED)
     { }
 
@@ -142,6 +144,10 @@ struct observable_result::impl
     // evaluated from measured bins and never from the bins of another function.
     std::vector<batch_pointer> parts;
     vector_function function;
+    bool derived;                       // made from other results, not measured
+    // `batch` holds the pseudo-values of the jackknife of a function of
+    // results, as read from a file, and not the means of its bins.
+    bool pseudo;
     error_convergence convergence;      // worst of the parts, without the own
     mutable jackknife_pointer jackknife;    // of a function, on demand for a ratio
     mutable batch_pointer evaluated;        // its pseudo-values, on demand
@@ -168,9 +174,6 @@ struct observable_result::impl
     std::string unreadable;
 
     bool measured() const { return autocorr || simple; }
-
-    /** Made by `transform`: it comes from bins but has no samples itself */
-    bool is_function() const { return jackknife && !function; }
 
     /** Do mean and error come from a jackknife? */
     bool by_jackknife() const { return function || jackknife; }
@@ -213,6 +216,23 @@ struct observable_result::impl
             operands.push_back(leave_one_out(part->store()));
         jackknife = jackknife_function(function, operands, declaration.name());
         return jackknife;
+    }
+
+    /**
+     * Give an observable its bins. Single samples of a long series are not
+     * bins: functions of results would take correlated samples for
+     * independent ones, so they get such a series in at most 128 bins.
+     */
+    void set_bins(const batch_pointer &bins)
+    {
+        batch = bins;
+        parts.assign(1, bins);
+        const batch_data<double> &store = bins->store();
+        if (store.batch_size() == 1 && store.num_batches() >= 256 && store.count()(255) == 1) {
+            batch_acc<double> longer(bins->size(), 128);
+            longer << *bins;
+            parts[0].reset(new batch_result<double>(longer.finalize()));
+        }
     }
 
     /** The pseudo-values of the jackknife, whose mean and scatter are the result */
@@ -316,8 +336,7 @@ struct accumulator::impl
             out->simple.reset(new var_result<double>(simple->result()));
         if (autocorr) {
             out->autocorr.reset(new autocorr_result<double>(autocorr->result()));
-            out->batch.reset(new batch_result<double>(batch->result()));
-            out->parts.push_back(out->batch);
+            out->set_bins(std::make_shared<batch_result<double> >(batch->result()));
         }
         return out;
     }
@@ -356,8 +375,8 @@ struct result_set::impl
                 const observable_result::impl &sign_part = *parts[sign];
                 if (sign_part.size != 1)
                     throw std::runtime_error("The sign " + quoted(sign) + " must have one component");
-                self.parts.assign(1, self.batch);
-                self.parts.push_back(sign_part.batch);
+                self.set_bins(self.batch);
+                self.parts.push_back(sign_part.parts.front());
                 const size_t size = self.size;
                 self.function = [size](const std::vector<double> &means) {
                     std::vector<double> ratio(means.begin(), means.begin() + size);

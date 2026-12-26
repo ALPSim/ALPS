@@ -267,6 +267,37 @@ TEST(ObservableFiles, EarlierFunctionsUseTheirJackknife)
     }
 }
 
+// A function of results can enter further functions after it was read, with the
+// same bins as the measured ones. It has no bins of its own to look at.
+TEST(ObservableFiles, FunctionsKeepTheirJackknife)
+{
+    alps::testing::TemporaryDirectory temporary;
+    observable_set set = declare();
+    measure(set, 0, 8192);
+    result_set written = set.results();
+    const observable_result ratio = (written["v"] + 3.) / (written["x"] + 5.);
+    written.insert("ratio", ratio);
+    written.insert("scaled", 2. * ratio);
+    alps::hdf5::archive archive((temporary.path() / "function.h5").string(), "w");
+    save_results(archive, "/r", written);
+    save_results(archive, "/again", load_results(archive, "/r"));
+    save_result(archive, "/alone", written["O"]);
+    for (const char *group : {"/r", "/again"}) {
+        const result_set read = load_results(archive, group);
+        EXPECT_EQ(read["ratio"].error_vector(), ratio.error_vector());
+        EXPECT_THROW(read["ratio"].bin_means(), std::logic_error);
+        for (std::size_t i = 0; i != 2; ++i) {
+            const observable_result expected = ratio * (written["x"] + 5.),
+                                    product = read["ratio"] * (read["x"] + 5.);
+            EXPECT_NEAR(product.mean_vector()[i], expected.mean_vector()[i], 1e-4) << group;
+            EXPECT_NEAR(product.error_vector()[i] / expected.error_vector()[i], 1, 1e-3) << group;
+            EXPECT_NEAR((read["scaled"] - 2. * read["ratio"]).error_vector()[i], 0, 1e-14) << group;
+        }
+    }
+    const observable_result alone = load_result(archive, "/alone");
+    EXPECT_NEAR((alone * alone).error() / (written["O"] * written["O"]).error(), 1, 1e-2);
+}
+
 // Runs of different lengths leave bins of different lengths. The file says how
 // long each is.
 TEST(ObservableFiles, UnequalBins)

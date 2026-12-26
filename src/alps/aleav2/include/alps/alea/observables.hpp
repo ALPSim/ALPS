@@ -316,7 +316,11 @@ private:
 observable_result transform(const std::function<std::vector<double>(const std::vector<double> &)> &f,
                  const std::vector<observable_result> &operands);
 
-/** Component by component; a result with one component combines with any */
+/**
+ * Component by component; a result with one component combines with any.
+ * Adding, subtracting, multiplying or dividing by a number also works for
+ * results without bins, exactly; other functions need bins.
+ */
 observable_result operator+(const observable_result &a, const observable_result &b);
 observable_result operator-(const observable_result &a, const observable_result &b);
 observable_result operator*(const observable_result &a, const observable_result &b);
@@ -330,6 +334,15 @@ observable_result operator-(double a, const observable_result &b);
 observable_result operator*(double a, const observable_result &b);
 observable_result operator/(double a, const observable_result &b);
 observable_result operator-(const observable_result &a);
+
+/**
+ * Component `components[i]` of `a`, times `scale[i]` plus `shift[i]`, as
+ * component `i`: a number if `scalar`, else a vector. This is exact: the
+ * result keeps the numbers of `a`, scaled, and its bins if it has any.
+ * Adding or multiplying by a number is this too.
+ */
+observable_result linear(const observable_result &a, const std::vector<std::size_t> &components,
+                         const std::vector<double> &scale, const std::vector<double> &shift, bool scalar);
 
 /** `f` applied to every component */
 observable_result apply(const std::function<double(double)> &f, const observable_result &a);

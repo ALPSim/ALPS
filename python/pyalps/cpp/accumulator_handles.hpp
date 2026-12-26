@@ -95,9 +95,8 @@ template <typename Set> void replace(Set & set, Set & loaded) {
         set.insert(entry.first, entry.second);
 }
 
-/// An accumulator with full binning analysis, as ALEA's RealObservable
-/// and RealVectorObservable had. A bin number of 0 asks for the default, 128,
-/// as it did there; ALPSCore's accumulators would keep no bins at all.
+/// An accumulator with full binning analysis. A bin number of 0 asks for the
+/// default, 128; ALPSCore's accumulators would keep no bins at all.
 template <typename T>
 std::shared_ptr<acc::accumulator_wrapper> full_binning(std::string const & name, std::uint32_t binnum = 0) {
     return acc::FullBinningAccumulator<T>(name, std::size_t(binnum ? binnum : 128)).wrapper;

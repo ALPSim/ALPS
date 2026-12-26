@@ -571,26 +571,27 @@ class Hdf5Loader:
                             if obs[0].count==0:
                               obs=None
                         else:
-                            obs=None
-                            if not self.h5f.is_group(respath+'/'+m+'/timeseries'): # check for simple binning
-                                obs = np.array(self.h5f[respath+'/'+m+'/mean/value']);
-                                if 'L' in params: # ugly fix... really ugly
-                                  L = int(params['L'])
-                                  if L == obs.size:
-                                    params['origin'] = [(L-1.)/2.];
-                                  if L**2 == obs.size: # dimension 2
-                                    obs = obs.reshape([L,L]);
-                                    params['origin'] = [(L-1.)/2., (L-1.)/2.];
-                                  elif L**3 == obs.size: # dimension 3
-                                    obs = obs.reshape([L,L,L]);
-                                    params['origin'] = [(L-1.)/2., (L-1.)/2., (L-1.)/2.];
-                                size = obs.size
-                            else:
-                                obs = pa.MCVectorData()
-                                obs.load(self.h5fname, respath+'/'+m)
-                                size=len(obs.mean)
-                                if obs.count==0:
-                                    obs=None
+                            obs = pa.MCVectorData()
+                            obs.load(self.h5fname, respath+'/'+m)
+                            size=len(obs.mean)
+                            if obs.count==0:
+                                obs=None
+                            elif not self.h5f.is_group(respath+'/'+m+'/timeseries'):
+                                # Measured without bins: on a square or cubic lattice
+                                # its means are an image. Files of ALPS 3.1 and earlier
+                                # give the means only in any case.
+                                shape = None
+                                if 'L' in params:
+                                    L = int(params['L'])
+                                    for dim in (1, 2, 3):
+                                        if L**dim == size:
+                                            params['origin'] = [(L-1.)/2.]*dim
+                                            shape = [L]*dim
+                                            break
+                                if shape and len(shape) > 1:
+                                    obs = obs.mean.reshape(shape)
+                                elif not self.h5f.is_attribute(respath+'/'+m+'/@alea_schema'):
+                                    obs = obs.mean
                     else:
                         if self.h5f.is_scalar(respath+'/'+m+'/mean/value'):
                             obs = self.h5f[respath+'/'+m+'/mean/value']

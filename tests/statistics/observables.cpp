@@ -362,3 +362,73 @@ TEST(Observables, OneComponentVectorStaysAVector)
     EXPECT_TRUE(sum.is_scalar());
     EXPECT_DOUBLE_EQ(sum.mean(), 3.);
 }
+
+// Scaling and shifting by a number is exact and needs no bins; any other
+// function of a result without bins is refused.
+TEST(Observables, ConstantsCombineWithResultsWithoutBins)
+{
+    observable_set set;
+    set << observable("plain").without_bins();
+    for (int i = 0; i != 100; ++i)
+        set["plain"] << double(i % 4);
+    const observable_result plain = set.results()["plain"];
+    const observable_result shifted = 1. - 2. * plain / 4. + 3.;
+    EXPECT_FALSE(shifted.has_bins());
+    EXPECT_EQ(shifted.count(), plain.count());
+    EXPECT_DOUBLE_EQ(shifted.mean(), 4. - plain.mean() / 2.);
+    EXPECT_DOUBLE_EQ(shifted.error(), plain.error() / 2.);
+    EXPECT_DOUBLE_EQ(shifted.variance_vector()[0], plain.variance_vector()[0] / 4.);
+    EXPECT_DOUBLE_EQ((-plain).mean(), -plain.mean());
+    EXPECT_THROW(1. / plain, std::invalid_argument);
+    // Of a signed observable, the ratio is scaled.
+    observable_set with_sign;
+    with_sign << observable("Sign") << observable("O").signed_by("Sign");
+    for (int i = 0; i != 512; ++i) {
+        with_sign["Sign"] << (i % 5 ? 1. : -1.);
+        with_sign["O"] << std::vector<double>({double(i % 7), 1.});
+    }
+    const observable_result ratio = with_sign.results()["O"];
+    const observable_result scaled = alps::alea::linear(ratio, {1, 0}, {2., 1.}, {0., 3.}, false);
+    EXPECT_EQ(scaled.mean_vector()[0], 2. * ratio.mean_vector()[1]);
+    EXPECT_EQ(scaled.error_vector()[1], ratio.error_vector()[0]);
+    EXPECT_NEAR((scaled * scaled).error_vector()[0], 4. * (ratio * ratio).error_vector()[1], 1e-12);
+    EXPECT_THROW(plain * plain, std::invalid_argument);
+}
+
+// Independent runs joined: counts add up, the error is that of independent
+// runs, and the bins are kept for functions of results.
+TEST(Observables, JoinedRunsKeepTheirBins)
+{
+    std::vector<observable_result> runs, uneven;
+    for (int run = 0; run != 2; ++run) {
+        observable_set set;
+        set << observable("x").bins(8);
+        for (int i = 0; i != 1024 * (run + 1); ++i)
+            set["x"] << double((i * 7 + run) % 5);
+        (run == 0 ? runs : uneven).push_back(set.results()["x"]);
+        if (run == 0) {
+            observable_set twin;
+            twin << observable("x").bins(8);
+            for (int i = 0; i != 1024; ++i)
+                twin["x"] << double((i * 3) % 5);
+            runs.push_back(twin.results()["x"]);
+        }
+    }
+    const observable_result joined = alps::alea::join(runs);
+    EXPECT_EQ(joined.count(), 2048u);
+    EXPECT_DOUBLE_EQ(joined.mean(), (runs[0].mean() + runs[1].mean()) / 2.);
+    EXPECT_DOUBLE_EQ(joined.error(), std::hypot(runs[0].error(), runs[1].error()) / 2.);
+    ASSERT_TRUE(joined.has_bins());
+    EXPECT_EQ(joined.bin_means().size(), 16u);
+    const observable_result square = joined * joined;    // jackknife, bias corrected
+    EXPECT_NEAR(square.mean(), joined.mean() * joined.mean(), 0.1 * square.error());
+
+    const observable_result mixed = alps::alea::join({runs[0], uneven[0]});
+    EXPECT_EQ(mixed.count(), 1024u + 2048u);
+    // Pairs of the shorter bins make bins of the longer ones: 8 / 2 + 8.
+    EXPECT_EQ(mixed.bin_size(), 256u);
+    const std::vector<std::vector<double> > bins = mixed.bin_means(), shorter = runs[0].bin_means();
+    ASSERT_EQ(bins.size(), 12u);
+    EXPECT_DOUBLE_EQ(bins[0][0], (shorter[0][0] + shorter[1][0]) / 2.);
+    EXPECT_DOUBLE_EQ(bins[4][0], uneven[0].bin_means()[0][0]);
+}
