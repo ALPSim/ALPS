@@ -25,7 +25,6 @@ target_sources(alps_numerics INTERFACE
     include/alps/numeric/check_size.hpp
     include/alps/numeric/checked_divide.hpp
     include/alps/numeric/conj.hpp
-    include/alps/numeric/diagonal_matrix.hpp
     include/alps/numeric/double2int.hpp
     include/alps/numeric/fourier.hpp
     include/alps/numeric/functional.hpp
@@ -40,43 +39,6 @@ target_sources(alps_numerics INTERFACE
     include/alps/numeric/isnan.hpp
     include/alps/numeric/lapack.hpp
     include/alps/numeric/lapack_declarations.hpp
-    include/alps/numeric/matrix.hpp
-    include/alps/numeric/matrix/column_view.hpp
-    include/alps/numeric/matrix/conj.hpp
-    include/alps/numeric/matrix/detail/auto_deduce_multiply_return_type.hpp
-    include/alps/numeric/matrix/detail/auto_deduce_plus_return_type.hpp
-    include/alps/numeric/matrix/detail/blasmacros.hpp
-    include/alps/numeric/matrix/detail/debug_output.hpp
-    include/alps/numeric/matrix/detail/print_matrix.hpp
-    include/alps/numeric/matrix/detail/print_vector.hpp
-    include/alps/numeric/matrix/entity.hpp
-    include/alps/numeric/matrix/exchange_value_type.hpp
-    include/alps/numeric/matrix/eigen_map.hpp
-    include/alps/numeric/matrix/gemm.hpp
-    include/alps/numeric/matrix/gemv.hpp
-    include/alps/numeric/matrix/is_blas_dispatchable.hpp
-    include/alps/numeric/matrix/matrix.hpp
-    include/alps/numeric/matrix/matrix.ipp
-    include/alps/numeric/matrix/matrix_concept_archetype.hpp
-    include/alps/numeric/matrix/matrix_concept_check.hpp
-    include/alps/numeric/matrix/matrix_element_iterator.hpp
-    include/alps/numeric/matrix/matrix_interface.hpp
-    include/alps/numeric/matrix/matrix_traits.hpp
-    include/alps/numeric/matrix/operators/multiply.hpp
-    include/alps/numeric/matrix/operators/multiply_matrix.hpp
-    include/alps/numeric/matrix/operators/multiply_scalar.hpp
-    include/alps/numeric/matrix/operators/op_assign.hpp
-    include/alps/numeric/matrix/operators/op_assign_matrix.hpp
-    include/alps/numeric/matrix/operators/op_assign_vector.hpp
-    include/alps/numeric/matrix/operators/plus_minus.hpp
-    include/alps/numeric/matrix/resizable_matrix_concept_check.hpp
-    include/alps/numeric/matrix/resizable_matrix_interface.hpp
-    include/alps/numeric/matrix/scalar_product.hpp
-    include/alps/numeric/matrix/strided_iterator.hpp
-    include/alps/numeric/matrix/transpose.hpp
-    include/alps/numeric/matrix/transpose_view.hpp
-    include/alps/numeric/matrix/vector.hpp
-    include/alps/numeric/matrix/vector_interface.hpp
     include/alps/numeric/matrix_as_vector.hpp
     include/alps/numeric/numeric_cast.hpp
     include/alps/numeric/outer_product.hpp

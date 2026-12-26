@@ -158,6 +158,10 @@ void WRun::initialize_hamiltonian() {
       for(int j=0; j!=num_target_states; ++j) {
         // set diagonal matrix element
     diagonal_matrix_element[bt][i][j] = matrix_element[bt][i][j][i][j];
+    if (!nonlocal && diagonal_matrix_element[bt][i][j] != 0.)
+      throw std::runtime_error(
+        "NONLOCAL=0 ignores diagonal bond terms, such as Jz in the spin model or V in "
+        "the boson models, but this model has one. Remove NONLOCAL to simulate it.");
 
     // check hopping 
     if( (i+1<num_source_states) && j ) {

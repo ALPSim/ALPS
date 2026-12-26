@@ -17,14 +17,14 @@
 #include <alps/lattice.h>
 #include <alps/model.h>
 #include <alps/model/hamiltonian_matrix.hpp>
-#include <alps/numeric/matrix.hpp>
+#include <Eigen/Dense>
 
 #include <cmath>
 #include <cstddef>
 #include <string>
 
 namespace {
-alps::numeric::matrix<double> spin1_dimer(std::string const& name) {
+Eigen::MatrixXd spin1_dimer(std::string const& name) {
   alps::Parameters p;
   p["LATTICE"] = "open chain lattice";
   p["L"] = 2;
@@ -32,15 +32,15 @@ alps::numeric::matrix<double> spin1_dimer(std::string const& name) {
   p["local_S"] = 1;
   p["J"] = 0;
   p[name] = 1;
-  return alps::hamiltonian_matrix<alps::numeric::matrix<double> >(p).matrix();
+  return alps::hamiltonian_matrix<Eigen::MatrixXd >(p).matrix();
 }
 }
 
 TEST(SpinModel, GlobalKSetsTheBiquadraticCoupling) {
-  alps::numeric::matrix<double> const k = spin1_dimer("K");
-  alps::numeric::matrix<double> const k0 = spin1_dimer("K0");
-  ASSERT_EQ(k.num_rows(), 9u);
-  ASSERT_EQ(k0.num_rows(), 9u);
+  Eigen::MatrixXd const k = spin1_dimer("K");
+  Eigen::MatrixXd const k0 = spin1_dimer("K0");
+  ASSERT_EQ(k.rows(), 9);
+  ASSERT_EQ(k0.rows(), 9);
   double norm = 0;
   for (std::size_t i = 0; i < 9; ++i)
     for (std::size_t j = 0; j < 9; ++j) {
