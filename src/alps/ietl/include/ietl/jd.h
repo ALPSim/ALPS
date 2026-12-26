@@ -297,9 +297,10 @@ namespace solver {
 // add its other states: further copies can come late or be missing from the k_max
 // results. bandlanczos resolves degeneracies up to its number of start vectors.
 //
-// It can converge to levels inside the spectrum and miss the wanted ones, if the
-// start vector hardly overlaps with them or m_min is small. An approximation to
-// the ground state is a safer start vector than a random one.
+// It can converge to levels inside the spectrum and miss the wanted ones without an
+// error, if the start vector hardly overlaps with them or m_min is small. Keep m_min
+// near its default of 10: with 1 or 2, random start vectors often missed levels. An
+// approximation to the ground state is a safer start vector than a random one.
     template <class MATRIX, class VS>
     class jd {
     public:
