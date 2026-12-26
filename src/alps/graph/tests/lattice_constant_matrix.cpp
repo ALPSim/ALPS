@@ -48,8 +48,8 @@ TEST(GraphLatticeConstants, lattice_constant_matrix) {
     }
 
     typedef unsigned int contrib_type;
-    typedef boost::tuple<canonical_properties_type<graph_type>::type, unsigned int, alps::numeric::vector<contrib_type> > input_type;
-    typedef alps::numeric::vector<contrib_type> output_type;
+    typedef boost::tuple<canonical_properties_type<graph_type>::type, unsigned int, Eigen::Matrix<contrib_type, Eigen::Dynamic, 1> > input_type;
+    typedef Eigen::Matrix<contrib_type, Eigen::Dynamic, 1> output_type;
     std::vector<boost::tuple<graph_type, input_type, output_type> > test_graphs;
 
 
@@ -67,7 +67,7 @@ TEST(GraphLatticeConstants, lattice_constant_matrix) {
 
         // Orbit partition: (0 1) -> [0] (1)
         unsigned int breaking_vertex = 0;
-        alps::numeric::vector<contrib_type> part_contrib(2);
+        Eigen::Matrix<contrib_type, Eigen::Dynamic, 1> part_contrib(2);
         part_contrib[0] = 2; // c[0 -> 0]
         part_contrib[1] = 3; // c[0 -> 1]
         input_type in(canonical_properties(g,breaking_vertex), breaking_vertex, part_contrib);
@@ -97,7 +97,7 @@ TEST(GraphLatticeConstants, lattice_constant_matrix) {
         {
             // Orbit partition: (0)(1 2 3) -> [0] (1 2 3)
             unsigned int breaking_vertex = 0;
-            alps::numeric::vector<contrib_type> part_contrib(2);
+            Eigen::Matrix<contrib_type, Eigen::Dynamic, 1> part_contrib(2);
             part_contrib[0] = 2;
             part_contrib[1] = 3;
             input_type in(canonical_properties(g,breaking_vertex), breaking_vertex, part_contrib);
@@ -114,7 +114,7 @@ TEST(GraphLatticeConstants, lattice_constant_matrix) {
         {
             // Orbit partition: (0)(1 2 3) -> (0) [1] (2 3)
             unsigned int breaking_vertex = 1;
-            alps::numeric::vector<contrib_type> part_contrib(3);
+            Eigen::Matrix<contrib_type, Eigen::Dynamic, 1> part_contrib(3);
             part_contrib[0] = 5;  // c[1->0]
             part_contrib[1] = 7;  // c[1->1]
             part_contrib[2] = 11; // c[1->2]
@@ -144,7 +144,7 @@ TEST(GraphLatticeConstants, lattice_constant_matrix) {
 
     for(std::vector<boost::tuple<graph_type, input_type, output_type> >::iterator it = test_graphs.begin(); it != test_graphs.end(); ++it) {
 
-        alps::numeric::matrix<unsigned int> embedding_factors(num_vertices(lattice_graph), get<2>(get<1>(*it)).size());
+        Eigen::Matrix<unsigned int, Eigen::Dynamic, Eigen::Dynamic> embedding_factors = Eigen::Matrix<unsigned int, Eigen::Dynamic, Eigen::Dynamic>::Zero(num_vertices(lattice_graph), get<2>(get<1>(*it)).size());
 
         output_type output(init);
         alps::graph::lattice_constant(

@@ -42,17 +42,17 @@
 
 namespace alps {
 
-namespace numeric {
-    template <typename T, typename MemoryBlock>
-    class matrix;
-} // end namespace numeric
-
 namespace detail {
 
     // A matrix of the given size with all elements zero.
     template <typename T, int Rows, int Cols, int Options, int MaxRows, int MaxCols>
     Eigen::Matrix<T,Rows,Cols,Options,MaxRows,MaxCols> initialized_matrix(Eigen::Matrix<T,Rows,Cols,Options,MaxRows,MaxCols> const&, std::size_t const rows, std::size_t const cols)
     {
+        // the dense storage has rows*cols elements
+        if (cols && rows > std::size_t(std::numeric_limits<Eigen::Index>::max()) / cols)
+          throw std::runtime_error("Hilbert space dimension "
+            + boost::lexical_cast<std::string>(rows) + ": a dense " + boost::lexical_cast<std::string>(rows)
+            + " x " + boost::lexical_cast<std::string>(cols) + " matrix has more elements than can be indexed.");
         Eigen::Matrix<T,Rows,Cols,Options,MaxRows,MaxCols> m(rows,cols);
         m.setConstant(T());
         return m;
@@ -220,18 +220,6 @@ namespace detail {
         std::vector<entry> batch_;
         std::size_t batch_size_;
     };
-
-    template <typename T, typename MemoryBlock>
-    alps::numeric::matrix<T,MemoryBlock> initialized_matrix(alps::numeric::matrix<T,MemoryBlock> const&, std::size_t const rows, std::size_t const cols)
-    {
-        // the dense storage has rows*cols elements; a wrapped product would
-        // allocate too little
-        if (cols && rows > std::numeric_limits<std::size_t>::max() / cols)
-          throw std::runtime_error("Hilbert space dimension "
-            + boost::lexical_cast<std::string>(rows) + ": a dense " + boost::lexical_cast<std::string>(rows)
-            + " x " + boost::lexical_cast<std::string>(cols) + " matrix has more elements than a std::size_t can count.");
-        return alps::numeric::matrix<T,MemoryBlock>(rows,cols);
-    }
 } // end namespace detail
 
 template <class M, class G = typename graph_helper<>::graph_type>
