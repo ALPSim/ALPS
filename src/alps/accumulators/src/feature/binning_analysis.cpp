@@ -3,6 +3,7 @@
  * All rights reserved. Use is subject to license terms. See LICENSE.TXT
  */
 
+#include <alps/accumulators/convergence.hpp>
 #include <alps/accumulators/feature/error.hpp>
 #include <alps/accumulators/feature/binning_analysis.hpp>
 #include <alps/hdf5/vector.hpp>
@@ -12,12 +13,54 @@
 #include <boost/preprocessor/seq/for_each.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #define ALPS_ACCUMULATOR_VALUE_TYPES_SEQ BOOST_PP_TUPLE_TO_SEQ(ALPS_ACCUMULATOR_VALUE_TYPES_SIZE, (ALPS_ACCUMULATOR_VALUE_TYPES))
 
 namespace alps {
     namespace accumulators {
+        namespace detail {
+
+            // The rule of ALEA. Of the errors at the three bin lengths before
+            // the last, shortest first, one that is at least the last error
+            // sets the answer to converged, one below 0.824 of it to not
+            // converged, and one below 0.9 of it to maybe converged unless it
+            // is already not converged.
+            int error_convergence(std::vector<long double> const & errors) {
+                const std::size_t range = 4;
+                if (errors.size() < range) // too few bin lengths to tell
+                    return MAYBE_CONVERGED;
+                const long double last = std::abs(errors.back());
+                if (!std::isfinite(last))
+                    return NOT_CONVERGED;
+                int converged = CONVERGED;
+                for (std::size_t i = errors.size() - range; i < errors.size() - 1; ++i) {
+                    const long double shorter = std::abs(errors[i]);
+                    if (shorter >= last)
+                        converged = CONVERGED;
+                    else if (shorter < 0.824 * last)
+                        converged = NOT_CONVERGED;
+                    else if (shorter < 0.9 * last && converged != NOT_CONVERGED)
+                        converged = MAYBE_CONVERGED;
+                }
+                return converged;
+            }
+
+            std::string convergence_warning(int converged) {
+                return converged == NOT_CONVERGED ? " WARNING: ERROR NOT CONVERGED"
+                     : converged == MAYBE_CONVERGED ? " WARNING: check error convergence" : "";
+            }
+
+            std::string convergence_warning(std::vector<int> const & converged) {
+                for (int level : {NOT_CONVERGED, MAYBE_CONVERGED})
+                    if (const auto n = std::count(converged.begin(), converged.end(), level))
+                        return convergence_warning(level) + " (" + std::to_string(n) + " of "
+                             + std::to_string(converged.size()) + " elements)";
+                return "";
+            }
+        }
+
         namespace impl {
 
             //
@@ -44,37 +87,13 @@ namespace alps {
                 , m_ac_offset(arg.m_ac_offset)
             {}
 
-            // This method is broken and does not compile
-            // Apparently, it has never been instantiated before...
-            /*
             template<typename T, typename B>
             typename alps::accumulators::convergence_type<B>::type Accumulator<T, binning_analysis_tag, B>::converged_errors() const {
-                typedef typename alps::numeric::scalar<typename convergence_type<T>::type>::type convergence_scalar_type;
-
-                typename alps::accumulators::convergence_type<B>::type conv;
-                typename alps::accumulators::error_type<B>::type err = error();
-                check_size(conv, err);
-                const unsigned int range = 4;
-                const unsigned int depth = (m_ac_sum2.size() < 8 ? 1 : m_ac_sum2.size() - 7);
-                if (depth < range)
-                    conv = 0 * conv + (convergence_scalar_type)MAYBE_CONVERGED;
-                else {
-                    conv = 0 * conv + (convergence_scalar_type)CONVERGED;
-                    // TODO: how to we iterate over the datatype?
-                    for (unsigned int i = depth - range; i < depth - 1; ++i) {
-                        typename slice_index<typename alps::accumulators::convergence_type<B>::type>::type it;
-                        result_type this_err(error(i));
-                        for (it = slices(conv).first; it != slices(conv).second; ++it)
-                            if (std::abs(slice_value(this_err, it)) >= std::abs(slice_value(err,it)))
-                                slice_value(conv,it) = CONVERGED;
-                            else if (std::abs(slice_value(this_err, it)) < 0.824 * std::abs(slice_value(err,it)))
-                                slice_value(conv,it) = NOT_CONVERGED;
-                            else if (std::abs(slice_value(this_err, it)) < 0.9 * std::abs(slice_value(err,it)) && slice_value(conv, it) != NOT_CONVERGED)
-                                slice_value(conv,it) = MAYBE_CONVERGED;
-                    }
-                }
-                return conv;
-            }*/
+                std::vector<typename alps::accumulators::error_type<B>::type> errors;
+                for (std::size_t i = 0; i < binning_depth(); ++i)
+                    errors.push_back(error(i));
+                return detail::converged_errors(errors);
+            }
 
             template<typename T, typename B>
             typename alps::accumulators::error_type<B>::type const
@@ -99,9 +118,9 @@ namespace alps {
                 //
                 // where N is the total number of steps, of all runs if they
                 // were merged. We use the longest bins of which there are at
-                // least 128. From the \chi^2 distribution, 256 bins can be
-                // worked out to give a ~90% confidence interval for an
-                // accuracy of 10%.
+                // least 128, so 128 to 255 bins. From the \chi^2 distribution,
+                // the error is then within 10% with a probability of about
+                // 90% for 128 bins and 98% for 255.
                 // ALPS: ALPSCore chooses the bins from the longest single run,
                 // so its bins are too short for many short runs.
                 bin_level = std::min<std::size_t>(bin_level, binning_depth() - 1);
@@ -342,6 +361,7 @@ namespace alps {
             template<typename T, typename B>
             void Result<T, binning_analysis_tag, B>::save(hdf5::archive & ar) const {
                 B::save(ar);
+                ar["mean/error_convergence"] = converged_errors();
                 ar["error_bins"]=m_ac_errors;
                 ar["tau"] = m_ac_autocorrelation;
             }

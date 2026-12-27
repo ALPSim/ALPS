@@ -9,11 +9,15 @@
 // (error^2 = (1 + 2 tau) var / N), and a known variance of the sample mean.
 
 #include "alps/accumulators.hpp"
+#include "alps/accumulators/convergence.hpp"
 #include "gtest/gtest.h"
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <random>
+#include <sstream>
+#include <string>
 #include <vector>
 
 namespace acc = alps::accumulators;
@@ -154,4 +158,72 @@ TEST(AccumulatorCalibration, AR1MeasuringAfterAMerge) {
         const long total = lengths[0] + lengths[1] + lengths[2];
         EXPECT_NEAR(1.0, std::sqrt(square) / exact_error(total), 0.12) << lengths[0] << " and " << lengths[1];
     }
+}
+
+// The error of runs that are too short is too small and marked as not converged.
+// The second element is uncorrelated, so its error is right in every case.
+TEST(AccumulatorCalibration, AR1Convergence) {
+    typedef std::vector<double> vector;
+    typedef std::vector<int> flags;
+    const struct { int runs; long length; bool enough; } cases[] = {
+        {1, 2700, false}, {100, 90, false}, {100, 9000, true}};
+    for (const auto & c : cases) {
+        acc::accumulator_set merged;
+        merged << acc::LogBinningAccumulator<vector>("x");
+        normal xi(17);
+        for (int run = 0; run < c.runs; ++run) {
+            acc::accumulator_set one;
+            one << acc::LogBinningAccumulator<vector>("x");
+            double x = xi();
+            for (long t = 0; t < c.length; ++t) {
+                one["x"] << vector{x, xi()};
+                x = phi * x + std::sqrt(1 - phi * phi) * xi();
+            }
+            merged.merge(one);
+        }
+        const flags expected{c.enough ? alps::CONVERGED : alps::NOT_CONVERGED, alps::CONVERGED};
+        const acc::result_set results(merged);
+        const double ratio = results["x"].error<vector>()[0] * std::sqrt(double(c.runs)) / exact_error(c.length);
+        EXPECT_NEAR(1.0, ratio, c.enough ? 0.15 : 0.5) << c.runs << " runs of " << c.length;
+        EXPECT_EQ(expected, results["x"].converged_errors<vector>()) << c.runs << " runs of " << c.length;
+        EXPECT_EQ(expected, merged["x"].result()->converged_errors<vector>());
+        EXPECT_EQ(expected, (results["x"] / 2).converged_errors<vector>());
+
+        std::ostringstream printed;
+        printed << results["x"];
+        EXPECT_EQ(c.enough, printed.str().find("WARNING: ERROR NOT CONVERGED (1 of 2 elements)") == std::string::npos)
+            << printed.str();
+    }
+}
+
+// Result files have the flag where pyalps.checkConvergence reads it.
+TEST(AccumulatorCalibration, SavedConvergence) {
+    const std::string name = "accumulators_saved_convergence.h5";
+    std::remove(name.c_str());
+    acc::accumulator_set measurements;
+    measurements << acc::LogBinningAccumulator<double>("log_binning")
+                 << acc::FullBinningAccumulator<double>("full_binning");
+    normal xi(17);
+    double x = xi();
+    for (long t = 0; t < 2700; ++t) {
+        measurements["log_binning"] << x;
+        measurements["full_binning"] << x;
+        x = phi * x + std::sqrt(1 - phi * phi) * xi();
+    }
+    const acc::result_set results(measurements);
+    {
+        alps::hdf5::archive ar(name, "w");
+        ar["/simulation/results"] << results;
+    }
+    alps::hdf5::archive ar(name, "r");
+    acc::result_set loaded;
+    ar["/simulation/results"] >> loaded;
+    for (const char * observable : {"log_binning", "full_binning"}) {
+        int saved = -1;
+        ar["/simulation/results/" + std::string(observable) + "/mean/error_convergence"] >> saved;
+        EXPECT_EQ(alps::NOT_CONVERGED, saved) << observable;
+        EXPECT_EQ(alps::NOT_CONVERGED, loaded[observable].converged_errors<double>()) << observable;
+    }
+    ar.close();
+    std::remove(name.c_str());
 }

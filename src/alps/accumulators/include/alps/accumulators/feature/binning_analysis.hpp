@@ -33,6 +33,8 @@
 #include <iomanip>
 #include <limits>
 #include <stdexcept>
+#include <string>
+#include <vector>
 #include <algorithm> // for std::min
 #include <type_traits>
 
@@ -78,6 +80,46 @@ namespace alps {
                 throw std::runtime_error(std::string(typeid(A).name()) + " has no autocorrelation-method" + ALPS_STACKTRACE);
                 return *static_cast<typename autocorrelation_type<A>::type *>(NULL);
             }
+
+            // ALPS: whether the errors have stopped growing with the bin length.
+            // Takes the errors at bin lengths 1, 2, 4, ..., the last being the one reported,
+            // and returns an alps::error_convergence, for vectors one for each element. That
+            // enum is in <alps/accumulators/convergence.hpp>, which cannot be included
+            // together with <alps/alea.h>, which has the same one.
+            int error_convergence(std::vector<long double> const & errors);
+
+            template<typename T> int converged_errors(std::vector<T> const & errors) {
+                return error_convergence(std::vector<long double>(errors.begin(), errors.end()));
+            }
+
+            template<typename T> std::vector<int> converged_errors(std::vector<std::vector<T> > const & errors) {
+                std::vector<int> converged(errors.empty() ? 0 : errors.back().size());
+                for (std::size_t k = 0; k < converged.size(); ++k) {
+                    std::vector<long double> element;
+                    for (std::vector<T> const & error : errors)
+                        element.push_back(error.at(k));
+                    converged[k] = error_convergence(element);
+                }
+                return converged;
+            }
+
+            template<typename A> typename std::enable_if<
+                  has_feature<A, binning_analysis_tag>::value
+                , typename convergence_type<A>::type
+            >::type converged_errors_impl(A const & acc) {
+                return acc.converged_errors();
+            }
+
+            template<typename A> typename std::enable_if<
+                  !has_feature<A, binning_analysis_tag>::value
+                , typename convergence_type<A>::type
+            >::type converged_errors_impl(A const & /*acc*/) {
+                throw std::runtime_error(std::string(typeid(A).name()) + " has no converged_errors-method" + ALPS_STACKTRACE);
+            }
+
+            /// The warning printed after an error, empty if the error is converged
+            std::string convergence_warning(int converged);
+            std::string convergence_warning(std::vector<int> const & converged);
         }
 
         namespace impl {
@@ -99,8 +141,7 @@ namespace alps {
                         , m_ac_offset()
                     {}
 
-                    // This method is broken and does not compile
-                    //typename alps::accumulators::convergence_type<B>::type converged_errors() const;
+                    typename alps::accumulators::convergence_type<B>::type converged_errors() const;
 
                     typename alps::accumulators::error_type<B>::type const error(std::size_t bin_level = std::numeric_limits<std::size_t>::max()) const;
 
@@ -216,15 +257,22 @@ namespace alps {
                         return m_ac_autocorrelation;
                     }
 
+                    /// ALPS: Whether the error has converged with the bin length, an alps::error_convergence for each element
+                    typename alps::accumulators::convergence_type<B>::type converged_errors() const {
+                        return detail::converged_errors(m_ac_errors);
+                    }
+
                     template<typename S> void print(S & os, bool terse=false) const {
                         if (terse) {
                             os << alps::short_print(this->mean())
                                << " #" << this->count()
                                << " +/-" << alps::short_print(this->error())
-                               << " Tau:" << alps::short_print(autocorrelation());
+                               << " Tau:" << alps::short_print(autocorrelation())
+                               << detail::convergence_warning(converged_errors());
                         } else {
                             os << " Error bar: " << alps::short_print(error());
                             os << " Autocorrelation: " << alps::short_print(autocorrelation());
+                            os << detail::convergence_warning(converged_errors());
                             if (m_ac_errors.size() > 0) {
                                 for (std::size_t i = 0; i < m_ac_errors.size(); ++i)
                                     os << std::endl
@@ -345,6 +393,7 @@ namespace alps {
                 public:
                     virtual bool has_autocorrelation() const = 0;
                     virtual typename autocorrelation_type<B>::type autocorrelation() const = 0;
+                    virtual typename convergence_type<B>::type converged_errors() const = 0;
             };
 
             template<typename T, typename B> class DerivedWrapper<T, binning_analysis_tag, B> : public B {
@@ -355,6 +404,7 @@ namespace alps {
                     bool has_autocorrelation() const { return has_feature<T, binning_analysis_tag>::type::value; }
 
                     typename autocorrelation_type<B>::type autocorrelation() const { return detail::autocorrelation_impl(this->m_data); }
+                    typename convergence_type<B>::type converged_errors() const { return detail::converged_errors_impl(this->m_data); }
             };
 
         }

@@ -12,6 +12,7 @@
 #include <alps/accumulators/feature/mean.hpp>
 #include <alps/accumulators/feature/count.hpp>
 #include <alps/accumulators/feature/error.hpp>
+#include <alps/accumulators/feature/binning_analysis.hpp>
 
 #include <alps/numeric/inf.hpp>
 #include <alps/numeric/boost_array_functions.hpp>
@@ -303,7 +304,8 @@ namespace alps {
                     os << "Mean +/-error (tau): "
                        << alps::short_print(mean())
                        << " +/-" << alps::short_print(error())
-                       << "(" << alps::short_print(this->autocorrelation()) << ")";
+                       << "(" << alps::short_print(this->autocorrelation()) << ")"
+                       << detail::convergence_warning(this->converged_errors());
                     if (!terse) {
                         os << "\n Bins: " << max_num_binning();
                     }
