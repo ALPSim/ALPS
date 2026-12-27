@@ -4,14 +4,15 @@
 Reads the output of run.sh in the current directory. For each temperature
 it computes the staggered magnetization m_s of every DCA iteration from the
 spin densities S_z = n_up - n_dn that ctaux measures on the cluster sites,
-prints the convergence history and the converged m_s(T), and writes the
-two panels to afm3d.png.
+prints the convergence history and m_s(T), averaged over up to half of the
+iterations, the last ones, and writes the two panels to afm3d.png.
 """
 import glob
 import numpy as np
 import h5py
 
-NLAST = 10  # iterations averaged for the converged value
+NBLOCKS = 4  # blocks of iterations for the error of m_s(T)
+NMIN = 16    # fewest iterations for an average: blocks of two
 
 
 def staggered(path):
@@ -28,24 +29,43 @@ def staggered(path):
     return m, e, order
 
 
+def average(m):
+    """Mean of m_s over the last iterations, its error, and their number.
+
+    The iterations are the second half of the run, cut to equal blocks.
+
+    Each iteration starts from the bath of the previous one, so consecutive
+    values are correlated. The error is therefore that of the means of NBLOCKS
+    blocks of consecutive iterations. It is still too small on average if the
+    correlations are longer than a block, as happens near T_N.
+    """
+    length = len(m) // 2 // NBLOCKS
+    blocks = m[-NBLOCKS * length:].reshape(NBLOCKS, length).mean(axis=1)
+    return blocks.mean(), blocks.std(ddof=1) / np.sqrt(NBLOCKS), blocks.size * length
+
+
 runs = {}
 for d in sorted(glob.glob('T0.*'), key=lambda d: float(d[1:])):
     files = sorted(glob.glob(d + '/sim_*.h5'), key=lambda p: int(p.split('_')[-1][:-3]))
-    runs[float(d[1:])] = np.array([staggered(p) for p in files])
+    if files:
+        runs[float(d[1:])] = np.array([staggered(p) for p in files])
 
 print('Staggered magnetization per DCA iteration, U = 0.67 W, Kent3D-18B')
 print('  it ' + ''.join(f'  T={T:.3f}W' for T in runs))
 for it in range(max(len(h) for h in runs.values())):
     print(f'  {it:2d} ' + ''.join(f'   {h[it, 0]:8.4f}' if it < len(h) else ' ' * 11 for h in runs.values()))
 
-print(f'\nConverged m_s (mean and spread of the last {NLAST} iterations)')
-print('  T/W     beta t   m_s              order')
+print(f'\nm_s, mean of the last iterations; error from {NBLOCKS} blocks, probably too small'
+      '\nnear T_N, where the iterations are correlated for longer than a block')
+print('  T/W     beta t   m_s                 last   order')
 Ts, ms, es = [], [], []
 for T, h in runs.items():
-    last = h[-NLAST:, 0]
-    m, e = last.mean(), last.std(ddof=1) / np.sqrt(NLAST)
+    if len(h) < NMIN:
+        print(f'  {T:.3f}   {1/(12*T):6.3f}   no average: {len(h)} iterations, {NMIN} needed')
+        continue
+    m, e, n = average(h[:, 0])
     Ts.append(T); ms.append(m); es.append(e)
-    print(f'  {T:.3f}   {1/(12*T):6.3f}   {m:.4f} +/- {e:.4f}   {h[-1, 2]:6.1f}')
+    print(f'  {T:.3f}   {1/(12*T):6.3f}   {m:.4f} +/- {e:.4f}   {n:4d}  {h[-1, 2]:6.1f}')
 
 import matplotlib
 matplotlib.use('Agg')
