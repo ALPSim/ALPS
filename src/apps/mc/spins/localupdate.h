@@ -73,6 +73,11 @@ void local_update(const Graph& graph, MomentMap& moment,
 
   // a local update consists of on averaqe one update per site
   for (int steps=0; steps<boost::num_vertices(graph);++steps) {
+    // Free Ising spins accept every flip, so N flips per sweep never change the
+    // parity of the number of down spins. Skip the first one half of the time.
+    if (steps == 0 && std::is_same<moment_type, IsingMoment>::value && rng() < 0.5)
+      continue;
+
     // step i)
     vertex_descriptor vertex=*(boost::vertices(graph).first 
                               + int (rng()*boost::num_vertices(graph)));
@@ -93,9 +98,7 @@ void local_update(const Graph& graph, MomentMap& moment,
     delta_E += spinfactor[vertex]*site_energy_change(moment[vertex], h, update)  * g;
     
     // step iv)
-    // Mix N and N-1 Ising attempts to break parity locking at sweep boundaries.
-    if ((delta_E<0 || rng() < exp(-beta*delta_E)) &&
-        (steps != 0 || !std::is_same<moment_type, IsingMoment>::value || rng() < 0.5))
+    if (delta_E<0 || rng() < exp(-beta*delta_E)) 
       moment[vertex].update(update);
   }
 }
@@ -119,6 +122,11 @@ void local_update_self(const Graph& graph, MomentMap& moment,
 
   // a local update consists of on averaqe one update per site
   for (int steps=0; steps<boost::num_vertices(graph);++steps) {
+    // Free Ising spins accept every flip, so N flips per sweep never change the
+    // parity of the number of down spins. Skip the first one half of the time.
+    if (steps == 0 && std::is_same<moment_type, IsingMoment>::value && rng() < 0.5)
+      continue;
+
     // step i)
     vertex_descriptor vertex=*(boost::vertices(graph).first + 
                                  int(rng()*boost::num_vertices(graph)));
@@ -141,10 +149,8 @@ void local_update_self(const Graph& graph, MomentMap& moment,
     delta_E += onsite_energy_change(moment[vertex], selfinteraction[vertex],update);
     
     // step iv)
-    // Mix N and N-1 Ising attempts to break parity locking at sweep boundaries.
-    if ((delta_E<0 || rng() < exp(-beta*delta_E)) &&
-        (steps != 0 || !std::is_same<moment_type, IsingMoment>::value || rng() < 0.5))
-      moment[vertex].update(update);
+    if (delta_E<0 || rng() < exp(-beta*delta_E))
+      moment[vertex].update(update); 
   }
 }
 
