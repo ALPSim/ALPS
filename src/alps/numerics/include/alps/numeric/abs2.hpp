@@ -26,11 +26,11 @@ namespace alps { namespace numeric {
 /// It is optimized by specialization for complex numbers.
 /// \return the square of the absolute value of the argument
 template <class T>
-inline typename norm_type<T>::type abs2(T x, typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0) {
+inline typename norm_type<T>::type abs2(T x, typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0) {
   return x * x;
 }
 template <class T>
-inline typename norm_type<T>::type abs2(const T& x, typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0) {
+inline typename norm_type<T>::type abs2(const T& x, typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0) {
   return std::abs(x)*std::abs(x);
 }
 

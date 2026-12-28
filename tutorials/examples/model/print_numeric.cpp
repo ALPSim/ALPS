@@ -25,10 +25,9 @@ int main()
 try {
 #endif
 
-  using namespace boost::numeric::ublas ;
   alps::Parameters parms;
   std::cin >> parms;
-  HamiltonianMatrix<double,compressed_matrix<double,row_major> > matrix(parms);
+  HamiltonianMatrix<double,Eigen::SparseMatrix<double, Eigen::RowMajor> > matrix(parms);
   std::cout << matrix << std::endl;
 
 #ifndef BOOST_NO_EXCEPTIONS

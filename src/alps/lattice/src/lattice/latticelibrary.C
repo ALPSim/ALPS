@@ -35,7 +35,7 @@ LatticeLibrary::LatticeLibrary(const Parameters& parms)
   
   std::ifstream libfile(p.string().c_str());
   if(!libfile)
-    boost::throw_exception(std::runtime_error("Could not find lattice library file " + libname));
+    throw std::runtime_error("Could not find lattice library file " + libname);
   read_xml(libfile);
 }
 
@@ -49,7 +49,7 @@ void LatticeLibrary::read_xml(const XMLTag& intag, std::istream& p)
 {
   XMLTag tag(intag);
   if (tag.name !="LATTICES")
-    boost::throw_exception(std::runtime_error("<LATTICES> tag needed at start of lattice library"));
+    throw std::runtime_error("<LATTICES> tag needed at start of lattice library");
   while (true)
   {
     XMLTag tag=parse_tag(p);
@@ -75,7 +75,7 @@ void LatticeLibrary::read_xml(const XMLTag& intag, std::istream& p)
         graph_nsite_groups_[name]=nsite_groups;
     }
     else
-      boost::throw_exception(std::runtime_error("encountered unknown tag <" + tag.name+ "> while parsing <LATTICES>"));
+      throw std::runtime_error("encountered unknown tag <" + tag.name+ "> while parsing <LATTICES>");
   }
 }
 
@@ -119,14 +119,14 @@ bool LatticeLibrary::has_unitcell(const std::string& name) const
 const LatticeGraphDescriptor& LatticeLibrary::lattice_descriptor(const std::string& name) const
 {
   if (!has_lattice(name))
-    boost::throw_exception(std::runtime_error("No lattice named '" +name+"' found in lattice library"));
+    throw std::runtime_error("No lattice named '" +name+"' found in lattice library");
   return latticegraphs_.find(name)->second;
 }
 
 const coordinate_graph_type& LatticeLibrary::graph(const std::string& name) const
 {
   if (!has_graph(name))
-    boost::throw_exception(std::runtime_error("No graph named '" +name+"' found in lattice library"));
+    throw std::runtime_error("No graph named '" +name+"' found in lattice library");
   return graphs_.find(name)->second;
 }
 
@@ -145,7 +145,7 @@ void LatticeLibrary::make_all_graphs()
     graphs_["Graph created from " + it->first] =
       detail::graph_wrap(HypercubicLatticeGraph(it->second));
 #else
-  boost::throw_exception(std::runtime_error("make_all_graphs() not implemented for Fujitsu C++ compiler"));
+  throw std::runtime_error("make_all_graphs() not implemented for Fujitsu C++ compiler");
 #endif
 }
 

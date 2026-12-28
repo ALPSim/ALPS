@@ -35,7 +35,7 @@ void IterateOverBonds(const GraphType& graph)
   // Each bond has a source and target site, labelled by the site_descriptor type
   // we encountered in example5.
   typedef typename alps::graph_traits<GraphType>::site_descriptor site_descriptor;
-  BOOST_STATIC_ASSERT((boost::is_convertible<site_descriptor, int>::value));
+  static_assert(std::is_convertible<site_descriptor, int>::value);
 
   // Each bond as an associated integer 'bond_type', acessed through
   // the bond_type_t property tag.

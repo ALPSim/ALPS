@@ -167,7 +167,7 @@ multi_array<T,4> get_matrix(T,const BondOperator& m, const SiteBasisDescriptor<I
       for (unsigned int k=0;k<f_matrix.shape()[2];++k)
         for (unsigned int l=0;l<f_matrix.shape()[3];++l)
           if (f_matrix[i][j][k][l].second)
-            boost::throw_exception(std::runtime_error("Cannot convert fermionic operator to a bosonic matrix"));
+            throw std::runtime_error("Cannot convert fermionic operator to a bosonic matrix");
           else
            matrix[i][j][k][l]=f_matrix[i][j][k][l].first;
   return matrix;
@@ -218,16 +218,16 @@ BondOperator::matrix(const SiteBasisDescriptor<I>& b1,
           if (numeric::is_nonzero(term) && j1<dim1 && j2<dim2) {
             if (numeric::is_nonzero(mat[i1][i2][j1][j2].first)) {
               if (mat[i1][i2][j1][j2].second != evaluator.fermionic())
-              boost::throw_exception(std::runtime_error("Inconsistent fermionic nature of a matrix element: "
+              throw std::runtime_error("Inconsistent fermionic nature of a matrix element: "
                                     + boost::lexical_cast<std::string>(*tit) + " is inconsistent with "
                                     + boost::lexical_cast<std::string>(mat[i1][i2][j1][j2].first) +
-                                    ". Please contact the library authors for an extension to the ALPS model library."));
+                                    ". Please contact the library authors for an extension to the ALPS model library.");
             }
             else
               mat[i1][i2][j1][j2].second=evaluator.fermionic();
-            if (boost::is_arithmetic<T>::value || is_complex<T>::value)
+            if (std::is_arithmetic<T>::value || is_complex<T>::value)
               if (!can_evaluate(boost::lexical_cast<std::string>(term)))
-                boost::throw_exception(std::runtime_error("Cannot evaluate expression " + boost::lexical_cast<std::string>(term)));
+                throw std::runtime_error("Cannot evaluate expression " + boost::lexical_cast<std::string>(term));
             mat[i1][i2][j1][j2].first += evaluate<T>(term);
             simplify(mat[i1][i2][j1][j2].first);
         }

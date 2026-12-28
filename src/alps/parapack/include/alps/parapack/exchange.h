@@ -25,7 +25,6 @@
 
 #include <boost/lexical_cast.hpp>
 #include <boost/shared_ptr.hpp>
-#include <boost/throw_exception.hpp>
 
 #include <algorithm>
 #include <functional>
@@ -307,7 +306,7 @@ public:
   static typename WALKER::weight_parameter_type interpolate(std::vector<double> const& beta,
     std::vector<typename WALKER::weight_parameter_type> const& func, double b) {
     if (b < beta.front() && b > beta.back())
-      boost::throw_exception(std::range_error("interpolate"));
+      throw std::range_error("interpolate");
     int n = std::lower_bound(beta.begin(), beta.end(), b) - beta.begin();
     if (n == 0) ++n;
     return (((beta[n] - b) / (beta[n] - beta[n-1])) * func[n-1] +
@@ -396,7 +395,7 @@ public:
   }
   void next_stage() {
     if (!doing_optimization())
-      boost::throw_exception(std::logic_error("exchange_steps::next_stage()"));
+      throw std::logic_error("exchange_steps::next_stage()");
     ++stage_;
     count_ = 0;
   }
@@ -406,12 +405,12 @@ public:
   unsigned int stage_count() const { return count_; }
   bool can_work() const {
     return !is_thermalized() &&
-      (mcs_ - optstep_ - therm_) < sweep_.max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+      (mcs_ - optstep_ - therm_) < sweep_.max();
   }
   bool is_thermalized() const { return mcs_ >= optstep_ && (mcs_ - optstep_) >= therm_; }
   double progress() const {
     return static_cast<double>(mcs_) /
-      (optstep_ + therm_ + sweep_.min BOOST_PREVENT_MACRO_SUBSTITUTION ());
+      (optstep_ + therm_ + sweep_.min());
   }
   bool doing_optimization() const { return perform_optimization() && (stage_ < iteration_); }
 
@@ -813,8 +812,8 @@ public:
     boost::tie(nrep_local_, offset_local_) = calc_nrep(comm_.rank());
     if (nrep_local_ == 0) {
       std::cerr << "Error: number of replicas is smaller than number of processes\n";
-      boost::throw_exception(std::runtime_error(
-        "number of replicas is smaller than number of processes"));
+      throw std::runtime_error(
+        "number of replicas is smaller than number of processes");
     }
     if (comm_.rank() == 0) {
       nreps_.resize(comm_.size());

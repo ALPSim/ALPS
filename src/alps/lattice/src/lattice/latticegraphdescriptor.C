@@ -31,7 +31,7 @@ LatticeGraphDescriptor::LatticeGraphDescriptor(const std::string& u, const UnitC
   static_cast<base_type&>(*this) = FiniteLatticeDescriptor();
   
   if(um.find(unitcell_name_)==um.end())
-    boost::throw_exception(std::runtime_error("unknown unit cell: " + unitcell_name_));
+    throw std::runtime_error("unknown unit cell: " + unitcell_name_);
   unit_cell() = const_cast<UnitCellMap&>(um)[unitcell_name_];
   add_basis_vector(vector_type(1,"1"));
   add_reciprocal_basis_vector(vector_type(1,"1"));
@@ -47,7 +47,7 @@ LatticeGraphDescriptor::LatticeGraphDescriptor(const XMLTag& intag,
   name_ = tag.attributes["name"];
 
   if (tag.type ==XMLTag::SINGLE) 
-    boost::throw_exception(std::runtime_error("no lattice specified in <LATTICEGRAPH> element"));
+    throw std::runtime_error("no lattice specified in <LATTICEGRAPH> element");
   tag=parse_tag(p);
   if (tag.name=="LATTICE") {
     lattice_is_finite_=false;
@@ -56,10 +56,10 @@ LatticeGraphDescriptor::LatticeGraphDescriptor(const XMLTag& intag,
       if (tag.type !=XMLTag::SINGLE) {
         tag=parse_tag(p);
         if(tag.name!="/LATTICE")
-          boost::throw_exception(std::runtime_error("illegal contents in <LATTICE> reference tag"));
+          throw std::runtime_error("illegal contents in <LATTICE> reference tag");
       }
       if(lm.find(lattice_name_)==lm.end())
-        boost::throw_exception(std::runtime_error("unknown lattice: " + lattice_name_));
+        throw std::runtime_error("unknown lattice: " + lattice_name_);
       lattice_ = lm.find(lattice_name_)->second;
     }
     else
@@ -73,10 +73,10 @@ LatticeGraphDescriptor::LatticeGraphDescriptor(const XMLTag& intag,
       if (tag.type !=XMLTag::SINGLE) {
         tag=parse_tag(p);
         if(tag.name!="/FINITELATTICE")
-          boost::throw_exception(std::runtime_error("illegal contents in <LATTICE> reference tag"));
+          throw std::runtime_error("illegal contents in <LATTICE> reference tag");
       }
       if(flm.find(lattice_name_)==flm.end())
-          boost::throw_exception(std::runtime_error("unknown lattice: " + lattice_name_));
+          throw std::runtime_error("unknown lattice: " + lattice_name_);
       finitelattice_ = flm.find(lattice_name_)->second;
     }
     else
@@ -86,17 +86,17 @@ LatticeGraphDescriptor::LatticeGraphDescriptor(const XMLTag& intag,
   
   tag=parse_tag(p);
   if (tag.name!="UNITCELL")
-    boost::throw_exception(std::runtime_error("<UNITCELL> element missing in <LATTICEGRAPH>"));
+    throw std::runtime_error("<UNITCELL> element missing in <LATTICEGRAPH>");
     
   unitcell_name_=tag.attributes["ref"];
   if(unitcell_name_!="") {
     if (tag.type !=XMLTag::SINGLE) {
       tag=parse_tag(p);
       if(tag.name!="/UNITCELL")
-        boost::throw_exception(std::runtime_error("illegal contents in <UNITCELL> reference tag"));
+        throw std::runtime_error("illegal contents in <UNITCELL> reference tag");
     }
     if(um.find(unitcell_name_)==um.end())
-      boost::throw_exception(std::runtime_error("unknown unit cell: " + unitcell_name_));
+      throw std::runtime_error("unknown unit cell: " + unitcell_name_);
     unit_cell() = const_cast<UnitCellMap&>(um)[unitcell_name_];
   }
   else
@@ -108,16 +108,16 @@ LatticeGraphDescriptor::LatticeGraphDescriptor(const XMLTag& intag,
   while (tag.name != "/LATTICEGRAPH") {
     if(tag.name=="INHOMOGENEOUS") {
       if (found_inhomogeneity)
-        boost::throw_exception(std::runtime_error("duplicated <" + tag.name + "> tag in LATTICEGRAPH"));
+        throw std::runtime_error("duplicated <" + tag.name + "> tag in LATTICEGRAPH");
       found_inhomogeneity = true;
       inhomogeneity_=InhomogeneityDescriptor(tag,p);
     } else if (tag.name=="DEPLETION") {
       if (found_depletion)
-        boost::throw_exception(std::runtime_error("duplicated <" + tag.name + "> tag in LATTICEGRAPH"));
+        throw std::runtime_error("duplicated <" + tag.name + "> tag in LATTICEGRAPH");
       found_depletion = true;
       depletion_=DepletionDescriptor(tag,p);
     } else {
-      boost::throw_exception(std::runtime_error("illegal element <" + tag.name + "> in LATTICEGRAPH"));
+      throw std::runtime_error("illegal element <" + tag.name + "> in LATTICEGRAPH");
     }
   }
 }

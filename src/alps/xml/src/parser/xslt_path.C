@@ -17,7 +17,6 @@
 #include <alps/parser/xslt_path.h>
 #include <alps/config.h>
 #include <alps/version.h>
-#include <boost/throw_exception.hpp>
 #include <filesystem>
 #include <stdexcept>
 
@@ -57,7 +56,7 @@ std::string alps::search_xml_library_path(const std::string& file)
     }
   }
   if (!std::filesystem::exists(path))
-    boost::throw_exception(std::runtime_error("Cannot find file " + file + ", failed to find it at " + path.string()));
+    throw std::runtime_error("Cannot find file " + file + ", failed to find it at " + path.string());
   return path.string();
 }
 

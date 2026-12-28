@@ -16,7 +16,6 @@
 
 #include <alps/utilities/os.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
-#include <boost/foreach.hpp>
 
 namespace alps {
 
@@ -53,7 +52,7 @@ void clone_phase::write_xml(oxstream& os) const {
      << to_simple_string(stopt_)
      << end_tag("TO");
   int id = 0;
-  BOOST_FOREACH(std::string const& h, hosts_)
+  for (std::string const& h : hosts_)
     os << start_tag("MACHINE") << no_linebreak << attribute("id", ++id)
        << start_tag("NAME") << h << end_tag("NAME")
        << end_tag("MACHINE");
@@ -147,12 +146,12 @@ clone_info::clone_info(cid_t cid, Parameters const& params, std::string const& d
 bool clone_info::has_seed() const { return worker_seed_.size(); }
 
 seed_t clone_info::worker_seed() const {
-  if (worker_seed_.size() == 0) boost::throw_exception(std::logic_error("no seed"));
+  if (worker_seed_.size() == 0) throw std::logic_error("no seed");
   return worker_seed_[0];
 }
 
 seed_t clone_info::disorder_seed() const {
-  if (worker_seed_.size() == 0) boost::throw_exception(std::logic_error("no seed"));
+  if (worker_seed_.size() == 0) throw std::logic_error("no seed");
   return disorder_seed_;
 }
 
@@ -166,14 +165,14 @@ void clone_info::stop() {
     if (phases_.size()) {
       phases_.back().stop();
     } else {
-      boost::throw_exception(std::logic_error("empty clone_info in clone_info::stop"));
+      throw std::logic_error("empty clone_info in clone_info::stop");
     }
   }
 }
 
 boost::posix_time::time_duration clone_info::elapsed() const {
   boost::posix_time::time_duration t;
-  BOOST_FOREACH(clone_phase p, phases_) t += p.elapsed();
+  for (clone_phase p : phases_) t += p.elapsed();
   return t;
 }
 
@@ -195,7 +194,7 @@ void clone_info::write_xml(oxstream& os) const {
            << attribute("value", worker_seed_[p])
            << end_tag("SEED");
     }
-    BOOST_FOREACH(clone_phase const& p, phases_)
+    for (clone_phase const& p : phases_)
       os << p;
     for (std::size_t p = 0; p < dumpfiles_.size(); ++p)
       os << start_tag("CHECKPOINT") << no_linebreak

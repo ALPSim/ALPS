@@ -17,7 +17,7 @@
 #include <alps/lattice.h>
 #include <alps/model.h>
 #include <alps/model/hamiltonian_matrix.hpp>
-#include <alps/numeric/matrix.hpp>
+#include <Eigen/Dense>
 
 #include <cmath>
 
@@ -33,8 +33,8 @@ TEST(TermParameterPrecision, SiteAndBondTermsKeepFullPrecision) {
   p["mu"] = mu;
   p["t"] = t;
   // One up electron on two sites: H = [[-mu, -/+t], [-/+t, -mu]].
-  alps::hamiltonian_matrix<alps::numeric::matrix<double> > h(p);
-  const alps::numeric::matrix<double>& m = h.matrix();
+  alps::hamiltonian_matrix<Eigen::MatrixXd > h(p);
+  const Eigen::MatrixXd& m = h.matrix();
   ASSERT_EQ(h.dimension(), 2u);
   EXPECT_NEAR(m(0, 0), -mu, 1e-15);
   EXPECT_NEAR(m(1, 1), -mu, 1e-15);

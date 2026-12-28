@@ -60,7 +60,7 @@ class SquareMatrix {
         std::cerr << "Invalid index in TinyMatrix: \n"
                   << "Matrix dimensions are ( " << N << " x " << N << ")\n"
                   << "given indexes are [" << i << "][" << j << "].\n";
-        boost::throw_exception(std::out_of_range("invalid index"));
+        throw std::out_of_range("invalid index");
       }
     }
     
@@ -91,7 +91,7 @@ class SquareMatrix {
         std::cerr << "Invalid index in TinyMatrix: \n"
                   << "Matrix dimensions are ( " << N<< " x " << N << ")\n"
                   << "given indexes are [" << i << "][" << j << "].\n";
-        boost::throw_exception(std::out_of_range("invalid index"));
+        throw std::out_of_range("invalid index");
       }
     }
   
@@ -141,7 +141,7 @@ class SquareMatrix {
     {
       if (div == 0) {
         std::cerr << "Cannot divide matrix elements by 0!\n";
-        boost::throw_exception(std::runtime_error("division by zero"));
+        throw std::runtime_error("division by zero");
       }
       SquareMatrix<T,N> res;
       T inv = 1./div;
@@ -233,7 +233,7 @@ void SquareMatrix<T,N>::setMatrix(std::string& str, alps::Parameters parms) {
                 << "found " << elemCount << " elements in the input string\n"
                 << "only 1, " << N << ", " << N*(N+1)/2 << " or " << N*N
                 <<" are valid numbers of elements for the matrix.\n";
-      boost::throw_exception(std::runtime_error("invalid input"));
+      throw std::runtime_error("invalid input");
   }
 };
 
@@ -371,7 +371,7 @@ class DiagMatrix {
         std::cerr << "Invalid index in TinyMatrix: \n"
                   << "Matrix dimensions are ( " << N << " x " << N << ")\n"
                   << "given indexes are [" << i << "][" << j << "].\n";
-        boost::throw_exception(std::out_of_range("invalid index"));
+        throw std::out_of_range("invalid index");
       }
     }
    
@@ -403,13 +403,13 @@ class DiagMatrix {
           std::cerr << "Invalid index argument in DiagMatrix:\n"
                     << "cannot set off-diagonal element with indexes\n"
                     << "(" << i << "," << j << ") to value other than 0.\n";
-          boost::throw_exception(std::runtime_error("invalid index arguments"));
+          throw std::runtime_error("invalid index arguments");
         } 
       else {
         std::cerr << "Invalid index in TinyMatrix: \n"
                   << "Matrix dimensions are ( " << N << " x " << N << ")\n"
                   << "given indexes are [" << i << "][" << j << "].\n";
-        boost::throw_exception(std::out_of_range("invalid index"));
+        throw std::out_of_range("invalid index");
       }
     }
 
@@ -444,7 +444,7 @@ class DiagMatrix {
     {
       if (div == 0) {
         std::cerr << "Cannot divide matrix elements by 0!\n";
-        boost::throw_exception(std::runtime_error("division by zero"));
+        throw std::runtime_error("division by zero");
       }
       DiagMatrix<T,N> res;
       T inv = 1./div;
@@ -505,7 +505,7 @@ void DiagMatrix<T,N>::setMatrix(std::string& str,alps::Parameters parms) {
                 << "found " << elemCount << " elements in the input string\n"
                 << "only 1, " << N << ", " << N*(N+1)/2 << " or " << N*N
                 <<" are valid numbers of elements for the matrix.\n";
-      boost::throw_exception(std::runtime_error("invalid input"));
+      throw std::runtime_error("invalid input");
   }
 };
 
@@ -605,7 +605,7 @@ class MIdMatrix {
         std::cerr << "Invalid index in TinyMatrix: \n"
                   << "Matrix dimensions are ( " << N << " x " << N << ")\n"
                   << "given indexes are [" << i << "][" << j << "].\n";
-        boost::throw_exception(std::out_of_range("invalid index"));
+        throw std::out_of_range("invalid index");
       }
     }
 
@@ -632,13 +632,13 @@ class MIdMatrix {
           std::cerr << "Invalid index argument in DiagMatrix:\n"
                     << "cannot set off-diagonal element with indexes\n"
                     << "(" << i << "," << j << ") to value other than 0.\n";
-          boost::throw_exception(std::runtime_error("invalid index arguments"));
+          throw std::runtime_error("invalid index arguments");
         } 
       else {
         std::cerr << "Invalid index in TinyMatrix: \n"
                   << "Matrix dimensions are ( " << N << " x " << N << ")\n"
                   << "given indexes are [" << i << "][" << j << "].\n";
-        boost::throw_exception(std::out_of_range("invalid index"));
+        throw std::out_of_range("invalid index");
       }
     }
 
@@ -677,7 +677,7 @@ class MIdMatrix {
     {
       if (div == 0) {
         std::cerr << "Cannot divide matrix elements by 0!\n";
-        boost::throw_exception(std::runtime_error("division by zero"));
+        throw std::runtime_error("division by zero");
       }
       MIdMatrix<T,N> res;
       res.elem_ = elem_/div;
@@ -719,7 +719,7 @@ void MIdMatrix<T,N>::setMatrix(std::string& str,alps::Parameters parms) {
               << "found " << elemCount << " elements in the input string\n"
               << "only 1, " << N << ", " << N*(N+1)/2 << " or " << N*N
               << " are valid numbers of elements for the matrix.\n";
-    boost::throw_exception(std::runtime_error("invalid input"));
+    throw std::runtime_error("invalid input");
   }
 };
 

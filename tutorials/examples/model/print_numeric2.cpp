@@ -15,9 +15,6 @@
 
 #include <alps/model/hamiltonian_matrix.hpp>
 
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/matrix_sparse.hpp>
-#include <boost/numeric/ublas/io.hpp>
 
 #ifdef BOOST_NO_ARGUMENT_DEPENDENT_LOOKUP
 using namespace alps;
@@ -29,11 +26,10 @@ int main()
 try {
 #endif
 
-  using namespace boost::numeric::ublas ;
   alps::Parameters parms;
   std::cin >> parms;
-  alps::hamiltonian_matrix<compressed_matrix<double,row_major> > ham(parms);
-  std::cout << ham.matrix() << std::endl;
+  alps::hamiltonian_matrix<Eigen::SparseMatrix<double, Eigen::RowMajor> > ham(parms);
+  std::cout << Eigen::MatrixXd(ham.matrix()) << std::endl;
 
 #ifndef BOOST_NO_EXCEPTIONS
 }

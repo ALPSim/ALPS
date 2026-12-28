@@ -11,12 +11,11 @@
 #ifndef PARAMS_TEST_DICT_VALUES_TEST_a01595088dd442f7889035afaf1cbf07
 #define PARAMS_TEST_DICT_VALUES_TEST_a01595088dd442f7889035afaf1cbf07
 
-#include <boost/integer_traits.hpp>
+#include <limits>
 
 namespace alps {
   namespace params_ns {
     namespace testing {
-        using boost::integer_traits;
 
         /// Helper class for data traits: maps non-void type T to {value=true, type=T} and void to {value=false, type=U}. (General case)
         template <typename T, typename U>
@@ -71,26 +70,26 @@ namespace alps {
  
         template <>
         struct data_trait<int> : public data_trait_base<int,
-                                                        integer_traits<int>::const_max-15,
-                                                        integer_traits<int>::const_min+20,
+                                                        std::numeric_limits<int>::max()-15,
+                                                        std::numeric_limits<int>::min()+20,
                                                         bool, long, std::string> {};
  
         template <>
         struct data_trait<unsigned int> : public data_trait_base<unsigned int,
-                                                                 integer_traits<unsigned int>::const_max-25,
-                                                                 integer_traits<unsigned int>::const_max-30,
+                                                                 std::numeric_limits<unsigned int>::max()-25,
+                                                                 std::numeric_limits<unsigned int>::max()-30,
                                                                  bool, long, std::string> {};
  
         template <>
         struct data_trait<long> : public data_trait_base<long,
-                                                         integer_traits<long>::const_max-35,
-                                                         integer_traits<long>::const_min+40,
+                                                         std::numeric_limits<long>::max()-35,
+                                                         std::numeric_limits<long>::min()+40,
                                                          int, double, std::string> {};
  
         template <>
         struct data_trait<unsigned long> : public data_trait_base<unsigned long,
-                                                                  integer_traits<unsigned long>::const_max-45,
-                                                                  integer_traits<unsigned long>::const_max-50,
+                                                                  std::numeric_limits<unsigned long>::max()-45,
+                                                                  std::numeric_limits<unsigned long>::max()-50,
                                                                   int, double, std::string> {};
  
         template <>

@@ -16,7 +16,8 @@
 #include <alps/input/looper.hpp>
 #include <alps/lattice.h>
 #include <alps/parapack/integer_range.h>
-#include <boost/throw_exception.hpp>
+#include <boost/next_prior.hpp>  // boost::prior: the bond iterators are input iterators
+#include <boost/range/iterator_range.hpp>
 #include <stdexcept>
 #include <utility>                 // std::pair, std::make_pair
 #include <vector>                  // std::vector
@@ -125,7 +126,7 @@ public:
 
   linear_distance_helper(alps::graph_helper<G> const& lattice) : lattice_(lattice), span_(lattice.dimension(), 0) {
     int d = 0;
-    BOOST_FOREACH(vector_type const& vec, lattice.basis_vectors()) {
+    for (vector_type const& vec : boost::make_iterator_range(lattice.basis_vectors())) {
       int ext = lattice.lattice().extent(d);
       for (int i = 0; i < lattice.dimension(); ++i) {
         span_[i] += ext * vec[i];
@@ -200,7 +201,7 @@ public:
   void add_vertices(const real_graph_type& rg, const real_site_descriptor& rv,
     const virtual_site_iterator& first, const virtual_site_iterator& last) {
     if (get(site_index_t(), rg, rv) != site_map_.size() - 1)
-      boost::throw_exception(std::invalid_argument("virtual_mapping<G>::add_vertices()"));
+      throw std::invalid_argument("virtual_mapping<G>::add_vertices()");
     if (site_map_.size() == 1) {
       site_map_.back() = first;
     } else {
@@ -213,7 +214,7 @@ public:
   void add_bonds(const real_graph_type& rg, const real_bond_descriptor& re,
     const virtual_bond_iterator& first, const virtual_bond_iterator& last) {
     if (get(bond_index_t(), rg, re) != bond_map_.size() - 1)
-      boost::throw_exception(std::invalid_argument("virtual_mapping<G>::add_bonds()"));
+      throw std::invalid_argument("virtual_mapping<G>::add_bonds()");
     if (bond_map_.size() == 1) {
       bond_map_.back() = first;
     } else {
@@ -225,7 +226,7 @@ public:
   void add_s2bonds(const real_graph_type& rg, const real_site_descriptor& rv,
     const virtual_bond_iterator& first, const virtual_bond_iterator& last) {
     if (get(site_index_t(), rg, rv) != s2b_map_.size() - 1)
-      boost::throw_exception(std::invalid_argument("virtual_mapping<G>::add_s2bonds()"));
+      throw std::invalid_argument("virtual_mapping<G>::add_s2bonds()");
     if (s2b_map_.size() == 1) {
       s2b_map_.back() = first;
     } else {
@@ -311,7 +312,7 @@ protected:
     if (helper_.has_lattice(p["LATTICE"])) {
       vol = helper_.volume();
       std::vector<std::vector<double> > vecs;
-      BOOST_FOREACH(std::vector<double> const& v, helper_.basis_vectors()) vecs.push_back(v);
+      for (std::vector<double> const& v : boost::make_iterator_range(helper_.basis_vectors())) vecs.push_back(v);
       double f = 0;
       switch (vecs.size()) {
       case 1 :
@@ -498,23 +499,23 @@ void virtual_mapping<RG, VG>::output(std::ostream& os, RG const& rg, VG const& v
   os << "[[vitual_mapping]]\n";
   os << "  number of site groups = " << num_vertices(rg) << '\n';
   os << "  site mapping:\n";
-  BOOST_FOREACH(real_site_descriptor v, vertices(rg)) {
+  for (real_site_descriptor v : boost::make_iterator_range(vertices(rg))) {
     os << "    " << get(site_index_t(), rg, v) << " -> ";
     virtual_site_range_type vr = virtual_vertices(rg, v);
     if (vr.first == vr.second) {
       os << "null\n";
-    } else if (vr.first == boost::prior(vr.second)) {
+    } else if (vr.first == std::prev(vr.second)) {
       os << get(site_index_t(), vg, *vr.first) << '\n';
     } else {
       os << '['
          << get(site_index_t(), vg, *vr.first) << ','
-         << get(site_index_t(), vg, *boost::prior(vr.second))
+         << get(site_index_t(), vg, *std::prev(vr.second))
          << "]\n";
     }
   }
   os << "  number of bond groups = " << num_bonds(rg) << '\n';
   os << "  bond mapping:\n";
-  BOOST_FOREACH(real_bond_descriptor e, bonds(rg)) {
+  for (real_bond_descriptor e : boost::make_iterator_range(bonds(rg))) {
     os << "    " << get(bond_index_t(), rg, e) << " -> ";
     virtual_bond_range_type er = virtual_bonds(rg, e);
     if (er.first == er.second) {
@@ -529,7 +530,7 @@ void virtual_mapping<RG, VG>::output(std::ostream& os, RG const& rg, VG const& v
     }
   }
   os << "  site2bond mapping:\n";
-  BOOST_FOREACH(real_site_descriptor v, vertices(rg)) {
+  for (real_site_descriptor v : boost::make_iterator_range(vertices(rg))) {
     os << "    " << get(site_index_t(), rg, v) << " -> ";
     virtual_bond_range_type er = virtual_bonds(rg, v);
     if (er.first == er.second) {
@@ -560,18 +561,18 @@ void lattice_helper<RG>::generate_virtual_graph(M const& model, bool has_d_term)
   int tmin = 0;
   typename alps::property_map<site_type_t, const rg_type, int>::type
     site_type = alps::get_or_default(site_type_t(), rg(), 0);
-  BOOST_FOREACH(typename graph_traits<rg_type>::site_descriptor rv, vertices(rg()))
+  for (typename graph_traits<rg_type>::site_descriptor rv : boost::make_iterator_range(vertices(rg())))
     tmin = std::min(tmin, int(site_type[rv]));
 
   int tmax = 0;
   typename alps::property_map<bond_type_t, const rg_type, int>::type
     bond_type = alps::get_or_default(bond_type_t(), rg(), 0);
-  BOOST_FOREACH(typename graph_traits<rg_type>::bond_descriptor re, bonds(rg()))
+  for (typename graph_traits<rg_type>::bond_descriptor re : boost::make_iterator_range(bonds(rg())))
     tmax = std::max(tmax, int(bond_type[re]));
   mapping_.set_s2bond_type_offset(tmax-tmin+1);
 
   // add vertices to virtual graph
-  BOOST_FOREACH(typename graph_traits<rg_type>::site_descriptor rv, vertices(rg())) {
+  for (typename graph_traits<rg_type>::site_descriptor rv : boost::make_iterator_range(vertices(rg()))) {
     for (int i = 0; i < model.site(rv, rg()).s.get_twice(); ++i) {
       typename graph_traits<vg_type>::site_descriptor vvd = add_vertex(vgraph_);
       put(real_site_t(), vgraph_, vvd, rv);
@@ -582,14 +583,14 @@ void lattice_helper<RG>::generate_virtual_graph(M const& model, bool has_d_term)
   // setup site mapping
   typename graph_traits<vg_type>::site_iterator vvi_first = vertices(vgraph_).first;
   typename graph_traits<vg_type>::site_iterator vvi_last = vvi_first;
-  BOOST_FOREACH(typename graph_traits<rg_type>::site_descriptor rv, vertices(rg())) {
+  for (typename graph_traits<rg_type>::site_descriptor rv : boost::make_iterator_range(vertices(rg()))) {
     vvi_last += model.site(rv, rg()).s.get_twice();
     mapping_.add_vertices(rg(), rv, vvi_first, vvi_last);
     vvi_first = vvi_last;
   }
 
   // add bonds to virtual graph
-  BOOST_FOREACH(typename graph_traits<rg_type>::bond_descriptor re, bonds(rg())) {
+  for (typename graph_traits<rg_type>::bond_descriptor re : boost::make_iterator_range(bonds(rg()))) {
     typename graph_traits<rg_type>::site_descriptor rs = source(re, rg());
     typename graph_traits<rg_type>::site_descriptor rt = target(re, rg());
     typename graph_traits<vg_type>::site_iterator vvsi, vvsi_end;
@@ -608,13 +609,13 @@ void lattice_helper<RG>::generate_virtual_graph(M const& model, bool has_d_term)
 
   // add `in-real-site' bonds to virtual graph
   if (has_d_term) {
-    BOOST_FOREACH(typename graph_traits<rg_type>::site_descriptor rv, vertices(rg())) {
+    for (typename graph_traits<rg_type>::site_descriptor rv : boost::make_iterator_range(vertices(rg()))) {
       typename graph_traits<vg_type>::site_iterator vvsi, vvsi_end;
       for (boost::tie(vvsi, vvsi_end) =
              mapping_.virtual_vertices(rg(), rv); vvsi != vvsi_end;
            ++vvsi)
         for (typename graph_traits<vg_type>::site_iterator
-               vvti = boost::next(vvsi); vvti != vvsi_end; ++vvti) {
+               vvti = std::next(vvsi); vvti != vvsi_end; ++vvti) {
           typename graph_traits<vg_type>::bond_descriptor
             ved = add_edge(*vvsi, *vvti, vgraph_).first;
           put(bond_index_t(), vgraph_, ved, num_bonds(vgraph_) - 1);
@@ -625,7 +626,7 @@ void lattice_helper<RG>::generate_virtual_graph(M const& model, bool has_d_term)
   // setup bond and s2bond mapping
   typename graph_traits<vg_type>::bond_iterator vei_first = bonds(vgraph_).first;
   typename graph_traits<vg_type>::bond_iterator vei_last = vei_first;
-  // BOOST_FOREACH(typename graph_traits<rg_type>::bond_descriptor re, bonds(rg())) {
+  // for (typename graph_traits<rg_type>::bond_descriptor re : boost::make_iterator_range(bonds(rg()))) {
   typename graph_traits<rg_type>::bond_iterator rei, rei_end;
   for (boost::tie(rei, rei_end) = bonds(rg()); rei != rei_end; ++rei) {
     typename graph_traits<rg_type>::bond_descriptor re = *rei;
@@ -634,7 +635,7 @@ void lattice_helper<RG>::generate_virtual_graph(M const& model, bool has_d_term)
     mapping_.add_bonds(rg(), re, vei_first, vei_last);
     vei_first = vei_last;
   }
-  BOOST_FOREACH(typename graph_traits<rg_type>::site_descriptor rv, vertices(rg())) {
+  for (typename graph_traits<rg_type>::site_descriptor rv : boost::make_iterator_range(vertices(rg()))) {
     if (has_d_term)
       vei_last += model.site(rv, rg()).s.get_twice() *
         (model.site(rv, rg()).s.get_twice() - 1) / 2;
@@ -644,10 +645,10 @@ void lattice_helper<RG>::generate_virtual_graph(M const& model, bool has_d_term)
 
   // set range of types
   site_type_range_ = 0;
-  BOOST_FOREACH(typename graph_traits<rg_type>::site_descriptor rv, vertices(rg()))
+  for (typename graph_traits<rg_type>::site_descriptor rv : boost::make_iterator_range(vertices(rg())))
     site_type_range_.include(get(site_index_t(), rg(), rv));
   bond_type_range_ = 0;
-  BOOST_FOREACH(typename graph_traits<rg_type>::bond_descriptor re, bonds(rg()))
+  for (typename graph_traits<rg_type>::bond_descriptor re : boost::make_iterator_range(bonds(rg())))
     bond_type_range_.include(get(bond_index_t(), rg(), re));
 }
 
@@ -657,11 +658,11 @@ void lattice_helper<RG>::convert_type(alps::Parameters const& p) {
   typedef typename graph_traits<RG>::bond_descriptor bond_descriptor;
   alps::input::looper_model_parameters const options = alps::input::read_looper_model_parameters(p);
   if (options.use_site_indices_as_types) {
-    BOOST_FOREACH(site_descriptor s, sites(helper_.graph()))
+    for (site_descriptor s : boost::make_iterator_range(sites(helper_.graph())))
       put(site_type_t(), helper_.graph(), s, s);
   }
   if (options.use_bond_indices_as_types) {
-    BOOST_FOREACH(bond_descriptor b, bonds(helper_.graph()))
+    for (bond_descriptor b : boost::make_iterator_range(bonds(helper_.graph())))
       put(bond_type_t(), helper_.graph(), b, get(bond_index_t(), helper_.graph(), b));
   }
 }

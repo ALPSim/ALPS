@@ -7,29 +7,12 @@ add_executable(fulldiag_parameters fulldiag_parameters.cpp)
 target_link_libraries(fulldiag_parameters PRIVATE fulldiag_impl)
 alps_add_gtest(fulldiag_parameters COMPONENT diag)
 
-foreach(app sparsediag fulldiag)
-  add_test(NAME diag.invalid_parameter_${app}
-    COMMAND "${CMAKE_COMMAND}" "-DAPP=$<TARGET_FILE:${app}>"
-      "-DXML_PATH=${PROJECT_SOURCE_DIR}/src/alps/resources"
-      "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/invalid_parameter_${app}"
-      -P "${CMAKE_CURRENT_SOURCE_DIR}/invalid_parameter.cmake")
-  set_tests_properties(diag.invalid_parameter_${app} PROPERTIES LABELS "diag;cli"
-    TIMEOUT 60 ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
-endforeach()
-
-add_test(NAME diag.field_expression_fulldiag
-  COMMAND "${CMAKE_COMMAND}" "-DAPP=$<TARGET_FILE:fulldiag>"
-    "-DEVALUATE=$<TARGET_FILE:fulldiag_evaluate>"
-    "-DXML_PATH=${PROJECT_SOURCE_DIR}/src/alps/resources"
-    "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/field_expression_fulldiag"
-    -P "${CMAKE_CURRENT_SOURCE_DIR}/field_expression.cmake")
-set_tests_properties(diag.field_expression_fulldiag PROPERTIES LABELS "diag;cli"
-  TIMEOUT 60 ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
-
-add_test(NAME diag.measure_operators_fulldiag
-  COMMAND "${CMAKE_COMMAND}" "-DAPP=$<TARGET_FILE:fulldiag>"
-    "-DXML_PATH=${PROJECT_SOURCE_DIR}/src/alps/resources"
-    "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/measure_operators_fulldiag"
-    -P "${CMAKE_CURRENT_SOURCE_DIR}/measure_operators.cmake")
-set_tests_properties(diag.measure_operators_fulldiag PROPERTIES LABELS "diag"
-  TIMEOUT 60 ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
+# Runs of the programs: refused parameters, a field given as an expression,
+# and the measurements of the ground state.
+add_executable(diag_runs diag_runs.cpp)
+target_compile_definitions(diag_runs PRIVATE
+  SPARSEDIAG_EXECUTABLE="$<TARGET_FILE:sparsediag>"
+  FULLDIAG_EXECUTABLE="$<TARGET_FILE:fulldiag>"
+  FULLDIAG_EVALUATE_EXECUTABLE="$<TARGET_FILE:fulldiag_evaluate>")
+add_dependencies(diag_runs sparsediag fulldiag fulldiag_evaluate)
+alps_add_gtest(diag_runs COMPONENT diag LABELS cli)

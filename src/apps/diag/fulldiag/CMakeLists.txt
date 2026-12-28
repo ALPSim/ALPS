@@ -39,29 +39,25 @@ if(ALPS_BUILD_TESTING)
   set_tests_properties(fulldiag_evaluate_help fulldiag_evaluate_license
     fulldiag_evaluate_no_arguments fulldiag_evaluate_refuses_out_h5 PROPERTIES LABELS "fulldiag;cli" TIMEOUT 60
     ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
-  if(TARGET parameter2xml)
-    add_test(NAME fulldiag_fcidump_tasks
-      COMMAND ${CMAKE_COMMAND}
-        "-Dfulldiag=$<TARGET_FILE:fulldiag>"
-        "-Dparameter2xml=$<TARGET_FILE:parameter2xml>"
-        "-Dxml_dir=${PROJECT_SOURCE_DIR}/src/alps/resources"
-        "-Dtest_dir=${CMAKE_CURRENT_BINARY_DIR}/fcidump-tasks"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/fcidump_tasks.cmake")
-    set_tests_properties(fulldiag_fcidump_tasks PROPERTIES LABELS "fulldiag" TIMEOUT 120
-      ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
-  endif()
+  # fulldiag_evaluate end to end, against a dense diagonalization
+  add_executable(fulldiag_evaluate_test tests/evaluate_test.cpp)
+  target_compile_definitions(fulldiag_evaluate_test PRIVATE
+    PARAMETER2XML="$<TARGET_FILE:parameter2xml>"
+    FULLDIAG="$<TARGET_FILE:fulldiag>"
+    FULLDIAG_EVALUATE="$<TARGET_FILE:fulldiag_evaluate>"
+    CONVERT2XML="$<TARGET_FILE:convert2xml>")
+  add_dependencies(fulldiag_evaluate_test parameter2xml fulldiag fulldiag_evaluate convert2xml)
+  alps_add_gtest(fulldiag_evaluate_test COMPONENT diag LABELS fulldiag integration TIMEOUT 120)
   if(TARGET parameter2xml AND TARGET convert2xml)
-    add_test(NAME fulldiag_measure_energy_false
-      COMMAND ${CMAKE_COMMAND}
-        "-Dfulldiag=$<TARGET_FILE:fulldiag>"
-        "-Dfulldiag_evaluate=$<TARGET_FILE:fulldiag_evaluate>"
-        "-Dparameter2xml=$<TARGET_FILE:parameter2xml>"
-        "-Dconvert2xml=$<TARGET_FILE:convert2xml>"
-        "-Dxml_dir=${PROJECT_SOURCE_DIR}/src/alps/resources"
-        "-Dtest_dir=${CMAKE_CURRENT_BINARY_DIR}/measure-energy-false"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/measure_energy_false.cmake")
-    set_tests_properties(fulldiag_measure_energy_false PROPERTIES LABELS "fulldiag" TIMEOUT 120
-      ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
+    # FCIDUMP output of several tasks, and MEASURE_ENERGY=false.
+    add_executable(fulldiag_runs tests/fulldiag_runs.cpp)
+    target_compile_definitions(fulldiag_runs PRIVATE
+      FULLDIAG_EXECUTABLE="$<TARGET_FILE:fulldiag>"
+      FULLDIAG_EVALUATE_EXECUTABLE="$<TARGET_FILE:fulldiag_evaluate>"
+      PARAMETER2XML_EXECUTABLE="$<TARGET_FILE:parameter2xml>"
+      CONVERT2XML_EXECUTABLE="$<TARGET_FILE:convert2xml>")
+    add_dependencies(fulldiag_runs fulldiag fulldiag_evaluate parameter2xml convert2xml)
+    alps_add_gtest(fulldiag_runs COMPONENT fulldiag LABELS cli TIMEOUT 120)
   endif()
 endif()
 

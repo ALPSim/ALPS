@@ -86,7 +86,7 @@ template <class I>
 half_integer<I> get_quantumnumber(const site_state<I>& s, typename site_state<I>::size_type i)
 {
   if (i>=s.size())
-    boost::throw_exception(std::logic_error("Called get_quantumnumber with illegal index"));
+    throw std::logic_error("Called get_quantumnumber with illegal index");
   return s[i];
 }
 
@@ -94,7 +94,7 @@ template <class I>
 half_integer<I> get_quantumnumber(const single_qn_site_state<I>& s, std::size_t i)
 {
   if (i!=0)
-    boost::throw_exception(std::logic_error("Called get_quantumnumber with illegal index"));
+    throw std::logic_error("Called get_quantumnumber with illegal index");
   return s.state();
 }
 
@@ -102,7 +102,7 @@ template <class I>
 half_integer<I>& get_quantumnumber(site_state<I>& s, typename site_state<I>::size_type i)
 {
   if (i>=s.size())
-    boost::throw_exception(std::logic_error("Called get_quantumnumber with illegal index"));
+    throw std::logic_error("Called get_quantumnumber with illegal index");
   return s[i];
 }
 
@@ -110,7 +110,7 @@ template <class I>
 half_integer<I>& get_quantumnumber(single_qn_site_state<I>& s, std::size_t i)
 {
   if (i!=0)
-    boost::throw_exception(std::logic_error("Called get_quantumnumber with illegal index"));
+    throw std::logic_error("Called get_quantumnumber with illegal index");
   return s.state();
 }
 

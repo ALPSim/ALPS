@@ -16,7 +16,6 @@
 
 #include <alps/ngs/detail/tcpsession.hpp>
 
-#include <boost/bind/bind.hpp>
 #include <boost/asio.hpp>
 #include <boost/function.hpp>
 #include <boost/shared_ptr.hpp>
@@ -59,7 +58,7 @@ namespace alps {
                 detail::tcpsession * new_sess = new detail::tcpsession(actions, io_service); // TODO: use shared_ptr and manage the sockets manually
                 acceptor.async_accept(
                       new_sess->get_socket()
-                    , boost::bind(&tcpserver::handler, this, new_sess, boost::asio::placeholders::error)
+                    , [this, new_sess](boost::system::error_code const & error) { handler(new_sess, error); }
                 );
             }
 

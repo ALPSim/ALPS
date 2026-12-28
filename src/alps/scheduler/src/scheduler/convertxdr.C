@@ -28,7 +28,6 @@
 
 #include <filesystem>
 #include <boost/lexical_cast.hpp>
-#include <boost/throw_exception.hpp>
 
 #include <fstream>
 #include <stdexcept>
@@ -131,7 +130,7 @@ void convert_simulation(const std::string& inname)
 {
   IXDRFileDump dump=IXDRFileDump(std::filesystem::path(inname));
   if (static_cast<int>(dump)!=scheduler::MCDump_task)
-    boost::throw_exception(std::runtime_error("did not get a simulation on dump"));
+    throw std::runtime_error("did not get a simulation on dump");
   std::string jobname=inname+".xml";
   std::cout << "Converting simulation file " << inname << " to " <<  jobname << std::endl;
   std::filesystem::path pjobname(jobname);
@@ -177,7 +176,7 @@ void convert_scheduler(const std::string& inname)
 
   IXDRFileDump dump=IXDRFileDump(std::filesystem::path(inname));
   if (static_cast<int>(dump)!=scheduler::MCDump_scheduler)
-    boost::throw_exception(std::runtime_error("did not get scheduler on dump"));
+    throw std::runtime_error("did not get scheduler on dump");
   std::string jobname=inname+".xml";
   std::cout << "Converting scheduler file " << inname << " to " <<  jobname << std::endl;
   std::filesystem::path pjobname(jobname);

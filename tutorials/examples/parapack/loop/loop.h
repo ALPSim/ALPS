@@ -70,7 +70,7 @@ public:
     operators_p_(), fragments_(), current_(nsites_), clusters_(),
     r_time_(engine(), boost::exponential_distribution<>(beta_ * nbonds_ / 2)) {
     if (!is_bipartite())
-      boost::throw_exception(std::invalid_argument("non-bipartite lattice"));
+      throw std::invalid_argument("non-bipartite lattice");
   }
 
   void init_observables(alps::Parameters const&, alps::ObservableSet& obs) {

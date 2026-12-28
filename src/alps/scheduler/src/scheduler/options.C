@@ -17,8 +17,7 @@
 #include <alps/utilities/copyright.hpp>
 #include <alps/cli.hpp>
 #include <alps/cli/options.hpp>
-#include <boost/limits.hpp>
-#include <boost/throw_exception.hpp>
+#include <limits>
 #include <iostream>
 #include <stdexcept>
 
@@ -89,9 +88,9 @@ NoJobfileOptions::NoJobfileOptions(int argc, char** argv, const std::string& cit
 #endif
 
   if(min_cpus>max_cpus)
-    boost::throw_exception(std::runtime_error("Minimum number of CPUs larger than maximum number of CPU"));
+    throw std::runtime_error("Minimum number of CPUs larger than maximum number of CPU");
   if(min_check_time>max_check_time)
-    boost::throw_exception(std::runtime_error("Minimum time between checks larger than maximum time"));
+    throw std::runtime_error("Minimum time between checks larger than maximum time");
   }
 }
 
@@ -132,12 +131,12 @@ Options::Options(int argc, char** argv, const std::string& citation_component)
   if (!filename.empty())
     jobfilename=std::filesystem::path(filename);
   else
-    boost::throw_exception(std::runtime_error("No job file specified"));
+    throw std::runtime_error("No job file specified");
     
   if(min_cpus>max_cpus)
-    boost::throw_exception(std::runtime_error("Minimum number of CPUs larger than maximum number of CPU"));
+    throw std::runtime_error("Minimum number of CPUs larger than maximum number of CPU");
   if(min_check_time>max_check_time)
-    boost::throw_exception(std::runtime_error("Minimum time between checks larger than maximum time"));
+    throw std::runtime_error("Minimum time between checks larger than maximum time");
   }
 }
     

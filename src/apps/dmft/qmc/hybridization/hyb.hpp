@@ -23,14 +23,15 @@
 #include "hybsegment.hpp"
 #include "hyblocal.hpp"
 #include "hybconfig.hpp"
+#include <cstdint>
 
 #ifdef HYB_SIM_MAIN
-boost::uint64_t sweep_count;
-std::vector<boost::uint64_t> nacc,nprop;
+std::uint64_t sweep_count;
+std::vector<std::uint64_t> nacc,nprop;
 std::vector<std::string> update_type;
 #else
-extern boost::uint64_t sweep_count;
-extern std::vector<boost::uint64_t> nacc,nprop;
+extern std::uint64_t sweep_count;
+extern std::vector<std::uint64_t> nacc,nprop;
 extern std::vector<std::string> update_type;
 #endif
 
@@ -99,9 +100,9 @@ private:
   double full_weight() const;
 
   //algorithm parameters
-  boost::uint64_t sweeps;
-  boost::uint64_t thermalization_sweeps;
-  boost::uint64_t total_sweeps;
+  std::uint64_t sweeps;
+  std::uint64_t thermalization_sweeps;
+  std::uint64_t total_sweeps;
   std::size_t n_orbitals;
   double sign;
 

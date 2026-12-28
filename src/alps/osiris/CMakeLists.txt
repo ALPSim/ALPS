@@ -24,10 +24,10 @@ target_sources(alps_osiris PUBLIC
   FILES
     include/alps/osiris.h
     include/alps/osiris/boost/array.h
-    include/alps/osiris/boost/ublas.h
     include/alps/osiris/buffer.h
     include/alps/osiris/comm.h
     include/alps/osiris/dump.h
+    include/alps/osiris/eigen.h
     include/alps/osiris/mpdump.h
     include/alps/osiris/process.h
     include/alps/osiris/std/deque.h

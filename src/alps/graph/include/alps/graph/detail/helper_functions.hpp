@@ -16,8 +16,7 @@
 
 #include <alps/graph/canonical_properties_traits.hpp>
 #include <vector>
-#include <boost/type_traits/is_unsigned.hpp>
-#include <boost/static_assert.hpp>
+#include <type_traits>
 
 namespace alps {
 namespace graph {
@@ -26,7 +25,7 @@ namespace detail {
 template <typename Graph>
 std::vector<std::size_t> build_vertex_to_partition_index_map(typename alps::graph::partition_type<Graph>::type const& partition, Graph const& G)
 {
-    BOOST_STATIC_ASSERT(( boost::is_unsigned<typename boost::graph_traits<Graph>::vertex_descriptor>::value ));
+    static_assert(std::is_unsigned<typename boost::graph_traits<Graph>::vertex_descriptor>::value);
     std::vector<std::size_t> partition_of(num_vertices(G));
     for (typename alps::graph::partition_type<Graph>::type::const_iterator it = partition.begin(); it != partition.end(); ++it)
     {

@@ -32,19 +32,19 @@ namespace wanglandau {
   struct reweight {};
 
   template<typename WL_TYPE>
-  struct is_learning_phase { BOOST_STATIC_CONSTANT(bool, value = false); };
+  struct is_learning_phase { static const bool value = false; };
   template<>
-  struct is_learning_phase<learn> { BOOST_STATIC_CONSTANT(bool, value = true); };
+  struct is_learning_phase<learn> { static const bool value = true; };
 
   template<typename WL_TYPE>
-  struct is_measurement_phase { BOOST_STATIC_CONSTANT(bool, value = false); };
+  struct is_measurement_phase { static const bool value = false; };
   template<>
-  struct is_measurement_phase<measure> { BOOST_STATIC_CONSTANT(bool, value = true); };
+  struct is_measurement_phase<measure> { static const bool value = true; };
 
   template<typename WL_TYPE>
-  struct is_reweighting_phase { BOOST_STATIC_CONSTANT(bool, value = false); };
+  struct is_reweighting_phase { static const bool value = false; };
   template<>
-  struct is_reweighting_phase<reweight> { BOOST_STATIC_CONSTANT(bool, value = true); };
+  struct is_reweighting_phase<reweight> { static const bool value = true; };
 
   typedef std::map<std::string, std::vector<double> > observable_map_type;
 }
@@ -52,9 +52,9 @@ namespace wanglandau {
 
 class wanglandau_weight {
 private:
-  BOOST_STATIC_CONSTANT(int, unknown = 0);
-  BOOST_STATIC_CONSTANT(int, ascending = 1);
-  BOOST_STATIC_CONSTANT(int, descending = 2);
+  static const int unknown = 0;
+  static const int ascending = 1;
+  static const int descending = 2;
 
 public:
   typedef integer_range<int> range_t;
@@ -110,7 +110,7 @@ public:
     if (walk_range_.is_included(bin)) {
       weight_[bin2index(bin)] = w;
     } else {
-      boost::throw_exception(std::range_error("wanglandau_weight::set_weight()"));
+      throw std::range_error("wanglandau_weight::set_weight()");
     }
   }
 
@@ -180,7 +180,7 @@ public:
   void load_weight(Parameters const& params) {
     range_t load_range;
     std::vector<std::filesystem::path> dumpfiles = weight_dumpfiles(params);
-    BOOST_FOREACH(std::filesystem::path const& path, dumpfiles) {
+    for (std::filesystem::path const& path : dumpfiles) {
       IXDRFileDump dp(path);
       range_t r;
       std::valarray<double> logg;
@@ -197,7 +197,7 @@ public:
         range_t v = overlap(load_range, r);
         if (v.empty()) {
           std::cerr << "no overlap\n";
-          boost::throw_exception(std::runtime_error("wanglandau_weight::load_weight()"));
+          throw std::runtime_error("wanglandau_weight::load_weight()");
         }
         int count = 0;
         double diff = 0;
@@ -209,12 +209,12 @@ public:
           } else if (logg[b - r.min()] > epsilon || log(weight_[bin2index(b)]) > epsilon) {
             std::cerr << "inconsistent weight: " << b << ' ' << logg[b - r.min()] << ' '
                       << log(weight_[bin2index(b)]) << std::endl;
-            boost::throw_exception(std::runtime_error("wanglandau_weight::load_weight()"));
+            throw std::runtime_error("wanglandau_weight::load_weight()");
           }
         }
         if (count == 0) {
           std::cerr << "no count: " << count << std::endl;
-          boost::throw_exception(std::runtime_error("wanglandau_weight::load_weight()"));
+          throw std::runtime_error("wanglandau_weight::load_weight()");
         }
         diff /= count;
         // read weight into weight_
@@ -240,7 +240,7 @@ public:
     // check whether the input weight covers the whole range
     if (overlap(measure_range_, load_range) != measure_range_) {
       std::cerr << measure_range_ << ' ' << load_range << std::endl;
-      boost::throw_exception(std::runtime_error("wanglandau_weight::load_weight()"));
+      throw std::runtime_error("wanglandau_weight::load_weight()");
     }
   }
 
@@ -261,7 +261,7 @@ public:
     input::wanglandau_weight_dump const dump = input::read_wanglandau_weight_dump(params);
     std::filesystem::path basedir = absolute(std::filesystem::path(dump.dir_name));
     std::vector<std::filesystem::path> dumpfiles;
-    BOOST_FOREACH(std::string const& f, dump.files) {
+    for (std::string const& f : dump.files) {
       dumpfiles.push_back(alps::fs::absolute(std::filesystem::path(f), basedir));
     }
     return dumpfiles;

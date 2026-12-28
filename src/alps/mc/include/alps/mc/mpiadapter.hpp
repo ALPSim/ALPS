@@ -6,7 +6,7 @@
 #pragma once
 
 #include <boost/function.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 
 #include <alps/config.hpp>
 

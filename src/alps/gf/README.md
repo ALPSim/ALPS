@@ -13,10 +13,8 @@ in namespace `alps::numerics`.
 ## Building and linking
 
 GF needs [Eigen](https://eigen.tuxfamily.org) 3.3 or newer, like
-[ALEA v2](../aleav2/README.md); it was tested with Eigen 5.0.1. ALPS builds `ALPS::gf`
-only when CMake finds Eigen, and reports otherwise during configuration. Set
-`CMAKE_DISABLE_FIND_PACKAGE_Eigen3=ON` to leave it out. An installed SDK
-provides it as a separate component:
+[ALEA v2](../aleav2/README.md); it was tested with Eigen 5.0.1. ALPS itself requires Eigen, so `ALPS::gf` is
+always built. An installed SDK provides it as a separate component:
 
 ```cmake
 find_package(ALPS CONFIG REQUIRED COMPONENTS gf)
@@ -82,6 +80,8 @@ The tests also use ALPSCore's `near.hpp`, its MPI test helpers and the
 This README is ALPS's own.
 
 ### Local changes
+
+ALPS replaces the Boost facilities that have a C++17 equivalent with that equivalent, such as `static_assert` for `BOOST_STATIC_ASSERT` and `std::unique_ptr` for `boost::scoped_ptr`. This changes no behavior.
 
 Two imported type traits relied on their includers for some declarations. Each
 now includes what it needs, so it compiles on its own, and a comment marks the

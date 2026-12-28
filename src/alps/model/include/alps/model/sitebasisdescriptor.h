@@ -54,8 +54,8 @@ public:
   std::size_t num_states() const
   {
     if (!valid_ && !const_cast<SiteBasisDescriptor*>(this)->evaluate())
-      boost::throw_exception(std::runtime_error("Cannot evaluate quantum"
-        " numbers in site basis " + name()));
+      throw std::runtime_error("Cannot evaluate quantum"
+        " numbers in site basis " + name());
     return num_states_;
   }
   bool set_parameters(const Parameters&, bool=false);
@@ -105,7 +105,7 @@ bool SiteBasisDescriptor<I>::valid(const std::vector<half_integer<I> >& x) const
 {
   alps::Parameters p(parms_);
   if(!valid_ && !const_cast<SiteBasisDescriptor*>(this)->evaluate())
-    boost::throw_exception(std::runtime_error("Cannot evaluate quantum numbers in site basis " +name()));
+    throw std::runtime_error("Cannot evaluate quantum numbers in site basis " +name());
   if (this->size() != x.size())
     return false;
   for (std::size_t i=0;i<this->size();++i) {
@@ -140,15 +140,15 @@ bool SiteBasisDescriptor<I>::evaluate()
     it->reset_limits();
     valid_ = valid_ && it->set_parameters(q_parms_);
     if(!valid_) break;
-    q_parms_[it->name()]=it->min BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    q_parms_[it->name()]=it->min();
   }
   if (valid_ && this->begin()!=this->end()) {
     num_states_=1;
     iterator rit=this->end()-1;
     // no dependencies
     while(rit->set_parameters(parms_)) {
-      if(rit->levels()>=half_integer<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ().to_double()) {
-        num_states_=std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+      if(rit->levels()>=half_integer<I>::max().to_double()) {
+        num_states_=std::numeric_limits<I>::max();
         return true;
       }
       num_states_ *= rit->levels();
@@ -163,11 +163,11 @@ bool SiteBasisDescriptor<I>::evaluate()
       iterator it=this->begin();
       Parameters p=q_parms_;
       it->set_parameters(p);
-      if(it->levels()==std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) {
-        num_states_=std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+      if(it->levels()==std::numeric_limits<I>::max()) {
+        num_states_=std::numeric_limits<I>::max();
         return true;
       }
-      for(half_integer<I> q=it->min BOOST_PREVENT_MACRO_SUBSTITUTION ();q<=it->max BOOST_PREVENT_MACRO_SUBSTITUTION ();++q) {
+      for(half_integer<I> q=it->min();q<=it->max();++q) {
         p[it->name()]=q;
         s.push(q_pair(it,p));
       }
@@ -178,8 +178,8 @@ bool SiteBasisDescriptor<I>::evaluate()
         iterator itt=it+1;
         if(itt==rit) {
           itt->set_parameters(p);
-          if(itt->levels()==std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) {
-            num_states_=std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+          if(itt->levels()==std::numeric_limits<I>::max()) {
+            num_states_=std::numeric_limits<I>::max();
             return true;
           }
           n+=itt->levels();
@@ -187,11 +187,11 @@ bool SiteBasisDescriptor<I>::evaluate()
         else {
           ++it;
           it->set_parameters(p);
-          if(it->levels()==std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) {
-            num_states_=std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+          if(it->levels()==std::numeric_limits<I>::max()) {
+            num_states_=std::numeric_limits<I>::max();
             return true;
           }
-          for(half_integer<I> q=it->min BOOST_PREVENT_MACRO_SUBSTITUTION ();q<=it->max BOOST_PREVENT_MACRO_SUBSTITUTION ();++q) {
+          for(half_integer<I> q=it->min();q<=it->max();++q) {
             p[it->name()]=q;
             s.push(q_pair(it,p));
           }
@@ -230,7 +230,7 @@ SiteBasisDescriptor<I>::SiteBasisDescriptor(const XMLTag& intag, std::istream& i
       }
     }
     if (tag.name !="/SITEBASIS")
-      boost::throw_exception(std::runtime_error("Illegal tag <" + tag.name + "> in <SITEBASIS> element"));
+      throw std::runtime_error("Illegal tag <" + tag.name + "> in <SITEBASIS> element");
   }
   parms_=read_parms_;
   init_dependencies();

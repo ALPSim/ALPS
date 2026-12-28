@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     os << alps::start_tag("CLONE")
        << alps::attribute("dumpfile", argv[i])
        << params;
-    BOOST_FOREACH(alps::ObservableSet const& m, obs) m.write_xml(os);
+    for (alps::ObservableSet const& m : obs) m.write_xml(os);
     info.write_xml(os);
     os << alps::end_tag("CLONE");
   }

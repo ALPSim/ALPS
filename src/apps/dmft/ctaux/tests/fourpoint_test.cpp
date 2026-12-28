@@ -21,7 +21,7 @@
 // (particle-hole and particle-particle, equal and opposite spins), at every
 // measured triplet (Q, K, K') and frequency, against the exact two-particle
 // Green's function of the cluster Hamiltonian (exact_two_particle.hpp), in
-// units of the error bars (dmft_hypothesis.hpp).
+// units of the error bars (alps/testing/mc_hypothesis.hpp).
 //
 // CtauxTwoParticle.OneSiteClusterAgainstCthybSegment: a one-site cluster with
 // an impurity level coupled to three bath levels (write_bath_G0), at U = 2.
@@ -65,7 +65,7 @@
 #include "cluster.h"
 #include "ctauxnames.h"
 #include "dca_test_run.hpp"
-#include "dmft_hypothesis.hpp"
+#include "alps/testing/mc_hypothesis.hpp"
 #include "exact_two_particle.hpp"
 
 namespace {

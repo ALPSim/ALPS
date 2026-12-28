@@ -68,8 +68,8 @@ public:
   /// @returns 1.
   result_type max() const;
 #else
-  result_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { return static_cast<RealType>(0.); }
-  result_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { return static_cast<RealType>(1.); }
+  result_type min() const { return static_cast<RealType>(0.); }
+  result_type max() const { return static_cast<RealType>(1.); }
 #endif
 };
 

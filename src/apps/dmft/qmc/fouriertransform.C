@@ -16,18 +16,16 @@
 
 #include <utility> // Boost.Math 1.76 includes this inside a namespace.
 #include <boost/math/constants/constants.hpp>
-#include <alps/config.h> // needed to set up correct bindings
-#include <boost/numeric/bindings/ublas.hpp>
-#include <boost/numeric/bindings/lapack/driver/gesv.hpp>
+#include <Eigen/LU>
+#include <stdexcept>
 
 #include "fouriertransform.h"
 #include <valarray>
-#include <boost/numeric/ublas/io.hpp>
 
 #include <math.h>
 #include <stdexcept>
 
-typedef boost::numeric::ublas::matrix<double,boost::numeric::ublas::column_major> dense_matrix;
+typedef Eigen::MatrixXd dense_matrix;
 
 
 void FourierTransformer::backward_ft(itime_green_function_t &G_tau, 
@@ -72,7 +70,7 @@ void FourierTransformer::backward_ft(itime_green_function_t &G_tau,
 void generate_spline_matrix(dense_matrix & spline_matrix, double dt) {
   
   // spline_matrix has dimension (N+1)x(N+1)
-  int Np1 = spline_matrix.size1();
+  int Np1 = spline_matrix.rows();
   //std::cout<<"spline matrix size is: "<<Np1<<std::endl;
   // A is the matrix whose inverse defines spline_matrix
   //   
@@ -83,8 +81,7 @@ void generate_spline_matrix(dense_matrix & spline_matrix, double dt) {
   //
   //                    1  4  1
   //     -2 -1     0       1  2
-  spline_matrix.clear(); 
-  dense_matrix A = 4*dt/6.*boost::numeric::ublas::identity_matrix<double>(Np1);
+  dense_matrix A = 4*dt/6.*dense_matrix::Identity(Np1, Np1);
   
   for (int i=1; i<Np1-1; i++) {
     A(i,i-1) = dt/6.;
@@ -98,10 +95,10 @@ void generate_spline_matrix(dense_matrix & spline_matrix, double dt) {
   A(Np1-1, Np1-1) = 2*dt/6.;
   
   // solve A*spline_matrix=I
-  // gesv solves A*X=B, input for B is I, output (=solution X) is spline_matrix
-  spline_matrix = boost::numeric::ublas::identity_matrix<double>(Np1);   
-  boost::numeric::ublas::vector<fortran_int_t> ipivot(A.size1());
-  boost::numeric::bindings::lapack::gesv(A, ipivot,spline_matrix);
+  Eigen::PartialPivLU<dense_matrix> lu(A);
+  if (lu.matrixLU().diagonal().cwiseAbs().minCoeff() == 0.)
+    throw std::runtime_error("FourierTransformer: the spline matrix is singular");
+  spline_matrix = lu.inverse();
 }
 
 
@@ -109,7 +106,7 @@ void generate_spline_matrix(dense_matrix & spline_matrix, double dt) {
 void evaluate_second_derivatives(double dt/*, double BETA*/, dense_matrix & spline_matrix, std::vector<double> & g, std::vector<double> & second_derivatives, const double c1g, const double c2g, const double c3g) {
   
   // g, rhs and second_derivatives have dimension N+1
-  int Np1 = spline_matrix.size1();
+  int Np1 = spline_matrix.rows();
   //assert(c1g==1); 
   // rhs is the vector containing the data of the curve y = g(tau), which allows to 
   // compute the vector of second derivatives y'' at times tau_n by evaluating

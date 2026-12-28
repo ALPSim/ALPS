@@ -17,6 +17,8 @@ endif()
 block(SCOPE_FOR VARIABLES PROPAGATE ALPS_FOUND ALPS_NOT_FOUND_MESSAGE)
   find_dependency(Threads)
   find_dependency(Boost 1.76 CONFIG)
+  # No version: see the Eigen lookup in src/alps/CMakeLists.txt.
+  find_dependency(Eigen3 CONFIG)
   set(HDF5_USE_STATIC_LIBRARIES "@HDF5_USE_STATIC_LIBRARIES@")
   find_dependency(HDF5 @ALPS_HDF5_MIN_VERSION@ MODULE COMPONENTS C)
   if(@ALPS_ENABLE_MPI@)

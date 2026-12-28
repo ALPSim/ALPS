@@ -36,7 +36,7 @@ public:
   typedef typename base_type::input_type input_type;
   typedef typename base_type::result_type result_type;
 
-  BOOST_STATIC_CONSTANT(int, dim = N);
+  static const int dim = N;
 
   uniform_on_sphere_n() : base_(dim) { }
 
@@ -74,7 +74,7 @@ public:
   typedef RealType input_type;
   typedef Cont result_type;
   
-  BOOST_STATIC_CONSTANT(int, dim = 1);
+  static const int dim = 1;
 
   uniform_on_sphere_n() : real_(0,1), container_(dim) { }
 
@@ -114,7 +114,7 @@ public:
   typedef RealType input_type;
   typedef Cont result_type;
   
-  BOOST_STATIC_CONSTANT(int, dim = 2);
+  static const int dim = 2;
 
   uniform_on_sphere_n() : real_(-1,1), container_(dim) { }
 
@@ -163,7 +163,7 @@ public:
   typedef RealType input_type;
   typedef Cont result_type;
   
-  BOOST_STATIC_CONSTANT(int, dim = 3);
+  static const int dim = 3;
 
   uniform_on_sphere_n() : real_(-1,1), container_(dim) { }
 

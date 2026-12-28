@@ -1,4 +1,5 @@
-# Citation integration checks are optional for native-only builds.
+# The check of the citation catalog needs Python with PyYAML and jsonschema;
+# the programs' notices are checked without it (citation_runs.cpp).
 if(NOT ALPS_CITATION_PYTHON)
   find_package(Python3 3.11 QUIET COMPONENTS Interpreter)
   if(Python3_Interpreter_FOUND)
@@ -12,26 +13,19 @@ if(ALPS_CITATION_PYTHON)
     set(ALPS_CITATION_PYTHON "")
   endif()
 endif()
-if(NOT ALPS_CITATION_PYTHON)
-  message(STATUS "Skipping citation integration checks: Python with PyYAML/jsonschema unavailable")
-  return()
+if(ALPS_CITATION_PYTHON)
+  add_test(NAME citation_catalog COMMAND "${ALPS_CITATION_PYTHON}"
+    "${PROJECT_SOURCE_DIR}/.github/scripts/generate_citations.py" --check)
+  set_tests_properties(citation_catalog PROPERTIES LABELS citations TIMEOUT 60)
+else()
+  message(STATUS "Skipping the citation catalog check: Python with PyYAML/jsonschema unavailable")
 endif()
 
-add_test(NAME citation_catalog COMMAND "${ALPS_CITATION_PYTHON}"
-  "${PROJECT_SOURCE_DIR}/.github/scripts/generate_citations.py" --check)
-set_tests_properties(citation_catalog PROPERTIES LABELS citations TIMEOUT 60)
-
+# The scheduler probe, and the programs with their citation components.
 add_executable(citation_runtime "${CMAKE_CURRENT_LIST_DIR}/citation_runtime.cpp")
 target_link_libraries(citation_runtime PRIVATE ALPS::alps)
-add_test(NAME citation_runtime_serial COMMAND "${ALPS_CITATION_PYTHON}"
-  "${CMAKE_CURRENT_LIST_DIR}/check_citation_runtime.py" "$<TARGET_FILE:citation_runtime>")
-set_tests_properties(citation_runtime_serial PROPERTIES LABELS citations TIMEOUT 180)
-if(ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE)
-  add_test(NAME citation_runtime_mpi COMMAND "${ALPS_CITATION_PYTHON}"
-    "${CMAKE_CURRENT_LIST_DIR}/check_citation_runtime.py" "$<TARGET_FILE:citation_runtime>"
-    "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" "2" ${MPIEXEC_PREFLAGS})
-  set_tests_properties(citation_runtime_mpi PROPERTIES LABELS "citations;mpi" PROCESSORS 2 TIMEOUT 180)
-endif()
+set(citation_programs)
+set(citation_targets)
 foreach(app dmrg qwl dirloop_sse worm spinmc fulldiag sparsediag hirschfye loop
     dmft hybridization ct-hyb-segment interaction fulldiag_evaluate spinmc_evaluate checksign
     qwl_evaluate worm_evaluate simplemc pevaluate maxent ctaux)
@@ -46,24 +40,55 @@ foreach(app dmrg qwl dirloop_sse worm spinmc fulldiag sparsediag hirschfye loop
   elseif(app MATCHES "^(checksign|simplemc|pevaluate)$")
     set(component framework)
   endif()
-  add_test(NAME citation_cli_${app} COMMAND "${ALPS_CITATION_PYTHON}"
-    "${CMAKE_CURRENT_LIST_DIR}/check_citation_notice.py" "$<TARGET_FILE:${app}>" "${component}")
-  set_tests_properties(citation_cli_${app} PROPERTIES LABELS "citations;cli" TIMEOUT 300)
-  if(ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE)
-    add_test(NAME citation_cli_mpi_${app} COMMAND "${ALPS_CITATION_PYTHON}"
-      "${CMAKE_CURRENT_LIST_DIR}/check_citation_notice.py" "$<TARGET_FILE:${app}>" "${component}"
-      "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" "2" ${MPIEXEC_PREFLAGS})
-    set_tests_properties(citation_cli_mpi_${app} PROPERTIES LABELS "citations;cli;mpi" PROCESSORS 2 TIMEOUT 300)
+  list(APPEND citation_programs "${app},$<TARGET_FILE:${app}>,${component}")
+  list(APPEND citation_targets ${app})
+endforeach()
+string(JOIN "|" citation_programs ${citation_programs})
+set(citation_definitions CITATION_PROGRAMS="${citation_programs}")
+foreach(program loop dmft)
+  if(TARGET ${program})
+    string(TOUPPER ${program} name)
+    list(APPEND citation_definitions ${name}_EXECUTABLE="$<TARGET_FILE:${program}>")
   endif()
 endforeach()
-if(TARGET loop)
-  add_test(NAME citation_calculation_loop COMMAND "${ALPS_CITATION_PYTHON}"
-    "${CMAKE_CURRENT_LIST_DIR}/check_citation_startup.py" "$<TARGET_FILE:loop>"
-    "${PROJECT_SOURCE_DIR}/src/alps/resources")
-  set_tests_properties(citation_calculation_loop PROPERTIES LABELS "citations;cli" TIMEOUT 120)
+set(citation_catalog_data "${PROJECT_SOURCE_DIR}/.github/scripts/citations/generated")
+if(ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE)
+  string(JOIN "|" citation_launcher "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${MPIEXEC_PREFLAGS})
 endif()
-if(TARGET dmft)
-  add_test(NAME citation_dmft_builtin_solvers COMMAND "${ALPS_CITATION_PYTHON}"
-    "${CMAKE_CURRENT_LIST_DIR}/check_citation_dmft.py" "$<TARGET_FILE:dmft>")
-  set_tests_properties(citation_dmft_builtin_solvers PROPERTIES LABELS "citations;cli" TIMEOUT 120)
+
+# The scheduler entry points, through the probe; with MPI also on two ranks.
+foreach(suffix "" _mpi)
+  if(suffix AND NOT citation_launcher)
+    continue()
+  endif()
+  add_executable(citation_scheduler${suffix} "${CMAKE_CURRENT_LIST_DIR}/citation_scheduler.cpp")
+  target_compile_definitions(citation_scheduler${suffix} PRIVATE
+    CITATION_RUNTIME_EXECUTABLE="$<TARGET_FILE:citation_runtime>"
+    $<$<BOOL:${suffix}>:CITATION_MPIEXEC="${citation_launcher}">)
+  target_include_directories(citation_scheduler${suffix} PRIVATE "${citation_catalog_data}")
+  add_dependencies(citation_scheduler${suffix} citation_runtime)
+  if(suffix)
+    alps_add_gtest(citation_scheduler${suffix} COMPONENT citations LABELS mpi TIMEOUT 180 THREADS 2)
+  else()
+    alps_add_gtest(citation_scheduler${suffix} COMPONENT citations LABELS integration TIMEOUT 180)
+  endif()
+endforeach()
+
+# The programs' notices; with MPI their information options also on two ranks.
+if(citation_programs)
+  foreach(suffix "" _mpi)
+    if(suffix AND NOT citation_launcher)
+      continue()
+    endif()
+    add_executable(citation_runs${suffix} "${CMAKE_CURRENT_LIST_DIR}/citation_runs.cpp")
+    target_compile_definitions(citation_runs${suffix} PRIVATE ${citation_definitions}
+      $<$<BOOL:${suffix}>:CITATION_MPIEXEC="${citation_launcher}">)
+    target_include_directories(citation_runs${suffix} PRIVATE "${citation_catalog_data}")
+    add_dependencies(citation_runs${suffix} ${citation_targets})
+    if(suffix)
+      alps_add_gtest(citation_runs${suffix} COMPONENT citations LABELS cli mpi TIMEOUT 300 THREADS 2)
+    else()
+      alps_add_gtest(citation_runs${suffix} COMPONENT citations LABELS cli TIMEOUT 300)
+    endif()
+  endforeach()
 endif()

@@ -14,7 +14,6 @@
 *****************************************************************************/
 
 #include "interaction_expansion.hpp"
-#include <boost/numeric/bindings/blas/level2/ger.hpp>
 
 /// @brief This function performs the InteractionExpansion update of adding one vertex to the set of vertices. If the 
 ///        Green's function for the measurement has to be tracked it calls the function that does that.
@@ -24,15 +23,15 @@
 
 double InteractionExpansion::fastupdate_up(const int flavor, bool compute_only_weight)
 {
-  assert(num_rows(M[flavor].matrix()) == num_cols(M[flavor].matrix()));
-  unsigned int noperators = num_rows(M[flavor].matrix());
+  assert(M[flavor].matrix().rows() == M[flavor].matrix().cols());
+  unsigned int noperators = M[flavor].matrix().rows();
   //current size of M: number of vertices -1. We need to add the last vertex. 
   //A pointer to the creator and annihilator is already stored in creators_ and annihilators_ at position M[flavor].size();
   double Green0_n_n=green0_spline(M[flavor].creators()[noperators],M[flavor].annihilators()[noperators]); 
-  alps::numeric::vector<double> Green0_n_j(noperators);
-  alps::numeric::vector<double> Green0_j_n(noperators);
-  alps::numeric::vector<double> lastcolumn(noperators);
-  alps::numeric::vector<double> lastrow(noperators);
+  Eigen::VectorXd Green0_n_j(noperators);
+  Eigen::VectorXd Green0_j_n(noperators);
+  Eigen::VectorXd lastcolumn(noperators);
+  Eigen::VectorXd lastrow(noperators);
   //compute the Green's functions with interpolation
   for(unsigned int i=0;i<noperators;++i){
     Green0_n_j[i]=green0_spline(M[flavor].creators()[noperators],M[flavor].annihilators()[i]);
@@ -40,9 +39,9 @@ double InteractionExpansion::fastupdate_up(const int flavor, bool compute_only_w
   }
   //compute the last row
   if(noperators!=0)
-    gemv(M[flavor].matrix(),Green0_j_n,lastcolumn);
+    lastcolumn.noalias() = M[flavor].matrix().map() * Green0_j_n;
   //compute lambda
-  double ip = (noperators==0?0:scalar_product(Green0_n_j, lastcolumn));
+  double ip = (noperators==0?0:Green0_n_j.dot(lastcolumn));
   double lambda = Green0_n_n - ip + M[flavor].alpha()[noperators];
   //return weight if we have nothing else to do
   if(compute_only_weight){
@@ -50,16 +49,16 @@ double InteractionExpansion::fastupdate_up(const int flavor, bool compute_only_w
   }
   //compute last column
   if(noperators!=0)
-    gemv(transpose(M[flavor].matrix()), Green0_n_j, lastrow);
+    lastrow.noalias() = M[flavor].matrix().map().transpose() * Green0_n_j;
   //compute norm of vector and mean for roundoff error check
   if(noperators > 0){
     lastrow    *= 1./lambda;
-    boost::numeric::bindings::blas::ger(1.0,lastcolumn,lastrow,M[flavor].matrix());
+    M[flavor].matrix().map().noalias() += lastcolumn * lastrow.transpose();
     lastcolumn *= 1./lambda;
     //std::cout<<lambda<<" "<<M[flavor]<<std::endl;
   }
   //add row and column to M
-  resize(M[flavor].matrix(), noperators+1, noperators+1);
+  M[flavor].matrix().resize(noperators+1, noperators+1);
   for(unsigned int i=0;i<noperators;++i){
     M[flavor].matrix()(i, noperators)=-lastcolumn[i];
   }
@@ -77,12 +76,9 @@ double InteractionExpansion::fastupdate_up(const int flavor, bool compute_only_w
 double InteractionExpansion::fastupdate_down(const int operator_nr, const int flavor, bool compute_only_weight)
 {
   using std::swap;
-  using alps::numeric::column_view;
-  using alps::numeric::vector;
-  using alps::numeric::matrix;
-  assert(num_rows(M[flavor].matrix()) == num_cols(M[flavor].matrix()));
+  assert(M[flavor].matrix().rows() == M[flavor].matrix().cols());
   //perform updates according to formula 21.1, 21.2
-  unsigned int noperators=num_rows(M[flavor].matrix());  //how many operators do we have in total?
+  unsigned int noperators=M[flavor].matrix().rows();  //how many operators do we have in total?
   if(compute_only_weight){
     return M[flavor].matrix()(operator_nr,operator_nr);
   }
@@ -99,16 +95,16 @@ double InteractionExpansion::fastupdate_down(const int operator_nr, const int fl
   swap(M[flavor].alpha()[operator_nr],        M[flavor].alpha()[noperators-1]);
   double Mnn=M[flavor].matrix()(noperators-1,noperators-1);
   //now perform fastupdate of M
-  vector<double> lastrow(noperators-1);
-  vector<double> lastcolumn(column_view<matrix<double> >(M[flavor].matrix(),noperators-1));
+  Eigen::VectorXd lastrow(noperators-1);
+  Eigen::VectorXd lastcolumn = M[flavor].matrix().map().col(noperators-1);
   for(unsigned int j=0;j<noperators-1;++j){
     lastrow[j]=M[flavor].matrix()(noperators-1, j);
   }
   if(noperators>1)
     lastcolumn *= -1./Mnn;
-  resize(M[flavor].matrix(),noperators-1,noperators-1);  //lose the last row and last column, reduce size by one, but keep contents.
-  if(noperators>1)
-    boost::numeric::bindings::blas::ger(1.0,lastcolumn,lastrow,M[flavor].matrix());
+  M[flavor].matrix().resize(noperators-1,noperators-1);  //lose the last row and last column, reduce size by one, but keep contents.
+  if(noperators>1)  // lastcolumn still has the entry of the removed row
+    M[flavor].matrix().map().noalias() += lastcolumn.head(noperators-1) * lastrow.transpose();
   return Mnn;  //the determinant ratio det D_{k-1}/det D_{k}
 }
 

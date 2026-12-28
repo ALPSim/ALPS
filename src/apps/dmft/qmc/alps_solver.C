@@ -18,7 +18,7 @@
 #include "alps_solver.h"
 #include "xml.h"
 #include "types.h"
-#include <boost/assert.hpp>
+#include <cassert>
 #include <alps/osiris/comm.h>
 #include <alps/parameter_input.hpp>
 #include <alps/scheduler/options.h>
@@ -80,7 +80,7 @@ int alps::ImpuritySolver::solve_it(Parameters const& p)
 
 itime_green_function_t  alps::ImpuritySolver::solve(const itime_green_function_t & G0, const input::dmft_parameters& p)
 {
-  BOOST_ASSERT(is_master());
+  assert(is_master());
   
   alps::Parameters parms(parms_);
   parms["H"]=p.h;
@@ -95,8 +95,7 @@ itime_green_function_t  alps::ImpuritySolver::solve(const itime_green_function_t
   int res=solve_it(parms);
   //std::filesystem::remove(basename_+".h5");
   if (res)
-    boost::throw_exception(
-                           std::runtime_error(" solver finished with nonzero exit code"));
+    throw std::runtime_error(" solver finished with nonzero exit code");
   
   // now extract the resuls
   itime_green_function_t G = 
@@ -116,7 +115,7 @@ alps::ImpuritySolver::solve_omega(const matsubara_green_function_t& G0_omega, co
 std::pair<matsubara_green_function_t, itime_green_function_t>
 alps::ImpuritySolver::solve_omega(const matsubara_green_function_t& G0_omega)
 {
-  BOOST_ASSERT(is_master());
+  assert(is_master());
   alps::Parameters parms(parms_);
   
   //std::filesystem::remove(basename_+".h5");
@@ -130,8 +129,7 @@ alps::ImpuritySolver::solve_omega(const matsubara_green_function_t& G0_omega)
   int res=solve_it(parms);
   //std::filesystem::remove(basename_+".h5");
   if (res)
-    boost::throw_exception(
-                           std::runtime_error(" solver finished with nonzero exit code"));
+    throw std::runtime_error(" solver finished with nonzero exit code");
   
   std::pair<matsubara_green_function_t, itime_green_function_t> G = 
   dynamic_cast<MatsubaraImpurityTask*>(get_task())

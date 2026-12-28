@@ -85,9 +85,10 @@ def report(found, gone=(), for_site=False):
         intro = "%s changes files that %d page(s) of the ALPS website describe (from [`%s`](%s%s))." % (
             "The PR" if for_site else "This PR", len(pages), MAP_PATH, SITE, MAP_PATH)
         if not for_site:
+            # On merge the workflow opens the website issue itself (--site-issue).
             intro += (" If one is now out of date, update it in "
-                      "[alpsim.github.io](https://github.com/ALPSim/alpsim.github.io) (en, zh-cn and ja) "
-                      "or open an issue there.")
+                      "[alpsim.github.io](https://github.com/ALPSim/alpsim.github.io) (en, zh-cn and ja); "
+                      "otherwise an issue there lists these pages once this PR is merged.")
         lines += ["### Website pages to check", "", intro, "",
                   "| Area | Changed %s | Pages |" % ("in ALPS" if for_site else "here"), "|---|---|---|"]
         for name, hits, entry_pages in found:

@@ -24,7 +24,6 @@
 #include <filesystem>
 #include <alps/utilities/fs/absolute.hpp>
 #include <fstream>
-#include <boost/throw_exception.hpp>
 #include <fstream>
 #include <stdexcept>
 
@@ -64,12 +63,12 @@ void WorkerTask::handle_tag(std::istream& infile, const XMLTag& intag)
   XMLTag tag=intag;
   // scan for <CHECKPOINT> tag
   if (tag.type==XMLTag::SINGLE)
-    boost::throw_exception(std::runtime_error("<CHECKPOINT> element missing in task file"));
+    throw std::runtime_error("<CHECKPOINT> element missing in task file");
   std::string worker_close ="/"+worker_tag();
   tag=parse_tag(infile,true);
   while (tag.name!="CHECKPOINT") {
     if(tag.name==worker_close)
-      boost::throw_exception(std::runtime_error("<CHECKPOINT> element missing in task file"));
+      throw std::runtime_error("<CHECKPOINT> element missing in task file");
     skip_element(infile,tag);
     tag=parse_tag(infile,true);
   }
@@ -78,7 +77,7 @@ void WorkerTask::handle_tag(std::istream& infile, const XMLTag& intag)
   CheckpointFiles files;
   while (tag.name == "CHECKPOINT") {
     if (tag.attributes["file"]=="")
-      boost::throw_exception(std::runtime_error("file attribute missing in <CHECKPOINT> element in task file"));
+      throw std::runtime_error("file attribute missing in <CHECKPOINT> element in task file");
     if (tag.attributes["format"]=="osiris")
       files.in=alps::fs::absolute(
       std::filesystem::path(tag.attributes["file"]),infilename.parent_path());
@@ -86,7 +85,7 @@ void WorkerTask::handle_tag(std::istream& infile, const XMLTag& intag)
       files.hdf5in=alps::fs::absolute(
       std::filesystem::path(tag.attributes["file"]),infilename.parent_path());
     else
-      boost::throw_exception(std::runtime_error("unknown format in <CHECKPOINT> element in task file"));
+      throw std::runtime_error("unknown format in <CHECKPOINT> element in task file");
     skip_element(infile,tag);
     tag=parse_tag(infile,true);
   }
@@ -224,7 +223,7 @@ void WorkerTask::add_process(const Process& p)
     {}
 
   if(i != j)
-    boost::throw_exception(std::logic_error( "In Task::add_process: # running runs != # running processes"));
+    throw std::logic_error( "In Task::add_process: # running runs != # running processes");
 
   if(j==runs.size() || workerstatus[j] != RunOnDump) { // start new run
     runs.resize(j+1);
@@ -322,7 +321,7 @@ ResultType WorkerTask::get_summary() const
     for (unsigned int i=0; i<runs.size(); i++) {
       if (workerstatus[i]==RemoteRun) {
         if (!runs[i])
-          boost::throw_exception(std::runtime_error("Run does not exist in Task::get_measurements"));
+          throw std::runtime_error("Run does not exist in Task::get_measurements");
         where_master.push_back(dynamic_cast<RemoteWorker*>(runs[i])->process());
       }
       else if (runs[i])
@@ -362,7 +361,7 @@ double WorkerTask::work_done()  const
     for (unsigned int i=0;i<runs.size();i++) {
       if(workerstatus[i]==RemoteRun) {
          if(!runs[i])
-            boost::throw_exception(std::runtime_error( "run does not exist in Task::get_measurements"));
+            throw std::runtime_error( "run does not exist in Task::get_measurements");
         //where_master.push_back( Process(dynamic_cast<RemoteWorker&>(*runs[i]).process()));
         where_master.push_back(dynamic_cast<RemoteWorker*>(runs[i])->process());
       }
@@ -412,10 +411,10 @@ void WorkerTask::write_xml_body(alps::oxstream& out, const std::filesystem::path
   for (unsigned int i=0;i<runs.size();++i) {
     if(workerstatus[i] == RunNotExisting) {
       if(runs[i])
-        boost::throw_exception(std::logic_error("run exists but marked as non-existing"));
+        throw std::logic_error("run exists but marked as non-existing");
     }
     else if(runs[i]==0)
-      boost::throw_exception(std::logic_error("run does not exist but marked as existing"));
+      throw std::logic_error("run does not exist but marked as existing");
     else {
       if (!runfiles[i].out.empty()) {
         runfiles[i].in=optional_complete(runfiles[i].out,dir);
@@ -465,7 +464,7 @@ void WorkerTask::write_xml_body(alps::oxstream& out, const std::filesystem::path
 #endif
       }
       else
-        boost::throw_exception(std::logic_error("incorrect status of run"));
+        throw std::logic_error("incorrect status of run");
 #ifdef ALPS_HAVE_HDF5
       if (!runfiles[i].hdf5out.empty())
         runfiles[i].hdf5in=optional_complete(runfiles[i].hdf5out,dir);

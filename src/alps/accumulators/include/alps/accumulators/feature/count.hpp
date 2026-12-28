@@ -12,7 +12,7 @@
 #include <alps/hdf5/archive.hpp>
 #include <alps/utilities/short_print.hpp>
 
-#include <boost/cstdint.hpp>
+#include <cstdint>
 
 #include <algorithm>
 #include <stdexcept>
@@ -25,7 +25,7 @@ namespace alps {
         struct count_tag;
 
         template<typename T> struct count_type {
-            typedef boost::uint64_t type;
+            typedef std::uint64_t type;
         };
 
         template<typename T> struct has_feature<T, count_tag> {
@@ -218,7 +218,7 @@ namespace alps {
             template<typename T, typename B> class BaseWrapper<T, count_tag, B> : public B {
                 public:
                     virtual bool has_count() const = 0;
-                    virtual boost::uint64_t count() const = 0;
+                    virtual std::uint64_t count() const = 0;
             };
 
             template<typename T, typename B> class DerivedWrapper<T, count_tag, B> : public B {
@@ -228,7 +228,7 @@ namespace alps {
 
                     bool has_count() const { return has_feature<T, count_tag>::type::value; }
 
-                    typename boost::uint64_t count() const { return detail::count_impl(this->m_data); }
+                    typename std::uint64_t count() const { return detail::count_impl(this->m_data); }
             };
 
         }

@@ -9,7 +9,7 @@
 #ifndef ALPS_PARAMS_DICT_INIPARSER_INTERFACE_HPP_eeee10ab39ff42f29a29ed6f682e58d9
 #define ALPS_PARAMS_DICT_INIPARSER_INTERFACE_HPP_eeee10ab39ff42f29a29ed6f682e58d9
 
-#include <boost/scoped_ptr.hpp>
+#include <memory>
 #include <vector>
 #include <string>
 #include <utility> // for std::pair
@@ -22,7 +22,7 @@ namespace alps {
             class ini_dict_impl;
 
             class iniparser {
-                boost::scoped_ptr<ini_dict_impl> ini_dict_ptr_;
+                std::unique_ptr<ini_dict_impl> ini_dict_ptr_;
               public:
                 typedef std::pair<std::string, std::string> kv_pair;
                 typedef std::vector<kv_pair> kv_container_type;

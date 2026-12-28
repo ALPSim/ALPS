@@ -27,8 +27,7 @@
 #include <stdexcept>
 #include <cstdlib>
 #include <vector>
-#include <boost/throw_exception.hpp>
-#include <boost/assert.hpp>
+#include <cassert>
 
 namespace alps { namespace random { namespace sprng { namespace detail {
 
@@ -70,7 +69,7 @@ public:
     char* buf;
     std::size_t len = (*pack_fun)(genptr,&buf);
     if (buf==0)
-      boost::throw_exception(std::bad_alloc());
+      throw std::bad_alloc();
     std::copy(buf,buf+len,std::back_inserter(buffer_));
   }
 
@@ -80,10 +79,10 @@ public:
   /// @returns a newly created SPRNG generator. The return value is 0 if the creation of the generator failed
   int* unpack(int*(*unpack_fun)(const char*) )
   {
-    BOOST_ASSERT(!buffer_.empty());
+    assert(!buffer_.empty());
     int* genptr = (*unpack_fun)(&buffer_[0]);
     if (genptr==0)
-      boost::throw_exception(std::bad_alloc());
+      throw std::bad_alloc();
     return genptr;
   }
   

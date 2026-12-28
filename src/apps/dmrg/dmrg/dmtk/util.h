@@ -68,7 +68,7 @@ matrix_matrix_product(const char &c1, const char &c2,
 //  cblas_dgemm(CblasColMajor, t1, t2, m, n, k, coefa, a.array(), a.rows(), b.array(), b.rows(), coefb, res.array(), res.rows());    
   ATL_dgemm(t1, t2, m, n, k, coefa, a.array(), a.rows(), b.array(), b.rows(), coefb, res.array(), res.rows());    
 #else
-  FORTRAN_ID(dgemm)(c1, c2, m, n, k, coefa, a.array(), a.rows(), b.array(), b.rows(), coefb, res.array(), res.rows());    
+  dgemm_(c1, c2, m, n, k, coefa, a.array(), a.rows(), b.array(), b.rows(), coefb, res.array(), res.rows());    
 #endif
 }
 
@@ -97,7 +97,7 @@ matrix_matrix_product(const char &c1, const char &c2,
 //  cblas_zgemm(CblasColMajor, t1, t2, m, n, k, (const void *)&coefa, (const void *)a.array(), a.rows(), (const void *)b.array(), b.rows(), (const void *)&aux, (void *)res.array(), res.rows());    
   ATL_zgemm(t1, t2, m, n, k, (const double *)&coefa, (const double *)a.array(), a.rows(), (const double *)b.array(), b.rows(), (const double *)&coefb, (double *)res.array(), res.rows());    
 #else
-  FORTRAN_ID(zgemm)(c1, c2, m, n, k, coefa, a.array(), a.rows(), b.array(), b.rows(), coefb, res.array(), res.rows());    
+  zgemm_(c1, c2, m, n, k, coefa, a.array(), a.rows(), b.array(), b.rows(), coefb, res.array(), res.rows());    
 #endif
 }
 
@@ -129,7 +129,7 @@ matrix_matrix_product(const char &c1, const char &c2,
 //  cblas_dgemm(CblasColMajor, t1, t2, m, n, k, coef, a, lda, b, ldb, 0.f, res, ldc);    
   ATL_dgemm(t1, t2, m, n, k, coefa, a, lda, b, ldb, coefb, res, ldc);    
 #else
-  FORTRAN_ID(dgemm)(c1, c2, m, n, k, coefa, a, lda, b, ldb, coefb, res, ldc);    
+  dgemm_(c1, c2, m, n, k, coefa, a, lda, b, ldb, coefb, res, ldc);    
 #endif
 }
 
@@ -161,7 +161,7 @@ matrix_matrix_product(const char &c1, const char &c2,
 //  cblas_zgemm(CblasColMajor, t1, t2, m, n, k, (const void *)&coef, (const void *)a, lda, (const void *)b, ldb, (const void *)&coefb, (void *)res, ldc);    
   ATL_zgemm(t1, t2, m, n, k, (const double *)&coefa, (const double *)a, lda, (const double *)b, ldb, (const double *)&coefb, (double *)res, ldc);    
 #else
-  FORTRAN_ID(zgemm)(c1, c2, m, n, k, coefa, a, lda, b, ldb, coefb, res, ldc);    
+  zgemm_(c1, c2, m, n, k, coefa, a, lda, b, ldb, coefb, res, ldc);    
 #endif
 }
 
@@ -182,7 +182,7 @@ matrix_vector_product(const char& c,
     t = CblasTrans;
   cblas_dgemv(CblasColMajor, t, a.rows(), a.cols(), coefa, a.array(), a.rows(), v.array(), 1, coefb, res.array(), 1);    
 #else
-  FORTRAN_ID(dgemv)(c, a.rows(), a.cols(), coefa, a.array(), a.rows(), v.array(), 1, coefb, res.array(), 1);    
+  dgemv_(c, a.rows(), a.cols(), coefa, a.array(), a.rows(), v.array(), 1, coefb, res.array(), 1);    
 #endif
 }
 
@@ -202,7 +202,7 @@ matrix_vector_product(const char& c,
     t = CblasTrans;
   cblas_zgemv(CblasColMajor, t, a.rows(), a.cols(), (const void *)&coefa, a.array(), a.rows(), (const void *)v.array(), 1, (const void *)&coefb, (void *)res.array(), 1);    
 #else
-  FORTRAN_ID(zgemv)(c, a.rows(), a.cols(), coefa, a.array(), a.rows(), v.array(), 1, coefb, res.array(), 1);    
+  zgemv_(c, a.rows(), a.cols(), coefa, a.array(), a.rows(), v.array(), 1, coefb, res.array(), 1);    
 #endif
 }
 
@@ -224,7 +224,7 @@ matrix_vector_product(const char& c,
     t = CblasTrans;
   cblas_dgemv(CblasColMajor, t, m, n, coefa, a, m, v, 1, coefb, res, 1);    
 #else
-  FORTRAN_ID(dgemv)(c, m, n, coefa, a, m, v, 1, coefb, res, 1);    
+  dgemv_(c, m, n, coefa, a, m, v, 1, coefb, res, 1);    
 #endif
 }
 
@@ -246,14 +246,14 @@ matrix_vector_product(const char& c,
     t = CblasTrans;
   cblas_zgemv(CblasColMajor, t, m, n, (const void *)&coefa, a, m, (const void *)v, 1, (const void *)&coefb, (void *)res, 1);    
 #else
-  FORTRAN_ID(zgemv)(c, m, n, coefa, a, m, v, 1, coefb, res, 1);    
+  zgemv_(c, m, n, coefa, a, m, v, 1, coefb, res, 1);    
 #endif
 }
 
 void
 vector_scalar_product(Vector<double> &y, const double& a, Vector<double>&x)
 {
-  FORTRAN_ID(daxpy)(y.size(), a, x.array(), 1, y.array(), 1);
+  daxpy_(y.size(), a, x.array(), 1, y.array(), 1);
 }
 
 #else // !WITH_LAPACK

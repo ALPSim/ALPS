@@ -14,7 +14,6 @@
 #ifdef ALPS_HAVE_MPI
 #include <alps/parapack/staging.h>
 # include <boost/lexical_cast.hpp>
-# include <boost/throw_exception.hpp>
 # include <algorithm>
 # include <stdexcept>
 #endif // ALPS_HAVE_MPI
@@ -35,7 +34,7 @@ process_helper_mpi::process_helper_mpi(alps::mpi::communicator const& comm, int 
   comm.barrier();
   if (comm.size() < np_) {
     std::cerr << "inconsistent number of processes\n";
-    boost::throw_exception(std::runtime_error("inconsistent number of processes"));
+    throw std::runtime_error("inconsistent number of processes");
   }
 
   std::vector<int> colors(comm.size());
@@ -66,7 +65,7 @@ process_helper_mpi::~process_helper_mpi() {
 process_group process_helper_mpi::allocate() {
   if (free_.empty()) {
     std::cerr << "no free processe groups available\n";
-    boost::throw_exception(std::logic_error("no free processe groups available"));
+    throw std::logic_error("no free processe groups available");
   }
   int g = free_.front();
   free_.pop_front();
@@ -77,7 +76,7 @@ process_group process_helper_mpi::allocate() {
 process_group process_helper_mpi::allocate(parapack::suspended_queue_t& sq) {
   if (free_.empty()) {
     std::cerr << "no free processe groups available\n";
-    boost::throw_exception(std::logic_error("no free processe groups available"));
+    throw std::logic_error("no free processe groups available");
   }
  
   std::list<int>::iterator ig = std::find(free_.begin(), free_.end(), sq.get<2>());
@@ -91,7 +90,7 @@ process_group process_helper_mpi::allocate(parapack::suspended_queue_t& sq) {
 void process_helper_mpi::release(gid_t gid) {
   if (status_[gid] != Active) {
     std::cerr << "process group is not active\n";
-    boost::throw_exception(std::logic_error("process group is not active"));
+    throw std::logic_error("process group is not active");
   }
   status_[gid] = Free;
   free_.push_back(gid);

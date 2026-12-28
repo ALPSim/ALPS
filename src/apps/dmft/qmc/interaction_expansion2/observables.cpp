@@ -161,8 +161,8 @@ void InteractionExpansion::measure_observables(void)
     compute_W_itime();
   std::valarray<double> pert_order(n_flavors);
   for(unsigned int i=0;i<n_flavors;++i) { 
-      assert(num_rows(M[i].matrix()) == num_cols(M[i].matrix()));
-    pert_order[i]=num_rows(M[i].matrix());
+      assert(M[i].matrix().rows() == M[i].matrix().cols());
+    pert_order[i]=M[i].matrix().rows();
   }
   measurements["PertOrder"] << alps::numeric::valarray2vector(pert_order);
 }

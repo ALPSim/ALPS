@@ -25,7 +25,7 @@ namespace ietl {
     public:
     typedef V vector_type;
     typedef typename V::value_type scalar_type;
-    typedef typename V::size_type size_type;
+    typedef std::size_t size_type;
     
     vectorspace(size_type n):n_(n){}
     
@@ -79,7 +79,7 @@ namespace ietl {
     public:
     typedef vector_wrapper<V> vector_type;
     typedef typename V::value_type scalar_type;
-    typedef typename V::size_type size_type;
+    typedef std::size_t size_type;
     
     wrapper_vectorspace(size_type n):n_(n){}
     

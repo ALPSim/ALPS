@@ -35,15 +35,15 @@
 #include <alps/numeric/numeric_cast.hpp>
 #include <alps/utilities/resize.hpp>
 #include <alps/utility/assign.hpp>
-#include <alps/lambda.hpp>
 #include <alps/hdf5.hpp>
 
-#include <boost/lambda/lambda.hpp>
-#include <boost/functional.hpp>
 
 #include <iostream>
 #include <numeric>
 #include <vector>
+#include <functional>
+#include <type_traits>
+#include <utility>
 #include <boost/config.hpp>
 #include <valarray>
 
@@ -53,6 +53,24 @@ namespace alps {
 
 class RealObsevaluatorXMLHandler;
 class RealVectorObsevaluatorXMLHandler;
+
+namespace detail {
+
+// Bin arithmetic as Boost.Lambda evaluated it with the former alps/lambda.hpp: a
+// std::valarray operand gives a std::valarray, not an expression template
+// that refers to its operands.
+template <class A, class B, class R> struct evaluated_type { typedef R type; };
+template <class T, class B, class R> struct evaluated_type<std::valarray<T>, B, R> { typedef std::valarray<T> type; };
+template <class A, class T, class R> struct evaluated_type<A, std::valarray<T>, R> { typedef std::valarray<T> type; };
+template <class T, class R> struct evaluated_type<std::valarray<T>, std::valarray<T>, R> { typedef std::valarray<T> type; };
+
+template <class Op> struct evaluated {
+  template <class A, class B>
+  typename evaluated_type<A, B, decltype(Op()(std::declval<A const&>(), std::declval<B const&>()))>::type
+  operator()(A const& a, B const& b) const { return Op()(a, b); }
+};
+
+}
 
 
 //=======================================================================
@@ -260,12 +278,12 @@ SimpleObservableData<T>::SimpleObservableData(const SimpleObservableData<U>& x, 
    any_converged_errors_(slice_value(x.any_converged_errors_,s))
 {
   std::transform(x.values_.begin(), x.values_.end(), values_.begin(),
-                 boost::bind2nd(slice_it<U>(),s));
+                 [&s](auto const& v) { return slice_it<U>()(v, s); });
   std::transform(x.values2_.begin(), x.values2_.end(), values2_.begin(),
-                 boost::bind2nd(slice_it<U>(),s));
+                 [&s](auto const& v) { return slice_it<U>()(v, s); });
   if (jack_valid_) {
     std::transform(x.jack_.begin(), x.jack_.end(), jack_.begin(),
-                   boost::bind2nd(slice_it<U>(),s));
+                   [&s](auto const& v) { return slice_it<U>()(v, s); });
   }
 }
 
@@ -379,8 +397,8 @@ template <class T>
 void SimpleObservableData<T>::read_xml_scalar(std::istream& infile, const XMLTag& intag)
 {
   if (intag.name != "SCALAR_AVERAGE")
-    boost::throw_exception(std::runtime_error ("Encountered tag <" +intag.name +
- "> instead of <SCALAR_AVERAGE>"));
+    throw std::runtime_error ("Encountered tag <" +intag.name +
+ "> instead of <SCALAR_AVERAGE>");
   if (intag.type ==XMLTag::SINGLE)
     return;
 
@@ -432,7 +450,7 @@ template <class T>
 void SimpleObservableData<T>::read_xml_vector(std::istream& infile, const XMLTag& intag, label_type& label)
 {
   if (intag.name != "VECTOR_AVERAGE")
-    boost::throw_exception(std::runtime_error ("Encountered tag <" + intag.name + "> instead of <VECTOR_AVERAGE>"));
+    throw std::runtime_error ("Encountered tag <" + intag.name + "> instead of <VECTOR_AVERAGE>");
   if (intag.type == XMLTag::SINGLE)
     return;
   XMLTag tag(intag);
@@ -495,7 +513,7 @@ void SimpleObservableData<T>::read_xml_vector(std::istream& infile, const XMLTag
     tag = parse_tag(infile);
   }
   if (tag.name!="/VECTOR_AVERAGE")
-    boost::throw_exception(std::runtime_error("Encountered unknow tag <"+tag.name+"> in <VECTOR_AVERAGE>"));
+    throw std::runtime_error("Encountered unknow tag <"+tag.name+"> in <VECTOR_AVERAGE>");
 }
 
 namespace detail {
@@ -552,7 +570,7 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator+=(const SimpleObserva
     error_ = sqrt(error_);
     // error_=sqrt(error_*error_+x.error()*x.error());
   }
-  transform(x, boost::lambda::_1+boost::lambda::_2);
+  transform(x, detail::evaluated<std::plus<> >());
   return (*this);
 }
 
@@ -567,7 +585,7 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator-=(const SimpleObserva
     error_ = sqrt(error_);
     //error_=sqrt(error_*error_+x.error()*x.error());
   }
-  transform(x,boost::lambda::_1-boost::lambda::_2);
+  transform(x, detail::evaluated<std::minus<> >());
   return (*this);
 }
 
@@ -588,7 +606,7 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator*=(const SimpleObserva
     mean_ *= x.mean();
     //error_=sqrt(error()*error()*x.mean()*x.mean()+mean()*mean()*x.error()*x.error());
   }
-  transform(x,boost::lambda::_1*boost::lambda::_2,1./x.bin_size());
+  transform(x, detail::evaluated<std::multiplies<> >(),1./x.bin_size());
   return (*this);
 }
 
@@ -610,7 +628,7 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator/=(const SimpleObserva
     mean_ /= x.mean();
     //error_ = sqrt((error()*error()+mean()*mean()*x.error()*x.error()/x.mean()/x.mean())/x.mean()/x.mean());
   }
-  transform(x,boost::lambda::_1/boost::lambda::_2,x.bin_size());
+  transform(x, detail::evaluated<std::divides<> >(),x.bin_size());
   return (*this);
 }
 
@@ -619,7 +637,7 @@ template <class X, class OP>
 void SimpleObservableData<T>::transform(const SimpleObservableData<X>& x, OP op, double factor)
 {
   if ((count()==0) || (x.count()==0))
-    boost::throw_exception(std::runtime_error("both observables need measurements"));
+    throw std::runtime_error("both observables need measurements");
 
   bool delete_bins = (bin_number() != x.bin_number() ||
                       bin_size() != x.bin_size());
@@ -627,7 +645,7 @@ void SimpleObservableData<T>::transform(const SimpleObservableData<X>& x, OP op,
   if (delete_bins) {
     std::cerr << "Bin number: " << bin_number() << " " << x.bin_number() << "\n";
     std::cerr << "Bin size:   " << bin_size() << " " << x.bin_size() << "\n";
-    boost::throw_exception(std::runtime_error("both observables need same number of measurements and bins"));
+    throw std::runtime_error("both observables need same number of measurements and bins");
   }
 
   if(!jack_valid_) fill_jack();
@@ -682,9 +700,9 @@ void SimpleObservableData<T>::transform(OP op)
   has_variance_ = false;
   has_tau_ = false;
   values2_.clear();
-  std::transform(values_.begin(), values_.end(), values_.begin(),boost::lambda::_1/double(bin_size()));
+  std::transform(values_.begin(), values_.end(), values_.begin(), [n = double(bin_size())](auto const& v) -> std::decay_t<decltype(v)> { return v/n; });
   std::transform(values_.begin(), values_.end(), values_.begin(), op);
-  std::transform(values_.begin(), values_.end(), values_.begin(),boost::lambda::_1*double(bin_size()));
+  std::transform(values_.begin(), values_.end(), values_.begin(), [n = double(bin_size())](auto const& v) -> std::decay_t<decltype(v)> { return v*n; });
   std::transform(jack_.begin(), jack_.end(), jack_.begin(), op);
 }
 
@@ -692,14 +710,14 @@ template <class T>
 void SimpleObservableData<T>::negate()
 {
   if (count())
-    transform_linear(-boost::lambda::_1);
+    transform_linear([](auto const& v) -> std::decay_t<decltype(v)> { return -v; });
 }
 
 template <class T> template <class X>
 SimpleObservableData<T>& SimpleObservableData<T>::operator+=(X x)
 {
   if (count()) {
-    transform_linear(boost::lambda::_1 + x);
+    transform_linear([x](auto const& v) -> std::decay_t<decltype(v)> { return v + x; });
     for (std::size_t i=0;i<values2_.size();++i)
       values2_[i] += 2.*values_[i]*x+x*x;
   }
@@ -710,7 +728,7 @@ template <class T> template <class X>
 SimpleObservableData<T>& SimpleObservableData<T>::operator-=(X x)
 {
   if(count()) {
-    transform_linear(boost::lambda::_1-x);
+    transform_linear([x](auto const& v) -> std::decay_t<decltype(v)> { return v-x; });
     for (std::size_t i=0;i<values2_.size();++i)
       values2_[i] += -2.*values_[i]*x+x*x;
   }
@@ -721,7 +739,7 @@ template <class T> template <class X>
 void SimpleObservableData<T>::subtract_from(const X& x)
 {
   if (count()) {
-    transform_linear(x-boost::lambda::_1);
+    transform_linear([x](auto const& v) -> std::decay_t<decltype(v)> { return x-v; });
     for (int i=0;i<values2_.size();++i)
       values2_[i] += -2.*values_[i]*x+x*x;
   }
@@ -736,8 +754,8 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator*=(X x)
     if(has_variance_)
       variance_ *= x*x;
 
-    transform_linear(boost::lambda::_1*x);
-    std::transform(values2_.begin(),values2_.end(),values2_.begin(),boost::lambda::_1*(x*x));
+    transform_linear([x](auto const& v) -> std::decay_t<decltype(v)> { return v*x; });
+    std::transform(values2_.begin(),values2_.end(),values2_.begin(), [xx = x*x](auto const& v) -> std::decay_t<decltype(v)> { return v*xx; });
   }
   return (*this);
 }
@@ -751,8 +769,8 @@ SimpleObservableData<T>& SimpleObservableData<T>::operator/=(X x)
     if(has_variance_)
       variance_ /= x*x;
 
-    transform_linear(boost::lambda::_1/x);
-    std::transform(values2_.begin(),values2_.end(),values2_.begin(),boost::lambda::_1/(x*x));
+    transform_linear([x](auto const& v) -> std::decay_t<decltype(v)> { return v/x; });
+    std::transform(values2_.begin(),values2_.end(),values2_.begin(), [xx = x*x](auto const& v) -> std::decay_t<decltype(v)> { return v/xx; });
   }
   return (*this);
 }
@@ -769,8 +787,8 @@ void SimpleObservableData<T>::divide(const X& x)
     changed_ = true;
     mean_ = x/mean_;
     double f = bin_size() * bin_size();
-    std::transform(values_.begin(), values_.end(), values_.begin(), (x*f)/boost::lambda::_1);
-    std::transform(jack_.begin(), jack_.end(), jack_.begin(), x/boost::lambda::_1);
+    std::transform(values_.begin(), values_.end(), values_.begin(), [xf = x*f](auto const& v) -> std::decay_t<decltype(v)> { return xf/v; });
+    std::transform(jack_.begin(), jack_.end(), jack_.begin(), [x](auto const& v) -> std::decay_t<decltype(v)> { return x/v; });
     nonlinear_operations_ = true;
   }
 }
@@ -848,8 +866,8 @@ template <class T> SimpleObservableData<T> & SimpleObservableData<T>::operator<<
         //  / double(count_ + run.count_);
       }
 
-      discardedmeas_ = std::min BOOST_PREVENT_MACRO_SUBSTITUTION (discardedmeas_, run.discardedmeas_);
-      max_bin_number_ = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (max_bin_number_, run.max_bin_number_);
+      discardedmeas_ = std::min(discardedmeas_, run.discardedmeas_);
+      max_bin_number_ = std::max(max_bin_number_, run.max_bin_number_);
       count_ += run.count();
 
       if (binsize_ <= run.bin_size()) {
@@ -1014,7 +1032,7 @@ void SimpleObservableData<T>::fill_jack() const
   // build jackknife data structure
   if (bin_number() && !jack_valid_) {
     if (nonlinear_operations_)
-      boost::throw_exception(std::runtime_error("Cannot rebuild jackknife data structure after nonlinear operations"));
+      throw std::runtime_error("Cannot rebuild jackknife data structure after nonlinear operations");
     jack_.clear();
     jack_.resize(bin_number() + 1);
 
@@ -1126,7 +1144,7 @@ SimpleObservableData<T>::covariance(const SimpleObservableData<T> obs2) const
     resize_same_as(rav1, jack_[0]);
     resize_same_as(rav2, obs2.jack_[0]);
     if (jack_.size() != obs2.jack_.size())
-      boost::throw_exception(std::runtime_error("unequal number of bins in calculation of covariance matrix"));
+      throw std::runtime_error("unequal number of bins in calculation of covariance matrix");
     uint32_t k = jack_.size()-1;
 
     rav1 = 0;
@@ -1145,7 +1163,7 @@ SimpleObservableData<T>::covariance(const SimpleObservableData<T> obs2) const
     cov *= count_type(k - 1);
     return cov;
   } else {
-    boost::throw_exception(std::runtime_error ("no binning information available for calculation of covariances"));
+    throw std::runtime_error ("no binning information available for calculation of covariances");
     covariance_type dummy;
     return dummy;
   }
@@ -1162,9 +1180,9 @@ template <class T>
 void SimpleObservableData<T>::set_thermalization(uint32_t thermal)
 {
   if (nonlinear_operations_)
-    boost::throw_exception(std::runtime_error("cannot set thermalization after nonlinear operations"));
+    throw std::runtime_error("cannot set thermalization after nonlinear operations");
   if (!can_set_thermalization())
-    boost::throw_exception(std::runtime_error("cannot set thermalization"));
+    throw std::runtime_error("cannot set thermalization");
   if (binsize_) {
     discardedmeas_ = thermal ;
     discardedbins_ = (discardedmeas_ + binsize_ - 1) / binsize_;
@@ -1178,7 +1196,7 @@ template <class T>
 void SimpleObservableData<T>::collect_bins(std::size_t howmany)
 {
   if (nonlinear_operations_)
-    boost::throw_exception(std::runtime_error("cannot change bins after nonlinear operations"));
+    throw std::runtime_error("cannot change bins after nonlinear operations");
   if (values_.empty() || howmany <= 1) return;
 
   std::size_t newbins = values_.size() / howmany;
@@ -1220,7 +1238,7 @@ void SimpleObservableData<T>::set_bin_number(std::size_t binnum)
 template <class T>
 const typename SimpleObservableData<T>::result_type& SimpleObservableData<T>::mean() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   analyze();
   return mean_;
 }
@@ -1228,7 +1246,7 @@ const typename SimpleObservableData<T>::result_type& SimpleObservableData<T>::me
 template <class T>
 const typename SimpleObservableData<T>::result_type& SimpleObservableData<T>::error() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   analyze();
   return error_;
 }
@@ -1236,7 +1254,7 @@ const typename SimpleObservableData<T>::result_type& SimpleObservableData<T>::er
 template <class T>
 const typename SimpleObservableData<T>::convergence_type& SimpleObservableData<T>::converged_errors() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   analyze();
   return converged_errors_;
 }
@@ -1244,7 +1262,7 @@ const typename SimpleObservableData<T>::convergence_type& SimpleObservableData<T
 template <class T>
 const typename SimpleObservableData<T>::convergence_type& SimpleObservableData<T>::any_converged_errors() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   analyze();
   return any_converged_errors_;
 }
@@ -1252,9 +1270,9 @@ const typename SimpleObservableData<T>::convergence_type& SimpleObservableData<T
 template <class T>
 const typename SimpleObservableData<T>::result_type& SimpleObservableData<T>::variance() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   if (!has_variance_)
-    boost::throw_exception(std::logic_error("observable does not have variance"));
+    throw std::logic_error("observable does not have variance");
   analyze();
   return variance_;
 }
@@ -1263,9 +1281,9 @@ template <class T>
 inline
 const typename SimpleObservableData<T>::time_type& SimpleObservableData<T>::tau() const
 {
-  if (count() == 0) boost::throw_exception(NoMeasurementsError());
+  if (count() == 0) throw NoMeasurementsError();
   if (!has_tau_)
-    boost::throw_exception(std::logic_error("observable does not have autocorrelation information"));
+    throw std::logic_error("observable does not have autocorrelation information");
   analyze();
   return tau_;
 }

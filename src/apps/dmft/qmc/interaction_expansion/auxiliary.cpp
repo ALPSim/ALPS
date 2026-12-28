@@ -60,7 +60,7 @@ void InteractionExpansionRun::save(alps::ODump &/*dump*/) const
 
 std::ostream & operator<<(std::ostream &os, const inverse_m_matrix &M)
 {
-    os << M.matrix() << std::endl;
+    os << M.matrix().map() << std::endl;
   
   std::cout<<"creators: ";
   for(unsigned int i=0;i<M.creators().size();++i){

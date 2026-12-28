@@ -11,6 +11,7 @@
  *                                                                                 *
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <type_traits>
 #include <alps/hdf5/archive.hpp>
 #include <alps/hdf5/pointer.hpp>
 #include <alps/hdf5/map.hpp>
@@ -21,10 +22,8 @@
 #include <alps/hdf5/complex.hpp>
 #include <alps/hdf5/valarray.hpp>
 #include <alps/hdf5/multi_array.hpp>
-#include <alps/hdf5/matrix.hpp>
+#include <alps/hdf5/eigen.hpp>
 #include <alps/hdf5/shared_array.hpp>
-#include <alps/hdf5/ublas/matrix.hpp>
-#include <alps/hdf5/ublas/vector.hpp>
 
 #include <deque>
 #include <numeric>
@@ -35,6 +34,9 @@
 #include <filesystem>
 #include <boost/lexical_cast.hpp>
 #include <boost/tuple/tuple_comparison.hpp>
+
+// The Eigen matrices these tests store: dynamic size, column by column.
+template<typename T> using eigen_matrix = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>;
 
 template<class T> class custom_allocator : public std::allocator<T> {
     protected:
@@ -105,26 +107,26 @@ template<typename T, std::size_t N> void initialize(boost::array<T, N> & v) {
 }
 template<
     int N, typename T0, typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7, typename T8, typename T9
-> void initialize_tuple_value(boost::tuple<T0, T1, T2, T3, T4, T5, T6, T7, T8, T9> & v, boost::false_type) {
+> void initialize_tuple_value(boost::tuple<T0, T1, T2, T3, T4, T5, T6, T7, T8, T9> & v, std::false_type) {
     using boost::get;
     initialize(get<N>(v));
 }
 template<
     int N, typename T0, typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7, typename T8, typename T9
-> void initialize_tuple_value(boost::tuple<T0, T1, T2, T3, T4, T5, T6, T7, T8, T9> & v, boost::true_type) {}
+> void initialize_tuple_value(boost::tuple<T0, T1, T2, T3, T4, T5, T6, T7, T8, T9> & v, std::true_type) {}
 template<
     typename T0, typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7, typename T8, typename T9
 > void initialize(boost::tuple<T0, T1, T2, T3, T4, T5, T6, T7, T8, T9> & v) {
-    initialize_tuple_value<0, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename boost::is_same<T0, boost::tuples::null_type>::type());
-    initialize_tuple_value<1, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename boost::is_same<T1, boost::tuples::null_type>::type());
-    initialize_tuple_value<2, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename boost::is_same<T2, boost::tuples::null_type>::type());
-    initialize_tuple_value<3, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename boost::is_same<T3, boost::tuples::null_type>::type());
-    initialize_tuple_value<4, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename boost::is_same<T4, boost::tuples::null_type>::type());
-    initialize_tuple_value<5, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename boost::is_same<T5, boost::tuples::null_type>::type());
-    initialize_tuple_value<6, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename boost::is_same<T6, boost::tuples::null_type>::type());
-    initialize_tuple_value<7, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename boost::is_same<T7, boost::tuples::null_type>::type());
-    initialize_tuple_value<8, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename boost::is_same<T8, boost::tuples::null_type>::type());
-    initialize_tuple_value<9, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename boost::is_same<T9, boost::tuples::null_type>::type());
+    initialize_tuple_value<0, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename std::is_same<T0, boost::tuples::null_type>::type());
+    initialize_tuple_value<1, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename std::is_same<T1, boost::tuples::null_type>::type());
+    initialize_tuple_value<2, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename std::is_same<T2, boost::tuples::null_type>::type());
+    initialize_tuple_value<3, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename std::is_same<T3, boost::tuples::null_type>::type());
+    initialize_tuple_value<4, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename std::is_same<T4, boost::tuples::null_type>::type());
+    initialize_tuple_value<5, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename std::is_same<T5, boost::tuples::null_type>::type());
+    initialize_tuple_value<6, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename std::is_same<T6, boost::tuples::null_type>::type());
+    initialize_tuple_value<7, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename std::is_same<T7, boost::tuples::null_type>::type());
+    initialize_tuple_value<8, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename std::is_same<T8, boost::tuples::null_type>::type());
+    initialize_tuple_value<9, T0, T1, T2, T3, T4, T5, T6, T7, T8, T9>(v, typename std::is_same<T9, boost::tuples::null_type>::type());
 }
 template<typename T, typename A> void initialize(boost::multi_array<T, 1, A> & v) {
     v.resize(boost::extents[VECTOR_SIZE]);
@@ -235,17 +237,17 @@ template<typename T, typename U> class cast_type : public cast_type_base<T, U> {
             initialize(base_type::t);
         }
         bool operator==(cast_type<T, U> const & v) const {
-            return compare(v, typename boost::mpl::and_<
-                  typename boost::mpl::or_<typename boost::is_same<T, double>::type, typename boost::is_same<T, float>::type>::type
-                , typename boost::mpl::or_<typename boost::is_same<U, double>::type, typename boost::is_same<U, float>::type>::type
+            return compare(v, typename std::conjunction<
+                  typename std::disjunction<typename std::is_same<T, double>::type, typename std::is_same<T, float>::type>::type
+                , typename std::disjunction<typename std::is_same<U, double>::type, typename std::is_same<U, float>::type>::type
             >::type());
         }
     private:
-        bool compare(cast_type<T, U> const & v, boost::mpl::true_) const {
+        bool compare(cast_type<T, U> const & v, std::true_type) const {
             U diff = (base_type::has_u ? base_type::u : alps::cast<U>(base_type::t)) - (v.has_u ? v.u : alps::cast<U>(v.t));
             return (diff > 0 ? diff : -diff) / ((base_type::has_u ? base_type::u : alps::cast<U>(base_type::t)) + (v.has_u ? v.u : alps::cast<U>(v.t))) / 2 < 1e-4;
         }
-        bool compare(cast_type<T, U> const & v, boost::mpl::false_) const {
+        bool compare(cast_type<T, U> const & v, std::false_type) const {
             return (base_type::has_u ? base_type::u : alps::cast<U>(base_type::t)) == (v.has_u ? v.u : alps::cast<U>(v.t));
         }
 };
@@ -284,12 +286,6 @@ HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::deque, std::vector)
 HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::vector, std::deque)
 HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::deque, std::valarray)
 HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::valarray, std::deque)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::valarray, boost::numeric::ublas::vector)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(boost::numeric::ublas::vector, std::valarray)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(boost::numeric::ublas::vector, std::vector)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::vector, boost::numeric::ublas::vector)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(std::deque, boost::numeric::ublas::vector)
-HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE(boost::numeric::ublas::vector, std::deque)
 
 #undef HDF5_DEFINE_VECTOR_VECTOR_CAST_TYPE
 
@@ -446,7 +442,7 @@ template<typename T, typename A> struct creator< C < P ::multi_array<T, 1, A> > 
         );                                                                                         \
         for (std::size_t i = 0; i < VECTOR_SIZE; ++i)                                              \
             for (std::size_t j = 0; j < MATRIX_SIZE; ++j)                                          \
-                if (boost::is_scalar<T>::value)                                                    \
+                if (std::is_scalar<T>::value)                                                    \
                     initialize(value[i][j]);                                                       \
                 else                                                                               \
                     value[i][j] = creator<T>::random();                                            \
@@ -467,7 +463,7 @@ template<typename T, typename A> struct creator< C < P ::multi_array<T, 2, A> > 
         for (std::size_t i = 0; i < VECTOR_SIZE; ++i)                                              \
             for (std::size_t j = 0; j < MATRIX_SIZE; ++j)                                          \
                 for (std::size_t k = 0; k < MATRIX_SIZE; ++k)                                      \
-                    if (boost::is_scalar<T>::value)                                                \
+                    if (std::is_scalar<T>::value)                                                \
                         initialize(value[i][j][k]);                                                \
                     else                                                                           \
                         value[i][j][k] = creator<T>::random();                                     \
@@ -491,7 +487,7 @@ template<typename T, typename A> struct creator< C < P ::multi_array<T, 3, A> > 
             for (std::size_t j = 0; j < MATRIX_SIZE; ++j)                                          \
                 for (std::size_t k = 0; k < MATRIX_SIZE; ++k)                                      \
                     for (std::size_t l = 0; l < MATRIX_SIZE; ++l)                                  \
-                        if (boost::is_scalar<T>::value)                                            \
+                        if (std::is_scalar<T>::value)                                            \
                             initialize(value[i][j][k][l]);                                         \
                         else                                                                       \
                             value[i][j][k][l] = creator<T>::random();                              \
@@ -516,7 +512,7 @@ template<typename T, typename A> struct creator< C < P ::multi_array<T, 4, A> > 
                 for (std::size_t k = 0; k < MATRIX_SIZE; ++k)                                      \
                     for (std::size_t l = 0; l < MATRIX_SIZE; ++l)                                  \
                         for (std::size_t m = 0; m < MATRIX_SIZE; ++m)                              \
-                            if (boost::is_scalar<T>::value)                                        \
+                            if (std::is_scalar<T>::value)                                        \
                                 initialize(value[i][j][k][l][m]);                                  \
                             else                                                                   \
                                 value[i][j][k][l][m] = creator<T>::random();                       \
@@ -580,19 +576,16 @@ template<typename T, typename U> bool equal(                                    
             return false;                                                                          \
     return true;                                                                                   \
 }                                                                                                  \
-template<typename T> struct creator< C < alps::numeric::matrix<T> > > {                            \
-    typedef C < alps::numeric::matrix<T> > base_type;                                              \
+template<typename T> struct creator< C < eigen_matrix<T> > > {                                   \
+    typedef C < eigen_matrix<T> > base_type;                                                       \
     static base_type random() {                                                                    \
         base_type value(                                                                           \
-            VECTOR_SIZE, alps::numeric::matrix<T>(MATRIX_SIZE, MATRIX_SIZE)                        \
+            VECTOR_SIZE, eigen_matrix<T>(MATRIX_SIZE, MATRIX_SIZE)                                 \
         );                                                                                         \
         for (std::size_t i = 0; i < VECTOR_SIZE; ++i)                                              \
             for (std::size_t j = 0; j < MATRIX_SIZE; ++j)                                          \
                 for (std::size_t k = 0; k < MATRIX_SIZE; ++k)                                      \
-                    if (boost::is_scalar<T>::value)                                                \
-                        initialize(value[i](j, k));                                                \
-                    else                                                                           \
-                        value[i](j, k) = creator<T>::random();                                     \
+                    initialize(value[i](j, k));                                                    \
         return value;                                                                              \
     }                                                                                              \
     static base_type empty() { return base_type(); }                                               \
@@ -607,7 +600,6 @@ HDF5_DEFINE_MULTI_ARRAY_TYPE(alps, C)
 HDF5_DEFINE_VECTOR_TYPE(std::vector)
 HDF5_DEFINE_VECTOR_TYPE(std::valarray)
 HDF5_DEFINE_VECTOR_TYPE(std::deque)
-HDF5_DEFINE_VECTOR_TYPE(boost::numeric::ublas::vector)
 #undef HDF5_DEFINE_VECTOR_TYPE
 #undef HDF5_DEFINE_MULTI_ARRAY_TYPE
 
@@ -660,28 +652,28 @@ template<typename T, typename U> bool equal(std::pair<T, U> const & a, std::pair
 template<typename T, typename U> struct creator<std::pair<T *, std::vector<U> > > {
     typedef std::pair<T *, std::vector<U> > base_type;
     static base_type random() {
-        base_type value = std::make_pair(new typename boost::remove_const<T>::type[VECTOR_SIZE], std::vector<U>(1, VECTOR_SIZE));
+        base_type value = std::make_pair(new typename std::remove_const<T>::type[VECTOR_SIZE], std::vector<U>(1, VECTOR_SIZE));
         for (std::size_t i = 0; i < VECTOR_SIZE; ++i)
-            initialize(const_cast<typename boost::remove_const<T>::type &>(value.first[i]));
+            initialize(const_cast<typename std::remove_const<T>::type &>(value.first[i]));
         return value;
     }
     static base_type empty() {
-        return std::make_pair(static_cast<typename boost::remove_const<T>::type *>(NULL), std::vector<U>());
+        return std::make_pair(static_cast<typename std::remove_const<T>::type *>(NULL), std::vector<U>());
     }
     static base_type special() {
-        base_type value = std::make_pair(new typename boost::remove_const<T>::type[MATRIX_SIZE * MATRIX_SIZE * MATRIX_SIZE], std::vector<U>(3, MATRIX_SIZE));
+        base_type value = std::make_pair(new typename std::remove_const<T>::type[MATRIX_SIZE * MATRIX_SIZE * MATRIX_SIZE], std::vector<U>(3, MATRIX_SIZE));
         for (std::size_t i = 0; i < MATRIX_SIZE * MATRIX_SIZE * MATRIX_SIZE; ++i)
-            initialize(const_cast<typename boost::remove_const<T>::type &>(value.first[i]));
+            initialize(const_cast<typename std::remove_const<T>::type &>(value.first[i]));
         return value;
     }
     template<typename X> static base_type random(X const &) {
-        return std::make_pair(new typename boost::remove_const<T>::type[VECTOR_SIZE], std::vector<U>(1, VECTOR_SIZE)); 
+        return std::make_pair(new typename std::remove_const<T>::type[VECTOR_SIZE], std::vector<U>(1, VECTOR_SIZE)); 
     }
     template<typename X> static base_type empty(X const &) {
-        return std::make_pair(static_cast<typename boost::remove_const<T>::type *>(NULL), std::vector<U>()); 
+        return std::make_pair(static_cast<typename std::remove_const<T>::type *>(NULL), std::vector<U>()); 
     }
     template<typename X> static base_type special(X const &) {
-        return std::make_pair(new typename boost::remove_const<T>::type[MATRIX_SIZE * MATRIX_SIZE * MATRIX_SIZE], std::vector<U>(3, MATRIX_SIZE));
+        return std::make_pair(new typename std::remove_const<T>::type[MATRIX_SIZE * MATRIX_SIZE * MATRIX_SIZE], std::vector<U>(3, MATRIX_SIZE));
     }
 };
 template<typename T, typename U> struct destructor<std::pair<T *, std::vector<U> > > {
@@ -706,7 +698,7 @@ template<typename T, typename U> bool equal(std::pair<T *, std::vector<U> > cons
         static base_type random() {                                                                                                                 \
             base_type value(boost::extents[VECTOR_SIZE]);                                                                                           \
             for (std::size_t i = 0; i < VECTOR_SIZE; ++i)                                                                                           \
-                if (boost::is_scalar<T>::value)                                                                                                     \
+                if (std::is_scalar<T>::value)                                                                                                     \
                     initialize(value[i]);                                                                                                           \
                 else                                                                                                                                \
                     value[i] = creator<T>::random();                                                                                                \
@@ -733,7 +725,7 @@ template<typename T, typename U> bool equal(std::pair<T *, std::vector<U> > cons
             base_type value(boost::extents[MATRIX_SIZE][MATRIX_SIZE]);                                                                              \
             for (std::size_t i = 0; i < MATRIX_SIZE; ++i)                                                                                           \
                 for (std::size_t j = 0; j < MATRIX_SIZE; ++j)                                                                                       \
-                    if (boost::is_scalar<T>::value)                                                                                                 \
+                    if (std::is_scalar<T>::value)                                                                                                 \
                         initialize(value[i][j]);                                                                                                    \
                     else                                                                                                                            \
                         value[i][j] = creator<T>::random();                                                                                         \
@@ -762,7 +754,7 @@ template<typename T, typename U> bool equal(std::pair<T *, std::vector<U> > cons
             for (std::size_t i = 0; i < MATRIX_SIZE; ++i)                                                                                           \
                 for (std::size_t j = 0; j < MATRIX_SIZE; ++j)                                                                                       \
                     for (std::size_t k = 0; k < MATRIX_SIZE; ++k)                                                                                   \
-                        if (boost::is_scalar<T>::value)                                                                                             \
+                        if (std::is_scalar<T>::value)                                                                                             \
                             initialize(value[i][j][k]);                                                                                             \
                         else                                                                                                                        \
                             value[i][j][k] = creator<T>::random();                                                                                  \
@@ -793,7 +785,7 @@ template<typename T, typename U> bool equal(std::pair<T *, std::vector<U> > cons
                 for (std::size_t j = 0; j < MATRIX_SIZE; ++j)                                                                                       \
                     for (std::size_t k = 0; k < MATRIX_SIZE; ++k)                                                                                   \
                         for (std::size_t l = 0; l < MATRIX_SIZE; ++l)                                                                               \
-                            if (boost::is_scalar<T>::value)                                                                                         \
+                            if (std::is_scalar<T>::value)                                                                                         \
                                 initialize(value[i][j][k][l]);                                                                                      \
                             else                                                                                                                    \
                                 value[i][j][k][l] = creator<T>::random();                                                                           \
@@ -819,54 +811,23 @@ template<typename T, typename U> bool equal(std::pair<T *, std::vector<U> > cons
 HDF5_DEFINE_MULTI_ARRAY_TYPE(boost)
 HDF5_DEFINE_MULTI_ARRAY_TYPE(alps)
 
-template<typename T> struct creator<boost::numeric::ublas::matrix<T, boost::numeric::ublas::column_major> > {
-    typedef boost::numeric::ublas::matrix<T, boost::numeric::ublas::column_major> base_type;
+template<typename T> struct creator<eigen_matrix<T> > {
+    typedef eigen_matrix<T> base_type;
     static base_type random() {
         base_type value (MATRIX_SIZE, MATRIX_SIZE);
         for (std::size_t i = 0; i < MATRIX_SIZE; ++i)
             for (std::size_t j = 0; j < MATRIX_SIZE; ++j)
-                if (boost::is_scalar<T>::value)
-                    initialize(value(i, j));
-                else
-                    value(i, j) = creator<T>::random();
-        return value;
-    }
-    // uBLAS storage may leave fundamental elements uninitialized. Comparing
-    // such fixtures can fail on arbitrary NaNs even after a correct round trip.
-    static base_type empty() { return base_type(MATRIX_SIZE, MATRIX_SIZE, T{}); }
-    static base_type special() { return base_type(MATRIX_SIZE, MATRIX_SIZE, T{}); }
-    template<typename X> static base_type random(X const &) { return base_type(MATRIX_SIZE, MATRIX_SIZE, T{}); }
-    template<typename X> static base_type empty(X const &) { return base_type(MATRIX_SIZE, MATRIX_SIZE, T{}); }
-    template<typename X> static base_type special(X const &) { return base_type(MATRIX_SIZE, MATRIX_SIZE, T{}); }
-};
-template<typename T> bool equal(boost::numeric::ublas::matrix<T, boost::numeric::ublas::column_major> const & a, boost::numeric::ublas::matrix<T, boost::numeric::ublas::column_major> const & b) {
-    for (std::size_t i = 0; i < MATRIX_SIZE; ++i)
-        for (std::size_t j = 0; j < MATRIX_SIZE; ++j)
-            if (!equal(a(i, j), b(i, j)))
-                return false;
-    return true;
-}
-
-template<typename T> struct creator<alps::numeric::matrix<T> > {
-    typedef alps::numeric::matrix<T> base_type;
-    static base_type random() {
-        base_type value (MATRIX_SIZE, MATRIX_SIZE);
-        for (std::size_t i = 0; i < MATRIX_SIZE; ++i)
-            for (std::size_t j = 0; j < MATRIX_SIZE; ++j)
-                if (boost::is_scalar<T>::value)
-                    initialize(value(i, j));
-                else
-                    value(i, j) = creator<T>::random();
+                initialize(value(i, j));
         return value;
     }
     static base_type empty() { return base_type(); }
     static base_type special() { return base_type(); }
-    template<typename X> static base_type random(X const &) { return base_type(MATRIX_SIZE, MATRIX_SIZE); }
+    template<typename X> static base_type random(X const &) { return base_type::Zero(MATRIX_SIZE, MATRIX_SIZE); }
     template<typename X> static base_type empty(X const &) { return base_type(); }
     template<typename X> static base_type special(X const &) { return base_type(); }
 };
-template<typename T> bool equal(alps::numeric::matrix<T> const & a, alps::numeric::matrix<T> const & b) {
-    return a == b;
+template<typename T> bool equal(eigen_matrix<T> const & a, eigen_matrix<T> const & b) {
+    return a.rows() == b.rows() && a.cols() == b.cols() && a == b;
 }
 
 #define HDF5_DEFINE_VECTOR_VECTOR_TYPE(C, D)                                                       \
@@ -909,18 +870,11 @@ HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::vector, std::vector)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::valarray, std::vector)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::vector, std::valarray)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::valarray, std::valarray)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::valarray, boost::numeric::ublas::vector)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(boost::numeric::ublas::vector, std::valarray)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(boost::numeric::ublas::vector, boost::numeric::ublas::vector)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(boost::numeric::ublas::vector, std::vector)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::vector, boost::numeric::ublas::vector)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::deque, std::deque)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::deque, std::vector)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::vector, std::deque)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::valarray, std::deque)
 HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::deque, std::valarray)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(boost::numeric::ublas::vector, std::deque)
-HDF5_DEFINE_VECTOR_VECTOR_TYPE(std::deque, boost::numeric::ublas::vector)
 #undef HDF5_DEFINE_VECTOR_VECTOR_TYPE
 
 #define HDF5_DEFINE_VECTOR_VECTOR_VECTOR_TYPE(C, D, E)                                                    \

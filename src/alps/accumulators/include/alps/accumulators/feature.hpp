@@ -14,7 +14,6 @@
 #include "alps/numeric/scalar.hpp"
 #include "alps/type_traits/is_scalar.hpp"
 
-#include <boost/utility.hpp>
 
 #include <type_traits>
 

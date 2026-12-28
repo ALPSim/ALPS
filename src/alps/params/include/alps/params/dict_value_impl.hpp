@@ -11,9 +11,8 @@
 
 #include <alps/utilities/short_print.hpp> // for streaming of vectors
 #include <boost/type_index.hpp> // for pretty-printing user types in error messages
-#include <boost/integer_traits.hpp>
+#include <limits>
 
-#include <boost/static_assert.hpp> // FIXME:C++11 replace by std feature
 
 #include <type_traits>
 
@@ -190,7 +189,7 @@ namespace alps {
                     template <typename RHS_T>
                     LHS_T apply(const RHS_T& val, typename is_unsig_to_intgl<RHS_T,LHS_T>::yes =true) const {
                         typedef typename std::make_unsigned<LHS_T>::type U_LHS_T;
-                        const U_LHS_T max_num=boost::integer_traits<LHS_T>::const_max; // always possible
+                        const U_LHS_T max_num=std::numeric_limits<LHS_T>::max(); // always possible
                         // compare 2 unsigned
                         if (val>max_num)
                             throw exception::value_mismatch("", "Integer overflow detected: unsigned integer too large");
@@ -204,14 +203,14 @@ namespace alps {
                         typedef typename std::make_unsigned<LHS_T>::type U_LHS_T;
                         typedef typename std::make_unsigned<RHS_T>::type U_RHS_T;
 
-                        const S_LHS_T min_num=boost::integer_traits<LHS_T>::const_min; // always possible
+                        const S_LHS_T min_num=std::numeric_limits<LHS_T>::min(); // always possible
 
                         if (val<min_num)
                             throw exception::value_mismatch("", "Integer underflow detected: signed integer too small");
 
                         if (val<0) return val; // always within range
 
-                        const U_LHS_T max_num=boost::integer_traits<LHS_T>::const_max; // always possible
+                        const U_LHS_T max_num=std::numeric_limits<LHS_T>::max(); // always possible
                         const U_RHS_T uval=val; // as val>=0, it's always correct
                         // compare 2 unsigned
                         if (uval>max_num)
@@ -395,7 +394,7 @@ namespace alps {
 
         template <typename T>
         inline T dict_value::as() const {
-            BOOST_STATIC_ASSERT_MSG(detail::is_allowed<T>::value, "The type is not supported by dictionary");
+            static_assert(detail::is_allowed<T>::value, "The type is not supported by dictionary");
             if (this->empty()) throw exception::uninitialized_value(name_,"Attempt to read uninitialized value");
             try {
                 return apply_visitor(detail::visitor::getter<T>());
@@ -417,7 +416,7 @@ namespace alps {
         template <typename T>
         inline int dict_value::compare(const T& rhs) const
         {
-            BOOST_STATIC_ASSERT_MSG(detail::is_allowed<T>::value, "The type is not supported by dictionary");
+            static_assert(detail::is_allowed<T>::value, "The type is not supported by dictionary");
             if (this->empty()) throw exception::uninitialized_value(name_,"Attempt to compare uninitialized value");
             try {
                 return apply_visitor(detail::visitor::comparator<T>(rhs));

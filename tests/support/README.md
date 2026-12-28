@@ -8,6 +8,7 @@ include path.
 | `mpi_main.cpp` | `main()` for MPI tests: starts MPI and combines the ranks' results |
 | `alps/testing/temporary_directory.hpp` | A private working directory per test case |
 | `alps/testing/stream_fixture.hpp` | Redirects `std::cin` and `std::cout` to compare a test's output with a reference file |
+| `alps/testing/program.hpp` | Runs a program given as `$<TARGET_FILE:...>` and captures its exit status, output and errors (POSIX) |
 
 ## Copied from ALPSCore
 

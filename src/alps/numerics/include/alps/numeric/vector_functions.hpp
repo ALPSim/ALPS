@@ -17,7 +17,6 @@
 #include <boost/accumulators/numeric/functional/vector.hpp> 
 #include <boost/accumulators/numeric/functional.hpp> 
 
-#include <boost/throw_exception.hpp>
 
 
 #include <vector>
@@ -353,10 +352,10 @@ namespace alps {
                 if(lhs.size() != rhs.size()) {                                                             \
                     std::string lsz=std::to_string(lhs.size());                          \
                     std::string rsz=std::to_string(rhs.size());                          \
-                    boost::throw_exception(std::runtime_error("std::vectors have different sizes:"         \
+                    throw std::runtime_error("std::vectors have different sizes:"         \
                                                               " left="+lsz+                                \
                                                               " right="+rsz + "\n" +                       \
-                                                              ALPS_STACKTRACE));                           \
+                                                              ALPS_STACKTRACE);                           \
                 }                                                                                          \
                 else                                                                                       \
                     std::transform(lhs.begin(), lhs.end(), rhs.begin(), lhs.begin(), OPERATOR <T,T,T>() ); \

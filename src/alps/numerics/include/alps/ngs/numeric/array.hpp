@@ -20,9 +20,6 @@
 
 #include <alps/numeric/special_functions.hpp>
 
-#include <boost/throw_exception.hpp>
-#include <boost/lambda/lambda.hpp>
-#include <boost/foreach.hpp>
 #include <boost/array.hpp>
 
 #include <algorithm>
@@ -39,7 +36,7 @@ namespace alps {
                 template<typename T, std::size_t N>                                                                         \
                 boost::array<T, N> & OP_NAME (boost::array<T, N> & lhs, boost::array<T, N> const & rhs) {                   \
                     if(lhs.size() != rhs.size())                                                                            \
-                        boost::throw_exception(std::runtime_error("arrays must have the same size!" + ALPS_STACKTRACE));    \
+                        throw std::runtime_error("arrays must have the same size!" + ALPS_STACKTRACE);    \
                     else                                                                                                    \
                         std::transform(lhs.begin(), lhs.end(), rhs.begin(), lhs.begin(), std:: OPERATOR <T>() );            \
                     return lhs;                                                                                             \
@@ -56,7 +53,7 @@ namespace alps {
             template<std::size_t N> struct inf<boost::array<double, N> > {
                 operator boost::array<double, N> const() {
                     boost::array<double, N> retval;
-                    BOOST_FOREACH(double & arg, retval) {
+                    for (double & arg : retval) {
                         arg = std::numeric_limits<double>::infinity();
                     }
                     return retval;
@@ -79,12 +76,12 @@ namespace alps {
             //------------------- operator + with scalar -------------------
             template<typename T, std::size_t N>
             boost::array<T, N> operator + (boost::array<T, N> arg, T const & scalar) {
-                std::transform(arg.begin(), arg.end(), arg.begin(), boost::lambda::_1 + scalar);
+                std::transform(arg.begin(), arg.end(), arg.begin(), [scalar](T const & x) { return x + scalar; });
                 return arg;
             }
             template<typename T, std::size_t N>
             boost::array<T, N> operator + (T const & scalar, boost::array<T, N> arg) {
-                std::transform(arg.begin(), arg.end(), arg.begin(), scalar + boost::lambda::_1);
+                std::transform(arg.begin(), arg.end(), arg.begin(), [scalar](T const & x) { return scalar + x; });
                 return arg;
             }
 
@@ -97,12 +94,12 @@ namespace alps {
             //------------------- operator - with scalar -------------------
             template<typename T, std::size_t N>
             boost::array<T, N> operator - (boost::array<T, N> arg, T const & scalar) {
-                std::transform(arg.begin(), arg.end(), arg.begin(), boost::lambda::_1 - scalar);
+                std::transform(arg.begin(), arg.end(), arg.begin(), [scalar](T const & x) { return x - scalar; });
                 return arg;
             }
             template<typename T, std::size_t N>
             boost::array<T, N> operator - (T const & scalar, boost::array<T, N> arg) {
-                std::transform(arg.begin(), arg.end(), arg.begin(), scalar - boost::lambda::_1);
+                std::transform(arg.begin(), arg.end(), arg.begin(), [scalar](T const & x) { return scalar - x; });
                 return arg;
             }
 
@@ -124,24 +121,24 @@ namespace alps {
             //------------------- operator * with scalar -------------------
             template<typename T, std::size_t N>
             boost::array<T, N> operator * (boost::array<T, N> lhs, T const & scalar) {
-                std::transform(lhs.begin(), lhs.end(), lhs.begin(), boost::lambda::_1 * scalar);
+                std::transform(lhs.begin(), lhs.end(), lhs.begin(), [scalar](T const & x) { return x * scalar; });
                 return lhs;
             }
             template<typename T, std::size_t N>
             boost::array<T, N> operator * (T const & scalar, boost::array<T, N> rhs) {
-                std::transform(rhs.begin(), rhs.end(), rhs.begin(), scalar * boost::lambda::_1);
+                std::transform(rhs.begin(), rhs.end(), rhs.begin(), [scalar](T const & x) { return scalar * x; });
                 return rhs;
             }
 
             //------------------- operator / with scalar -------------------
             template<typename T, std::size_t N>
             boost::array<T, N> operator / (boost::array<T, N> lhs, T const & scalar) {
-                std::transform(lhs.begin(), lhs.end(), lhs.begin(), boost::lambda::_1 / scalar);
+                std::transform(lhs.begin(), lhs.end(), lhs.begin(), [scalar](T const & x) { return x / scalar; });
                 return lhs;
             }
             template<typename T, std::size_t N>
             boost::array<T, N> operator / (T const & scalar, boost::array<T, N> rhs) {
-                std::transform(rhs.begin(), rhs.end(), rhs.begin(), scalar / boost::lambda::_1);
+                std::transform(rhs.begin(), rhs.end(), rhs.begin(), [scalar](T const & x) { return scalar / x; });
                 return rhs;
             }
 

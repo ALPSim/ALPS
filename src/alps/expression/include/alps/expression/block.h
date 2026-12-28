@@ -48,7 +48,7 @@ Block<T>::Block(std::istream& in) : Expression<T>(in)
   char c;
   in >> c;
   if (c != ')' && c != ',')
-    boost::throw_exception(std::runtime_error(") or , expected in expression"));
+    throw std::runtime_error(") or , expected in expression");
   if (c == ',') {
     // read imaginary part
     Expression<T> ex(in);

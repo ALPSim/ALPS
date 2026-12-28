@@ -33,11 +33,11 @@ void alps::NSiteOperator::read_xml(const XMLTag& intag, std::istream& is)
   for (std::size_t i = 0; i < words.size(); ++i)
     if (!words[i].empty()) {
       if (std::find(sites_.begin(), sites_.end(), words[i]) != sites_.end())
-        boost::throw_exception(std::runtime_error("site name " + words[i] + " appears twice in <" + intag.name + " sites=\"" + s + "\">"));
+        throw std::runtime_error("site name " + words[i] + " appears twice in <" + intag.name + " sites=\"" + s + "\">");
       sites_.push_back(words[i]);
     }
   if (sites_.empty())
-    boost::throw_exception(std::runtime_error("<" + intag.name + "> needs a sites attribute naming its sites, e.g. sites=\"i j k l\""));
+    throw std::runtime_error("<" + intag.name + "> needs a sites attribute naming its sites, e.g. sites=\"i j k l\"");
   if (tag.type != XMLTag::SINGLE) {
     term_ = parse_content(is);
     while (true) {
@@ -49,11 +49,11 @@ void alps::NSiteOperator::read_xml(const XMLTag& intag, std::istream& is)
         if (tag.type != XMLTag::SINGLE) {
           tag = parse_tag(is);
           if (tag.name != "/PARAMETER")
-            boost::throw_exception(std::runtime_error("End tag </PARAMETER> missing while parsing " + name() + " Hamiltonian"));
+            throw std::runtime_error("End tag </PARAMETER> missing while parsing " + name() + " Hamiltonian");
         }
       }
       else if (tag.type != XMLTag::COMMENT)
-        boost::throw_exception(std::runtime_error("Illegal tag <" + tag.name + "> in <" + intag.name + "> element"));
+        throw std::runtime_error("Illegal tag <" + tag.name + "> in <" + intag.name + "> element");
       std::string next_part = parse_content(is);
       if (!term_.empty() && !next_part.empty())
         term_ += " ";

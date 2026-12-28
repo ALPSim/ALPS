@@ -12,9 +12,6 @@
 #ifndef LOOPER_RANDOM_CHOICE_H
 #define LOOPER_RANDOM_CHOICE_H
 
-#include <boost/foreach.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/throw_exception.hpp>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -46,19 +43,19 @@ public:
   // Initialization routine with complexity O(N).
   template<class CONT>
   void init(const CONT& weights) {
-    BOOST_STATIC_ASSERT(std::numeric_limits<IntType>::is_integer);
-    BOOST_STATIC_ASSERT(!std::numeric_limits<RealType>::is_integer);
+    static_assert(std::numeric_limits<IntType>::is_integer);
+    static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::invalid_argument("random_choice_walker_d::init"));
+      throw std::invalid_argument("random_choice_walker_d::init");
     IntType n = weights.size();
     RealType norm = RealType(0);
-    BOOST_FOREACH(RealType w, weights) {
+    for (RealType w : weights) {
       if (w < RealType(0))
-        boost::throw_exception(std::invalid_argument("random_choice_walker_d::init"));
+        throw std::invalid_argument("random_choice_walker_d::init");
       norm += w;
     }
     if (norm <= RealType(0))
-      boost::throw_exception(std::invalid_argument("random_choice_walker_d::init"));
+      throw std::invalid_argument("random_choice_walker_d::init");
     norm = n / norm;
 
     // Initialize arrays.  We will reorder the elements in `array', so
@@ -101,19 +98,19 @@ public:
   // Trans. Math. Software, 3, 253 (1077).
   template<class CONT>
   void init_walker1977(const CONT& weights, RealType tol = 1.0e-10) {
-    BOOST_STATIC_ASSERT(std::numeric_limits<IntType>::is_integer);
-    BOOST_STATIC_ASSERT(!std::numeric_limits<RealType>::is_integer);
+    static_assert(std::numeric_limits<IntType>::is_integer);
+    static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::invalid_argument("random_choice_walker_d::init_walker1977"));
+      throw std::invalid_argument("random_choice_walker_d::init_walker1977");
     IntType n = weights.size();
     RealType norm = RealType(0);
-    BOOST_FOREACH(RealType w, weights) {
+    for (RealType w : weights) {
       if (w < RealType(0))
-        boost::throw_exception(std::invalid_argument("random_choice_walker_d::init_walker1977"));
+        throw std::invalid_argument("random_choice_walker_d::init_walker1977");
       norm += w;
     }
     if (norm <= RealType(0))
-      boost::throw_exception(std::invalid_argument("random_choice_walker_d::init_walker1977"));
+      throw std::invalid_argument("random_choice_walker_d::init_walker1977");
     norm = n / norm;
 
     // Initialize arrays.
@@ -160,7 +157,7 @@ public:
     tol *= size();
 
     RealType norm = RealType(0);
-    BOOST_FOREACH(RealType w, weights) norm += w;
+    for (RealType w : weights) norm += w;
     norm = weights.size() / norm;
 
     for (result_type i = 0; i < size(); ++i) {
@@ -213,12 +210,12 @@ public:
 
   template<class CONT>
   void init(const CONT& weights) {
-    BOOST_STATIC_ASSERT(std::numeric_limits<IntType>::is_integer);
-    BOOST_STATIC_ASSERT(std::numeric_limits<IntType>::digits == 32);
-    BOOST_STATIC_ASSERT(!std::numeric_limits<IntType>::is_signed);
-    BOOST_STATIC_ASSERT(!std::numeric_limits<RealType>::is_integer);
+    static_assert(std::numeric_limits<IntType>::is_integer);
+    static_assert(std::numeric_limits<IntType>::digits == 32);
+    static_assert(!std::numeric_limits<IntType>::is_signed);
+    static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::range_error("random_choice_walker_i::init"));
+      throw std::range_error("random_choice_walker_i::init");
     IntType n = 2;
     bits_ = 31;
     while (n < weights.size()) {
@@ -276,7 +273,7 @@ public:
     tol *= table_.size();
 
     RealType norm = RealType(0);
-    BOOST_FOREACH(RealType w, weights) norm += w;
+    for (RealType w : weights) norm += w;
     norm = weights.size() / norm;
 
     const double nm = RealType(1) / std::numeric_limits<IntType>::max();
@@ -320,21 +317,21 @@ public:
 
   template<class CONT>
   void init(CONT const& weights) {
-    BOOST_STATIC_ASSERT(std::numeric_limits<IntType>::is_integer);
-    BOOST_STATIC_ASSERT(!std::numeric_limits<RealType>::is_integer);
+    static_assert(std::numeric_limits<IntType>::is_integer);
+    static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::invalid_argument("random_choice_bsearch::init"));
+      throw std::invalid_argument("random_choice_bsearch::init");
     RealType norm = 0;
-    BOOST_FOREACH(RealType w, weights) {
+    for (RealType w : weights) {
       if (w < RealType(0))
-        boost::throw_exception(std::invalid_argument("random_choice_bsearch::init"));
+        throw std::invalid_argument("random_choice_bsearch::init");
       norm += w;
     }
     if (norm <= RealType(0))
-      boost::throw_exception(std::invalid_argument("random_choice_bsearch::init"));
+      throw std::invalid_argument("random_choice_bsearch::init");
     accum_.resize(0);
     double a = 0;
-    BOOST_FOREACH(RealType w, weights) {
+    for (RealType w : weights) {
       a += w / norm;
       accum_.push_back(a);
     }
@@ -406,21 +403,21 @@ public:
 
   template<class CONT>
   void init(CONT const& weights) {
-    BOOST_STATIC_ASSERT(std::numeric_limits<IntType>::is_integer);
-    BOOST_STATIC_ASSERT(!std::numeric_limits<RealType>::is_integer);
+    static_assert(std::numeric_limits<IntType>::is_integer);
+    static_assert(!std::numeric_limits<RealType>::is_integer);
     if (weights.size() == 0)
-      boost::throw_exception(std::invalid_argument("random_choice_lsearch::init"));
+      throw std::invalid_argument("random_choice_lsearch::init");
     double norm = 0;
-    BOOST_FOREACH(RealType w, weights) {
+    for (RealType w : weights) {
       if (w < RealType(0))
-        boost::throw_exception(std::invalid_argument("random_choice_lsearch::init"));
+        throw std::invalid_argument("random_choice_lsearch::init");
       norm += w;
     }
     if (norm <= RealType(0))
-      boost::throw_exception(std::invalid_argument("random_choice_lsearch::init"));
+      throw std::invalid_argument("random_choice_lsearch::init");
     accum_.resize(0);
     double a = 0;
-    BOOST_FOREACH(RealType w, weights) {
+    for (RealType w : weights) {
       a += w / norm;
       accum_.push_back(a);
     }

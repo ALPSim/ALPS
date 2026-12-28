@@ -16,7 +16,7 @@
 #ifndef ALPS_TYPE_TRAITS_AVERGAE_TYPE_H
 #define ALPS_TYPE_TRAITS_AVERGAE_TYPE_H
 
-#include <boost/type_traits/is_integral.hpp>
+#include <type_traits>
 #include <boost/mpl/if.hpp>
 #include <valarray>
 #include <vector>
@@ -27,7 +27,7 @@ namespace alps {
 
 template <class T>
 struct average_type 
- : public boost::mpl::if_<boost::is_integral<T>,double,T> {};
+ : public boost::mpl::if_<std::is_integral<T>,double,T> {};
 
 template <class T>
 struct average_type<std::valarray<T> > {

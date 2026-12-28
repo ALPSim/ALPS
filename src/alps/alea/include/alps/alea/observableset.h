@@ -33,7 +33,6 @@
 #include <alps/xml.h>
 #include <alps/alea.h>
 
-#include <boost/functional.hpp>
 #include <filesystem>
 #include <map>
 
@@ -138,10 +137,10 @@ class ALPS_DECL ObservableSet: public std::map<std::string,Observable*>
     {
       base_type::iterator it=base_type::find(name);
       if (it==base_type::end())
-        boost::throw_exception(std::out_of_range("No Observable found with the name: "+name));
+        throw std::out_of_range("No Observable found with the name: "+name);
       T* retval=dynamic_cast<T*>(((*it).second));
       if (retval==0)
-        boost::throw_exception(std::runtime_error("No Observable found with the right type and name: "+name));
+        throw std::runtime_error("No Observable found with the right type and name: "+name);
       return *retval;
     }
 
@@ -154,10 +153,10 @@ class ALPS_DECL ObservableSet: public std::map<std::string,Observable*>
     {
       base_type::const_iterator it=base_type::find(name);
       if (it==base_type::end())
-        boost::throw_exception(std::out_of_range("No Observable found with the name: "+name));
+        throw std::out_of_range("No Observable found with the name: "+name);
       const T* retval=dynamic_cast<const T*>(((*it).second));
       if (retval==0)
-        boost::throw_exception(std::runtime_error("No Observable found with the right type and name: "+name));
+        throw std::runtime_error("No Observable found with the right type and name: "+name);
       return *retval;
     }
 
@@ -213,7 +212,7 @@ namespace alps {
 /// output all observables in an ObservableSet
 inline std::ostream& operator<<(std::ostream& out,const alps::ObservableSet& obs)
 {
-  obs.do_for_all(boost::bind2nd(boost::mem_fun_ref(&alps::Observable::output),out));
+  obs.do_for_all([&out](alps::Observable const& o) { o.output(out); });
   return out;
 }
 

@@ -22,7 +22,6 @@
 #include <alps/model/half_integer.h>
 #include <alps/lattice/graph_helper.h>
 #include <boost/optional.hpp>
-#include <boost/foreach.hpp>
 #include <boost/lexical_cast.hpp>
 #include <string>
 #include <vector>
@@ -91,7 +90,7 @@ public:
     std::set<unsigned int> t;
     for (typename graph_helper<G>::site_iterator it=l.sites().first; it != l.sites().second;++it)
       t.insert(l.site_type(*it));
-    BOOST_FOREACH(unsigned int const& type, t)
+    for (unsigned int const& type : t)
       create_site_basis(type);
   }
 
@@ -160,8 +159,8 @@ typename BasisDescriptor<I>::const_iterator BasisDescriptor<I>::create_site_basi
     it->set_type(type,parms_);
   }
   else
-    boost::throw_exception(std::runtime_error("Site basis for type "
-      + boost::lexical_cast<std::string>(type) + " not found and no default exists"));
+    throw std::runtime_error("Site basis for type "
+      + boost::lexical_cast<std::string>(type) + " not found and no default exists");
   return it;
 }
 
@@ -178,7 +177,7 @@ site_basis_match<I>::site_basis_match(const XMLTag& intag, std::istream& is, con
   }
   else {
     if (bases_.find(sitebasis_name_)==bases_.end())
-      boost::throw_exception(std::runtime_error("unknown site basis: " + sitebasis_name_ + " in <BASIS>"));
+      throw std::runtime_error("unknown site basis: " + sitebasis_name_ + " in <BASIS>");
     else
       static_cast<super_type&>(*this) = bases_.find(sitebasis_name_)->second;
     if (tag.type!=XMLTag::SINGLE) {
@@ -191,7 +190,7 @@ site_basis_match<I>::site_basis_match(const XMLTag& intag, std::istream& is, con
       }
       this->set_parameters(parms_);
       if (tag.name!="/SITEBASIS")
-        boost::throw_exception(std::runtime_error("Illegal element name <" + tag.name + "> found in sitebasis reference"));
+        throw std::runtime_error("Illegal element name <" + tag.name + "> found in sitebasis reference");
     }
   }
 }
@@ -217,7 +216,7 @@ BasisDescriptor<I>::BasisDescriptor(const XMLTag& intag, std::istream& is, const
       site_basis_match<I> sb(tag,is,bases_);
       if (sb.type()==-1) { // the default site basis
         if (default_site_basis_)
-          boost::throw_exception(std::runtime_error("Multiple default site bases in basis " + name_));
+          throw std::runtime_error("Multiple default site bases in basis " + name_);
         else
           default_site_basis_=sb;
       }
@@ -230,12 +229,12 @@ BasisDescriptor<I>::BasisDescriptor(const XMLTag& intag, std::istream& is, const
       if (tag.type!=XMLTag::SINGLE) {
         tag=parse_tag(is);
         if (tag.name!="/CONSTRAINT")
-          boost::throw_exception(std::runtime_error("Unexpected tag " + tag.name + " in <CONSTRAINT> element"));
+          throw std::runtime_error("Unexpected tag " + tag.name + " in <CONSTRAINT> element");
       }
       tag = parse_tag(is);
     }
     if (tag.name !="/BASIS")
-      boost::throw_exception(std::runtime_error("Unexpected tag <" + tag.name + "> in <BASIS> element"));
+      throw std::runtime_error("Unexpected tag <" + tag.name + "> in <BASIS> element");
   }
   check_constraints();
 }
@@ -252,7 +251,7 @@ void site_basis_match<I>::write_xml(oxstream& os) const
       os << start_tag("PARAMETER") << attribute("name", it->key())
          << attribute("value", it->value()) << end_tag("PARAMETER");
   } else {
-    boost::throw_exception(std::logic_error("Non-referenced site basis not supported"));
+    throw std::logic_error("Non-referenced site basis not supported");
     /*
     for (Parameters::const_iterator p_itr = this->get_parameters().begin();
          p_itr != this->get_parameters().end(); ++p_itr)

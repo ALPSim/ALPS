@@ -18,7 +18,7 @@
 #define ALPS_LATTICE_DIMENSIONAL_TRAITS_H
 
 #include <alps/config.h>
-#include <boost/limits.hpp>
+#include <limits>
 #include <boost/config.hpp>
 
 namespace alps {
@@ -26,10 +26,10 @@ namespace alps {
 template <class Dimensional>
 struct dimensional_traits {
   typedef std::size_t dimension_type;
-  BOOST_STATIC_CONSTANT(bool, fixed_dimension=false);
+  static const bool fixed_dimension=false;
   static dimension_type infinity()
   {
-    return std::numeric_limits<dimension_type>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    return std::numeric_limits<dimension_type>::max();
   }
 };
 

@@ -9,6 +9,8 @@
 *
 *****************************************************************************/
 
+#include <type_traits>
+#include <boost/range/iterator_range.hpp>
 #include "loop_config.h"
 #include <looper/cluster.h>
 #include <looper/evaluator_impl.h>
@@ -106,7 +108,7 @@ loop_worker::loop_worker(alps::Parameters const& p)
     temperature(p), mcs(p) {
 
   if (temperature.annealing_steps() > mcs.thermalization())
-    boost::throw_exception(std::invalid_argument("longer annealing steps than thermalization"));
+    throw std::invalid_argument("longer annealing steps than thermalization");
 
   model.check_parameter(/* support_longitudinal_field = */ false, support_negative_sign);
 
@@ -150,14 +152,14 @@ void loop_worker::run(alps::ObservableSet& obs) {
   build();
 
   //   FIELD               SIGN                IMPROVE
-  flip<boost::mpl::true_,  boost::mpl::true_,  boost::mpl::true_ >(obs);
-  flip<boost::mpl::true_,  boost::mpl::true_,  boost::mpl::false_>(obs);
-  flip<boost::mpl::true_,  boost::mpl::false_, boost::mpl::true_ >(obs);
-  flip<boost::mpl::true_,  boost::mpl::false_, boost::mpl::false_>(obs);
-  flip<boost::mpl::false_, boost::mpl::true_,  boost::mpl::true_ >(obs);
-  flip<boost::mpl::false_, boost::mpl::true_,  boost::mpl::false_>(obs);
-  flip<boost::mpl::false_, boost::mpl::false_, boost::mpl::true_ >(obs);
-  flip<boost::mpl::false_, boost::mpl::false_, boost::mpl::false_>(obs);
+  flip<std::true_type,  std::true_type,  std::true_type >(obs);
+  flip<std::true_type,  std::true_type,  std::false_type>(obs);
+  flip<std::true_type,  std::false_type, std::true_type >(obs);
+  flip<std::true_type,  std::false_type, std::false_type>(obs);
+  flip<std::false_type, std::true_type,  std::true_type >(obs);
+  flip<std::false_type, std::true_type,  std::false_type>(obs);
+  flip<std::false_type, std::false_type, std::true_type >(obs);
+  flip<std::false_type, std::false_type, std::false_type>(obs);
 }
 
 
@@ -245,7 +247,7 @@ void loop_worker::build() {
   if (max_virtual_sites(lattice) == 1) {
     for (int i = 0; i < nvs; ++i) unify(fragments, i, current[i]);
   } else {
-    BOOST_FOREACH(looper::real_site_descriptor<lattice_t>::type rs, sites(lattice.rg())) {
+    for (looper::real_site_descriptor<lattice_t>::type rs : boost::make_iterator_range(sites(lattice.rg()))) {
       looper::virtual_site_iterator<lattice_t>::type vsi, vsi_end;
       boost::tie(vsi, vsi_end) = sites(lattice, rs);
       int offset = *vsi;
@@ -273,8 +275,8 @@ void loop_worker::flip(alps::ObservableSet& obs) {
 
   // assign cluster id
   int nc = 0;
-  BOOST_FOREACH(cluster_fragment_t& f, fragments) if (f.is_root()) f.set_id(nc++);
-  BOOST_FOREACH(cluster_fragment_t& f, fragments) f.set_id(cluster_id(fragments, f));
+  for (cluster_fragment_t& f : fragments) if (f.is_root()) f.set_id(nc++);
+  for (cluster_fragment_t& f : fragments) f.set_id(cluster_id(fragments, f));
   to_flip.resize(nc);
   clusters.resize(0); clusters.resize(nc);
 
@@ -289,7 +291,7 @@ void loop_worker::flip(alps::ObservableSet& obs) {
   }
   int t = 0;
   int negop = 0; // number of operators with negative weights
-  BOOST_FOREACH(local_operator_t& op, operators) {
+  for (local_operator_t& op : operators) {
     if (op.is_bond()) {
       if (!op.is_frozen_bond_graph()) {
         int b = op.pos();
@@ -331,7 +333,7 @@ void loop_worker::flip(alps::ObservableSet& obs) {
   coll.set_num_operators(operators.size());
   coll.set_num_clusters(nc);
   if (IMPROVE()) {
-    BOOST_FOREACH(looper::estimate<estimator_t>::type const& est, estimates) { coll += est; }
+    for (looper::estimate<estimator_t>::type const& est : estimates) { coll += est; }
   }
 
   // determine whether clusters are flipped or not
@@ -347,7 +349,7 @@ void loop_worker::flip(alps::ObservableSet& obs) {
       spins_c, fragments, coll);
 
   // flip operators & spins
-  BOOST_FOREACH(local_operator_t& op, operators)
+  for (local_operator_t& op : operators)
     if (to_flip[fragments[op.loop_0()].id()] ^ to_flip[fragments[op.loop_1()].id()]) op.flip();
   for (int s = 0; s < nvs; ++s) if (to_flip[fragments[s].id()]) spins[s] ^= 1;
 

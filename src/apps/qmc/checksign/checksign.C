@@ -83,7 +83,7 @@ void check_xmlfile(const std::string& name)
     }
   }
   else
-    boost::throw_exception(std::runtime_error("Got unknown XML file starting with element " + tag.name));  
+    throw std::runtime_error("Got unknown XML file starting with element " + tag.name);  
 }
 
 

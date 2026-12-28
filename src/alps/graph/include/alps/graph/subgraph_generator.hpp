@@ -16,7 +16,6 @@
 #include <alps/lattice.h>
 #include <alps/graph/canonical_properties.hpp>
 #include <alps/graph/utils.hpp>
-#include <boost/static_assert.hpp>
 #include <alps/graph/lattice_constant.hpp>
 #include <alps/graph/is_embeddable.hpp>
 #include <vector>
@@ -440,8 +439,8 @@ class subgraph_generator
         : base_type(supergraph,possible_pins)
     {
         // We assume undirected graphs
-        BOOST_STATIC_ASSERT(( boost::is_same<typename graph_traits<subgraph_type>::directed_category, boost::undirected_tag>::value ));
-        BOOST_STATIC_ASSERT(( boost::is_same<typename graph_traits<supergraph_type>::directed_category, boost::undirected_tag>::value ));
+        static_assert(std::is_same<typename graph_traits<subgraph_type>::directed_category, boost::undirected_tag>::value);
+        static_assert(std::is_same<typename graph_traits<supergraph_type>::directed_category, boost::undirected_tag>::value);
     }
 
     /**

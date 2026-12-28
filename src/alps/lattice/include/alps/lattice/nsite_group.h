@@ -22,7 +22,6 @@
 #include <alps/lattice/graphproperties.h>
 #include <alps/parser/parser.h>
 #include <boost/lexical_cast.hpp>
-#include <boost/throw_exception.hpp>
 #include <algorithm>
 #include <cstddef>
 #include <stdexcept>
@@ -55,9 +54,9 @@ inline void check_distinct_sites(const nsite_group& p)
   std::vector<std::size_t> s(p.sites);
   std::sort(s.begin(), s.end());
   if (std::adjacent_find(s.begin(), s.end()) != s.end())
-    boost::throw_exception(std::runtime_error(
+    throw std::runtime_error(
       "an <NSITE> of type " + boost::lexical_cast<std::string>(p.type)
-      + " contains the same site twice (lattice too small for this n-site group?)"));
+      + " contains the same site twice (lattice too small for this n-site group?)");
 }
 
 // Reads <NSITE type="t"> <SITE id="1"/> ... </NSITE> inside a <GRAPH>.
@@ -73,22 +72,22 @@ inline nsite_group read_graph_nsite_group_xml(const XMLTag& intag, std::istream&
     if (tag.name == "/NSITE")
       break;
     if (tag.name != "SITE")
-      boost::throw_exception(std::runtime_error("illegal element <" + tag.name + "> in <NSITE>"));
+      throw std::runtime_error("illegal element <" + tag.name + "> in <NSITE>");
     std::string id = tag.attributes["id"];
     if (id == "")
-      boost::throw_exception(std::runtime_error("<SITE> in a <GRAPH> <NSITE> needs an id attribute"));
+      throw std::runtime_error("<SITE> in a <GRAPH> <NSITE> needs an id attribute");
     int i = boost::lexical_cast<int>(id);
     if (i < 1)
-      boost::throw_exception(std::runtime_error("illegal site id " + id + " in <NSITE>"));
+      throw std::runtime_error("illegal site id " + id + " in <NSITE>");
     p.sites.push_back(i - 1);
     if (tag.type != XMLTag::SINGLE) {
       tag = parse_tag(in);
       if (tag.name != "/SITE")
-        boost::throw_exception(std::runtime_error("</SITE> tag missing in <NSITE>"));
+        throw std::runtime_error("</SITE> tag missing in <NSITE>");
     }
   }
   if (p.sites.empty())
-    boost::throw_exception(std::runtime_error("empty <NSITE>"));
+    throw std::runtime_error("empty <NSITE>");
   check_distinct_sites(p);
   return p;
 }
