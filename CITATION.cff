@@ -6,6 +6,7 @@ authors:
 - name: ALPS collaboration
 type: software
 license: MIT
+doi: 10.5281/zenodo.22775898
 url: https://alps.comp-phys.org/
 repository-code: https://github.com/ALPSim/ALPS
 preferred-citation:
