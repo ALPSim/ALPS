@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <random>
 #include <sstream>
 #include <string>
@@ -196,6 +197,34 @@ TEST(AccumulatorCalibration, AR1Convergence) {
     }
 }
 
+// White noise with a slowly changing amplitude, on top of a large mean: x and
+// x^2 are nearly uncorrelated, but the variance <x^2> - <x>^2 is not.
+TEST(AccumulatorCalibration, ConvergenceOfAFunctionOfResults) {
+    const struct { double phi; int converged; } cases[] = {
+        {0, alps::CONVERGED}, {0.995, alps::NOT_CONVERGED}};
+    for (const auto & c : cases) {
+        acc::accumulator_set measurements;
+        measurements << acc::FullBinningAccumulator<double>("x") << acc::FullBinningAccumulator<double>("x2");
+        normal xi(17);
+        double slow = xi();
+        for (long t = 0; t < 6000; ++t) {
+            const double x = 10 + std::exp(slow / 2) * xi();
+            measurements["x"] << x;
+            measurements["x2"] << x * x;
+            slow = c.phi * slow + std::sqrt(1 - c.phi * c.phi) * xi();
+        }
+        const acc::result_set results(measurements);
+        const acc::result_wrapper & x = results["x"], & x2 = results["x2"];
+        const acc::result_wrapper variance = x2 - x * x;
+        EXPECT_EQ(alps::CONVERGED, x.converged_errors<double>()) << c.phi;
+        EXPECT_EQ(alps::CONVERGED, x2.converged_errors<double>()) << c.phi;
+        EXPECT_EQ(c.converged, variance.converged_errors<double>()) << c.phi;
+        EXPECT_EQ(c.converged, (-variance / 2 + 1).converged_errors<double>()) << c.phi;
+        // no better than what it was computed from
+        EXPECT_EQ(c.converged, (x + variance).converged_errors<double>()) << c.phi;
+    }
+}
+
 // Result files have the flag where pyalps.checkConvergence reads it.
 TEST(AccumulatorCalibration, SavedConvergence) {
     const std::string name = "accumulators_saved_convergence.h5";
@@ -210,7 +239,8 @@ TEST(AccumulatorCalibration, SavedConvergence) {
         measurements["full_binning"] << x;
         x = phi * x + std::sqrt(1 - phi * phi) * xi();
     }
-    const acc::result_set results(measurements);
+    acc::result_set results(measurements);
+    results.insert("ratio", std::make_shared<acc::result_wrapper>(results["full_binning"] / (results["full_binning"] + 2)));
     {
         alps::hdf5::archive ar(name, "w");
         ar["/simulation/results"] << results;
@@ -218,7 +248,7 @@ TEST(AccumulatorCalibration, SavedConvergence) {
     alps::hdf5::archive ar(name, "r");
     acc::result_set loaded;
     ar["/simulation/results"] >> loaded;
-    for (const char * observable : {"log_binning", "full_binning"}) {
+    for (const char * observable : {"log_binning", "full_binning", "ratio"}) {
         int saved = -1;
         ar["/simulation/results/" + std::string(observable) + "/mean/error_convergence"] >> saved;
         EXPECT_EQ(alps::NOT_CONVERGED, saved) << observable;

@@ -258,6 +258,7 @@ namespace alps {
                     , m_mn_jackknife_valid(acc.m_mn_jackknife_valid)
                     , m_mn_data_is_analyzed(acc.m_mn_data_is_analyzed)
                     , m_mn_jackknife_bins(acc.m_mn_jackknife_bins)
+                    , m_mn_jackknife_converged(acc.m_mn_jackknife_converged)
                 {}
 
                 template<typename A> Result(A const & acc, typename std::enable_if<!std::is_base_of<ResultBase<T>, A>::value, int>::type = 0)
@@ -272,11 +273,14 @@ namespace alps {
                     , m_mn_jackknife_valid(false)
                     , m_mn_data_is_analyzed(true)
                     , m_mn_jackknife_bins(0)
+                    , m_mn_jackknife_converged()
                 {}
 
                 typename B::count_type count() const;
                 typename mean_type<B>::type const & mean() const;
                 typename error_type<B>::type const & error() const;
+                /// ALPS: as for the binning analysis, and checks the bins if the error comes from the jackknife
+                typename convergence_type<B>::type converged_errors() const;
 
                 max_num_binning_type const max_num_binning() const {
                     return max_num_binning_type(m_mn_bins, m_mn_elements_in_bin, m_mn_max_number);
@@ -384,6 +388,7 @@ namespace alps {
                 mutable bool m_mn_jackknife_valid;
                 mutable bool m_mn_data_is_analyzed;
                 mutable std::vector<typename mean_type<B>::type> m_mn_jackknife_bins;
+                mutable typename convergence_type<B>::type m_mn_jackknife_converged; ///< of an error from the jackknife
 
               public:
                 const std::vector<typename mean_type<B>::type>& get_bins() const {

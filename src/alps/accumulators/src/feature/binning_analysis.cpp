@@ -47,6 +47,31 @@ namespace alps {
                 return converged;
             }
 
+            // The squared error is too small by a factor of about 1 + 2 r, with r the
+            // correlation of neighbouring bins: r = 0.1 makes the error 9% too small,
+            // r = 0.2 16%. With n bins r scatters by 1 / sqrt(n), so larger values
+            // are needed if there are few bins.
+            int jackknife_convergence(std::vector<long double> const & left_out) {
+                const std::size_t n = left_out.size();
+                if (n < 32) // too few bins to tell
+                    return MAYBE_CONVERGED;
+                long double mean = 0, square = 0, neighbours = 0;
+                for (long double x : left_out)
+                    mean += x / n;
+                for (std::size_t i = 0; i < n; ++i) {
+                    square += (left_out[i] - mean) * (left_out[i] - mean);
+                    if (i)
+                        neighbours += (left_out[i] - mean) * (left_out[i - 1] - mean);
+                }
+                if (!std::isfinite(square))
+                    return NOT_CONVERGED;
+                if (square == 0)
+                    return CONVERGED;
+                const long double r = neighbours / square + 1.0L / n, scatter = 1 / std::sqrt((long double)n);
+                return r > std::max(0.2L, 2.5L * scatter) ? NOT_CONVERGED
+                     : r > std::max(0.1L, 1.65L * scatter) ? MAYBE_CONVERGED : CONVERGED;
+            }
+
             std::string convergence_warning(int converged) {
                 return converged == NOT_CONVERGED ? " WARNING: ERROR NOT CONVERGED"
                      : converged == MAYBE_CONVERGED ? " WARNING: check error convergence" : "";
@@ -92,7 +117,7 @@ namespace alps {
                 std::vector<typename alps::accumulators::error_type<B>::type> errors;
                 for (std::size_t i = 0; i < binning_depth(); ++i)
                     errors.push_back(error(i));
-                return detail::converged_errors(errors);
+                return detail::convergence_by_element(errors, detail::error_convergence);
             }
 
             template<typename T, typename B>
@@ -347,6 +372,7 @@ namespace alps {
                 : B()
                 , m_ac_autocorrelation()
                 , m_ac_errors()
+                , m_ac_operands_converged()
             {}
 
             template<typename T, typename B>
@@ -371,6 +397,9 @@ namespace alps {
                 B::load(ar);
                 ar["error_bins"] >> m_ac_errors;
                 ar["tau"] >> m_ac_autocorrelation;
+                m_ac_operands_converged = convergence_flags();
+                if (ar.is_data("mean/error_convergence"))
+                    ar["mean/error_convergence"] >> m_ac_operands_converged;
             }
 
             template<typename T, typename B>

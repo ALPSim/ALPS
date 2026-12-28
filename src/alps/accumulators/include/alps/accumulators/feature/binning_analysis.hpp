@@ -88,19 +88,38 @@ namespace alps {
             // together with <alps/alea.h>, which has the same one.
             int error_convergence(std::vector<long double> const & errors);
 
-            template<typename T> int converged_errors(std::vector<T> const & errors) {
-                return error_convergence(std::vector<long double>(errors.begin(), errors.end()));
-            }
+            // The same for an error from a jackknife over bins, which has no shorter bins to
+            // compare with: whether neighbouring bins are still correlated.
+            // Takes the leave-one-out values, in the order of the bins.
+            int jackknife_convergence(std::vector<long double> const & left_out);
 
-            template<typename T> std::vector<int> converged_errors(std::vector<std::vector<T> > const & errors) {
-                std::vector<int> converged(errors.empty() ? 0 : errors.back().size());
+            // Applies one of these to each element
+            template<typename T, typename Rule> int convergence_by_element(std::vector<T> const & values, Rule rule) {
+                return rule(std::vector<long double>(values.begin(), values.end()));
+            }
+            template<typename T, typename Rule>
+            std::vector<int> convergence_by_element(std::vector<std::vector<T> > const & values, Rule rule) {
+                std::vector<int> converged(values.empty() ? 0 : values.back().size());
                 for (std::size_t k = 0; k < converged.size(); ++k) {
                     std::vector<long double> element;
-                    for (std::vector<T> const & error : errors)
-                        element.push_back(error.at(k));
-                    converged[k] = error_convergence(element);
+                    for (std::vector<T> const & value : values)
+                        element.push_back(value.at(k));
+                    converged[k] = rule(element);
                 }
                 return converged;
+            }
+
+            // The worse of two flags, element by element. An empty vector has no flags yet,
+            // and a single flag holds for all elements.
+            inline void worse_convergence(int & lhs, int rhs) { lhs = std::max(lhs, rhs); }
+            inline void worse_convergence(std::vector<int> & lhs, std::vector<int> const & rhs) {
+                lhs.resize(std::max(lhs.size(), rhs.size()));
+                for (std::size_t k = 0; k < rhs.size(); ++k)
+                    lhs[k] = std::max(lhs[k], rhs[k]);
+            }
+            inline void worse_convergence(std::vector<int> & lhs, int rhs) {
+                for (int & flag : lhs)
+                    flag = std::max(flag, rhs);
             }
 
             template<typename A> typename std::enable_if<
@@ -235,6 +254,7 @@ namespace alps {
                 typedef typename alps::accumulators::error_type<B>::type error_type;
                 typedef typename alps::numeric::scalar<error_type>::type error_scalar_type;
                 typedef typename std::vector<error_type>::iterator error_iterator;
+                typedef typename alps::accumulators::convergence_type<B>::type convergence_flags;
 
                 public:
                     typedef typename detail::make_scalar_result_type<impl::Result,T,binning_analysis_tag,B>::type scalar_result_type;
@@ -246,6 +266,7 @@ namespace alps {
                         : B(acc)
                         , m_ac_autocorrelation(detail::autocorrelation_impl(acc))
                         , m_ac_errors(acc.binning_depth())
+                        , m_ac_operands_converged()
                     {
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                             *it = acc.error(it - m_ac_errors.begin());
@@ -257,9 +278,12 @@ namespace alps {
                         return m_ac_autocorrelation;
                     }
 
-                    /// ALPS: Whether the error has converged with the bin length, an alps::error_convergence for each element
-                    typename alps::accumulators::convergence_type<B>::type converged_errors() const {
-                        return detail::converged_errors(m_ac_errors);
+                    /// ALPS: Whether the error has converged with the bin length, an alps::error_convergence for each element.
+                    /// A result computed from others is not better converged than any of them.
+                    convergence_flags converged_errors() const {
+                        convergence_flags converged = detail::convergence_by_element(m_ac_errors, detail::error_convergence);
+                        detail::worse_convergence(converged, m_ac_operands_converged);
+                        return converged;
                     }
 
                     template<typename S> void print(S & os, bool terse=false) const {
@@ -320,6 +344,13 @@ namespace alps {
                 private:
                     typename mean_type<B>::type m_ac_autocorrelation;
                     std::vector<typename alps::accumulators::error_type<B>::type> m_ac_errors;
+                    convergence_flags m_ac_operands_converged; ///< worst of the results this one was computed from
+
+                    template<typename R> void combine_convergence(R const & arg) {
+                        convergence_flags converged = converged_errors();
+                        detail::worse_convergence(converged, arg.converged_errors());
+                        m_ac_operands_converged = converged;
+                    }
 
                     /// Predicate metafunction: is U is related to self_type?
                     template <typename U> struct is_rel_type
@@ -333,11 +364,13 @@ namespace alps {
 
 
                     template<typename U> void augaddsub (U const & arg, typename std::enable_if<is_rel_type<U>::value, int>::type = 0) {
+                        combine_convergence(dynamic_cast<self_type const &>(arg));
                         using alps::numeric::operator+;
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                             *it = *it + dynamic_cast<self_type const &>(arg).error(it - m_ac_errors.begin());
                     }
                     template<typename U> void augaddsub (U const & arg, typename std::enable_if<!is_rel_or_scalar_type<U>::value, int>::type = 0) {
+                        combine_convergence(dynamic_cast<scalar_result_type const &>(arg));
                         using alps::numeric::operator+;
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                             *it = *it + dynamic_cast<scalar_result_type const &>(arg).error(it - m_ac_errors.begin());
@@ -345,6 +378,7 @@ namespace alps {
                     template<typename U> void augaddsub (U const & /*arg*/, typename std::enable_if<std::is_scalar<U>::value, int>::type = 0) {}
 
                     template<typename U> void augmul (U const & arg, typename std::enable_if<is_rel_type<U>::value, int>::type = 0) {
+                        combine_convergence(dynamic_cast<self_type const &>(arg));
                         using alps::numeric::operator*;
                         using alps::numeric::operator+;
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
@@ -352,6 +386,7 @@ namespace alps {
                         B::operator*=(arg);
                     }
                     template<typename U> void augmul (U const & arg, typename std::enable_if<!is_rel_or_scalar_type<U>::value, int>::type = 0) {
+                        combine_convergence(dynamic_cast<scalar_result_type const &>(arg));
                         using alps::numeric::operator*;
                         using alps::numeric::operator+;
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
@@ -366,6 +401,7 @@ namespace alps {
                     }
 
                     template<typename U> void augdiv (U const & arg, typename std::enable_if<is_rel_type<U>::value, int>::type = 0) {
+                        combine_convergence(dynamic_cast<self_type const &>(arg));
                         using alps::numeric::operator*;
                         using alps::numeric::operator/;
                         using alps::numeric::operator+;
@@ -374,6 +410,7 @@ namespace alps {
                         B::operator/=(arg);
                     }
                     template<typename U> void augdiv (U const & arg, typename std::enable_if<!is_rel_or_scalar_type<U>::value, int>::type = 0) {
+                        combine_convergence(dynamic_cast<scalar_result_type const &>(arg));
                         using alps::numeric::operator*;
                         using alps::numeric::operator/;
                         using alps::numeric::operator+;
