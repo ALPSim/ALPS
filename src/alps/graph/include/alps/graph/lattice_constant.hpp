@@ -56,8 +56,9 @@ namespace alps {
             return register_embedding.get_count();
         }
 
+        // The counts are added to lw: the caller gives it its size and sets it to zero.
         template<typename Subgraph, typename Graph, typename Lattice> void lattice_constant(
-              alps::numeric::matrix<unsigned int> & lw
+              Eigen::Matrix<unsigned int, Eigen::Dynamic, Eigen::Dynamic> & lw
             , Subgraph const & S
             , Graph const & G
             , Lattice const & L
@@ -73,7 +74,7 @@ namespace alps {
             detail::lattice_constant_impl_geometric(S, G, pin, subgraph_orbit, vertex_equal, edge_equal, register_embedding, b);
         }
         template<typename Subgraph, typename Graph, typename Lattice> void lattice_constant(
-              alps::numeric::matrix<unsigned int> & lw
+              Eigen::Matrix<unsigned int, Eigen::Dynamic, Eigen::Dynamic> & lw
             , Subgraph const & S
             , Graph const & G
             , Lattice const & L

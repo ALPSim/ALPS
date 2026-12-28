@@ -17,23 +17,21 @@
 
 #include <alps/model/hamiltonian_matrix.hpp>
 
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/matrix_sparse.hpp>
-#include <boost/numeric/ublas/io.hpp>
 
 int main()
 {
 #ifndef BOOST_NO_EXCEPTIONS
 try {
 #endif
-  using namespace boost::numeric::ublas ;
 
   alps::Parameters parms;
   std::cin >> parms;
 
-  alps::hamiltonian_matrix<compressed_matrix<alps::Expression,row_major> > ham(parms);
+  alps::hamiltonian_matrix<Eigen::SparseMatrix<alps::Expression, Eigen::RowMajor> > ham(parms);
 
-  std::cout << ham.matrix() << "\n";
+  // print all elements of the sparse matrix, one row per line
+  std::cout << Eigen::Matrix<alps::Expression, Eigen::Dynamic, Eigen::Dynamic>(ham.matrix()).format(
+                 Eigen::IOFormat(Eigen::StreamPrecision, Eigen::DontAlignCols, ", ", "\n", "[", "]")) << "\n";
 
 #ifndef BOOST_NO_EXCEPTIONS
 }

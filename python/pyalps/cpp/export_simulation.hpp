@@ -56,6 +56,8 @@ public:
     bool run_python(nb::object stop_callback) {
         return Simulation::run([stop_callback]() -> bool {
             nb::gil_scoped_acquire gil;
+            // Python is shutting down: stop instead of calling it.
+            if (!gil.is_valid()) return true;
             return nb::cast<bool>(stop_callback());
         });
     }

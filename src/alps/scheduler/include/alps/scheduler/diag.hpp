@@ -23,13 +23,13 @@
 #include <alps/params.hpp>
 #include <alps/ngs/make_parameters_from_deprecated.hpp>
 
-#include <alps/numeric/matrix/vector.hpp>
-#include <alps/hdf5/numeric_vector.hpp>
 #include <alps/hdf5/vector.hpp>
 #include <alps/hdf5/complex.hpp>
 #include <alps/type_traits/is_complex.hpp>
 
 #include <boost/lexical_cast.hpp>
+#include <Eigen/SparseCore>
+#include <cstddef>
 
 #include <iostream>
 #include <sstream>
@@ -43,10 +43,12 @@ class DiagTask : public scheduler::Task, public graph_helper<G>,  public model_h
 public:
   typedef T value_type;
   typedef typename norm_type<value_type>::type magnitude_type;
-  typedef alps::numeric::vector<value_type> vector_type;
-  typedef alps::numeric::vector<magnitude_type> mag_vector_type;
+  typedef std::vector<value_type> vector_type;
+  typedef std::vector<magnitude_type> mag_vector_type;
   typedef model_helper<>::half_integer_type half_integer_type;
-  typedef boost::numeric::ublas::mapped_vector_of_mapped_vector<T, boost::numeric::ublas::row_major>  operator_matrix_type;
+  // sparse matrix of an operator in the basis of a sector, stored by rows;
+  // the wide index type keeps matrices with more than 2^31 elements valid
+  typedef Eigen::SparseMatrix<T, Eigen::RowMajor, std::ptrdiff_t> operator_matrix_type;
   
   // define_parameters defines the parameters the task reads: a derived
   // class passes its own, which calls this class's. settings, if given, are

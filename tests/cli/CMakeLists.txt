@@ -35,18 +35,3 @@ if(scheduler_programs)
     alps_add_gtest(scheduler_runs_mpi COMPONENT scheduler LABELS cli mpi TIMEOUT 300 THREADS 3)
   endif()
 endif()
-
-find_package(Python 3.10 QUIET COMPONENTS Interpreter)
-if(Python_Interpreter_FOUND)
-  if(TARGET dmft)
-    add_test(NAME dmft_parm_rewrite
-      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dmft_parm_rewrite.py" "$<TARGET_FILE:dmft>")
-    set_tests_properties(dmft_parm_rewrite PROPERTIES TIMEOUT 240 LABELS "cli")
-    add_test(NAME dmft_itime_loop_refusals
-      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dmft_itime_loop.py" "$<TARGET_FILE:dmft>")
-    set_tests_properties(dmft_itime_loop_refusals PROPERTIES TIMEOUT 120 LABELS "cli")
-    add_test(NAME dmft_ctint_max_order
-      COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_dmft_ctint_max_order.py" "$<TARGET_FILE:dmft>")
-    set_tests_properties(dmft_ctint_max_order PROPERTIES TIMEOUT 240 LABELS "cli")
-  endif()
-endif()

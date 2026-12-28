@@ -49,7 +49,7 @@ public:
   typedef typename alps::hamiltonian_matrix<M>::site_descriptor site_descriptor;
   typedef typename alps::hamiltonian_matrix<M>::bond_iterator bond_iterator;
 
-  typedef boost::numeric::ublas::mapped_vector_of_mapped_vector<T, boost::numeric::ublas::row_major>  operator_matrix_type;
+  typedef typename alps::scheduler::DiagTask<T>::operator_matrix_type operator_matrix_type;
 
   DiagMatrix (const alps::ProcessList& , const std::filesystem::path&,bool delay_construct=false,
               void (*define_parameters)(alps::params&) = &DiagMatrix::define_parameters,

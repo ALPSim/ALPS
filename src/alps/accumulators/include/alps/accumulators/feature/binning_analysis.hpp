@@ -96,6 +96,7 @@ namespace alps {
                         , m_ac_sum2()
                         , m_ac_partial()
                         , m_ac_count()
+                        , m_ac_offset()
                     {}
 
                     // This method is broken and does not compile
@@ -103,8 +104,12 @@ namespace alps {
 
                     typename alps::accumulators::error_type<B>::type const error(std::size_t bin_level = std::numeric_limits<std::size_t>::max()) const;
 
+                    /// Number of binning levels with an error: those with at least 128 bins, or one
                     uint32_t binning_depth() const {
-                        return m_ac_sum2.size() < 8 ? 1 : m_ac_sum2.size() - 7;
+                        uint32_t depth = 1;
+                        while (depth < m_ac_count.size() && m_ac_count[depth] >= 128)
+                            ++depth;
+                        return depth;
                     }
 
                     typename autocorrelation_type<B>::type const autocorrelation() const;
@@ -156,6 +161,10 @@ namespace alps {
                         merge(m_ac_count,rhs.m_ac_count);
                         merge(m_ac_sum,rhs.m_ac_sum);
                         merge(m_ac_sum2,rhs.m_ac_sum2);
+                        if (rhs.count()) { // unfinished bins are left out
+                            m_ac_partial.clear();
+                            m_ac_offset = B::count();
+                        }
                     }
 
 #ifdef ALPS_HAVE_MPI
@@ -175,6 +184,7 @@ namespace alps {
                     std::vector<T> m_ac_sum2;
                     std::vector<T> m_ac_partial;
                     std::vector<typename count_type<B>::type> m_ac_count;
+                    typename count_type<B>::type m_ac_offset; ///< count at the last merge
             };
 
             // TODO: remove autocorrelation on any transform

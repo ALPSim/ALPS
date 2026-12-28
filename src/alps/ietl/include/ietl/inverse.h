@@ -18,8 +18,11 @@
 #ifndef IETL_INVERSE_H
 #define IETL_INVERSE_H
 
+// Include the interface of the vector type (e.g. ietl/interface/eigen.h) first.
 #include <ietl/traits.h>
 #include <ietl/complex.h>
+#include <ietl/vectorspace.h>
+#include <utility>
 
 // REQUIRES class SOLVER with interface
 //
@@ -27,6 +30,8 @@
 // 
 // Solves the equation
 //    y = (A - sigma*I)^{-1} * v
+// and throws if it cannot, e.g. because sigma is an eigenvalue. The exception
+// is passed on to the caller.
 //
 
 namespace ietl
@@ -54,13 +59,8 @@ namespace ietl
          // start iteration loop
          do {
             v=(1./ietl::two_norm(y)) * y;
-            try {
-                          solver(matrix, sigma, v, y);  // y = (A-\sigma*I)^{-1} v
-            }
-            catch (...) {
-              break; // done with iteration
-            }  
-                        
+            solver(matrix, sigma, v, y);  // y = (A-\sigma*I)^{-1} v
+
             theta = ietl::real(ietl::dot(v,y));
             v = y-theta*v;  // residual = | y - \theta*v |_2
             residual = ietl::two_norm(v);

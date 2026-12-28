@@ -23,7 +23,5 @@
 #include <alps/hdf5/valarray.hpp>
 #include <alps/hdf5/multi_array.hpp>
 #include <alps/hdf5/shared_array.hpp>
-#include <alps/hdf5/ublas/matrix.hpp>
-#include <alps/hdf5/ublas/vector.hpp>
 
 #endif //ALPS_HDF5_HPP

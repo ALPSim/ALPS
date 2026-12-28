@@ -28,19 +28,18 @@
  **************************************************************************/
 
 #include <alps/osiris.h>
-#include <boost/numeric/ublas/hermitian.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <ietl/interface/ublas.h>
+#include <Eigen/Core>
+#include <ietl/interface/eigen.h>
 #include <ietl/vectorspace.h>
 #include <ietl/lanczos.h>
 #include <boost/random.hpp>
 #include <cmath>
 #include <limits>
 #include <complex>
-#include <alps/osiris/boost/ublas.h>
+#include <alps/osiris/eigen.h>
 
-typedef boost::numeric::ublas::hermitian_matrix<std::complex<double> > Matrix; 
-typedef boost::numeric::ublas::vector<std::complex<double> > Vector;
+typedef Eigen::Matrix<std::complex<double>, Eigen::Dynamic, Eigen::Dynamic> Matrix;
+typedef Eigen::Matrix<std::complex<double>, Eigen::Dynamic, 1> Vector;
 
 int main() {
   // Creation of an example matrix:
@@ -49,7 +48,7 @@ int main() {
   int n = 1;
   for(int i=0;i<N;i++)
     for(int j=0;j<=i;j++)
-      mat(i,j) = n++;    
+      mat(i,j) = mat(j,i) = n++;
   std::cout << "\n" << "Printing matrix\n";
   std::cout << "--------------------------------\n\n";
   std::cout << mat << std::endl;

@@ -59,7 +59,7 @@ else()
     file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/runtime-$<CONFIG>.txt"
       CONTENT "${runtime_paths}")
   else()
-    find_package(ALPS CONFIG REQUIRED COMPONENTS utilities hdf5 params osiris xml cli accumulators mc numerics numeric_io numeric_xml)
+    find_package(ALPS CONFIG REQUIRED COMPONENTS utilities hdf5 params osiris xml cli accumulators mc numerics numeric_io)
   endif()
   if(EXPECT_SOLVERS)
     find_package(ALPS CONFIG REQUIRED COMPONENTS solvers)
@@ -218,7 +218,6 @@ add_component_contract(mc mc.cpp "ALPS::alps|${numerical_dependencies}${serial_d
 add_contract(sdk main.cpp ALPS::alps)
 add_contract(numeric numerics.cpp ALPS::numerics)
 add_contract(numeric_io numeric_io.cpp ALPS::numeric_io)
-add_contract(numeric_xml numeric_xml.cpp ALPS::numeric_xml)
 add_contract(parameter_adapters parameter_adapters.cpp ALPS::alps)
 if(TARGET ALPS::aleav2)
   add_component_contract(aleav2 aleav2.cpp "ALPS::alps|${numerical_dependencies}")
@@ -266,7 +265,7 @@ if(NOT ALPS_SOURCE)
     "ALPS_ROOT=${expected_prefix}" -- "$<TARGET_FILE:sdk_contract>" "${ALPS_DATA_DIR}/xml")
 endif()
 if(NOT ALPS_SOURCE)
-  set_tests_properties(sdk_contract sdk_resources numeric_contract numeric_io_contract numeric_xml_contract utilities_contract hdf5_contract
+  set_tests_properties(sdk_contract sdk_resources numeric_contract numeric_io_contract utilities_contract hdf5_contract
     params_contract osiris_contract xml_contract cli_contract accumulators_contract mc_contract parameter_adapters_contract PROPERTIES ENVIRONMENT_MODIFICATION
     "PATH=path_list_prepend:${ALPS_RUNTIME_LIBRARY_DIRS}")
   foreach(component IN ITEMS aleav2 gf)

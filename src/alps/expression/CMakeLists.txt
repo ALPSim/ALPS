@@ -8,6 +8,7 @@ target_sources(alps_headers INTERFACE
   FILES
     include/alps/expression.h
     include/alps/expression/block.h
+    include/alps/expression/eigen.h
     include/alps/expression/evaluatable.h
     include/alps/expression/evaluate.h
     include/alps/expression/evaluate_helper.h

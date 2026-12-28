@@ -29,6 +29,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iostream>
+#include <algorithm>
 #include <limits>
 #include <map>
 #include <sstream>
@@ -36,46 +37,189 @@
 #include <string>
 #include <vector>
 #include <boost/lexical_cast.hpp>
+#include <alps/expression/eigen.h>
+#include <Eigen/SparseCore>
 
 namespace alps {
 
-namespace numeric {
-    template <typename T, typename MemoryBlock>
-    class matrix;
-} // end namespace numeric
-
 namespace detail {
 
-    // The alps::numeric::matrix and ublas matrices behave differently on construction.
-    // - ublas matrices are uninitalized -> call clear() afterwards
-    // - alps::numeric::matrix is initialized after construction
-    template <typename Matrix>
-    Matrix initialized_matrix(Matrix const&, std::size_t const rows, std::size_t const cols)
+    // A matrix of the given size with all elements zero.
+    template <typename T, int Rows, int Cols, int Options, int MaxRows, int MaxCols>
+    Eigen::Matrix<T,Rows,Cols,Options,MaxRows,MaxCols> initialized_matrix(Eigen::Matrix<T,Rows,Cols,Options,MaxRows,MaxCols> const&, std::size_t const rows, std::size_t const cols)
     {
-        Matrix m(rows,cols);
-        m.clear();
-
-        // Boost bug workaround
-        // force at least one entry per row for sparse ublas matrices
-        assert(rows == cols);
-        for (std::size_t i=0;i<rows;++i) {
-          m(i,i) +=1.;
-          m(i,i) -=1.;
-        }
+        // the dense storage has rows*cols elements
+        if (cols && rows > std::size_t(std::numeric_limits<Eigen::Index>::max()) / cols)
+          throw std::runtime_error("Hilbert space dimension "
+            + boost::lexical_cast<std::string>(rows) + ": a dense " + boost::lexical_cast<std::string>(rows)
+            + " x " + boost::lexical_cast<std::string>(cols) + " matrix has more elements than can be indexed.");
+        Eigen::Matrix<T,Rows,Cols,Options,MaxRows,MaxCols> m(rows,cols);
+        m.setConstant(T());
         return m;
     }
 
-    template <typename T, typename MemoryBlock>
-    alps::numeric::matrix<T,MemoryBlock> initialized_matrix(alps::numeric::matrix<T,MemoryBlock> const&, std::size_t const rows, std::size_t const cols)
+    template <typename T, int Options, typename StorageIndex>
+    Eigen::SparseMatrix<T,Options,StorageIndex> initialized_matrix(Eigen::SparseMatrix<T,Options,StorageIndex> const&, std::size_t const rows, std::size_t const cols)
     {
-        // the dense storage has rows*cols elements; a wrapped product would
-        // allocate too little
-        if (cols && rows > std::numeric_limits<std::size_t>::max() / cols)
-          throw std::runtime_error("Hilbert space dimension "
-            + boost::lexical_cast<std::string>(rows) + ": a dense " + boost::lexical_cast<std::string>(rows)
-            + " x " + boost::lexical_cast<std::string>(cols) + " matrix has more elements than a std::size_t can count.");
-        return alps::numeric::matrix<T,MemoryBlock>(rows,cols);
+        return Eigen::SparseMatrix<T,Options,StorageIndex>(rows,cols);
     }
+
+    // How the terms of an operator are written into a matrix. Operators add
+    // their matrix elements one by one, in no particular order and several
+    // times to the same element.
+    // A dense matrix takes them as they come.
+    template <typename Matrix>
+    class matrix_builder
+    {
+    public:
+        typedef Matrix sink_type;
+        explicit matrix_builder(Matrix& m) : matrix_(m) {}
+        sink_type& sink() { return matrix_; }
+        void finish() {}
+    private:
+        Matrix& matrix_;
+    };
+
+    // An Eigen sparse matrix is slow to fill element by element, so the
+    // elements are collected and merged into the matrix in batches. A batch
+    // holds at most a quarter as many elements as the matrix, which bounds the
+    // memory of the build to little more than twice that of the matrix.
+    template <typename T, int Options, typename StorageIndex>
+    class matrix_builder<Eigen::SparseMatrix<T,Options,StorageIndex> >
+    {
+    public:
+        typedef Eigen::SparseMatrix<T,Options,StorageIndex> matrix_type;
+
+        // what matrix_as_vector writes into: m(i,j) += x and m(i,j) -= x
+        class sink_type
+        {
+        public:
+            typedef T value_type;
+            class element
+            {
+            public:
+                element(matrix_builder& builder, std::size_t i, std::size_t j) : builder_(builder), i_(i), j_(j) {}
+                void operator+=(T const& x) { builder_.add(i_,j_,x); }
+                void operator-=(T const& x) { builder_.add(i_,j_,-x); }
+            private:
+                matrix_builder& builder_;
+                std::size_t i_, j_;
+            };
+            explicit sink_type(matrix_builder& builder) : builder_(builder) {}
+            element operator()(std::size_t i, std::size_t j) { return element(builder_,i,j); }
+        private:
+            matrix_builder& builder_;
+        };
+
+        explicit matrix_builder(matrix_type& m) : matrix_(m), sink_(*this)
+        {
+            if (m.rows() > std::numeric_limits<StorageIndex>::max()
+                || m.cols() > std::numeric_limits<StorageIndex>::max())
+              throw std::runtime_error("Hilbert space dimension "
+                + std::to_string(m.rows()) + " exceeds the index range of the sparse matrix");
+            start_batch();
+        }
+        sink_type& sink() { return sink_; }
+        void finish() { merge(); std::vector<entry>().swap(batch_); }
+
+    private:
+        struct entry
+        {
+            entry(StorageIndex o, StorageIndex i, T const& v) : outer(o), inner(i), value(v) {}
+            bool operator<(entry const& x) const { return outer < x.outer || (outer == x.outer && inner < x.inner); }
+            StorageIndex outer, inner;
+            T value;
+        };
+
+        void add(std::size_t i, std::size_t j, T const& x)
+        {
+            if (matrix_type::IsRowMajor)
+              batch_.push_back(entry(i,j,x));
+            else
+              batch_.push_back(entry(j,i,x));
+            if (batch_.size() >= batch_size_) {
+              merge();
+              start_batch();
+            }
+        }
+
+        void start_batch()
+        {
+            batch_size_ = (std::max)((std::max)(std::size_t(matrix_.nonZeros())/4, std::size_t(matrix_.outerSize())), std::size_t(65536));
+            std::vector<entry>().swap(batch_);
+            batch_.reserve(batch_size_);
+        }
+
+        // adds the batch to the matrix; elements given several times are summed
+        void merge()
+        {
+            if (batch_.empty())
+              return;
+            // stable, so that contributions to one element are summed in the
+            // order in which they were added
+            std::stable_sort(batch_.begin(),batch_.end());
+            std::size_t n = 0;
+            for (std::size_t k=1;k<batch_.size();++k)
+              if (batch_[n] < batch_[k]) {
+                ++n;
+                if (n != k)
+                  batch_[n] = batch_[k];
+              }
+              else
+                batch_[n].value += batch_[k].value;
+            batch_.erase(batch_.begin()+n+1,batch_.end());
+
+            // the size of the merged matrix, to allocate it once
+            std::size_t count = 0;
+            {
+              std::size_t k = 0;
+              for (StorageIndex outer=0;outer<matrix_.outerSize();++outer) {
+                typename matrix_type::InnerIterator it(matrix_,outer);
+                while (it || (k < batch_.size() && batch_[k].outer == outer)) {
+                  bool const from_batch = k < batch_.size() && batch_[k].outer == outer;
+                  if (it && (!from_batch || it.index() <= batch_[k].inner)) {
+                    if (from_batch && it.index() == batch_[k].inner)
+                      ++k;
+                    ++it;
+                  }
+                  else
+                    ++k;
+                  ++count;
+                }
+              }
+            }
+
+            matrix_type merged(matrix_.rows(),matrix_.cols());
+            merged.reserve(count);
+            std::size_t k = 0;
+            for (StorageIndex outer=0;outer<matrix_.outerSize();++outer) {
+              merged.startVec(outer);
+              typename matrix_type::InnerIterator it(matrix_,outer);
+              while (it || (k < batch_.size() && batch_[k].outer == outer)) {
+                bool const from_batch = k < batch_.size() && batch_[k].outer == outer;
+                if (it && (!from_batch || it.index() <= batch_[k].inner)) {
+                  T& x = merged.insertBackByOuterInner(outer,it.index());
+                  x = it.value();
+                  if (from_batch && it.index() == batch_[k].inner)
+                    x += batch_[k++].value;
+                  ++it;
+                }
+                else {
+                  merged.insertBackByOuterInner(outer,batch_[k].inner) = batch_[k].value;
+                  ++k;
+                }
+              }
+            }
+            merged.finalize();
+            matrix_.swap(merged);
+            batch_.clear();
+        }
+
+        matrix_type& matrix_;
+        sink_type sink_;
+        std::vector<entry> batch_;
+        std::size_t batch_size_;
+    };
 } // end namespace detail
 
 template <class M, class G = typename graph_helper<>::graph_type>
@@ -182,8 +326,10 @@ public:
   template <class MM, class OP> 
   void add_operator_matrix(MM& m, const OP& op) const 
   {
-    numeric::matrix_as_vector<MM> v(m);
+    detail::matrix_builder<MM> builder(m);
+    numeric::matrix_as_vector<typename detail::matrix_builder<MM>::sink_type> v(builder.sink());
     apply_operator(op,v,v);
+    builder.finish();
   }
 
  
@@ -198,8 +344,10 @@ public:
   template <class MM, class OP, class D> 
   void add_operator_matrix(MM& m, const OP& op, D d) const 
   {
-    numeric::matrix_as_vector<MM> v(m);
+    detail::matrix_builder<MM> builder(m);
+    numeric::matrix_as_vector<typename detail::matrix_builder<MM>::sink_type> v(builder.sink());
     apply_operator(op,d,v,v);
+    builder.finish();
   }
 
   template <class MM, class OP> 
@@ -213,8 +361,10 @@ public:
   template <class MM, class OP> 
   void add_operator_matrix(MM& m, const OP& op, site_descriptor s1, site_descriptor s2) const 
   {
-    numeric::matrix_as_vector<MM> v(m);
+    detail::matrix_builder<MM> builder(m);
+    numeric::matrix_as_vector<typename detail::matrix_builder<MM>::sink_type> v(builder.sink());
     apply_operator(op,s1,s2,v,v);
+    builder.finish();
   }
 
   multi_array<value_type,2> local_matrix(const SiteOperator& op, site_descriptor s) const;

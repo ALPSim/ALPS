@@ -437,7 +437,7 @@ BMatrix<float>::diagonalize(Vector<float>& _ev)
     Vector<float> work(3*b.rows());
     int info = 0;
 
-    FORTRAN_ID(ssyev)('V','U',b.rows(),b.array(),b.rows(),
+    ssyev_('V','U',b.rows(),b.array(),b.rows(),
            d.array(),work.array(),work.size(),info);
 
     if(info != 0) cout << "*** ERROR in dsyev: info != 0 (failed to converge)\n";
@@ -470,7 +470,7 @@ BMatrix<double>::diagonalize(Vector<double>& ev)
     Vector<double> work(3*b.rows());
     int info;
 
-    FORTRAN_ID(dsyev)('V','U',b.rows(),b.array(),b.rows(),
+    dsyev_('V','U',b.rows(),b.array(),b.rows(),
            d.array(),work.array(),work.size(),info);
 
     if(info != 0) cout << "*** ERROR in dsyev: info != 0 (failed to converge)\n";
@@ -503,7 +503,7 @@ BMatrix<std::complex<double> >::diagonalize(Vector<double>& ev)
 
     int info;
 
-    FORTRAN_ID(zheev)('V','U',b.rows(),b.array(),b.rows(),
+    zheev_('V','U',b.rows(),b.array(),b.rows(),
            d.array(),work.array(),work.size(),rwork.array(),info);
 
     if(info != 0) cout << "*** ERROR in zheev: info != 0 (failed to converge)\n";

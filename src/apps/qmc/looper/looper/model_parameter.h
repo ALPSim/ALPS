@@ -306,9 +306,9 @@ inline void site_parameter::do_fit(const boost::multi_array<double, 2>& mat) {
   site_matrix mat_hz(site_parameter(s, 0, 0, 1, 0));
   site_matrix mat_d(site_parameter(s, 0, 0, 0, 1));
 
-  boost::numeric::ublas::matrix<double, boost::numeric::ublas::column_major> a(m, n);
-  boost::numeric::ublas::vector<double> b(m);
-  boost::numeric::ublas::vector<double> x(n);
+  Eigen::MatrixXd a(m, n);
+  Eigen::VectorXd b(m);
+  Eigen::VectorXd x(n);
   for (int i = 0; i < dim; ++i) {
     for (int j = 0; j < dim; ++j) {
       int k = dim * i + j;
@@ -355,9 +355,9 @@ inline void bond_parameter_xxz::do_fit(const boost::multi_array<double, 4>& mat)
   bond_matrix_xxz mat_jxy(s0, s1, bond_parameter_xxz(0, 1, 0));
   bond_matrix_xxz mat_jz(s0, s1, bond_parameter_xxz(0, 0, 1));
 
-  boost::numeric::ublas::matrix<double, boost::numeric::ublas::column_major> a(m, n);
-  boost::numeric::ublas::vector<double> b(m);
-  boost::numeric::ublas::vector<double> x(n);
+  Eigen::MatrixXd a(m, n);
+  Eigen::VectorXd b(m);
+  Eigen::VectorXd x(n);
   for (int i0 = 0; i0 < d0; ++i0)
     for (int i1 = 0; i1 < d1; ++i1)
       for (int j0 = 0; j0 < d0; ++j0)
@@ -400,9 +400,9 @@ inline void bond_parameter_xyz::do_fit(const boost::multi_array<double, 4>& mat)
   bond_matrix_xyz mat_jy(s0, s1, bond_parameter_xyz(0, 0, 1, 0));
   bond_matrix_xyz mat_jz(s0, s1, bond_parameter_xyz(0, 0, 0, 1));
 
-  boost::numeric::ublas::matrix<double, boost::numeric::ublas::column_major> a(m, n);
-  boost::numeric::ublas::vector<double> b(m);
-  boost::numeric::ublas::vector<double> x(n);
+  Eigen::MatrixXd a(m, n);
+  Eigen::VectorXd b(m);
+  Eigen::VectorXd x(n);
   for (int i0 = 0; i0 < d0; ++i0)
     for (int i1 = 0; i1 < d1; ++i1)
       for (int j0 = 0; j0 < d0; ++j0)
