@@ -102,4 +102,22 @@
     + (P-I*Q)*cdag_up(j)*cdag_down(j)*c_down(i)*c_up(i)
   </BONDTERM>
 </HAMILTONIAN>
+<!-- A term on five electrons of three sites, which sectors with up to four do
+     not show, and hopping of a down electron as an n-site term, which acts on
+     one electron whatever else is on its sites. -->
+<HAMILTONIAN name="five-body">
+  <PARAMETER name="K" default="0"/>
+  <PARAMETER name="t" default="0"/>
+  <BASIS ref="spin-conserving fermion"/>
+  <NSITETERM sites="i j k">
+    K*n_up(i)*n_down(i)*n_up(j)*n_down(j)*n_up(k)
+    - t*(cdag_down(i)*c_down(k) + cdag_down(k)*c_down(i))
+  </NSITETERM>
+</HAMILTONIAN>
+<!-- A transverse field in a BASIS that fixes Nup and Ndown. -->
+<HAMILTONIAN name="spin-conserving transverse field">
+  <PARAMETER name="Bx" default="1"/>
+  <BASIS ref="spin-conserving fermion"/>
+  <SITETERM site="i">Bx/2*(cdag_up(i)*c_down(i) + cdag_down(i)*c_up(i))</SITETERM>
+</HAMILTONIAN>
 </MODELS>

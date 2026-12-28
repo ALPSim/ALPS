@@ -148,10 +148,14 @@ walkthrough's `K` term that act on up and down electrons differently,
 three-body terms, and singlet pair hopping between bonds, which is
 spin-independent but has (pq|rs) != (qp|rs).
 
-The check builds ALPS's matrix in the sectors with four electrons, about
-n^4/4 states for n orbitals, which dominates the export beyond about 30
-orbitals. `--check 3` still catches three-body terms; `--check 2` checks only
-the sectors the integrals are read from.
+The check builds ALPS's matrix in the sectors with four electrons, about n^4/4
+states for n orbitals, which dominates the export beyond about 30 orbitals.
+`--check 3` still catches three-body terms; `--check 2` checks only the
+sectors the integrals are read from. Below 4, a site or bond term on more than
+N electrons, such as `n_up*n_down` on one site times `n` on the other with
+`--check 2`, is left out of the file without an error. An `<NSITETERM>` with a
+product that acts on more than N electrons at once, such as `n_up*n_down` on
+two sites times `n_up` on a third with the default N = 4, is refused as well.
 
 A worked example (one 2x2 plaquette followed through the local table and the
 matrix fill), the benchmarks against QDK CASCI and exact results, and the

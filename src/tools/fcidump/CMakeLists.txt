@@ -116,4 +116,11 @@ if(ALPS_BUILD_TESTING)
       ENVIRONMENT_MODIFICATION "${fcidump_xml}" PASS_REGULAR_EXPRESSION "${expected}"
       LABELS "cli" TIMEOUT 60)
   endforeach()
+
+  add_executable(alps2fcidump_runs tests/alps2fcidump_runs.cpp)
+  target_compile_definitions(alps2fcidump_runs PRIVATE
+    ALPS2FCIDUMP_EXECUTABLE="$<TARGET_FILE:alps2fcidump>"
+    FCIDUMP_TESTS="${fcidump_tests}")
+  add_dependencies(alps2fcidump_runs alps2fcidump)
+  alps_add_gtest(alps2fcidump_runs COMPONENT fcidump LABELS cli)
 endif()
