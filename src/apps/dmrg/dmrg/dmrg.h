@@ -925,6 +925,8 @@ void DMRGTask<value_type>::save(alps::hdf5::archive & ar) const
 
   if (!mps_tensors.empty()) {
     // tensors are row-major [left bond][local state][right bond]
+    ar["mps/form"] << std::string("mixed-canonical");
+    ar["mps/storage_order"] << std::string("row-major");
     ar["mps/length"] << int(mps_tensors.size());
     ar["mps/center"] << int(mps_tensors.size()/2);
     std::vector<int> types;
