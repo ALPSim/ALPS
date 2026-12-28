@@ -118,19 +118,18 @@ void CTAUX::update_from_zero() {
 
 /// Reads G0(K, iw_n) from solver.INFILE_H5GF on rank 0 and sets green0 to
 /// G0(r1, r2, tau), with the sign convention of the updates, on all ranks.
-void CTAUX::initialize_green0(const alps::params &p){
+void CTAUX::initialize_green0(const std::string &infile){
   if(double_cell)
-    initialize_green0_double_cell(p);
+    initialize_green0_double_cell(infile);
   else
-    initialize_green0_paramagnet(p);
+    initialize_green0_paramagnet(infile);
 
   compute_exp_iksite(green0_matsubara_kspace.mesh2().points(), green0.mesh2().points());
 }
 
-void CTAUX::initialize_green0_paramagnet(const alps::params &p){
+void CTAUX::initialize_green0_paramagnet(const std::string &infile){
   if(mpi_rank==0){
-    std::string h5gf_file =p["solver.INFILE_H5GF"];
-    alps::hdf5::archive iar(h5gf_file);
+    alps::hdf5::archive iar(infile);
     green0_matsubara_kspace.load(iar,"/G0");
     cluster_itime_kspace_gf green0_itime_kspace(alps::gf::itime_k_sigma_gf(green0.mesh1(), CT->momentum_mesh(), alps::gf::index_mesh(2)));
     cluster_itime_realspace_gf green0_itime_sc_rs(alps::gf::itime_r1_r2_sigma_gf(alps::gf::itime_mesh(beta, n_tau_plus_one), CT->real_space_mesh(), CT->real_space_mesh(),alps::gf::index_mesh(2)));
@@ -146,10 +145,9 @@ void CTAUX::initialize_green0_paramagnet(const alps::params &p){
 #endif
 }
 
-void CTAUX::initialize_green0_double_cell(const alps::params &p){
+void CTAUX::initialize_green0_double_cell(const std::string &infile){
   if(mpi_rank==0){
-    std::string h5gf_file =p["solver.INFILE_H5GF"];
-    alps::hdf5::archive iar(h5gf_file);
+    alps::hdf5::archive iar(infile);
     green0_matsubara_kspace_doublecell.load(iar,"/G0");
     double_cell_itime_kspace_gf green0_itime_kspace(alps::gf::itime_k_sigma1_sigma2_gf(green0.mesh1(), CT->momentum_mesh(), alps::gf::index_mesh(2), alps::gf::index_mesh(2)));
     cluster_itime_realspace_gf green0_itime_sc_rs(alps::gf::itime_r1_r2_sigma_gf(alps::gf::itime_mesh(beta, n_tau_plus_one), CT->real_space_mesh(), CT->real_space_mesh(),alps::gf::index_mesh(2)));

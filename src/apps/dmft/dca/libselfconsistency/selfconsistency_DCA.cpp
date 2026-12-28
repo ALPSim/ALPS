@@ -63,18 +63,18 @@ template<class GFW> void write_new_G0omega(const GFW &G0_omega, const std::strin
   G0_omega.save(ar, "/G0");
 }
 
-template<class SOLV, class TRANS, class GFW, class GFT> void selfconsistency_loop_DCA(const alps::params& parms, SOLV& solver, TRANS& clustertrans, GFW &G0_omega, GFT &G0_tau)
+template<class SOLV, class TRANS, class GFW, class GFT> void selfconsistency_loop_DCA(const alps::input::dca_parameters& parms, SOLV& solver, TRANS& clustertrans, GFW &G0_omega, GFT &G0_tau)
 {
-  double beta=parms["BETA"];
-  bool spin_symmetrize = parms["sc.SPIN_SYMMETRIZATION"];
+  double beta=parms.cluster.beta;
+  bool spin_symmetrize = parms.selfconsistency.spin_symmetrization;
   std::cout<<"spin symmetrization is "<<spin_symmetrize<<std::endl;
 
-  int max_it = parms["sc.MAX_IT"];
-  bool adjust_mu = parms["sc.ADJUST_MU"];
-  double target_density = adjust_mu?parms["sc.TARGET_DENSITY"]:0.;
-  double convergence_tolerance=parms["sc.SELFCONSISTENCY_CONVERGENCE"];
-  std::string g0_output_path=parms["dca.G0_OMEGA_OUTPUT"].as<std::string>();
-  bool write_iterations = parms["sc.WRITE_ITERATIONS"];
+  int max_it = parms.selfconsistency.max_it;
+  bool adjust_mu = parms.selfconsistency.adjust_mu;
+  double target_density = parms.selfconsistency.target_density;
+  double convergence_tolerance=parms.selfconsistency.convergence;
+  std::string g0_output_path=parms.selfconsistency.g0_omega_output;
+  bool write_iterations = parms.selfconsistency.write_iterations;
 
   //define all Matsubara and imaginary time Green's functions needed
   GFW G_omega=G0_omega;
@@ -137,20 +137,21 @@ template<class SOLV, class TRANS, class GFW, class GFT> void selfconsistency_loo
 }
 // Runs the loop in the framework of TRANSFORMER, which provides the Green's
 // function types of its framework and the starting G0.
-template<class TRANSFORMER> void run_dca(const std::string &param_file_name, const alps::params &parms,
-                                          const std::vector<std::string> &arguments){
-  TRANSFORMER T(parms);
-  ImpuritySolver solver(parms["solver.SOLVER"].as<std::string>(), param_file_name, parms, arguments);
+template<class TRANSFORMER> void run_dca(const std::string &param_file_name, const alps::input::dca_parameters &input,
+                                          const alps::params &parms, const std::vector<std::string> &arguments){
+  TRANSFORMER T(input.cluster);
+  ImpuritySolver solver(input.solver.command, param_file_name, parms, arguments);
   typename TRANSFORMER::matsubara_gf G0_omega = T.make_matsubara_gf();
-  typename TRANSFORMER::itime_gf G0_tau = T.make_itime_gf(parms["N"]);
-  selfconsistency_loop_DCA(parms, solver, T, G0_omega, G0_tau);
+  typename TRANSFORMER::itime_gf G0_tau = T.make_itime_gf(input.selfconsistency.n_tau);
+  selfconsistency_loop_DCA(input, solver, T, G0_omega, G0_tau);
 }
 
 void perform_cluster_loop(const std::string &param_file_name, const alps::params &parms,
                           const std::vector<std::string> &arguments){
-  const bool nambu=parms["sc.NAMBU"];
-  const bool afm=parms["dca.AFM_SELFCONSISTENCY"];
-  const bool charge_order=parms["dca.CO_SELFCONSISTENCY"];
+  const alps::input::dca_parameters input=alps::input::read_dca_parameters(parms);
+  const bool nambu=input.cluster.nambu;
+  const bool afm=input.cluster.afm_selfconsistency;
+  const bool charge_order=input.cluster.co_selfconsistency;
   if(int(nambu)+int(afm)+int(charge_order)>1)
     throw std::invalid_argument("choose at most one of sc.NAMBU, dca.AFM_SELFCONSISTENCY and dca.CO_SELFCONSISTENCY");
 
@@ -159,8 +160,8 @@ void perform_cluster_loop(const std::string &param_file_name, const alps::params
     // of a G without Zeeman field (Re G_dn,dn = -Re G_up,up, a real F). With
     // a field it would remove the field's effect from G0 in every iteration,
     // while the k-sum applies it.
-    const bool spin_symmetrize = parms["sc.SPIN_SYMMETRIZATION"];
-    const double h = parms["dca.H"], h_init = parms["dca.H_INIT"];
+    const bool spin_symmetrize = input.selfconsistency.spin_symmetrization;
+    const double h = input.cluster.h, h_init = input.cluster.h_init;
     if(spin_symmetrize && (h!=0. || h_init!=0.))
       throw std::invalid_argument("sc.NAMBU with a Zeeman field (dca.H or dca.H_INIT) needs sc.SPIN_SYMMETRIZATION = false:"
                                   " the spin symmetrization assumes no field");
@@ -168,18 +169,18 @@ void perform_cluster_loop(const std::string &param_file_name, const alps::params
     // cos kx - cos ky. Its phase is a global U(1) gauge choice: a complex field
     // describes the same physics as the real field |eta|. G0(tau) and its tails
     // are real, so a complex field would hand the solver a wrong G0(tau).
-    const double eta2 = parms["dca.ETA2"], eta2_init = parms["dca.ETA2_INIT"];
+    const double eta2 = input.cluster.eta2, eta2_init = input.cluster.eta2_init;
     if(eta2!=0. || eta2_init!=0.)
       throw std::invalid_argument("sc.NAMBU: a complex pairing field dca.ETA1 + i dca.ETA2 with the d-wave form factor"
                                   " differs from the real field |eta| only by a global phase, and G0(tau) is real;"
                                   " set dca.ETA2 (and dca.ETA2_INIT) to 0 and dca.ETA1 to |eta|.");
     std::cout<<"running a DCA calculation allowing for superconducting order"<<std::endl;
-    run_dca<NambuClusterTransformer>(param_file_name, parms, arguments);
+    run_dca<NambuClusterTransformer>(param_file_name, input, parms, arguments);
   }else if(afm || charge_order){
     std::cout<<"running a DCA calculation in the double unit cell framework"<<std::endl;
-    run_dca<DoubleCellClusterTransformer>(param_file_name, parms, arguments);
+    run_dca<DoubleCellClusterTransformer>(param_file_name, input, parms, arguments);
   }else{
     std::cout<<"running a DCA calculation in the normal state"<<std::endl;
-    run_dca<NormalStateClusterTransformer>(param_file_name, parms, arguments);
+    run_dca<NormalStateClusterTransformer>(param_file_name, input, parms, arguments);
   }
 }

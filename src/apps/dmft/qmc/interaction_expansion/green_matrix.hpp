@@ -14,6 +14,7 @@
 *****************************************************************************/
 
 #include<fstream>
+#include <algorithm>
 
 //this keeps track of values for the bare green's function at times
 //tau_A-tau_i, where i is a vertex and A is a measuring point for the imag
@@ -81,16 +82,15 @@ public:
   
   inline void swap_vertices(unsigned int p, unsigned int q)
   {
-    fortran_int_t inc=1;
-    FORTRAN_ID(dswap)(&nt_, values_+p*nt_, &inc, values_+q*nt_, &inc);
+    std::swap_ranges(values_+p*nt_, values_+(p+1)*nt_, values_+q*nt_);
   }
   
   inline double* values(){return values_;}
   inline int memory_size(){return memory_size_;}
 
 private:
-  fortran_int_t memory_size_;
-  fortran_int_t nop_;
-  fortran_int_t nt_;
+  int memory_size_;
+  int nop_;
+  int nt_;
   double *values_;
 };

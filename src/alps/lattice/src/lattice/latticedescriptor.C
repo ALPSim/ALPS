@@ -30,7 +30,7 @@ LatticeDescriptor::LatticeDescriptor(const XMLTag& intag, std::istream& p)
   dim_ = tag.attributes["dimension"]=="" ? 0
            : boost::lexical_cast<uint32_t,std::string>(tag.attributes["dimension"]);
   if(tag.attributes["ref"]!="")
-    boost::throw_exception(std::runtime_error("Illegal ref attribute in fully defined <LATTICE>"));
+    throw std::runtime_error("Illegal ref attribute in fully defined <LATTICE>");
   if (tag.type !=XMLTag::SINGLE) while(true) {
     tag=parse_tag(p);
     if(tag.name=="/LATTICE")
@@ -40,7 +40,7 @@ LatticeDescriptor::LatticeDescriptor(const XMLTag& intag, std::istream& p)
       if (tag.type != XMLTag::SINGLE) {
         tag=parse_tag(p);
         if (tag.name!="/PARAMETER")
-          boost::throw_exception(std::runtime_error("closing tag </PARAMETER> missing in <LATTICE> element"));
+          throw std::runtime_error("closing tag </PARAMETER> missing in <LATTICE> element");
       }
     }
     else if (tag.name=="BASIS")  {
@@ -52,15 +52,15 @@ LatticeDescriptor::LatticeDescriptor(const XMLTag& intag, std::istream& p)
           break;
         else if (tag.name=="VECTOR")  {
           if (tag.type==XMLTag::SINGLE)
-            boost::throw_exception(std::runtime_error("coordinate contents expected in <VECTOR>"));
+            throw std::runtime_error("coordinate contents expected in <VECTOR>");
           add_basis_vector(read_vector<vector_type>(parse_content(p),dimension()));
           tag=parse_tag(p);
           if(tag.name!="/VECTOR")
-              boost::throw_exception(std::runtime_error("invalid element <"+tag.name+
-                        "> encountered in <VECTOR>"));
+              throw std::runtime_error("invalid element <"+tag.name+
+                        "> encountered in <VECTOR>");
         }
         else
-          boost::throw_exception(std::runtime_error("invalid element <" + tag.name + "> encountered in <BASIS>"));
+          throw std::runtime_error("invalid element <" + tag.name + "> encountered in <BASIS>");
         }
     }
     else if (tag.name=="RECIPROCALBASIS")  {
@@ -72,22 +72,22 @@ LatticeDescriptor::LatticeDescriptor(const XMLTag& intag, std::istream& p)
           break;
         else if (tag.name=="VECTOR")  {
           if (tag.type==XMLTag::SINGLE)
-            boost::throw_exception(std::runtime_error("coordinate contents expected in <VECTOR>"));
+            throw std::runtime_error("coordinate contents expected in <VECTOR>");
           add_reciprocal_basis_vector(read_vector<vector_type>(parse_content(p),dimension()));
           tag=parse_tag(p);
           if(tag.name!="/VECTOR")
-              boost::throw_exception(std::runtime_error("invalid element <"+tag.name+
-                        "> encountered in <VECTOR>"));
+              throw std::runtime_error("invalid element <"+tag.name+
+                        "> encountered in <VECTOR>");
         }
         else
-          boost::throw_exception(std::runtime_error("invalid element <" + tag.name + "> encountered in <RECIPROCALBASIS>"));
+          throw std::runtime_error("invalid element <" + tag.name + "> encountered in <RECIPROCALBASIS>");
         }
     }
     else
-      boost::throw_exception(std::runtime_error("invalid tag <" + tag.name + "> encountered in <LATTICE>"));
+      throw std::runtime_error("invalid tag <" + tag.name + "> encountered in <LATTICE>");
   }
   if (!num_basis_vectors() && num_basis_vectors() != dimension())
-    boost::throw_exception(std::runtime_error("incorrect number of basis vectors in <LATTICE>"));
+    throw std::runtime_error("incorrect number of basis vectors in <LATTICE>");
 }
 
 
@@ -138,24 +138,24 @@ FiniteLatticeDescriptor::FiniteLatticeDescriptor(const XMLTag& intag,
   dim_ = tag.attributes["dimension"]=="" ? 0
            : boost::lexical_cast<uint32_t,std::string>(tag.attributes["dimension"]);
   if(tag.attributes["ref"]!="")
-    boost::throw_exception(std::runtime_error("Illegal ref attribute in fully defined <FINITELATTICE>"));
+    throw std::runtime_error("Illegal ref attribute in fully defined <FINITELATTICE>");
 
   if (tag.type == XMLTag::SINGLE)
-    boost::throw_exception(std::runtime_error("missing <LATTICE> element in <FINITELATTICE>"));
+    throw std::runtime_error("missing <LATTICE> element in <FINITELATTICE>");
 
   tag=parse_tag(p);
   if (tag.name!="LATTICE")
-    boost::throw_exception(std::runtime_error("missing <LATTICE> element in <FINITELATTICE>"));
+    throw std::runtime_error("missing <LATTICE> element in <FINITELATTICE>");
 
   lattice_name_=tag.attributes["ref"];
   if(lattice_name_!="")   {
     if (tag.type !=XMLTag::SINGLE) {
       tag=parse_tag(p);
       if(tag.name!="/LATTICE")
-         boost::throw_exception(std::runtime_error("illegal contents in <LATTICE> reference tag"));
+         throw std::runtime_error("illegal contents in <LATTICE> reference tag");
     }
     if(lm.find(lattice_name_)==lm.end())
-      boost::throw_exception(std::runtime_error("unknown lattice: " + lattice_name_ + " in <FINITELATTICE>"));
+      throw std::runtime_error("unknown lattice: " + lattice_name_ + " in <FINITELATTICE>");
     lattice_=lm.find(lattice_name_)->second;
   }
   else
@@ -167,7 +167,7 @@ FiniteLatticeDescriptor::FiniteLatticeDescriptor(const XMLTag& intag,
   if (dim_==0)
     dim_ = alps::dimension(lattice_);
   else if (alps::dimension(lattice_)!=0 && (alps::dimension(lattice_) !=dim_))
-    boost::throw_exception(std::runtime_error("inconsistent lattice dimension between <LATTICE> and enclosing <FINITELATTICE>"));
+    throw std::runtime_error("inconsistent lattice dimension between <LATTICE> and enclosing <FINITELATTICE>");
 
   extent_.resize(dimension(),1);
   bc_.resize(dimension(),"open");
@@ -179,7 +179,7 @@ FiniteLatticeDescriptor::FiniteLatticeDescriptor(const XMLTag& intag,
       if (tag.type != XMLTag::SINGLE) {
         tag=parse_tag(p);
         if (tag.name!="/PARAMETER")
-          boost::throw_exception(std::runtime_error("closing tag </PARAMETER> missing in <LATTICE> element"));
+          throw std::runtime_error("closing tag </PARAMETER> missing in <LATTICE> element");
       }
     }
     else if (tag.name=="BOUNDARY")  {
@@ -188,10 +188,10 @@ FiniteLatticeDescriptor::FiniteLatticeDescriptor(const XMLTag& intag,
           if (tag.attributes["dimension"]!="") {
         dim = boost::lexical_cast<uint32_t,std::string>(tag.attributes["dimension"]);
                 if (dim==0 || dim>dimension())
-          boost::throw_exception(std::runtime_error("incorrect dimension attribute in <BOUNDARY>"));
+          throw std::runtime_error("incorrect dimension attribute in <BOUNDARY>");
           }
       if (bc=="")
-        boost::throw_exception(std::runtime_error("missing type attribute in <BOUNDARY>"));
+        throw std::runtime_error("missing type attribute in <BOUNDARY>");
       if (dim==0)
         std::fill(bc_.begin(),bc_.end(),bc);
       else
@@ -202,23 +202,23 @@ FiniteLatticeDescriptor::FiniteLatticeDescriptor(const XMLTag& intag,
           if (tag.attributes["dimension"]!="") {
             dim =  boost::lexical_cast<uint32_t,std::string>(tag.attributes["dimension"]);
                 if (dim==0 || dim >dimension())
-          boost::throw_exception(std::runtime_error("incorrect dimension attribute in <BOUNDARY>"));
+          throw std::runtime_error("incorrect dimension attribute in <BOUNDARY>");
           }
       std::string ex =  tag.attributes["size"];
       if (ex=="")
-        boost::throw_exception(std::runtime_error("missing size attribute in <EXTENT>"));
+        throw std::runtime_error("missing size attribute in <EXTENT>");
       if (dim==0)
         std::fill(extent_.begin(),extent_.end(),ex);
       else
         extent_[dim-1]=ex;
     }
     else
-      boost::throw_exception(std::runtime_error("invalid element <" + tag.name + "> encountered in <FINITELATTICE>"));
+      throw std::runtime_error("invalid element <" + tag.name + "> encountered in <FINITELATTICE>");
   }
   if (alps::dimension(extent_)!=dimension())
-    boost::throw_exception(std::runtime_error("<EXTENT> element missing in <FINITELATTICE>"));
+    throw std::runtime_error("<EXTENT> element missing in <FINITELATTICE>");
   if (alps::dimension(bc_)!=dimension())
-    boost::throw_exception(std::runtime_error("<BOUNDARY> element missing in <FINITELATTICE>"));
+    throw std::runtime_error("<BOUNDARY> element missing in <FINITELATTICE>");
 }
 
 void FiniteLatticeDescriptor::write_xml(oxstream& xml) const

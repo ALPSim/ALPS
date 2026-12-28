@@ -41,7 +41,7 @@ int main(int argc, char *argv[]) {
         alps::params parms;
         parms.description("ctaux: CT-AUX cluster impurity solver with submatrix updates, run by dca.\n"
                           "usage: ctaux <parameter file> [--NAME=value ...]");
-        CTAUX::define_parameters(parms);
+        alps::input::define_ctaux_parameters(parms);
         parms.print_help(std::cout);
       }))
     return 0;
@@ -57,8 +57,9 @@ int main(int argc, char *argv[]) {
   // others do not wait for it in collect_results.
   try {
     alps::parameters_type<CTAUX>::type parms(argc, (const char**)argv);
-    CTAUX::define_parameters(parms);
-    if(parms["sc.NAMBU"].as<bool>()){
+    alps::input::define_ctaux_parameters(parms);
+    const alps::input::ctaux_parameters input=alps::input::read_ctaux_parameters(parms);
+    if(input.cluster.nambu){
       if(rank==0)
         std::cerr<<"ctaux solves the normal state and the AFM and CO double unit cell; it has no Nambu (sc.NAMBU) solver."<<std::endl;
       return 1;
@@ -69,7 +70,7 @@ int main(int argc, char *argv[]) {
       std::cout << "### Copyright Emanuel Gull, 2009 - 2026       ###"<<std::endl;
       std::cout << "### Licensed under the MIT license            ###"<<std::endl;
       std::cout << "#################################################"<<std::endl;
-      alps::print_citations(std::cout, CTAUX::citation_component(parms));
+      alps::print_citations(std::cout, CTAUX::citation_component(input));
       std::cout<<"the parameters are: "<<parms<<std::endl;
     }
 #ifdef ALPS_HAVE_MPI
@@ -102,7 +103,7 @@ int main(int argc, char *argv[]) {
       ar << alps::make_pvp("/parameters", parms);
       ar << alps::make_pvp("/simulation/results", results);
 
-      sim.evaluate_results(results, parms["solver.OUTFILE_H5GF"].as<std::string>());
+      sim.evaluate_results(results, input.outfile);
     }
 #ifdef ALPS_HAVE_MPI
     comm.barrier();

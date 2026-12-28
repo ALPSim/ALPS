@@ -18,7 +18,6 @@
 #include "interaction_expansion.hpp"
 #include <ctime>
 #include "xml.h"
-#include "alps/ngs/make_deprecated_parameters.hpp"
 
 //global variables
 
@@ -59,7 +58,7 @@ beta(input.beta),
 temperature(1./beta),
 onsite_U(input.U),                        
 alpha(input.alpha),
-U(alps::make_deprecated_parameters(parms)),                         
+U(input.impurity),                         
 recalc_period(input.recalc_period),
 measurement_period(input.measurement_period),
 convergence_check_period(input.convergence_check_period),
@@ -106,7 +105,7 @@ pert_hist(max_order+1)
       tmp.clear();
     }
     
-    FourierTransformer::generate_transformer(alps::make_deprecated_parameters(parms), fourier_ptr);
+    FourierTransformer::generate_transformer(input.impurity, fourier_ptr);
     fourier_ptr->backward_ft(bare_green_itime, bare_green_matsubara);
   } else
     atomic_bare_green(bare_green_itime, bare_green_matsubara, beta);

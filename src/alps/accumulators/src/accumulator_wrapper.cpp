@@ -5,6 +5,7 @@
 
 #include <alps/accumulators/accumulator.hpp>
 #include <sstream>
+#include <cstdint>
 
 namespace alps {
     namespace accumulators {
@@ -102,13 +103,13 @@ namespace alps {
         // count
         //
 
-        struct count_visitor: public boost::static_visitor<boost::uint64_t> {
-            template<typename T> boost::uint64_t operator()(T const & arg) const {
+        struct count_visitor: public boost::static_visitor<std::uint64_t> {
+            template<typename T> std::uint64_t operator()(T const & arg) const {
                 detail::check_ptr(arg);
                 return arg->count();
             }
         };
-        boost::uint64_t accumulator_wrapper::count() const {
+        std::uint64_t accumulator_wrapper::count() const {
             count_visitor visitor;
             return boost::apply_visitor(visitor, m_variant);
         }

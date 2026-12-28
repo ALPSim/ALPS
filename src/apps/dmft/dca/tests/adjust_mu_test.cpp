@@ -11,31 +11,28 @@
 
 #include "gtest/gtest.h"
 #include "cluster_transform.h"
-#include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 
 #include <cmath>
 #include <stdexcept>
 #include <string>
 
 namespace {
-alps::params parameters(bool afm, int nmatsubara) {
-  alps::params p;
-  define_dca_parameters(p);
-  p["dca.LATTICE"] = "Betts2D-4A";
-  p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
-  p["dca.L"] = 8;
-  p["dca.SITES"] = 4;
-  p["dca.AFM_SELFCONSISTENCY"] = afm;
-  p["MU"] = 0.;
-  p["t"] = 1.;
-  p["tprime"] = 0.;
-  p["BETA"] = 10.;
-  p["FLAVORS"] = 2;
-  p["NMATSUBARA"] = nmatsubara;
-  p["N"] = 200;
-  p["U"] = 0.;
-  p["dca.G0_OMEGA_INPUT"] = "none";
-  p["dca.G0_OMEGA_OUTPUT"] = "none";
+alps::input::dca_cluster_parameters parameters(bool afm, int nmatsubara) {
+  alps::input::dca_cluster_parameters p;
+  p.lattice = "Betts2D-4A";
+  p.lattice_library = DCA_CLUSTER_LIBRARY;
+  p.L = 8;
+  p.sites = 4;
+  p.afm_selfconsistency = afm;
+  p.mu = 0.;
+  p.t = 1.;
+  p.tprime = 0.;
+  p.beta = 10.;
+  p.flavors = 2;
+  p.n_matsubara = nmatsubara;
+  p.U = 0.;
+  p.g0_omega_input = "none";
   return p;
 }
 

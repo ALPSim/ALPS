@@ -11,6 +11,7 @@
 *
 *****************************************************************************/
 
+#include <boost/range/iterator_range.hpp>
 #include <alps/parapack/worker.h>
 #include <alps/parapack/wanglandau.h>
 
@@ -31,9 +32,9 @@ public:
                      ? params["ENERGY_MEASURE_RANGE"] : params["ENERGY_RANGE"], params)) {
     // configuration
     spins.resize(num_sites());
-    BOOST_FOREACH(site_descriptor v, sites()) { spins[v] = (uniform_01() < 0.5 ? 1 : -1); }
+    for (site_descriptor v : boost::make_iterator_range(sites())) { spins[v] = (uniform_01() < 0.5 ? 1 : -1); }
     energy = 0;
-    BOOST_FOREACH(bond_descriptor b, bonds()) {
+    for (bond_descriptor b : boost::make_iterator_range(bonds())) {
       energy -= coupling * spins[source(b)] * spins[target(b)];
     }
     if (alps::wanglandau::is_measurement_phase<WL_TYPE>::value) weight.load_weight(params);
@@ -49,7 +50,7 @@ public:
       // measurement phase
       obs.resize(weight.size());
       weight.init_observables(obs[0]);
-      BOOST_FOREACH(alps::ObservableSet& o, obs) {
+      for (alps::ObservableSet& o : obs) {
         o << alps::SimpleRealObservable("Number of Sites")
           << alps::SimpleRealObservable("Energy")
           << alps::SimpleRealObservable("Magnetization")
@@ -64,9 +65,9 @@ public:
 
   void run(std::vector<alps::ObservableSet>& obs) {
     ++mcs;
-    BOOST_FOREACH(site_descriptor s, sites()) {
+    for (site_descriptor s : boost::make_iterator_range(sites())) {
       int enew = energy;
-      BOOST_FOREACH(site_descriptor v, neighbors(s)) enew += 2 * coupling * spins[s] * spins[v];
+      for (site_descriptor v : boost::make_iterator_range(neighbors(s))) enew += 2 * coupling * spins[s] * spins[v];
       if (uniform_01() < weight.relative_weight(energy, enew)) {
         spins[s] = -spins[s];
         energy = enew;
@@ -82,7 +83,7 @@ public:
       if (weight.measure_range().is_included(energy)) {
         int index = weight.bin2index(energy);
         double mag = 0;
-        BOOST_FOREACH(site_descriptor v, sites()) mag += spins[v];
+        for (site_descriptor v : boost::make_iterator_range(sites())) mag += spins[v];
         mag /= num_sites();
         add_constant(obs[index]["Number of Sites"], (double)num_sites());
         add_constant(obs[index]["Energy"], (double)energy);
@@ -131,7 +132,7 @@ public:
 
   void init_observables(alps::Parameters const&, std::vector<alps::ObservableSet>& obs) {
     obs.resize(nsteps);
-    BOOST_FOREACH(alps::ObservableSet& o, obs) {
+    for (alps::ObservableSet& o : obs) {
       o << alps::SimpleRealObservable("Temperature")
         << alps::SimpleRealObservable("Inverse Temperature")
         << alps::SimpleRealObservable("Number of Sites")
@@ -244,7 +245,7 @@ class wanglandau_reweight_evaluator : public alps::parapack::simple_evaluator {
 public:
   wanglandau_reweight_evaluator(alps::Parameters const&) {}
   void evaluate(std::vector<alps::ObservableSet>& obs) const {
-    BOOST_FOREACH(alps::ObservableSet& o, obs) {
+    for (alps::ObservableSet& o : obs) {
       if (o.has("Inverse Temperature") && o.has("Number of Sites") &&
           o.has("Energy") && o.has("Energy^2")) {
         alps::RealObsevaluator beta = o["Inverse Temperature"];

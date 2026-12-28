@@ -25,7 +25,7 @@ namespace cthyb_segment {
 //this is where \det \Delta is implemented.
 class hybridization_configuration{
 public:
-  hybridization_configuration(const alps::params &p);
+  hybridization_configuration(const alps::input::ct_hyb_segment_parameters &input);
   double hyb_weight_change_insert(const segment &new_segment, int orbital);
   void insert_segment(const segment &new_segment, int orbital);
   void insert_antisegment(const segment &new_antisegment, int orbital);

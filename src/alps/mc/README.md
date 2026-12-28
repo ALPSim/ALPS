@@ -48,6 +48,8 @@ status is the check. The MPI tests are listed in the MPI job of
 
 ### Local changes
 
+ALPS includes `<type_traits>` instead of `boost/utility/enable_if.hpp` in `mpiadapter.hpp`, and the tests no longer include `boost/lambda/lambda.hpp`, which they did not use. This changes no behavior.
+
 `alps::mcbase` has virtual member functions but, in ALPSCore, no virtual
 destructor. `mcbase.hpp` declares one, marked with a comment, so a simulation
 can be destroyed through a pointer to `mcbase`. pyalps relies on this: a

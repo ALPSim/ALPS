@@ -19,7 +19,6 @@
 
 #include <alps/expression.h>
 #include <alps/osiris.h>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 
 namespace alps {
@@ -42,11 +41,11 @@ public:
 
   unsigned int operator()() const { return mcs_; }
   bool can_work() const {
-    return mcs_ < therm_ || mcs_ - therm_ < sweep_.max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    return mcs_ < therm_ || mcs_ - therm_ < sweep_.max();
   }
   bool is_thermalized() const { return mcs_ >= therm_; }
   double progress() const {
-    return static_cast<double>(mcs_) / (therm_ + sweep_.min BOOST_PREVENT_MACRO_SUBSTITUTION());
+    return static_cast<double>(mcs_) / (therm_ + sweep_.min());
   }
 
   int thermalization() const { return therm_; }
@@ -82,7 +81,7 @@ namespace alps {
 struct hybrid_weight_parameter {
 public:
   explicit hybrid_weight_parameter(int x = 0) : energy_(x), order_(x) {
-    if (x != 0) boost::throw_exception(std::invalid_argument("hybrid_weight_parameter"));
+    if (x != 0) throw std::invalid_argument("hybrid_weight_parameter");
   }
   hybrid_weight_parameter(double total_energy, double expansion_order) :
     energy_(total_energy), order_(expansion_order) {}

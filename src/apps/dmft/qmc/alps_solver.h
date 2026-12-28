@@ -26,6 +26,8 @@
 #include <utility>
 #include "types.h"
 #include "solver.h"
+#include <alps/parameter.h>
+#include <string>
 
 namespace alps {
 
@@ -40,7 +42,10 @@ namespace alps {
 class ImpuritySolver : public ::ImpuritySolver, public ::MatsubaraImpuritySolver
 {
 public:
-  ImpuritySolver(const scheduler::Factory& f, const Parameters& parms, int argc=0, char** argv=0);
+  /// @param parms the parameters the scheduler gets; they are also written to basename.h5
+  /// @param max_time the time limit of a solver run in seconds (MAX_TIME)
+  ImpuritySolver(const scheduler::Factory& f, const Parameters& parms, const std::string& basename, int max_time,
+                 int argc=0, char** argv=0);
   ~ImpuritySolver();
     
   scheduler::AbstractTask* get_task() const 
@@ -58,14 +63,20 @@ public:
   
   itime_green_function_t solve(
     const itime_green_function_t& G0, 
-    const Parameters& parms =Parameters());
+    const input::dmft_parameters& parms);
     
   std::pair<matsubara_green_function_t, itime_green_function_t> solve_omega(
       const matsubara_green_function_t& G0_omega
-    , const Parameters& parms=Parameters());
+    , const input::dmft_parameters& parms);
+
+  /// for the hirschfye program, with the parameters given to the constructor
+  std::pair<matsubara_green_function_t, itime_green_function_t> solve_omega(
+      const matsubara_green_function_t& G0_omega);
 
 protected:
   int solve_it(Parameters const& p);
+  Parameters parms_;
+  std::string basename_;
   scheduler::SingleScheduler* master_scheduler;
   //scheduler::SingleScheduler* master_scheduler;
   int argc_;

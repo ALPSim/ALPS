@@ -150,7 +150,11 @@ public:
 // factory classes
 //
 
-class ALPS_DECL worker_factory : private boost::noncopyable {
+class ALPS_DECL worker_factory {
+public:
+  worker_factory(const worker_factory&) = delete;
+  worker_factory& operator=(const worker_factory&) = delete;
+
 private:
   typedef boost::shared_ptr<abstract_worker> worker_pointer_type;
   typedef boost::shared_ptr<abstract_worker_creator> creator_pointer_type;
@@ -199,7 +203,12 @@ private:
 };
 
 
-class ALPS_DECL evaluator_factory : private boost::noncopyable {
+class ALPS_DECL evaluator_factory {
+public:
+  evaluator_factory() = default;
+  evaluator_factory(const evaluator_factory&) = delete;
+  evaluator_factory& operator=(const evaluator_factory&) = delete;
+
 private:
   typedef boost::shared_ptr<abstract_evaluator> evaluator_pointer_type;
   typedef boost::shared_ptr<abstract_evaluator_creator> creator_pointer_type;
@@ -255,7 +264,12 @@ public:
 // parallel_worker_factory
 //
 
-class ALPS_DECL parallel_worker_factory : private boost::noncopyable {
+class ALPS_DECL parallel_worker_factory {
+public:
+  parallel_worker_factory() = default;
+  parallel_worker_factory(const parallel_worker_factory&) = delete;
+  parallel_worker_factory& operator=(const parallel_worker_factory&) = delete;
+
 private:
   typedef boost::shared_ptr<abstract_worker> worker_pointer_type;
   typedef boost::shared_ptr<abstract_parallel_worker_creator> creator_pointer_type;

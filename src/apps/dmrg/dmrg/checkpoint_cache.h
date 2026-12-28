@@ -12,7 +12,6 @@
 #include <alps/parameter.h>
 #include <alps/params.hpp>
 #include <alps/scheduler/signal.hpp>
-#include <boost/throw_exception.hpp>
 #include <filesystem>
 #include <algorithm>
 #include <cerrno>
@@ -187,7 +186,7 @@ inline void write_atomically(const fs::path& path, const std::string& contents)
     out << contents;
     out.close();
     if (!out || !sync_path(tmp))
-      boost::throw_exception(std::runtime_error("could not write " + tmp.string()));
+      throw std::runtime_error("could not write " + tmp.string());
   }
   fs::rename(tmp, path);
   sync_path(path.parent_path()); // not supported on every filesystem
@@ -225,7 +224,7 @@ public:
       std::getline(in, magic);
       if (magic != progress_magic() || !(in >> word >> generation_) || word != "generation"
           || !(in >> word >> count) || word != "staged")
-        boost::throw_exception(std::runtime_error("unreadable progress record " + progress.string()));
+        throw std::runtime_error("unreadable progress record " + progress.string());
       for (std::size_t i = 0; i < count; ++i) {
         std::string name;
         in >> name;
@@ -234,19 +233,19 @@ public:
           fs::rename(staged, dir_ / name);
       }
       if (!in || !(in >> word >> count) || word != "files")
-        boost::throw_exception(std::runtime_error("unreadable progress record " + progress.string()));
+        throw std::runtime_error("unreadable progress record " + progress.string());
       for (std::size_t i = 0; i < count; ++i) {
         std::string name;
         std::uintmax_t size;
         if (!(in >> name >> size))
-          boost::throw_exception(std::runtime_error("unreadable progress record " + progress.string()));
+          throw std::runtime_error("unreadable progress record " + progress.string());
         std::error_code error;
         std::uintmax_t actual = fs::file_size(dir_ / name, error);
         if (error)
-          boost::throw_exception(std::runtime_error("checkpoint file " + name + " is missing"));
+          throw std::runtime_error("checkpoint file " + name + " is missing");
         if (actual != size)
-          boost::throw_exception(std::runtime_error("checkpoint file " + name + " has "
-            + std::to_string(actual) + " bytes instead of " + std::to_string(size)));
+          throw std::runtime_error("checkpoint file " + name + " has "
+            + std::to_string(actual) + " bytes instead of " + std::to_string(size));
         committed_[name] = size;
       }
       in.ignore(1);
@@ -291,8 +290,8 @@ public:
   void commit(const std::string& record)
   {
     if (!failed_writes_.empty())
-      boost::throw_exception(std::runtime_error("could not write checkpoint file " + failed_writes_.front()
-        + " in " + dir_.string() + " (disk full or over quota?)"));
+      throw std::runtime_error("could not write checkpoint file " + failed_writes_.front()
+        + " in " + dir_.string() + " (disk full or over quota?)");
     std::ostringstream out;
     out << progress_magic() << "\ngeneration " << generation_ << "\nstaged " << staged_.size() << "\n";
     std::map<std::string, std::uintmax_t> committed = committed_;
@@ -300,7 +299,7 @@ public:
       std::error_code error;
       committed[entry.first] = fs::file_size(entry.second, error);
       if (error || !sync_path(entry.second))
-        boost::throw_exception(std::runtime_error("could not write checkpoint file " + entry.second));
+        throw std::runtime_error("could not write checkpoint file " + entry.second);
       out << entry.first << "\n";
     }
     out << "files " << committed.size() << "\n";

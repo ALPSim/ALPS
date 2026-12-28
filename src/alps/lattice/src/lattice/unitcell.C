@@ -37,10 +37,10 @@ GraphUnitCell::GraphUnitCell(const XMLTag& intag, std::istream& p)
   uint32_t vertex_number=0;
   name_ = tag.attributes["name"];
   if (!tag.attributes.defined("dimension"))
-    boost::throw_exception(std::runtime_error("Dimension attribute is missing in <UNITCELL>"));
+    throw std::runtime_error("Dimension attribute is missing in <UNITCELL>");
   dim_ = boost::lexical_cast<uint32_t,std::string>(tag.attributes["dimension"]);
   if (dim_<1)
-    boost::throw_exception(std::runtime_error("Illegal dimension "+tag.attributes["dimension"]+ " in unit cell"));
+    throw std::runtime_error("Illegal dimension "+tag.attributes["dimension"]+ " in unit cell");
   if (tag.attributes["vertices"]!="") {
       uint32_t nvert=boost::lexical_cast<uint32_t,std::string>(tag.attributes["vertices"]);
       graph_ = graph_type(nvert);
@@ -60,7 +60,7 @@ GraphUnitCell::GraphUnitCell(const XMLTag& intag, std::istream& p)
         id=vertex_number++;
       if (id>=(int)(boost::num_vertices(graph_))) {
         if (fixed_nvertices)
-          boost::throw_exception(std::runtime_error("too many vertices"));
+          throw std::runtime_error("too many vertices");
         for (int i=boost::num_vertices(graph_);i<=id;++i)
           boost::put(vertex_type_t(),graph_,boost::add_vertex(graph_),0);
       }
@@ -76,12 +76,12 @@ GraphUnitCell::GraphUnitCell(const XMLTag& intag, std::istream& p)
             //read_vector(parse_content(p),coord,dimension());
             tag = parse_tag(p);
             if (tag.name!="/COORDINATE")
-              boost::throw_exception(std::runtime_error("closing </COORDINATE> tag missing"));
+              throw std::runtime_error("closing </COORDINATE> tag missing");
           }
           tag=parse_tag(p);
         }
               if (tag.name!="/VERTEX")
-          boost::throw_exception(std::runtime_error("closing </VERTEX> tag missing"));
+          throw std::runtime_error("closing </VERTEX> tag missing");
       }
 
       boost::graph_traits<graph_type>::vertex_iterator vit = boost::vertices(graph_).first+id;
@@ -105,7 +105,7 @@ GraphUnitCell::GraphUnitCell(const XMLTag& intag, std::istream& p)
           break;
         if (tag.name=="SOURCE") {
           if(got_source)
-            boost::throw_exception(std::runtime_error("Got two <SOURCE> tags in <EDGE>"));
+            throw std::runtime_error("Got two <SOURCE> tags in <EDGE>");
           got_source=true;
           source=boost::lexical_cast<uint32_t,std::string>(tag.attributes["vertex"])-1;
           if(tag.attributes["offset"].size())
@@ -113,12 +113,12 @@ GraphUnitCell::GraphUnitCell(const XMLTag& intag, std::istream& p)
           if (tag.type!=XMLTag::SINGLE) {
             tag = parse_tag(p);
             if (tag.name !="/SOURCE")
-               boost::throw_exception(std::runtime_error("</SOURCE> tag missing"));
+               throw std::runtime_error("</SOURCE> tag missing");
           }
         }
         else if(tag.name=="TARGET") {
           if(got_target)
-            boost::throw_exception(std::runtime_error("Got two <TARGET> tags in <EDGE>"));
+            throw std::runtime_error("Got two <TARGET> tags in <EDGE>");
           got_target=true;
           target=boost::lexical_cast<uint32_t,std::string>(tag.attributes["vertex"])-1;
           if(tag.attributes["offset"].size())
@@ -127,12 +127,12 @@ GraphUnitCell::GraphUnitCell(const XMLTag& intag, std::istream& p)
           {
             tag = parse_tag(p);
             if (tag.name !="/TARGET")
-               boost::throw_exception(std::runtime_error("</TARGET> tag missing"));
+               throw std::runtime_error("</TARGET> tag missing");
           }
         }
       }
       if (!got_source || !got_target)
-        boost::throw_exception(std::runtime_error("did not get <SOURCE> and <TARGET> in <EDGE>"));
+        throw std::runtime_error("did not get <SOURCE> and <TARGET> in <EDGE>");
 
       boost::graph_traits<graph_type>::edge_descriptor edge = boost::add_edge(source,target,graph_).first;
       boost::put(edge_type_t(),graph_,edge,t);
@@ -142,12 +142,12 @@ GraphUnitCell::GraphUnitCell(const XMLTag& intag, std::istream& p)
     else if (tag.name=="NSITE")
       read_nsite_group_xml(tag,p);
     else
-      boost::throw_exception(std::runtime_error("encountered illegal tag <" + tag.name + "> in UNITCELL"));
+      throw std::runtime_error("encountered illegal tag <" + tag.name + "> in UNITCELL");
   }
   for (std::size_t i=0;i<nsite_groups_.size();++i)
     for (std::size_t j=0;j<nsite_groups_[i].sites.size();++j)
       if (nsite_groups_[i].sites[j].first>=boost::num_vertices(graph_))
-        boost::throw_exception(std::runtime_error("<NSITE> refers to a vertex that is not in <UNITCELL>"));
+        throw std::runtime_error("<NSITE> refers to a vertex that is not in <UNITCELL>");
   update_bond_vectors();
 }
 
@@ -165,12 +165,12 @@ void GraphUnitCell::read_nsite_group_xml(const XMLTag& intag, std::istream& p)
     if (tag.name=="/NSITE")
       break;
     if (tag.name!="SITE")
-      boost::throw_exception(std::runtime_error("illegal element <" + tag.name + "> in <NSITE>"));
+      throw std::runtime_error("illegal element <" + tag.name + "> in <NSITE>");
     if (tag.attributes["vertex"]=="")
-      boost::throw_exception(std::runtime_error("<SITE> in a <UNITCELL> <NSITE> needs a vertex attribute"));
+      throw std::runtime_error("<SITE> in a <UNITCELL> <NSITE> needs a vertex attribute");
     int v = boost::lexical_cast<int,std::string>(tag.attributes["vertex"]);
     if (v<1)
-      boost::throw_exception(std::runtime_error("illegal vertex " + tag.attributes["vertex"] + " in <NSITE>"));
+      throw std::runtime_error("illegal vertex " + tag.attributes["vertex"] + " in <NSITE>");
     offset_type offset(dimension());
     if (tag.attributes["offset"].size())
       read_vector(tag.attributes["offset"],offset);
@@ -178,11 +178,11 @@ void GraphUnitCell::read_nsite_group_xml(const XMLTag& intag, std::istream& p)
     if (tag.type!=XMLTag::SINGLE) {
       tag = parse_tag(p);
       if (tag.name!="/SITE")
-        boost::throw_exception(std::runtime_error("</SITE> tag missing in <NSITE>"));
+        throw std::runtime_error("</SITE> tag missing in <NSITE>");
     }
   }
   if (group.sites.empty())
-    boost::throw_exception(std::runtime_error("empty <NSITE> in <UNITCELL>"));
+    throw std::runtime_error("empty <NSITE> in <UNITCELL>");
   nsite_groups_.push_back(group);
 }
 
@@ -208,7 +208,7 @@ void GraphUnitCell::update_bond_vectors()
       ++bit.first;
     }
     if (scit.first != scit.second || tcit.first != tcit.second || soit.first != soit.second || toit.first != toit.second)
-      boost::throw_exception(std::logic_error("Iterator range errors in constructing unit cell"));
+      throw std::logic_error("Iterator range errors in constructing unit cell");
     boost::put(bond_vector_t(),graph_,*it,bond_coordinate);
   }
 }

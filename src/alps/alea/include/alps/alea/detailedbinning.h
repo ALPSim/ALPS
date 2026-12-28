@@ -44,10 +44,10 @@ public:
   typedef std::size_t size_type;
   typedef typename average_type<T>::type result_type;
 
-  BOOST_STATIC_CONSTANT(bool, has_tau=true);
-  BOOST_STATIC_CONSTANT(int, magic_id=3);
+  static const bool has_tau=true;
+  static const int magic_id=3;
 
-  BasicDetailedBinning(uint32_t binsize=1, uint32_t binnum=std::numeric_limits<uint32_t>::max BOOST_PREVENT_MACRO_SUBSTITUTION ());
+  BasicDetailedBinning(uint32_t binsize=1, uint32_t binnum=std::numeric_limits<uint32_t>::max());
 
   void reset(bool=false);
   void operator<<(const T& x);
@@ -94,7 +94,7 @@ template<class T> class DetailedBinning : public BasicDetailedBinning<T>
 {
 public:
   typedef T value_type;
-  BOOST_STATIC_CONSTANT(int, magic_id=4);
+  static const int magic_id=4;
   DetailedBinning(uint32_t binnum=128, uint32_t = 0) 
   : BasicDetailedBinning<T>(1,binnum==0 ? 128 : binnum) {}
 };
@@ -103,9 +103,9 @@ template<class T> class FixedBinning : public BasicDetailedBinning<T>
 {
 public:
   typedef T value_type;
-  BOOST_STATIC_CONSTANT(int, magic_id=5);
+  static const int magic_id=5;
   FixedBinning(uint32_t binsize=1, uint32_t = 0)
-  : BasicDetailedBinning<T>(binsize,std::numeric_limits<uint32_t>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()) {}
+  : BasicDetailedBinning<T>(binsize,std::numeric_limits<uint32_t>::max()) {}
 };
 
 typedef SimpleObservable<int32_t,DetailedBinning<int32_t> > IntObservable;

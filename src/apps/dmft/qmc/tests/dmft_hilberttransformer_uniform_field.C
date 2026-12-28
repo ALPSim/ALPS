@@ -13,8 +13,6 @@
 #include <boost/math/constants/constants.hpp>
 #include "hilberttransformer.h"
 
-#include <alps/parameter.h>
-
 #include <complex>
 
 namespace {
@@ -32,19 +30,19 @@ std::complex<double> semicircle_green(std::complex<double> z) {
 
 double field(unsigned int flavor) { return flavor % 2 ? h : -h; }
 
-alps::Parameters parameters() {
-  alps::Parameters p;
-  p["BETA"] = beta;
-  p["t"] = t;
-  p["FLAVORS"] = 2;
-  p["ANTIFERROMAGNET"] = "false";
+alps::input::dmft_parameters parameters() {
+  alps::input::dmft_parameters p{};
+  p.beta = beta;
+  p.t_band = {t};
+  p.flavors = 2;
+  p.antiferromagnet = false;
   return p;
 }
 }
 
 // With no self-energy the transform returns the non-interacting local G.
 TEST(DmftRegression, hilberttransformer_uniform_field_general) {
-  alps::Parameters p = parameters();
+  alps::input::dmft_parameters p = parameters();
   GeneralFSHilbertTransformer transform(p, false);
 
   matsubara_green_function_t G(n_matsubara, 1, 2), G0(n_matsubara, 1, 2);
@@ -60,7 +58,7 @@ TEST(DmftRegression, hilberttransformer_uniform_field_general) {
 
 // The Bethe-lattice condition G0_f^-1 = i w_n + MU -+ H - t^2 G_f, flavor by flavor.
 TEST(DmftRegression, hilberttransformer_uniform_field_semicircle) {
-  alps::Parameters p = parameters();
+  alps::input::dmft_parameters p = parameters();
   SemicircleFSHilbertTransformer transform(p);
 
   matsubara_green_function_t G(n_matsubara, 1, 2), unused(n_matsubara, 1, 2);

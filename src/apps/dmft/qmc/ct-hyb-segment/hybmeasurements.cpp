@@ -13,7 +13,6 @@
  *
  *****************************************************************************/
 
-#include <boost/local_function.hpp>
 #include"hyb.hpp"
 #include<alps/numeric/vector_functions.hpp>
 

@@ -17,7 +17,6 @@
 #include <complex>
 #include <string>
 #include <alps/alea.h>
-#include "alps/ngs/make_deprecated_parameters.hpp"
 
 void evaluate_selfenergy_measurement_matsubara(const alps::results_type<HubbardInteractionExpansion>::type &results, 
                                                                         matsubara_green_function_t &green_matsubara_measured,
@@ -51,13 +50,13 @@ void compute_greens_functions(const alps::results_type<HubbardInteractionExpansi
   // An ATOMIC run starts from the atomic-limit G0, which has MU = H = EPS_f =
   // EPSSQ_f = 0, whatever INFILE and these parameters say. The evaluation uses
   // the same G0, and the same values for the high-frequency tails.
-  alps::Parameters transformer_parms = alps::make_deprecated_parameters(parms);
+  alps::input::impurity_parameters transformer_parms = input.impurity;
   if(input.atomic) {
-    transformer_parms["MU"] = 0.;
-    transformer_parms["H"] = 0.;
-    for(unsigned int f=0; f<n_flavors; ++f) {
-      transformer_parms["EPS_"+std::to_string(f)] = 0.;
-      transformer_parms["EPSSQ_"+std::to_string(f)] = 0.;
+    transformer_parms.mu = 0.;
+    transformer_parms.h = 0.;
+    for(int f=0; f<transformer_parms.flavors; ++f) {
+      transformer_parms.eps[f] = 0.;
+      transformer_parms.epssq[f] = 0.;
     }
   }
   FourierTransformer::generate_transformer(transformer_parms, fourier_ptr_g0);

@@ -24,7 +24,6 @@
 #include <string>
 #include <iomanip>
 #include <math.h>
-#include <boost/throw_exception.hpp>
 #include "enums.h"
 #include "vector.h"
 #include "matrix.h"
@@ -497,7 +496,7 @@ class System
       for(size_t i = 0; i < names.size(); i++){
         std::ifstream in(tmp_files.get_read_filename(names[i].c_str()), std::ios::in|std::ios::binary);
         if(!in)
-          BOOST_THROW_EXCEPTION(std::runtime_error("could not read checkpoint file " + names[i]));
+          throw std::runtime_error("could not read checkpoint file " + names[i]);
         _disk[names[i]] = std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
       }
     }
@@ -882,7 +881,7 @@ class System
     System<T>& signal_connect(typename Signal<System<T> >::callback handler, size_t signal_id, void *data)
       {
          if(signal_id >= _signal_id.size())
-            boost::throw_exception(std::invalid_argument("signal_connect: unknown signal id"));
+            throw std::invalid_argument("signal_connect: unknown signal id");
          Signal<System<T> > signal(handler, this, signal_id, data);
          this->handlers.push_back(signal);
          return *this;
@@ -891,7 +890,7 @@ class System
       {
          int n = this->get_signal_id(signal_id);
          if(n < 0)
-            boost::throw_exception(std::invalid_argument("signal_connect: unknown signal " + signal_id));
+            throw std::invalid_argument("signal_connect: unknown signal " + signal_id);
          return this->signal_connect(handler, static_cast<size_t>(n), data);
       }
 

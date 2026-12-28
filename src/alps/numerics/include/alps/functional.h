@@ -23,10 +23,38 @@
 #ifndef ALPS_FUNCTIONAL_H
 #define ALPS_FUNCTIONAL_H
 
-#include <alps/numeric/matrix/detail/auto_deduce_multiply_return_type.hpp>
 #include <alps/numeric/conj.hpp>
+#include <complex>
+#include <type_traits>
 
 namespace alps {
+
+namespace numeric {
+namespace detail {
+
+// The type of the product of a T1 and a T2, where it is one of the two.
+template <typename T1, typename T2>
+struct auto_deduce_multiply_return_type
+{
+    private:
+        typedef char one;
+        typedef long unsigned int two;
+        static one test(T1 t) {return one();}
+        static two test(T2 t) {return two();}
+    public:
+        typedef std::bool_constant<(sizeof(test(T1()*T2())) == sizeof(one))> select_first;
+        typedef typename std::conditional<select_first::value,T1,T2>::type type;
+};
+
+template <typename T>
+struct auto_deduce_multiply_return_type<T,T>
+{
+    typedef std::bool_constant<true> select_first;
+    typedef T type;
+};
+
+} // end namespace detail
+} // end namespace numeric
 
 
 template <class T1, class T2>

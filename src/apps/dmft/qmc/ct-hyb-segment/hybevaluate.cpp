@@ -21,19 +21,19 @@
 namespace cthyb_segment {
 
 void evaluate_basics(const alps::accumulators::result_set &results,
-                     const alps::params &parms,
+                     const alps::input::ct_hyb_segment_parameters &input,
                      alps::hdf5::archive &solver_output){
   (void)solver_output;
 
-  std::size_t n_orbitals=parms["FLAVORS"];
-  double beta=parms["BETA"];
+  std::size_t n_orbitals=input.n_orbitals;
+  double beta=input.beta;
 
-  if(parms["cthyb.TEXT_OUTPUT"]){
+  if(input.text_output){
     std::ofstream sim_file("simulation.dat");
     sim_file << "simulation details:" << std::endl;
     sim_file << "average sign: " << results["Sign"].mean<double>() << std::endl;
-    sim_file << "total (effective) number of sweeps, normalized by N_meas: " << results["Sign"].count()*(double)parms["cthyb.N_MEAS"] << std::endl;
-    sim_file << "number thermalization sweeps: " << parms["cthyb.THERMALIZATION"] << std::endl;
+    sim_file << "total (effective) number of sweeps, normalized by N_meas: " << results["Sign"].count()*(double)input.n_meas << std::endl;
+    sim_file << "number thermalization sweeps: " << input.thermalization << std::endl;
     sim_file << "inverse temperature: " << beta << std::endl;
     sim_file << "perturbation order:" << std::endl;
     for(std::size_t i=0;i<n_orbitals;++i){//replace Green function endpoints by corresponding densities
@@ -65,7 +65,7 @@ void evaluate_basics(const alps::accumulators::result_set &results,
       std::stringstream density_name; density_name<<"density_"<<i;
       double density=results[density_name.str()].mean<double>();
       obs_file << "n" << i << "=" << density << ";" << std::endl;
-      if(parms["cthyb.MEASURE_nn"]){
+      if(input.measure_nn){
         for(std::size_t j=0;j<i;++j){
           std::stringstream nn_name; nn_name<<"nn_"<<i<<"_"<<j;
           double nn=results[nn_name.str()].mean<double>();
@@ -97,12 +97,12 @@ void evaluate_basics(const alps::accumulators::result_set &results,
 
 
 void evaluate_gtau(const alps::accumulators::result_set &results,
-                   const alps::params &parms,
+                   const alps::input::ct_hyb_segment_parameters &input,
                    alps::hdf5::archive &solver_output){
 
-  std::size_t N_t = parms["N"];
-  double beta = parms["BETA"];
-  std::size_t n_orbitals = parms["FLAVORS"];
+  std::size_t N_t = input.n_tau;
+  double beta = input.beta;
+  std::size_t n_orbitals = input.n_orbitals;
   std::size_t n_sites    = 1;
 
   //Imaginary time Green function
@@ -127,20 +127,20 @@ void evaluate_gtau(const alps::accumulators::result_set &results,
   //store in hdf5
   G_tau.write_hdf5(solver_output, "/G_tau");
 
-  if (parms.exists("cthyb.DMFT_FRAMEWORK") && parms["cthyb.DMFT_FRAMEWORK"] && parms.exists("solver.OUTFILE_H5GF")){
-    alps::gf::itime_sigma_gf_with_tail G_tau_h5gf=translate_Gt_to_h5gf(G_tau, parms);
-    alps::hdf5::archive ar(parms["solver.OUTFILE_H5GF"], alps::hdf5::archive::WRITE);
+  if (input.dmft_framework && input.outfile_h5gf){
+    alps::gf::itime_sigma_gf_with_tail G_tau_h5gf=translate_Gt_to_h5gf(G_tau, input);
+    alps::hdf5::archive ar(*input.outfile_h5gf, alps::hdf5::archive::WRITE);
     G_tau_h5gf.save(ar, "/G_tau");
-    if(!(parms["cthyb.MEASURE_freq"])){
+    if(!(input.measure_freq)){
       throw std::logic_error("we did not measure in frequency. For the ALPS framework you need to add frequency measurement cthyb.MEASURE_freq");
-      std::size_t N_w=parms["NMATSUBARA"];
+      std::size_t N_w=input.n_matsubara;
       alps::gf::omega_sigma_gf_with_tail G_omega_h5gf(alps::gf::omega_sigma_gf(alps::gf::matsubara_positive_mesh(beta, N_w), alps::gf::index_mesh(n_orbitals)));
       //alps::gf::fourier_time_to_frequency(G_tau_h5gf, G_omega_h5gf);
       G_omega_h5gf.save(ar, "/G_omega");
     }
   }
 
-  if(parms["cthyb.TEXT_OUTPUT"]){
+  if(input.text_output){
     std::ofstream G_file("Gt.dat");
     for(std::size_t t=0;t<=N_t;++t){
       G_file<<beta*t/N_t;
@@ -155,14 +155,14 @@ void evaluate_gtau(const alps::accumulators::result_set &results,
 
 
 void evaluate_freq(const alps::accumulators::result_set &results,
-                   const alps::params &parms,
+                   const alps::input::ct_hyb_segment_parameters &input,
                    alps::hdf5::archive &solver_output){
 
-  if(!(parms["cthyb.MEASURE_freq"])) return;
+  if(!(input.measure_freq)) return;
   //evaluate Matsubara Green's function and self-energy
-  double beta = parms["BETA"];
-  std::size_t N_w=parms["NMATSUBARA"];
-  std::size_t n_orbitals=parms["FLAVORS"];
+  double beta = input.beta;
+  std::size_t N_w=input.n_matsubara;
+  std::size_t n_orbitals=input.n_orbitals;
   std::size_t n_sites = 1;
 
   matsubara_green_function_t G_omega(N_w, n_sites, n_orbitals);
@@ -191,11 +191,11 @@ void evaluate_freq(const alps::accumulators::result_set &results,
   F_omega.write_hdf5(solver_output, "/F_omega");
   S_omega.write_hdf5(solver_output, "/S_omega");
 
-  if (parms.exists("cthyb.DMFT_FRAMEWORK") && parms["cthyb.DMFT_FRAMEWORK"] && parms.exists("solver.OUTFILE_H5GF")){
-    int n_matsubara = parms["NMATSUBARA"];
-    alps::hdf5::archive ar(parms["solver.OUTFILE_H5GF"], alps::hdf5::archive::WRITE);
-    alps::hdf5::archive ar_in(parms["solver.INFILE_H5GF"], alps::hdf5::archive::READ);
-    double shift = parms["U"].as<double>()/2;
+  if (input.dmft_framework && input.outfile_h5gf){
+    int n_matsubara = input.n_matsubara;
+    alps::hdf5::archive ar(*input.outfile_h5gf, alps::hdf5::archive::WRITE);
+    alps::hdf5::archive ar_in(input.infile_h5gf.value(), alps::hdf5::archive::READ);
+    double shift = input.U.value()/2;
     alps::gf::omega_sigma_gf_with_tail G0_omega(alps::gf::omega_sigma_gf(alps::gf::matsubara_positive_mesh(beta, n_matsubara), alps::gf::index_mesh(n_orbitals)));
     G0_omega.load(ar_in, "/G0");
     for (alps::gf::matsubara_index i(0); i<G0_omega.mesh1().extent(); ++i) {
@@ -203,7 +203,7 @@ void evaluate_freq(const alps::accumulators::result_set &results,
         G_omega(i(),0,0,s()) = 1.0 / (1.0 / G0_omega(i,s) + shift - S_omega(i(),0,0,s()));
       }
     }
-    translate_Gw_to_h5gf(G_omega, parms).save(ar, "/G_omega");
+    translate_Gw_to_h5gf(G_omega, input).save(ar, "/G_omega");
   }
 
   std::ofstream Gw_file("Gw.dat");
@@ -239,15 +239,15 @@ void evaluate_freq(const alps::accumulators::result_set &results,
 
 
 void evaluate_legendre(const alps::accumulators::result_set &results,
-                       const alps::params &parms,
+                       const alps::input::ct_hyb_segment_parameters &input,
                        alps::hdf5::archive &solver_output){
-  if(!(parms["cthyb.MEASURE_legendre"].as<bool>())) return;
+  if(!(input.measure_legendre)) return;
   std::cout<<"evaluating legendre polynomial results"<<std::endl;
-  double beta = parms["BETA"];
-  std::size_t N_l=parms["cthyb.N_LEGENDRE"];
-  std::size_t N_w=parms["NMATSUBARA"];
-  std::size_t N_t = parms["N"];
-  std::size_t n_orbitals = parms["FLAVORS"];
+  double beta = input.beta;
+  std::size_t N_l=input.n_legendre;
+  std::size_t N_w=input.n_matsubara;
+  std::size_t N_t = input.n_tau;
+  std::size_t n_orbitals = input.n_orbitals;
   std::size_t n_sites = 1;
 
   //Legendre Green function (evaluated in Matsubara)
@@ -309,7 +309,7 @@ void evaluate_legendre(const alps::accumulators::result_set &results,
   G_l_tau.write_hdf5(solver_output, "/G_l_tau");
   F_l_tau.write_hdf5(solver_output, "/F_l_tau");
 
-  if(parms["cthyb.TEXT_OUTPUT"]){
+  if(input.text_output){
     std::ofstream gc_str("Gl_conv.dat");
     std::ofstream fc_str("Fl_conv.dat");
     gc_str << "#lc";
@@ -380,24 +380,24 @@ void evaluate_legendre(const alps::accumulators::result_set &results,
   }
 
   //overwriting G(tau) and G(omega) in the cthyb framework with those from the legendre polys
-  if (parms.exists("cthyb.DMFT_FRAMEWORK") && parms["cthyb.DMFT_FRAMEWORK"] && parms.exists("solver.OUTFILE_H5GF")){
-    alps::hdf5::archive ar(parms["solver.OUTFILE_H5GF"], alps::hdf5::archive::WRITE);
-    translate_Gw_to_h5gf(G_l_omega, parms).save(ar, "/G_omega");
-    translate_Gt_to_h5gf(G_l_tau  , parms).save(ar, "/G_tau");
+  if (input.dmft_framework && input.outfile_h5gf){
+    alps::hdf5::archive ar(*input.outfile_h5gf, alps::hdf5::archive::WRITE);
+    translate_Gw_to_h5gf(G_l_omega, input).save(ar, "/G_omega");
+    translate_Gt_to_h5gf(G_l_tau  , input).save(ar, "/G_tau");
   }
 
 }
 
 
 void evaluate_nnt(const alps::accumulators::result_set &results,
-                  const alps::params &parms,
+                  const alps::input::ct_hyb_segment_parameters &input,
                   alps::hdf5::archive &solver_output){
 
-  if(!(parms["cthyb.MEASURE_nnt"].as<bool>())) return;
+  if(!(input.measure_nnt)) return;
 
-  std::size_t N_nn=parms["cthyb.N_nn"];
-  std::size_t n_orbitals=parms["FLAVORS"];
-  double beta=parms["BETA"];
+  std::size_t N_nn=input.n_nn;
+  std::size_t n_orbitals=input.n_orbitals;
+  double beta=input.beta;
 
   std::vector<std::vector<double> > nnt(n_orbitals*(n_orbitals+1)/2);
   int pos=0;
@@ -409,7 +409,7 @@ void evaluate_nnt(const alps::accumulators::result_set &results,
     }
   }
 
-  if(parms["cthyb.TEXT_OUTPUT"].as<bool>()){
+  if(input.text_output){
     std::ofstream nnt_file("nnt.dat");
     nnt_file << "#tau";
     for(std::size_t i=0;i<n_orbitals;++i)
@@ -431,14 +431,14 @@ void evaluate_nnt(const alps::accumulators::result_set &results,
 
 
 void evaluate_nnw(const alps::accumulators::result_set &results,
-                  const alps::params &parms,
+                  const alps::input::ct_hyb_segment_parameters &input,
                   alps::hdf5::archive &solver_output){
 
-  if(!(parms["cthyb.MEASURE_nnw"].as<bool>())) return;
+  if(!(input.measure_nnw)) return;
 
-  std::size_t N_W=parms["cthyb.N_W"];
-  std::size_t n_orbitals=parms["FLAVORS"];
-  double beta=parms["BETA"];
+  std::size_t N_W=input.n_W;
+  std::size_t n_orbitals=input.n_orbitals;
+  double beta=input.beta;
 
   std::vector<std::vector<double> > nnw_re(n_orbitals*(n_orbitals+1)/2);
   int pos=0;
@@ -450,7 +450,7 @@ void evaluate_nnw(const alps::accumulators::result_set &results,
     }
   }
 
-  if(parms["cthyb.TEXT_OUTPUT"].as<bool>()){
+  if(input.text_output){
     std::ofstream nnw_file("nnw.dat");
     nnw_file << "#w";
     for(std::size_t i=0;i<n_orbitals;++i)
@@ -472,13 +472,13 @@ void evaluate_nnw(const alps::accumulators::result_set &results,
 
 
 void evaluate_sector_statistics(const alps::accumulators::result_set &results,
-                                const alps::params &parms,
+                                const alps::input::ct_hyb_segment_parameters &input,
                                 alps::hdf5::archive &solver_output){
   (void)solver_output;
 
-  if(!(parms["cthyb.MEASURE_sector_statistics"].as<bool>())) return;
+  if(!(input.measure_sector_statistics)) return;
 
-  std::size_t n_orbitals=parms["FLAVORS"];
+  std::size_t n_orbitals=input.n_orbitals;
   std::ofstream stat_file("sector_statistics.dat");
   stat_file << "#state |n_1={0,1} n_2={0,1} ...> n_i={0,1}: orbital i {empty,occupied}" << std::endl;
   stat_file << "#rel weight (in perc)" << std::endl;
@@ -499,22 +499,22 @@ void evaluate_sector_statistics(const alps::accumulators::result_set &results,
 
 
 void evaluate_2p(const alps::accumulators::result_set &results,
-                 const alps::params &parms,
+                 const alps::input::ct_hyb_segment_parameters &input,
                  alps::hdf5::archive &solver_output){
   //write two-particle functions to text file if desired
   //compute the vertex function if needed;
-  bool MEASURE_g2w=parms["cthyb.MEASURE_g2w"];
-  bool MEASURE_h2w=parms["cthyb.MEASURE_h2w"];
+  bool MEASURE_g2w=input.measure_g2w;
+  bool MEASURE_h2w=input.measure_h2w;
 
   if(!(MEASURE_g2w || MEASURE_h2w)) return;
 
-  //int N_w = parms["NMATSUBARA"].as<bool>();
-  std::size_t N_W = parms["cthyb.N_W"].as<int>();
-  std::size_t N_w2 = 2*parms["cthyb.N_w2"].as<int>();
-  std::size_t n_orbitals = parms["FLAVORS"]; //number of orbitals
-  bool text_output = parms["cthyb.TEXT_OUTPUT"];
-  bool COMPUTE_VERTEX = parms["cthyb.COMPUTE_VERTEX"];
-  double beta=parms["BETA"];
+  //int N_w = input.n_matsubara;
+  std::size_t N_W = input.n_W;
+  std::size_t N_w2 = 2*input.n_w2;
+  std::size_t n_orbitals = input.n_orbitals; //number of orbitals
+  bool text_output = input.text_output;
+  bool COMPUTE_VERTEX = input.compute_vertex;
+  double beta=input.beta;
 
   std::ofstream g2w_str;
   std::ofstream h2w_str;
@@ -620,10 +620,10 @@ void evaluate_2p(const alps::accumulators::result_set &results,
 }
 
 
-alps::gf::itime_sigma_gf_with_tail translate_Gt_to_h5gf(itime_green_function_t Gtau, const alps::params &parms) {
-  double beta = parms["BETA"];
-  int n_tau = parms["N"];
-  int n_orbitals = parms["FLAVORS"];
+alps::gf::itime_sigma_gf_with_tail translate_Gt_to_h5gf(itime_green_function_t Gtau, const alps::input::ct_hyb_segment_parameters &input) {
+  double beta = input.beta;
+  int n_tau = input.n_tau;
+  int n_orbitals = input.n_orbitals;
 
   alps::gf::itime_sigma_gf_with_tail Gtau_h5gf(alps::gf::itime_sigma_gf(alps::gf::itime_mesh(beta, n_tau+1), alps::gf::index_mesh(n_orbitals)));
 
@@ -640,10 +640,10 @@ alps::gf::itime_sigma_gf_with_tail translate_Gt_to_h5gf(itime_green_function_t G
   return Gtau_h5gf;
 }
 
-alps::gf::omega_sigma_gf_with_tail translate_Gw_to_h5gf(matsubara_green_function_t Gw,const alps::params &parms) {
-  double beta = parms["BETA"];
-  int n_matsubara = parms["N"];
-  int n_orbitals = parms["FLAVORS"];
+alps::gf::omega_sigma_gf_with_tail translate_Gw_to_h5gf(matsubara_green_function_t Gw,const alps::input::ct_hyb_segment_parameters &input) {
+  double beta = input.beta;
+  int n_matsubara = input.n_tau;
+  int n_orbitals = input.n_orbitals;
 
   alps::gf::omega_sigma_gf_with_tail Gw_h5gf(alps::gf::omega_sigma_gf(alps::gf::matsubara_positive_mesh(beta, n_matsubara), alps::gf::index_mesh(n_orbitals)));
   typedef alps::gf::one_index_gf<double, alps::gf::index_mesh> density_matrix_type;

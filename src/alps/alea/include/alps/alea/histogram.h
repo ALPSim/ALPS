@@ -49,8 +49,8 @@ public:
   typedef typename std::vector<integer_type>::const_reverse_iterator const_reverse_iterator;
   typedef typename std::vector<integer_type>::size_type size_type;
 
-  BOOST_STATIC_CONSTANT(uint32_t, version = alps::type_tag<T>::type::value
-      + (alps::type_tag<integer_type>::value << 8) + (2<<16));
+  static const uint32_t version = alps::type_tag<T>::type::value
+      + (alps::type_tag<integer_type>::value << 8) + (2<<16);
 
   HistogramObservable(const std::string& n="");
   HistogramObservable(const std::string& n, T min, T max, T stepsize=1);
@@ -90,8 +90,8 @@ public:
 
   inline count_type count() const {  return count_; }
   inline range_type stepsize() const {return stepsize_;}
-  inline range_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const {return max_;}
-  inline range_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const {return min_;}
+  inline range_type max() const {return max_;}
+  inline range_type min() const {return min_;}
 
   operator HistogramObservableEvaluator<T> () const { return make_evaluator();}
 
@@ -128,8 +128,8 @@ inline Observable* HistogramObservable<T>::convert_mergeable() const
 template <class T>
 HistogramObservable<T>::HistogramObservable(const std::string& n)
  : Observable(n),
-   min_(std::numeric_limits<T>::max BOOST_PREVENT_MACRO_SUBSTITUTION ()),
-   max_(std::numeric_limits<T>::min BOOST_PREVENT_MACRO_SUBSTITUTION ()),
+   min_(std::numeric_limits<T>::max()),
+   max_(std::numeric_limits<T>::min()),
    stepsize_(0),
    count_(0)
  {
@@ -164,7 +164,7 @@ template <class T>
 inline void HistogramObservable<T>::set_range(T min, T max, T stepsize)
 {
   if (count_!=0)
-    boost::throw_exception(std::runtime_error("cannot change range of HistogramObservable after performing measurements"));
+    throw std::runtime_error("cannot change range of HistogramObservable after performing measurements");
   min_=min;
   max_=max;
   stepsize_=stepsize;

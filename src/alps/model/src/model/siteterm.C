@@ -42,11 +42,11 @@ void alps::SiteOperator::read_xml(const XMLTag& intag, std::istream& is)
         if (tag.type!=XMLTag::SINGLE) {
           tag=parse_tag(is);
           if (tag.name!="/PARAMETER")
-            boost::throw_exception(std::runtime_error("End tag </PARAMETER> missing while parsing " + name() + " Hamiltonian"));
+            throw std::runtime_error("End tag </PARAMETER> missing while parsing " + name() + " Hamiltonian");
         }
       }
       else if (tag.type!=XMLTag::COMMENT)
-        boost::throw_exception(std::runtime_error("Illegal tag <" + tag.name + "> in <" +intag.name+ "> element"));
+        throw std::runtime_error("Illegal tag <" + tag.name + "> in <" +intag.name+ "> element");
       std::string next_part = parse_content(is);
       if (!term_.empty() && !next_part.empty())
         term_ += " ";

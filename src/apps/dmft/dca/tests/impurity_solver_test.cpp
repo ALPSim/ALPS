@@ -28,8 +28,7 @@ struct working_directory {
 
 alps::params parameters(int nmatsubara) {
   alps::params p;
-  define_dca_parameters(p);
-  define_solver_parameters(p);
+  alps::input::define_dca_parameters(p);
   p["dca.LATTICE"] = "Betts2D-4A";
   p["dca.LATTICE_LIBRARY"] = DCA_CLUSTER_LIBRARY;
   p["dca.L"] = 4;
@@ -44,6 +43,7 @@ alps::params parameters(int nmatsubara) {
   p["N"] = 20;
   p["dca.G0_OMEGA_INPUT"] = "none";
   p["dca.G0_OMEGA_OUTPUT"] = "none";
+  p["solver.SOLVER"] = "none";  // the tests pass the command to ImpuritySolver
   p["solver.INFILE_H5GF"] = "in.h5";
   p["solver.OUTFILE_H5GF"] = "out.h5";
   return p;
@@ -55,7 +55,7 @@ struct green_functions {
   cluster_itime_kspace_gf G_tau;
 };
 green_functions noninteracting(int nmatsubara, int ntau = 20) {
-  NormalStateClusterTransformer T(parameters(nmatsubara));
+  NormalStateClusterTransformer T(alps::input::read_dca_cluster_parameters(parameters(nmatsubara)));
   green_functions g{T.make_matsubara_gf(), T.make_itime_gf(ntau)};
   T.compute_noninteracting_G0(g.G_omega);
   alps::gf::fourier_frequency_to_time(g.G_omega, g.G_tau);

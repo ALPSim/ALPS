@@ -18,6 +18,7 @@
 #ifndef ALPS_DMFT_HIRSCHFYESIM_H
 #define ALPS_DMFT_HIRSCHFYESIM_H
 
+#include <alps/input/hirschfye.hpp>
 #include "types.h"
 #include "hirschfyeaux.h"
 #include "alps_solver.h"
@@ -30,7 +31,6 @@
 #include <alps/alea/detailedbinning.h>
 #include <alps/alea/nobinning.h>
 
-#include <boost/numeric/ublas/io.hpp>
 
 #include <stack>
 #include <queue>
@@ -40,7 +40,7 @@
 #include <cmath>
 
 
-typedef boost::numeric::ublas::matrix<double,boost::numeric::ublas::column_major> dense_matrix;
+typedef Eigen::MatrixXd dense_matrix;
 typedef alps::SimpleRealVectorObservable vec_obs_t;
 
 class HirschFyeSim : public alps::scheduler::MCSimulation, public alps::MatsubaraImpurityTask
@@ -67,6 +67,7 @@ class HirschFyeRun : public alps::scheduler::MCRun
 public:
   ///
   HirschFyeRun(const alps::ProcessList&,const alps::Parameters&,int);
+  HirschFyeRun(const alps::ProcessList&,const alps::Parameters&,int,const alps::input::hirschfye_parameters&);
   ///store a dump of this simulation
   void save(alps::ODump&) const;
   ///load a previously saved simulation

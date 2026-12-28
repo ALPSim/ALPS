@@ -100,7 +100,7 @@ TinyVector<T,N>::TinyVector(std::string& str)
     std::cerr << "too few input values for the diagonal matrix: \n1 or"
               << N << " values are needed, found " << str_count << ".\n"
               << "input string was " << str << ".\n";
-    boost::throw_exception(std::runtime_error("too few input values"));
+    throw std::runtime_error("too few input values");
   }
   std::cerr << "vector set to " << *this << "\n";
 }  
@@ -121,7 +121,7 @@ TinyVector<T,N>::TinyVector(std::string& str, alps::Parameters& parms)
     std::cerr << "too few input values for the diagonal matrix: \n1 or"
               << N << " values are needed, found " << str_count << ".\n"
               << "input string was " << str << ".\n";
-    boost::throw_exception(std::runtime_error("too few input values"));
+    throw std::runtime_error("too few input values");
   }
 }
 

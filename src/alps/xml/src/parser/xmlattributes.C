@@ -69,14 +69,14 @@ XMLAttributes::XMLAttributes(const std::string& str)
 {
   if (!boost::spirit::classic::parse(str.c_str(), attr_parser(*this),
     boost::spirit::classic::space_p).full)
-      boost::throw_exception(std::runtime_error("parse failed"));
+      throw std::runtime_error("parse failed");
 }
 
 void XMLAttributes::push_back(const XMLAttribute& attr)
 {
   if (defined(attr.key()))
-    boost::throw_exception(std::runtime_error("duplicated attribute " +
-      attr.key()));
+    throw std::runtime_error("duplicated attribute " +
+      attr.key());
   map_[attr.key()] = list_.size();
   list_.push_back(attr);
 }

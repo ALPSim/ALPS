@@ -23,15 +23,13 @@
 
 #include "hilberttransformer.h"
 
-#include <alps/parameter.h>
-
 #include <cstdio>
 #include <stdexcept>
 
 TEST(DmftRegression, hilberttransformer_itime_throw) {
-  alps::Parameters parms;
-  parms["FLAVORS"] = 2;
-  parms["t"]       = 1.0;
+  alps::input::dmft_parameters parms{};
+  parms.flavors = 2;
+  parms.t_band  = {1.0};
 
   SemicircleHilbertTransformer transform(parms);
 

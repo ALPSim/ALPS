@@ -34,7 +34,7 @@ namespace alps { namespace numeric {
 /// than epsilon (1e-50 by default), and the argument itself otherwise
 template<unsigned int N, class T>
 inline T round(T x,
-  typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0)
 { return is_zero<N>(x) ? T(0) : x; }
 
 namespace detail {
@@ -55,16 +55,16 @@ struct round_helper<N, std::complex<T> >
 
 template<unsigned int N, class T>
 inline T round(const T& x,
-  typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0)
 { return detail::round_helper<N, T>::result(x); }
 
 template<class T>
 inline T round(T x,
-  typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0)
 { return is_zero(x) ? T(0) : x; }
 template<class T>
 inline T round(const T& x,
-  typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0)
 { return x; }
 template<class T>
 inline std::complex<T> round(const std::complex<T>& x)

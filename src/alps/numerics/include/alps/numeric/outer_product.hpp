@@ -24,15 +24,16 @@
 #include <alps/type_traits/is_sequence.hpp>
 #include <alps/type_traits/covariance_type.hpp>
 
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 
 #include <complex>
+#include <cstddef>
 
 namespace alps { namespace numeric {
 
 template <class T>
 inline 
-typename boost::disable_if<is_sequence<T>,typename covariance_type<T>::type>::type 
+typename std::enable_if<!is_sequence<T>::value,typename covariance_type<T>::type>::type 
 outer_product(T a, T b) 
 {
   return a*b;
@@ -48,16 +49,15 @@ inline std::complex<T> outer_product(std::complex<T> const& a, std::complex<T> c
 
 template <class T>
 inline 
-typename boost::enable_if<is_sequence<T>,typename covariance_type<T>::type>::type 
+typename std::enable_if<is_sequence<T>::value,typename covariance_type<T>::type>::type 
 outer_product(T a, T b) 
 {
   typedef typename average_type<typename element_type<T>::type>::type value_type;
-  boost::numeric::ublas::vector<value_type> vec1(a.size()), vec2(b.size());
-  for (int i=0; i<a.size(); ++i)
-    vec1[i] = a[i];
-  for (int i=0; i<b.size(); ++i)
-    vec2[i] = b[i];
-  return boost::numeric::ublas::outer_prod(vec1, vec2);
+  typename covariance_type<T>::type result(a.size(), b.size());
+  for (std::size_t i=0; i<a.size(); ++i)
+    for (std::size_t j=0; j<b.size(); ++j)
+      result(i,j) = value_type(a[i]) * value_type(b[j]);
+  return result;
 }
 
 } } // end namespace alps::numeric

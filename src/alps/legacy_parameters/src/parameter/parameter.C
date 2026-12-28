@@ -15,7 +15,6 @@
 /* $Id$ */
 #include <alps/parameter/parameter.h>
 #include <alps/parameter/parameter_p.h>
-#include <boost/throw_exception.hpp>
 #include <cctype>
 #include <iostream>
 #include <stdexcept>
@@ -56,7 +55,7 @@ struct replace_helper {
 void Parameter::parse(std::string const& str, bool replace_env) {
   if (!bs::parse(str.c_str(),
     ParameterParser(*this) >> !bs::ch_p(';') >> !bs::end_p, bs::blank_p).full)
-    boost::throw_exception(std::runtime_error("can not parse '" + str + "'"));
+    throw std::runtime_error("can not parse '" + str + "'");
   if (replace_env) replace_envvar();
 }
  
@@ -70,7 +69,7 @@ void Parameter::replace_envvar() {
     % ( bs::ch_p('$') >> bs::confix_p('{', (*bs::anychar_p)[replace], '}') )
     >> bs::end_p
     ).full)
-    boost::throw_exception(std::runtime_error("can not parse '" + value + "'"));
+    throw std::runtime_error("can not parse '" + value + "'");
   value_ = result;
 }
 
@@ -85,11 +84,11 @@ void ParameterXMLHandler::start_element(const std::string& name, const XMLAttrib
   xml::tag_type type) {
   if (type == xml::element) {
     if (name != "PARAMETER")
-      boost::throw_exception(std::runtime_error(
-        "ParameterXMLHandler: unknown tag name : " + name));
+      throw std::runtime_error(
+        "ParameterXMLHandler: unknown tag name : " + name);
     if (!attributes.defined("name"))
-      boost::throw_exception(std::runtime_error(
-        "ParameterXMLHandler: name attribute not found in PARAMETER tag"));
+      throw std::runtime_error(
+        "ParameterXMLHandler: name attribute not found in PARAMETER tag");
     parameter_.key() = attributes["name"];
   }
 }

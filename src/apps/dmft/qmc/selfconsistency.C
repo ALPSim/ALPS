@@ -97,18 +97,18 @@ void report_convergence(double max_diff, double converged, int iteration, int ma
 }
 }
 
-void selfconsistency_loop(alps::Parameters& parms, ImpuritySolver& solver, HilbertTransformer& hilbert)
+void selfconsistency_loop(alps::input::dmft_parameters& parms, ImpuritySolver& solver, HilbertTransformer& hilbert)
 {
-  int N = static_cast<int>(parms["N"]);
-  int flavors = parms.value_or_default("FLAVORS", 2);
-  double beta = static_cast<double>(parms["BETA"]);
-  double h = parms.value_or_default("H", 0.);
-  double converged = static_cast<double>(parms["CONVERGED"]);
-  bool symmetrization = (bool)(parms["SYMMETRIZATION"]);
+  int N = parms.n_tau;
+  int flavors = parms.flavors;
+  double beta = parms.beta;
+  double h = parms.h;
+  double converged = parms.converged;
+  bool symmetrization = parms.symmetrization;
   //bool degenerate = parms.value_or_default("DEGENERATE", false);
-  int max_it=static_cast<int>(parms.value_or_default("MAX_IT", 1000));
-  std::string basename=parms["BASENAME"];
-  if (parms.defined("H_INIT")) parms["H"]=parms["H_INIT"];
+  int max_it=parms.max_it;
+  std::string basename=parms.basename;
+  if (parms.h_init) parms.h=*parms.h_init;
   itime_green_function_t G0_tau = hilbert.initial_G0(parms);
   check_finite(G0_tau, "the initial G0_tau", 0);
   itime_green_function_t G_tau = G0_tau;
@@ -118,7 +118,7 @@ void selfconsistency_loop(alps::Parameters& parms, ImpuritySolver& solver, Hilbe
   do {
     ++iteration_ctr;
     std::cout<<"starting iteration nr. "<<iteration_ctr<<std::endl;
-    double mu = static_cast<double>(parms["MU"]);
+    double mu = parms.mu.value();
     G0_tau_old = G0_tau;
     std::cout<<"running solver"<<std::endl;
     G_tau = solver.solve(G0_tau, parms);
@@ -128,7 +128,7 @@ void selfconsistency_loop(alps::Parameters& parms, ImpuritySolver& solver, Hilbe
     G_tau = hilbert.symmetrize(G_tau, symmetrization);
     G0_tau= hilbert(G_tau, mu, h, beta);
     check_finite(G0_tau, "G0_tau from the Hilbert transform", iteration_ctr);
-    parms["H"]=h;
+    parms.h=h;
     std::cout<<"comparing old and new results"<<std::endl;
     max_diff=0;
     for(int f=0; f<flavors;++f){
@@ -139,7 +139,7 @@ void selfconsistency_loop(alps::Parameters& parms, ImpuritySolver& solver, Hilbe
     std::cout<<"maximum difference in G0_tau is: "<<max_diff<<std::endl;
     print_tau_green_functions(basename, iteration_ctr, G0_tau_old, G_tau, beta);
   } while (max_diff > converged  && iteration_ctr < max_it);
-  const std::string g0_output = parms.value_or_default("G0TAU_output", "G0tau_output");
+  const std::string g0_output = parms.g0_tau_output;
   report_convergence(max_diff, converged, iteration_ctr, max_it, true, "G0TAU_INPUT = " + g0_output);
   // write G0 (to be read in as an input for a new simulation)
   G0_tau.write(g0_output.c_str(), beta);
@@ -147,18 +147,18 @@ void selfconsistency_loop(alps::Parameters& parms, ImpuritySolver& solver, Hilbe
 
 
 
-void F_selfconsistency_loop(alps::Parameters& parms, ImpuritySolver& solver, HilbertTransformer& hilbert)
+void F_selfconsistency_loop(alps::input::dmft_parameters& parms, ImpuritySolver& solver, HilbertTransformer& hilbert)
 {
-  int N = static_cast<int>(parms["N"]);
-  int flavors = parms.value_or_default("FLAVORS", 2);;
-  double beta = static_cast<double>(parms["BETA"]);
-  double h = parms.value_or_default("H", 0.0);
-  double converged = static_cast<double>(parms["CONVERGED"]);
-  bool symmetrization = (bool)(parms["SYMMETRIZATION"]);
+  int N = parms.n_tau;
+  int flavors = parms.flavors;
+  double beta = parms.beta;
+  double h = parms.h;
+  double converged = parms.converged;
+  bool symmetrization = parms.symmetrization;
   //bool degenerate = parms.value_or_default("DEGENERATE", false);
-  int max_it=static_cast<int>(parms.value_or_default("MAX_IT", 1000));
-  std::string basename=parms["BASENAME"];
-  if (parms.defined("H_INIT")) parms["H"]=parms["H_INIT"];
+  int max_it=parms.max_it;
+  std::string basename=parms.basename;
+  if (parms.h_init) parms.h=*parms.h_init;
   itime_green_function_t G_tau = hilbert.initial_G0(parms);
   check_finite(G_tau, "the initial G0_tau", 0);
   itime_green_function_t G_tau_old(G_tau.ntime(), G_tau.nsite(), G_tau.nflavor());
@@ -183,9 +183,9 @@ void F_selfconsistency_loop(alps::Parameters& parms, ImpuritySolver& solver, Hil
     }
     std::cout<<"maximum difference in G_tau is: "<<max_diff<<std::endl;
     print_dressed_tau_green_functions(basename, iteration_ctr, G_tau, beta);
-    parms["H"]=h;
+    parms.h=h;
   } while (max_diff > converged && iteration_ctr < max_it);
-  const std::string g_output = parms.value_or_default("G0TAU_output", "G0tau_output");
+  const std::string g_output = parms.g0_tau_output;
   report_convergence(max_diff, converged, iteration_ctr, max_it, true, "G0TAU_INPUT = " + g_output);
   // write G (to be read in as an input for a new simulation)
   G_tau.write(g_output.c_str(), beta);
@@ -201,25 +201,25 @@ void F_selfconsistency_loop(alps::Parameters& parms, ImpuritySolver& solver, Hil
 /// @param G0_omega is the bare Green's function in Matsubara frequency. It has to be provided as an initial guess
 /// @param G_omega is the dressed Green's function, it does not have to be initialized but reasonable values will be returned upon completion of the loop
 
-void selfconsistency_loop_omega(alps::Parameters& parms, MatsubaraImpuritySolver& solver, 
+void selfconsistency_loop_omega(alps::input::dmft_parameters& parms, MatsubaraImpuritySolver& solver, 
                                 FrequencySpaceHilbertTransformer& hilbert) 
 {
-  unsigned int n_tau=boost::lexical_cast<unsigned int>(parms["N"]);
-  unsigned int n_matsubara=boost::lexical_cast<unsigned int>(parms["NMATSUBARA"]);
-  unsigned int n_orbital=parms.value_or_default("FLAVORS", 2);
-  unsigned int n_site=parms.value_or_default("SITES", 1);
+  unsigned int n_tau=parms.n_tau;
+  unsigned int n_matsubara=parms.n_matsubara;
+  unsigned int n_orbital=parms.flavors;
+  unsigned int n_site=parms.sites;
   
-  double beta = static_cast<double>(parms["BETA"]);
-  double h = parms.value_or_default("H", 0.);
-  double mu = static_cast<double>(parms["MU"]);
-  double converged = static_cast<double>(parms["CONVERGED"]);
-  bool symmetrization = (bool)(parms["SYMMETRIZATION"]);
+  double beta = parms.beta;
+  double h = parms.h;
+  double mu = parms.mu.value();
+  double converged = parms.converged;
+  bool symmetrization = parms.symmetrization;
   //bool degenerate = parms.value_or_default("DEGENERATE", false);
-  double relax_rate=static_cast<double>(parms.value_or_default("RELAX_RATE", 1.));
-  int max_it=static_cast<int>(parms.value_or_default("MAX_IT", 1000));
-  std::string basename=parms["BASENAME"];
+  double relax_rate=parms.relax_rate;
+  int max_it=parms.max_it;
+  std::string basename=parms.basename;
   
-  if (parms.defined("H_INIT")) parms["H"]=parms["H_INIT"];
+  if (parms.h_init) parms.h=*parms.h_init;
   matsubara_green_function_t G0_omega = hilbert.initial_G0(parms);
   check_finite(G0_omega, "the initial G0_omega", 0);
   G0_omega = hilbert.symmetrize(G0_omega, symmetrization);
@@ -236,8 +236,8 @@ void selfconsistency_loop_omega(alps::Parameters& parms, MatsubaraImpuritySolver
   FourierTransformer::generate_transformer(parms, fourier_ptr);
   fourier_ptr->backward_ft(G0_tau, G0_omega);
   
-  if (parms.defined("G0TAU_input"))           // it is not needed to store it by default, as it will be stored in the 1st iteration as G0_tau_1
-    G0_tau.write((parms["G0TAU_input"]).c_str(), beta);
+  if (parms.initial_g0_tau_output)           // it is not needed to store it by default, as it will be stored in the 1st iteration as G0_tau_1
+    G0_tau.write(parms.initial_g0_tau_output->c_str(), beta);
   
   double max_diff=0.;	
   int iteration_ctr = 0;
@@ -269,7 +269,7 @@ void selfconsistency_loop_omega(alps::Parameters& parms, MatsubaraImpuritySolver
       }
     }
     if (iteration_ctr==1) {
-      parms["H"]=h;
+      parms.h=h;
       FourierTransformer::generate_transformer(parms, fourier_ptr);
     }
     check_finite(G0_omega, "G0_omega from the Hilbert transform", iteration_ctr);
@@ -293,7 +293,7 @@ void selfconsistency_loop_omega(alps::Parameters& parms, MatsubaraImpuritySolver
     }
     print_all_green_functions(basename, iteration_ctr, G0_omega_old, G_omega, G0_tau_old, G_tau, beta);
   }while ((max_diff > converged || iteration_ctr <= 1) && iteration_ctr < max_it);           
-  const std::string g0_output = parms.value_or_default("G0OMEGA_output", "G0omega_output");
+  const std::string g0_output = parms.g0_omega_output;
   report_convergence(max_diff, converged, iteration_ctr, max_it, iteration_ctr > 1,
                      "G0OMEGA_INPUT = " + g0_output);
   // write G0 (to be read as an input Green function)

@@ -14,10 +14,10 @@
 #ifndef ALPS_NGS_DETAIL_TCPSESSION_HPP
 #define ALPS_NGS_DETAIL_TCPSESSION_HPP
 
-#include <boost/bind/bind.hpp>
 #include <boost/asio.hpp>
 #include <boost/lexical_cast.hpp>
 
+#include <cstdint>
 #include <cstdlib>
 
 namespace alps {
@@ -43,12 +43,7 @@ namespace alps {
                     if (!error)
                         socket.async_read_some(
                               boost::asio::buffer(data, 1028)
-                            , boost::bind(
-                                  &tcpsession::handler
-                                , this
-                                , boost::asio::placeholders::error
-                                , boost::asio::placeholders::bytes_transferred
-                            )
+                            , [this](boost::system::error_code const & error, std::size_t size) { handler(error, size); }
                         );
                     else
                         delete this;
@@ -56,7 +51,7 @@ namespace alps {
 
             private:
 
-                void handler(const boost::system::error_code& error, boost::uint32_t size) {
+                void handler(const boost::system::error_code& error, std::uint32_t size) {
                     if (!error) {
                         std::string action(data, size);
                         std::string response;
@@ -69,7 +64,7 @@ namespace alps {
                         boost::asio::async_write(
                               socket
                             , boost::asio::buffer(data, 1028)
-                            , boost::bind(&tcpsession::start, this, boost::asio::placeholders::error)
+                            , [this](boost::system::error_code const & error, std::size_t) { start(error); }
                         );
                     } else
                         delete this;

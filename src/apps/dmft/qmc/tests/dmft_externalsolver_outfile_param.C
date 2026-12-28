@@ -42,12 +42,12 @@ TEST(DmftRegression, externalsolver_outfile_param) {
   std::filesystem::remove(infile, ec);
   std::filesystem::remove(outfile, ec);
 
-  alps::Parameters parms;
-  parms["TMPNAME"] = tmpbase;   // makes infile/outfile deterministic
-  parms["N"]       = 10;        // n_tau
-  parms["SITES"]   = 1;
-  parms["FLAVORS"] = 2;
-  // No SC_WRITE_DELTA: solve() writes /G0 directly (no bandstructure needed).
+  alps::input::dmft_parameters parms{};
+  parms.tmpname = tmpbase;   // makes infile/outfile deterministic
+  parms.n_tau   = 10;
+  parms.sites   = 1;
+  parms.flavors = 2;
+  // No sc_write_delta: solve() writes /G0 directly (no bandstructure needed).
 
   itime_green_function_t G0(/*ntime*/ 11, /*nsite*/ 1, /*nflavor*/ 2);
   for (unsigned i = 0; i <= 10; ++i) { G0(i, 0) = -0.5; G0(i, 1) = -0.5; }
@@ -55,7 +55,7 @@ TEST(DmftRegression, externalsolver_outfile_param) {
   // A solver path that does not exist -> std::system returns non-zero ->
   // call() throws after writing (but before deleting) the input archive.
   ExternalSolver solver(
-      std::filesystem::path("alps_nonexistent_solver_outfile_param_lock"));
+      std::filesystem::path("alps_nonexistent_solver_outfile_param_lock"), alps::Parameters());
   EXPECT_THROW(solver.solve(G0, parms), std::exception);
   ASSERT_TRUE(std::filesystem::exists(infile));
 

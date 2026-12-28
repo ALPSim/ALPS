@@ -98,11 +98,11 @@ TEST(MaxEnt, LinearGridAndStopCallbacks) {
     ar << alps::make_pvp("/Error", errors);
   }
   std::remove(out_h5.c_str());
-  MaxEntSimulation::define_parameters(p);
+  alps::input::define_maxent_parameters(p);
   ASSERT_TRUE(p.ok()) << "MaxEnt reported missing parameters";
 
   {
-    MaxEntSimulation sim(p, out_h5);
+    MaxEntSimulation sim(alps::input::read_maxent_parameters(p), out_h5);
     int callbacks = 0;
     ASSERT_TRUE((!sim.run([&]() { ++callbacks; return true; }))) << "initial stop request ignored";
     ASSERT_TRUE((callbacks == 1)) << "initial stop callback count changed";

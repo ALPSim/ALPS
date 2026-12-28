@@ -11,24 +11,20 @@
  *                                                                                 *
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <boost/mpl/or.hpp>
 #include <boost/integer.hpp>
 #include <boost/functional/hash.hpp>
-#include <boost/utility/enable_if.hpp>
-#include <boost/type_traits/is_pointer.hpp>
-#include <boost/type_traits/is_integral.hpp>
-#include <boost/type_traits/is_arithmetic.hpp>
-#include <boost/type_traits/is_floating_point.hpp>
+#include <type_traits>
 
+#include <cstdint>
 #include <functional>
 
 namespace alps {
 
-    template <typename T> inline typename boost::enable_if_c<
-        boost::is_integral<T>::value, std::size_t
+    template <typename T> inline typename std::enable_if<
+        std::is_integral<T>::value, std::size_t
     >::type hash_value(T v) {
         // True random matrix from http://www.random.org/
-        static boost::uint64_t const M[] = {
+        static std::uint64_t const M[] = {
               0xc967ad408b3ff37dULL, 0xd0565464329edd93ULL, 0xfae44ec454bf6d2bULL, 0xfe026afc0848f820ULL
             , 0xf50747799b585df2ULL, 0x9a42a9fb2052e957ULL, 0x01ca087318209703ULL, 0x4ec19e57a48d71a6ULL
             , 0x689720ad7892bbc3ULL, 0x2b3a3664edb9fd9bULL, 0xa630d405bd054001ULL, 0x4e3c5211b69a6ce6ULL
@@ -49,10 +45,10 @@ namespace alps {
         };
         // TODO: consider using well or LFSR as hash funcitons, see http://www.lomont.org/Math/Papers/2008/Lomont_PRNG_2008.pdf
 
-        boost::uint64_t h = 0, u = v;
+        std::uint64_t h = 0, u = v;
         for (std::size_t i = 0; i < 64; ++i) {
             // get parity bits from http://graphics.stanford.edu/~seander/bithacks.html
-            boost::uint64_t parity = u & M[i];
+            std::uint64_t parity = u & M[i];
             parity ^= parity >> 1;
             parity ^= parity >> 2;
             parity = (parity & 0x1111111111111111ULL) * 0x1111111111111111ULL;
@@ -69,16 +65,16 @@ namespace alps {
         return hash_value(*reinterpret_cast<boost::uint_t<8 * sizeof(double)>::exact *>(&v));
     }
 
-    template <typename T> inline typename boost::enable_if_c<
-        boost::is_pointer<T>::value, std::size_t
+    template <typename T> inline typename std::enable_if<
+        std::is_pointer<T>::value, std::size_t
     >::type hash_value(T v) {
         return hash_value(reinterpret_cast<boost::uint_t<8 * sizeof(void *)>::exact>(v));
     }
 
-    template <typename T> inline typename boost::disable_if<typename boost::mpl::or_<
-          typename boost::is_arithmetic<T>::type
-        , typename boost::is_pointer<T>::type
-    >::type, T>::type hash_value(T v) {
+    template <typename T> inline typename std::enable_if<!std::disjunction<
+          typename std::is_arithmetic<T>::type
+        , typename std::is_pointer<T>::type
+    >::value, T>::type hash_value(T v) {
         boost::hash<T> hasher;
         return hasher(v);
     }

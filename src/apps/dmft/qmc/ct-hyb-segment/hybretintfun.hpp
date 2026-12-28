@@ -14,7 +14,7 @@
 
 #include <fstream>
 #include <alps/hdf5/vector.hpp>
-#include <alps/params.hpp>
+#include <alps/input/ct_hyb_segment.hpp>
 #include <alps/hdf5.hpp>
 #include "./green_function.h"
 
@@ -28,13 +28,13 @@ namespace cthyb_segment {
 class ret_int_fun : public green_function<double>{
   public:
     //constructor
-  ret_int_fun(const alps::params &p);
+  ret_int_fun(const alps::input::ct_hyb_segment_parameters &input);
   double interpolate(double time) const;
   double interpolate_deriv(double time) const;
 
   friend std::ostream &operator<<(std::ostream &os, const ret_int_fun &K);
 private:
-  void read_interaction_K_function(const alps::params &p);
+  void read_interaction_K_function(const alps::input::ct_hyb_segment_parameters &input);
   void interaction_K_function_sanity_check(void);
   double beta_;
 };

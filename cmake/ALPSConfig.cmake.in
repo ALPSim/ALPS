@@ -17,6 +17,8 @@ endif()
 block(SCOPE_FOR VARIABLES PROPAGATE ALPS_FOUND ALPS_NOT_FOUND_MESSAGE)
   find_dependency(Threads)
   find_dependency(Boost 1.76 CONFIG)
+  # No version: see the Eigen lookup in src/alps/CMakeLists.txt.
+  find_dependency(Eigen3 CONFIG)
   set(HDF5_USE_STATIC_LIBRARIES "@HDF5_USE_STATIC_LIBRARIES@")
   find_dependency(HDF5 @ALPS_HDF5_MIN_VERSION@ MODULE COMPONENTS C)
   if(@ALPS_ENABLE_MPI@)
@@ -42,8 +44,6 @@ set(ALPS_MPI_ENABLED "@ALPS_ENABLE_MPI@")
 # Deprecated ALPS 2.x entry points; they take effect only when included.
 set(ALPS_USE_FILE "${CMAKE_CURRENT_LIST_DIR}/UseALPS.cmake")
 set(ALPS_PYTHON_USE_FILE "${CMAKE_CURRENT_LIST_DIR}/UsePyALPS.cmake")
-# Deprecated C++ interfaces, present only when the SDK was built with the legacy layer.
-include("${CMAKE_CURRENT_LIST_DIR}/ALPSLegacyConfig.cmake" OPTIONAL)
 # Generated from ALPS_SDK_TARGETS in src/alps/CMakeLists.txt.
 foreach(component IN ITEMS @ALPS_SDK_COMPONENTS@)
   set(ALPS_${component}_FOUND TRUE)

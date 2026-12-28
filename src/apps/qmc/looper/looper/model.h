@@ -43,7 +43,7 @@ public:
       if (support_longitudinal_field) {
         std::cout << "WARNING: model has a magnetic field\n";
       } else {
-        boost::throw_exception(std::invalid_argument("longitudinal magnetic field not supported"));
+        throw std::invalid_argument("longitudinal magnetic field not supported");
       }
     }
     if (is_frustrated()) {
@@ -53,7 +53,7 @@ public:
       if (support_negative_sign) {
         std::cout << "WARNING: model has negative signs\n";
       } else {
-        boost::throw_exception(std::invalid_argument("negative signs not supported"));
+        throw std::invalid_argument("negative signs not supported");
       }
     }
   }

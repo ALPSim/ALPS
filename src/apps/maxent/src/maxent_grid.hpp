@@ -14,12 +14,12 @@
 // Uses ALPS's HDF5 archive and retains ALPS input/output conventions.
 #pragma once
 #include<vector>
-#include <alps/params.hpp>
+#include "maxent_input.hpp"
 #include "maxent_matrix_def.hpp"
 
 class grid{
 public:
-  grid(const alps::params &p);
+  grid(const alps::input::maxent_parameters &p);
   const std::vector<double> &t_array() const{return t_array_;}
   double operator()(int i)const{return t_array_[i];}
 private:

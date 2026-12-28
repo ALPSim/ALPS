@@ -24,8 +24,7 @@
 #include <iostream>
 #include <algorithm>  // std::swap
 #include <boost/config.hpp>
-#include <boost/limits.hpp>
-#include <boost/integer_traits.hpp>
+#include <limits>
 #include <boost/detail/workaround.hpp>
 
 namespace alps {
@@ -44,17 +43,17 @@ public:
   /// the range is fixed
   static const bool has_fixed_range = true;
   /// minimum value is 0
-  static const result_type min_value = boost::integer_traits<result_type>::const_min;
+  static const result_type min_value = std::numeric_limits<result_type>::min();
   /// maximum value is 2^32-1
-  static const result_type max_value = boost::integer_traits<result_type>::const_max;
+  static const result_type max_value = std::numeric_limits<result_type>::max();
 
   /// the default seed is 4357
-  BOOST_STATIC_CONSTANT(uint32_t, default_seed = 4357);
+  static const uint32_t default_seed = 4357;
 
   /// minim value is 0
-  result_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { return min_value; }
+  result_type min() const { return min_value; }
   /// maximum value is 2^32-1
-  result_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { return max_value; }
+  result_type max() const { return max_value; }
   /// the default constructor
   pseudo_des() : seed_(default_seed), state_(1) {}
   /// construct with specified seed

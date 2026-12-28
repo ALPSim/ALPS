@@ -27,8 +27,6 @@
 #include <boost/math/constants/constants.hpp>
 #include "hilberttransformer.h"
 
-#include <alps/parameter.h>
-
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -50,10 +48,10 @@ TEST(DmftRegression, hilberttransformer_afm_multiband_numeric) {
       f << es[i] << " " << dos[i] << " " << es[i] << " " << dos[i] << "\n";
   }
 
-  alps::Parameters parms;
-  parms["ANTIFERROMAGNET"] = "true";
-  parms["FLAVORS"]         = 4;   // two bands
-  parms["DOSFILE"]         = dosfile;
+  alps::input::dmft_parameters parms{};
+  parms.antiferromagnet = true;
+  parms.flavors         = 4;   // two bands
+  parms.dosfile         = dosfile;
 
   GeneralFSHilbertTransformer transform(parms);
 

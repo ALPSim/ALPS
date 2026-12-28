@@ -26,8 +26,8 @@ template <class I, int N=1> class integer_state;
 template <class I, int N>
 class integer_state {
 public:
-  BOOST_STATIC_CONSTANT(int, bits = boost::static_log2<N>::value+1);
-  BOOST_STATIC_CONSTANT(int, mask = (1<<bits)-1);
+  static const int bits = boost::static_log2<N>::value+1;
+  static const int mask = (1<<bits)-1;
   typedef I representation_type;
   
   class reference {

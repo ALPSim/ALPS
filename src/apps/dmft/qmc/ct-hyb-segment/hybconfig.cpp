@@ -17,9 +17,9 @@
 // Internal to ALPS::cthyb_segment: keeps its classes apart from ALPS::cthyb's.
 namespace cthyb_segment {
 
-hybridization_configuration::hybridization_configuration(const alps::params &p):
-  Delta(p),
-  hybmat_((int)(p["FLAVORS"]), p)
+hybridization_configuration::hybridization_configuration(const alps::input::ct_hyb_segment_parameters &input):
+  Delta(input),
+  hybmat_(input.n_orbitals, input)
 {
 }
 

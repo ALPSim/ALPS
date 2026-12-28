@@ -30,7 +30,7 @@ class MaxEntHelper : private MaxEntParameters
 {
 public : 
 
-  MaxEntHelper(alps::params& p);
+  MaxEntHelper(const alps::input::maxent_parameters& p);
 
   double omega_coord(const int i) const { return MaxEntParameters::omega_coord(i); }
 
@@ -93,7 +93,7 @@ class MaxEntSimulation : private MaxEntHelper
 public:
 
   ///setup of parameters
-  MaxEntSimulation(alps::params parms, const std::string& outfile);
+  MaxEntSimulation(const alps::input::maxent_parameters& parms, const std::string& outfile);
   bool run(boost::function<bool()> const& stop_callback);
   ///the maxent calculation
   void run();
@@ -101,8 +101,6 @@ public:
   void evaluate();
   vector_type levenberg_marquardt(vector_type u, const double alpha) const;
   vector_type iteration(vector_type u, const double alpha, const double mu) const;
-  ///define parameter defaults
-  static alps::params& define_parameters(alps::params &p);
 
 private:
 

@@ -48,7 +48,7 @@ public:
   virtual itime_green_function_t operator()(const itime_green_function_t& G_tau, 
                                             double mu, double h, double beta) const=0;
   itime_green_function_t symmetrize(const itime_green_function_t& G_tau, const bool symmetrization) const;
-  virtual itime_green_function_t initial_G0(const alps::Parameters& parms) const;
+  virtual itime_green_function_t initial_G0(const alps::input::dmft_parameters& parms) const;
   virtual ~HilbertTransformer() {}
 };
 
@@ -60,7 +60,7 @@ class SemicircleHilbertTransformer : public HilbertTransformer
 {
 public:
   /// the constructor accepts the bandwidth
-  SemicircleHilbertTransformer(alps::Parameters& parms) 
+  SemicircleHilbertTransformer(alps::input::dmft_parameters& parms) 
     : bethe_parms(parms,true)
   {
     bethe_parms.set_parms(parms);
@@ -70,7 +70,7 @@ public:
   ///and performs the actual Hilbert transformation.
   itime_green_function_t operator()(const itime_green_function_t& G_tau, 
                                     double mu, double h, double beta) const;
-  itime_green_function_t initial_G0(const alps::Parameters& parms) const;
+  itime_green_function_t initial_G0(const alps::input::dmft_parameters& parms) const;
   
 private:
   SemicircleBandstructure bethe_parms;
@@ -100,7 +100,7 @@ public:
   virtual matsubara_green_function_t operator()(const matsubara_green_function_t & G_omega, 
                                                 matsubara_green_function_t &G0_omega, 
                                                 const double mu, const double h, const double beta) const=0;
-  virtual matsubara_green_function_t initial_G0(const alps::Parameters& parms) const=0;
+  virtual matsubara_green_function_t initial_G0(const alps::input::dmft_parameters& parms) const=0;
   
   template <class T>
   green_function<T> symmetrize(const green_function<T>& G, const bool symmetrization) const
@@ -131,14 +131,14 @@ public:
 class GeneralFSHilbertTransformer : public FrequencySpaceHilbertTransformer {
 public:
   
-  GeneralFSHilbertTransformer(const alps::Parameters& parms, bool /*ignored*/);
-  GeneralFSHilbertTransformer(alps::Parameters& parms);
+  GeneralFSHilbertTransformer(const alps::input::dmft_parameters& parms, bool /*ignored*/);
+  GeneralFSHilbertTransformer(alps::input::dmft_parameters& parms);
   virtual ~GeneralFSHilbertTransformer() {}
   
   virtual matsubara_green_function_t operator()(const matsubara_green_function_t & G_omega, 
                                                 matsubara_green_function_t &G0_omega, 
                                                 const double mu, const double h, const double beta) const;
-  virtual matsubara_green_function_t initial_G0(const alps::Parameters& parms) const;
+  virtual matsubara_green_function_t initial_G0(const alps::input::dmft_parameters& parms) const;
 
 private:
   bool AFM;
@@ -154,8 +154,8 @@ private:
 ///       The effect on the convergency rate not fully explored.
 class SemicircleFSHilbertTransformer : public FrequencySpaceHilbertTransformer {
 public:
-  SemicircleFSHilbertTransformer(alps::Parameters& parms)
-    : AFM(parms.value_or_default("ANTIFERROMAGNET",false)),
+  SemicircleFSHilbertTransformer(alps::input::dmft_parameters& parms)
+    : AFM(parms.antiferromagnet),
       bandstruct(parms)
   {
     bandstruct.set_parms(parms);
@@ -166,7 +166,7 @@ public:
                                                 matsubara_green_function_t &G0_omega_ignored, 
                                                 const double mu, const double h, const double beta) const;
   
-  virtual matsubara_green_function_t initial_G0(const alps::Parameters& parms) const;
+  virtual matsubara_green_function_t initial_G0(const alps::input::dmft_parameters& parms) const;
   
 private:
   bool AFM;

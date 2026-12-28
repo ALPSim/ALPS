@@ -28,7 +28,7 @@
 #include "gtest/gtest.h"
 
 #include "alps/hdf5.hpp"
-#include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 #include "cluster.h"
 #include "cluster_transform.h"
 
@@ -55,25 +55,23 @@ inline std::string cluster_library(const dca_case& c) {
   return c.lattice.rfind("Chain1D", 0) == 0 ? (library.parent_path() / "cluster1d.xml").string() : library.string();
 }
 
-inline alps::params cluster_parameters(const dca_case& c) {
-  alps::params p;
-  p["dca.L"] = 8;
-  p["dca.LATTICE"] = c.lattice;
-  p["dca.SITES"] = c.sites;
-  p["dca.LATTICE_LIBRARY"] = cluster_library(c);
-  p["MU"] = c.mu;
-  p["t"] = t;
-  p["U"] = c.U;
-  p["tprime"] = 0.;
-  p["V"] = 0.;
-  p["BETA"] = beta;
-  p["FLAVORS"] = 2;
-  p["NMATSUBARA"] = n_matsubara;
-  p["N"] = 128;
-  p["dca.AFM_SELFCONSISTENCY"] = false;
-  p["dca.G0_OMEGA_INPUT"] = "none";
-  p["dca.G0_OMEGA_OUTPUT"] = "none";
-  p["dca.INITIAL_G0"] = "ISOLATED";
+inline alps::input::dca_cluster_parameters cluster_parameters(const dca_case& c) {
+  alps::input::dca_cluster_parameters p;
+  p.L = 8;
+  p.lattice = c.lattice;
+  p.sites = c.sites;
+  p.lattice_library = cluster_library(c);
+  p.mu = c.mu;
+  p.t = t;
+  p.U = c.U;
+  p.tprime = 0.;
+  p.V = 0.;
+  p.beta = beta;
+  p.flavors = 2;
+  p.n_matsubara = n_matsubara;
+  p.afm_selfconsistency = false;
+  p.g0_omega_input = "none";
+  p.initial_g0 = "ISOLATED";
   return p;
 }
 
@@ -172,7 +170,7 @@ inline measured result(alps::hdf5::archive& ar, const std::string& name) {
 // 1/(iw) + eps_d/(iw)^2 + (eps_d^2 + sum_l V_l^2)/(iw)^3.
 inline void write_bath_G0(const fs::path& file, const dca_case& c, double eps_d, const std::vector<double>& eps_l,
                           const std::vector<double>& V_l) {
-  alps::params p = cluster_parameters(c);
+  alps::input::dca_cluster_parameters p = cluster_parameters(c);
   const NormalStateClusterTransformer CT(p);
   cluster_matsubara_kspace_gf G0(alps::gf::omega_k_sigma_gf(alps::gf::matsubara_positive_mesh(beta, n_matsubara),
                                                             CT.momentum_mesh(), alps::gf::index_mesh(2)));

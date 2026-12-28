@@ -24,14 +24,14 @@
 // ALPS text data consists of indexed rows: index value error. Complex
 // frequency data uses alternating real and imaginary rows. Imaginary times
 // come from TAU_i parameters or the uniform grid, independently of the index.
-void ContiParameters::read_data_from_text_file(const alps::params& p) {
-  std::string fname = p["DATA"];
+void ContiParameters::read_data_from_text_file(const alps::input::maxent_parameters& p) {
+  std::string fname = p.data;
   std::ifstream datstream(fname.c_str());
   if (!datstream)
     throw std::invalid_argument("could not open data text file: " + fname);
 
   std::vector<bool> loaded(ndat(), false);
-  const double norm = p["NORM"];
+  const double norm = p.norm;
   int index;
   double value, error;
   while (datstream >> index >> value >> error) {
@@ -48,20 +48,20 @@ void ContiParameters::read_data_from_text_file(const alps::params& p) {
   if (std::find(loaded.begin(), loaded.end(), false) != loaded.end())
     throw std::invalid_argument("data file has fewer than NDAT indexed values: " + fname);
 
-  if(p["COVARIANCE_MATRIX"]!="") {
-    std::string fname = p["COVARIANCE_MATRIX"];
+  if(p.covariance_matrix!="") {
+    std::string fname = p.covariance_matrix;
     read_covariance_matrix_from_text_file(fname);
   }
 }
 
-///Read data from a hdf5 file, with filename given by p["DATA"] in the parameters.
+///Read data from a hdf5 file, with filename given by DATA in the parameters.
 ///The data is stored at /Data.
 ///The error is stored at /Error
 ///if the parameter COVARIANCE_MATRIX is specified, then the covariance matrix is read in instead of the error.
 ///The covariance matrix is expected to be stored at /Covariance
 
-void ContiParameters::read_data_from_hdf5_file(const alps::params& p) {
-  std::string fname = p["DATA"];
+void ContiParameters::read_data_from_hdf5_file(const alps::input::maxent_parameters& p) {
+  std::string fname = p.data;
   //attempt to read from h5 archive
   alps::hdf5::archive ar(fname, "r");
   std::vector<double> tmp(ndat());
@@ -69,13 +69,13 @@ void ContiParameters::read_data_from_hdf5_file(const alps::params& p) {
   path << "/Data";
   ar >> alps::make_pvp(path.str(), tmp);
   for (int i = 0; i < ndat(); i++)
-    y_(i) = tmp[i] / static_cast<double>(p["NORM"]);
+    y_(i) = tmp[i] / p.norm;
   path.str("");
-  if (p["COVARIANCE_MATRIX"]=="") {
+  if (p.covariance_matrix=="") {
     path << "/Error";
     ar >> alps::make_pvp(path.str(), tmp);
     for (int i = 0; i < ndat(); i++)
-      sigma_(i) = tmp[i] / static_cast<double>(p["NORM"]);
+      sigma_(i) = tmp[i] / p.norm;
   } else {
     path << "/Covariance";
     cov_.resize(ndat(), ndat());
@@ -88,33 +88,26 @@ void ContiParameters::read_data_from_hdf5_file(const alps::params& p) {
   }
 }
 
-void ContiParameters::read_data_from_param_file(const alps::params& p) {
-  if (!p.defined("NORM")) {
-    throw std::runtime_error("parameter NORM missing!");
-  } else
-    std::cerr << "Data normalized to: " << static_cast<double>(p["NORM"])
-        << std::endl;
+void ContiParameters::read_data_from_param_file(const alps::input::maxent_parameters& p) {
+  std::cerr << "Data normalized to: " << p.norm << std::endl;
 
   for (int i = 0; i < ndat(); ++i) {
-    if (!p.exists("X_" + std::to_string(i))) {
+    if (i >= static_cast<int>(p.x.size())) {
       throw std::runtime_error("parameter X_"+ std::to_string(i)+ " missing!");
     }
-    y_(i) = static_cast<double>(p["X_" + std::to_string(i)])
-        / static_cast<double>(p["NORM"]);
-    if (p["COVARIANCE_MATRIX"]=="") {
-      if (!p.exists("SIGMA_" + std::to_string(i))) {
+    y_(i) = p.x[i] / p.norm;
+    if (p.covariance_matrix=="") {
+      if (i >= static_cast<int>(p.sigma_x.size())) {
         throw std::runtime_error(
             std::string("parameter SIGMA_"+std::to_string(i)+ " missing! "));
       }
-      sigma_(i) = static_cast<double>(p["SIGMA_"
-          + std::to_string(i)])
-          / static_cast<double>(p["NORM"]);
+      sigma_(i) = p.sigma_x[i] / p.norm;
     }
   }
 }
 
-ContiParameters::ContiParameters(alps::params& p) :
-T_(1/p["BETA"].as<double>()),ndat_(p["NDAT"]), nfreq_(p["NFREQ"]),
+ContiParameters::ContiParameters(const alps::input::maxent_parameters& p) :
+T_(1/p.beta),ndat_(p.ndat), nfreq_(p.nfreq),
 y_(ndat_),sigma_(ndat_),K_(),grid_(p),inputGrid_(ndat_)
 {
   //note: T_=1/beta now taken care of elsewhere
@@ -122,27 +115,18 @@ y_(ndat_),sigma_(ndat_),K_(),grid_(p),inputGrid_(ndat_)
     throw std::invalid_argument("NDAT too small");
 
 
-  if (p.defined("DATA") && p["DATA"].as<std::string>() != "") {
-    if(p.defined("DATA_IN_HDF5") && (p["DATA_IN_HDF5"])) {
+  if (p.data != "") {
+    if(p.data_in_hdf5) {
       //attempt to read from h5 archive
       read_data_from_hdf5_file(p);
     } else {
       read_data_from_text_file(p);
     }
   } else {
-      //if using input file with X_i, need to define them first
-      for (int i = 1; i < ndat(); ++i) {
-        //first check for explictly assigned
-        std::string x_str = "X_"+std::to_string(i);
-        if(!p.defined(x_str)){
-          p.define<double>(x_str,"");
-          p.define<double>("SIGMA_"+std::to_string(i),"");
-        }
-      }
     read_data_from_param_file(p);
     // ALPS also takes a covariance matrix file with inline data.
-    if (p["COVARIANCE_MATRIX"]!="")
-      read_covariance_matrix_from_text_file(p["COVARIANCE_MATRIX"]);
+    if (p.covariance_matrix!="")
+      read_covariance_matrix_from_text_file(p.covariance_matrix);
   }
 }
 
@@ -182,7 +166,7 @@ void ContiParameters::read_covariance_matrix_from_text_file(
     throw std::invalid_argument("expected covariance rows: i j value in " + fname);
 }
 
-void ContiParameters::decompose_covariance_matrix(const alps::params& p){
+void ContiParameters::decompose_covariance_matrix(const alps::input::maxent_parameters& p){
     vector_type var(ndat());
     //TODO: check if this truly implements lapack's expected overwrite of cov_
     // ALPS's LAPACK covariance decomposition uses the upper triangle.
@@ -192,12 +176,12 @@ void ContiParameters::decompose_covariance_matrix(const alps::params& p){
     matrix_type cov_trans = cov_.transpose();
     matrix_type K_loc = maxent_prec_prod(cov_trans, K_);
     vector_type y_loc = maxent_prec_prod(cov_trans, y_);
-    if (p["VERBOSE"])
+    if (p.verbose)
       std::cout << "# Eigenvalues of the covariance matrix:\n";
     // We drop eigenvalues of the covariance matrix which are smaller than 1e-10
     // as they represent bad data directions (usually there is a steep drop
     // below that value)
-    double cutoff = p["CM_EIGENVALUE_CUTOFF"];
+    double cutoff = p.cm_eigenvalue_cutoff;
     std::cout << "Cutoff for singular eigenvalues of the covariance: " << cutoff << "\n";
     int new_ndat_,old_ndat_=ndat();
     for (new_ndat_ =0;new_ndat_<ndat();new_ndat_++)
@@ -223,8 +207,8 @@ void ContiParameters::decompose_covariance_matrix(const alps::params& p){
       }
     }
     for (int i=0; i<ndat(); ++i) {
-      sigma_[i] = std::sqrt(std::abs(var(new_ndat_+i)))/static_cast<double>(p["NORM"]);
-      if (p["VERBOSE"])
+      sigma_[i] = std::sqrt(std::abs(var(new_ndat_+i)))/p.norm;
+      if (p.verbose)
         std::cout << "# " << var(new_ndat_+i) << "\n";
     }
 }
@@ -327,9 +311,9 @@ void MaxEntParameters::check_high_frequency_limit(const vector_type& y,const ker
     }
 }
 
-MaxEntParameters::MaxEntParameters(alps::params& p) :
+MaxEntParameters::MaxEntParameters(const alps::input::maxent_parameters& p) :
     ContiParameters(p),
-    Default_(make_default_model(p, "DEFAULT_MODEL")),
+    Default_(make_default_model(p)),
     U_(ndat(), ndat()), Vt_(ndat(), nfreq()), Sigma_(ndat(), ndat()),
     omega_coord_(nfreq()), delta_omega_(nfreq()), ns_(0)
 {
@@ -343,7 +327,7 @@ MaxEntParameters::MaxEntParameters(alps::params& p) :
   k_type = ker.getKernelType();
 
   //scale lhs and rhs according to errors, etc.
-  if (p["COVARIANCE_MATRIX"]!="") {
+  if (p.covariance_matrix!="") {
     decompose_covariance_matrix(p);
   }
 
@@ -356,8 +340,8 @@ MaxEntParameters::MaxEntParameters(alps::params& p) :
   scale_data_with_error(nfreq());
 
   // Preserve ALPS's optional normalization constraint on the final data row.
-  if (p["ENFORCE_NORMALIZATION"].as<bool>()) {
-    const double sigma = p["SIGMA_NORMALIZATION"].as<double>() / p["NORM"].as<double>();
+  if (p.enforce_normalization) {
+    const double sigma = p.sigma_normalization / p.norm;
     if (!(sigma != 0) || !std::isfinite(sigma))
       throw std::invalid_argument("SIGMA_NORMALIZATION is zero or not finite");
     for (int j=0; j<nfreq(); ++j)
@@ -368,7 +352,7 @@ MaxEntParameters::MaxEntParameters(alps::params& p) :
   std::cerr << "Kernel is set up\n";
 
   vector_type S(ndat());
-  bool verbose=p["VERBOSE"];
+  bool verbose=p.verbose;
   //perform the SVD decomposition K = U Sigma V^T
   singular_value_decompose_kernel(verbose, S);
 

@@ -22,7 +22,6 @@
 #include <fstream>
 #include <iostream>
 
-#include <boost/foreach.hpp>
 #include <boost/lexical_cast.hpp>
 
 #define DEBUG
@@ -81,7 +80,7 @@ void check_duplicate(std::list<std::map<std::string, std::string> >& rs) {
   for (std::list<std::map<std::string, std::string> >::iterator itr = rs.begin();
        itr != rs.end(); ++itr) {
     if (old != "" && (*itr)["x"] == old)
-      boost::throw_exception(std::runtime_error("duplicated entries"));
+      throw std::runtime_error("duplicated entries");
     old = (*itr)["x"];
   }
 }
@@ -225,7 +224,7 @@ void Plot::exec(Node inNode, std::string inInFile) {
   std::string constraintSQLWhere;
   Node context = inNode.nodeTest("plot").front();
   while (context.nodeTest("for-each").size() > 0) context = context.nodeTest("for-each").front();
-  // BOOST_FOREACH(Node const& constraint, context.nodeTest("constraint")) {
+  // for (Node const& constraint : context.nodeTest("constraint")) {
   std::list<Node> constraints = context.nodeTest("constraint");
   for (std::list<Node>::const_iterator itr = constraints.begin(); itr != constraints.end(); ++itr) {
     const Node& constraint = *itr;

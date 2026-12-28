@@ -24,6 +24,7 @@
 #include "types.h"
 #include "green_function.h"
 
+#include <alps/input/dmft.hpp>
 #include <alps/parameter.h>
 #include <vector>
 #include <utility>
@@ -49,7 +50,7 @@ public:
     
   virtual result_type solve(
               const itime_green_function_t& G0
-            , const alps::Parameters& parms)=0;
+            , const alps::input::dmft_parameters& parms)=0;
             
   virtual ~ImpuritySolver() {}
 };
@@ -74,7 +75,7 @@ public:
     ///          Matsubara frequency
     
   virtual result_type solve_omega(const matsubara_green_function_t& G0_omega,
-                  const alps::Parameters& parms =alps::Parameters())=0;
+                  const alps::input::dmft_parameters& parms)=0;
             
   virtual ~MatsubaraImpuritySolver() {}
 };

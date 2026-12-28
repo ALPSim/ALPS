@@ -18,15 +18,15 @@
 namespace cthyb_segment {
 
 
-interaction_matrix::interaction_matrix(const alps::params &p){
+interaction_matrix::interaction_matrix(const alps::input::ct_hyb_segment_parameters &input){
   extern int global_mpi_rank;
-  n_orbitals_=p["FLAVORS"];
+  n_orbitals_=input.n_orbitals;
   val_.resize(n_orbitals_*n_orbitals_,0.);
   //if the parameter U_MATRIX exists: read in the U_MATRIX from file
-  if(p.exists("U_MATRIX")){
-    if(p.exists("U") && !global_mpi_rank){ std::cout << "Warning::parameter U_MATRIX exists, ignoring parameter U" << std::flush << std::endl; };
-    std::string ufilename=p["U_MATRIX"];
-    if(p.exists("UMATRIX_IN_HDF5") && p["UMATRIX_IN_HDF5"]){//attempt to read from h5 archive
+  if(input.u_matrix){
+    if(input.U && !global_mpi_rank){ std::cout << "Warning::parameter U_MATRIX exists, ignoring parameter U" << std::flush << std::endl; };
+    std::string ufilename=*input.u_matrix;
+    if(input.umatrix_in_hdf5){//attempt to read from h5 archive
       alps::hdf5::archive ar(ufilename, alps::hdf5::archive::READ);
       ar>>alps::make_pvp("/Umatrix",val_);
     }
@@ -42,10 +42,7 @@ interaction_matrix::interaction_matrix(const alps::params &p){
         }
     }
   }else{
-    double U=p["U"]; //no default
-    double J=p["cthyb.J"]; //
-    double Uprime = p["Uprime"]; //
-    assemble(U, Uprime, J);
+    assemble(input.U.value(), input.U_prime, input.J);
   }
 }
 

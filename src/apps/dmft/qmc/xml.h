@@ -104,15 +104,15 @@ void read_itime(std::istream& in, std::vector<T>& v, int site1, int site2)
 {
   alps::XMLTag tag = alps::parse_tag(in);
   if (tag.attributes["index"] !="imaginary time")
-    boost::throw_exception(std::runtime_error("Vector not in imaginary time"));
+    throw std::runtime_error("Vector not in imaginary time");
   if (atoi(tag.attributes["site1"].c_str()) !=site1)
-    boost::throw_exception(std::runtime_error("Vector corresponding to wrong site"));
+    throw std::runtime_error("Vector corresponding to wrong site");
   if (atoi(tag.attributes["site2"].c_str()) !=site2)
-    boost::throw_exception(std::runtime_error("Vector corresponding to wrong site"));
+    throw std::runtime_error("Vector corresponding to wrong site");
   alps::read_vector(alps::parse_content(in),v);
   tag = alps::parse_tag(in);
   if (tag.type !=alps::XMLTag::CLOSING)
-    boost::throw_exception(std::runtime_error("Missing closing tag after reading vector"));
+    throw std::runtime_error("Missing closing tag after reading vector");
 }
 
 
@@ -144,18 +144,18 @@ void read_freq(std::istream& in, std::vector<T>& v, int flavor, int site1, int s
 {
   alps::XMLTag tag = alps::parse_tag(in);
   if (tag.attributes["index"] !="Matsubara frequency")
-    boost::throw_exception(std::runtime_error("Vector not in Matsubara frequency"));
+    throw std::runtime_error("Vector not in Matsubara frequency");
   if (atoi(tag.attributes["flavor"].c_str()) !=flavor)
-    boost::throw_exception(std::runtime_error("Vector corresponding to wrong flavor"));
+    throw std::runtime_error("Vector corresponding to wrong flavor");
   if (atoi(tag.attributes["site1"].c_str()) !=site1)
-    boost::throw_exception(std::runtime_error("Vector corresponding to wrong site"));
+    throw std::runtime_error("Vector corresponding to wrong site");
   if (atoi(tag.attributes["site2"].c_str()) != site2)
-    boost::throw_exception(std::runtime_error("Vector correspnding to wrong site"));
+    throw std::runtime_error("Vector correspnding to wrong site");
   v.resize(atoi(tag.attributes["size"].c_str()));
   alps::read_vector(alps::parse_content(in),v);
   tag = alps::parse_tag(in);
   if (tag.type !=alps::XMLTag::CLOSING)
-    boost::throw_exception(std::runtime_error("Missing closing tag after reading vector"));
+    throw std::runtime_error("Missing closing tag after reading vector");
   
 }
 

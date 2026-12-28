@@ -50,7 +50,7 @@ struct job_xml_writer {
          << attribute("string", application_version_str) << end_tag("VERSION");
     os << start_tag("INPUT") << attribute("file", file_in_str) << end_tag("INPUT")
        << start_tag("OUTPUT") << attribute("file", file_out_str) << end_tag("OUTPUT");
-    BOOST_FOREACH(task const& t, tasks) t.write_xml_summary(os);
+    for (task const& t : tasks) t.write_xml_summary(os);
     os << end_tag("JOB");
     if (make_backup && exists(file_bak)) remove(file_bak);
   }
@@ -72,19 +72,19 @@ public:
         if (attributes.defined("status"))
           task_.status_ = task_status::status(attributes["status"]);
         else
-          boost::throw_exception(std::runtime_error("missing status attribute in <TASK> tag"));
+          throw std::runtime_error("missing status attribute in <TASK> tag");
       } else if (name == "INPUT") {
         if (attributes.defined("file"))
           task_.file_in_str_ = attributes["file"];
         else
-          boost::throw_exception(std::runtime_error("missing file attribute in <INPUT> tag"));
+          throw std::runtime_error("missing file attribute in <INPUT> tag");
       } else if (name == "OUTPUT") {
         if (attributes.defined("file"))
           task_.file_out_str_ = attributes["file"];
         else
-          boost::throw_exception(std::runtime_error("missing file attribute in <OUTPUT> tag"));
+          throw std::runtime_error("missing file attribute in <OUTPUT> tag");
       } else {
-        boost::throw_exception(std::runtime_error("unknown tag name : " + name));
+        throw std::runtime_error("unknown tag name : " + name);
       }
     }
   }
@@ -92,7 +92,7 @@ public:
   void end_element(const std::string& name, xml::tag_type type) {
     if (type == xml::element && name == "TASK") {
       if (task_.file_in_str_.empty())
-        boost::throw_exception(std::runtime_error("missing <INPUT> tag in <TASK> tag"));
+        throw std::runtime_error("missing <INPUT> tag in <TASK> tag");
       if (task_.file_out_str_.empty())
         task_.file_out_str_ = task_.file_in_str_;
       task_.base_ = std::regex_replace(task_.file_out_str_, std::regex("\\.out\\.xml$"), "");
@@ -100,7 +100,7 @@ public:
   }
 
   void text(std::string const& /* text */) {
-    boost::throw_exception(std::runtime_error("text contents not allowed here in <TASK> tag"));
+    throw std::runtime_error("text contents not allowed here in <TASK> tag");
   }
 
 private:
@@ -115,7 +115,7 @@ public:
     found_(false), in_task_(false) {
   }
   virtual ~filename_xml_handler() {
-    if (!found_) boost::throw_exception(std::runtime_error("no valid tag found"));
+    if (!found_) throw std::runtime_error("no valid tag found");
   }
 
   void start_element(std::string const& name, XMLAttributes const& attributes, xml::tag_type type) {
@@ -128,7 +128,7 @@ public:
           found_ = true;
           master_ = false;
         } else {
-          boost::throw_exception(std::runtime_error("unknown tag " + name));
+          throw std::runtime_error("unknown tag " + name);
         }
       } else {
         if (master_ && !in_task_) {
@@ -136,13 +136,13 @@ public:
             if (attributes.defined("file")) {
               in_ = attributes["file"];
             } else {
-              boost::throw_exception(std::runtime_error("missing file attribute in <INPUT> tag"));
+              throw std::runtime_error("missing file attribute in <INPUT> tag");
             }
           } else if (name == "OUTPUT") {
             if (attributes.defined("file")) {
               out_ = attributes["file"];
             } else {
-              boost::throw_exception(std::runtime_error("missing file attribute in <OUTPUT> tag"));
+              throw std::runtime_error("missing file attribute in <OUTPUT> tag");
             }
           } else if (name == "TASK") {
             in_task_ = true;

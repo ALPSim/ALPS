@@ -22,16 +22,16 @@ namespace cthyb_segment {
 //construct a retarded interaction function. ntime: number of time slices.
 //noffidag_orbitals: number of offdiagonal orbitals. ndiag_orbitals: number
 //of diagonal orbitals. 
-ret_int_fun::ret_int_fun(const alps::params &p):
-green_function<double>(p["N"].as<int>()+1, 1, 2)//2 "flavors": K and K'
+ret_int_fun::ret_int_fun(const alps::input::ct_hyb_segment_parameters &input):
+green_function<double>(input.n_tau+1, 1, 2)//2 "flavors": K and K'
 {
-  bool use_retarded_interaction=p.exists("cthyb.RET_INT_K");
+  bool use_retarded_interaction=input.ret_int_k.has_value();
   if(!use_retarded_interaction) return;
 
-  beta_=p["BETA"];
-  
+  beta_=input.beta;
+
   //read in Green's function from a file
-  read_interaction_K_function(p);
+  read_interaction_K_function(input);
   interaction_K_function_sanity_check();
 
   extern int global_mpi_rank;
@@ -47,10 +47,9 @@ void ret_int_fun::interaction_K_function_sanity_check(void){
 //this routine reads in the retarded interaction function, either from a text file or from an hdf5 file (for easy passing of binary data).
 //In  case of text files the file format is index - hyb_1 - hyb2 - hyb3 - ... in columns that go from time=0 to time=beta. Note that
 //the retarded interaction function is in imaginary time and always positive both for negative and positive times. It is also symmetric.
-void ret_int_fun::read_interaction_K_function(const alps::params &p){
-  if(!p.exists("cthyb.RET_INT_K")) throw(std::invalid_argument(std::string("Parameter RET_INT_K missing, filename for retarded interaction function not specified.")));
-  const bool in_hdf5 = p.exists("cthyb.K_IN_HDF5") && p["cthyb.K_IN_HDF5"].as<bool>();
-  const retarded_interaction r = read_retarded_interaction(p["cthyb.RET_INT_K"].as<std::string>(), in_hdf5, ntime()-1);
+void ret_int_fun::read_interaction_K_function(const alps::input::ct_hyb_segment_parameters &input){
+  if(!input.ret_int_k) throw(std::invalid_argument(std::string("Parameter RET_INT_K missing, filename for retarded interaction function not specified.")));
+  const retarded_interaction r = read_retarded_interaction(*input.ret_int_k, input.k_in_hdf5, ntime()-1);
   for(std::size_t i=0; i<ntime(); i++){
     operator()(i,0)=r.K[i];
     operator()(i,1)=r.Kp[i];

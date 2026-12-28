@@ -18,7 +18,7 @@
 #include "alps_solver.h"
 #include "xml.h"
 #include "types.h"
-#include <boost/assert.hpp>
+#include <cassert>
 #include <alps/osiris/comm.h>
 #include <alps/parameter_input.hpp>
 #include <alps/scheduler/options.h>
@@ -28,7 +28,9 @@
 
 #define DEFAULT_CHECK_TIME 300
 
-alps::ImpuritySolver::ImpuritySolver(const scheduler::Factory& factory, const Parameters& parms, int argc, char** argv)
+alps::ImpuritySolver::ImpuritySolver(const scheduler::Factory& factory, const Parameters& parms,
+                                     const std::string& basename, int max_time_in_seconds, int argc, char** argv)
+  : parms_(parms), basename_(basename)
 {
 #ifdef ALPS_HAVE_MPI
 	comm_init(argc,argv, true);
@@ -37,7 +39,7 @@ alps::ImpuritySolver::ImpuritySolver(const scheduler::Factory& factory, const Pa
 #endif
 	if(is_master()){
     alps::scheduler::NoJobfileOptions opt(1,argv);
-    unsigned int max_time = (unsigned int)(parms.value_or_default("MAX_TIME",DEFAULT_CHECK_TIME));
+    unsigned int max_time = max_time_in_seconds;
     if (max_time < DEFAULT_CHECK_TIME) { opt.checkpoint_time=max_time; opt.max_check_time=max_time; opt.min_check_time=max_time; }
     else {
       unsigned int checks = (max_time + DEFAULT_CHECK_TIME - 1) / DEFAULT_CHECK_TIME;
@@ -76,14 +78,14 @@ int alps::ImpuritySolver::solve_it(Parameters const& p)
 }
 
 
-itime_green_function_t  alps::ImpuritySolver::solve(const itime_green_function_t & G0, const alps::Parameters& p)
+itime_green_function_t  alps::ImpuritySolver::solve(const itime_green_function_t & G0, const input::dmft_parameters& p)
 {
-  BOOST_ASSERT(is_master());
+  assert(is_master());
   
-  alps::Parameters parms(p);
-  std::string basename=parms["BASENAME"];
-  //std::filesystem::remove(basename+".h5");
-  alps::write_parameter_file(basename+".h5", parms);
+  alps::Parameters parms(parms_);
+  parms["H"]=p.h;
+  //std::filesystem::remove(basename_+".h5");
+  alps::write_parameter_file(basename_+".h5", parms);
   
   std::ostringstream G0_text;
   alps::oxstream G0_xml(G0_text);
@@ -91,10 +93,9 @@ itime_green_function_t  alps::ImpuritySolver::solve(const itime_green_function_t
   parms["G0"] = G0_text.str();
   
   int res=solve_it(parms);
-  //std::filesystem::remove(basename+".h5");
+  //std::filesystem::remove(basename_+".h5");
   if (res)
-    boost::throw_exception(
-                           std::runtime_error(" solver finished with nonzero exit code"));
+    throw std::runtime_error(" solver finished with nonzero exit code");
   
   // now extract the resuls
   itime_green_function_t G = 
@@ -105,14 +106,20 @@ itime_green_function_t  alps::ImpuritySolver::solve(const itime_green_function_t
 }
 
 std::pair<matsubara_green_function_t, itime_green_function_t>
-alps::ImpuritySolver::solve_omega(const matsubara_green_function_t& G0_omega, const Parameters& p)
+alps::ImpuritySolver::solve_omega(const matsubara_green_function_t& G0_omega, const input::dmft_parameters& p)
 {
-  BOOST_ASSERT(is_master());
-  alps::Parameters parms(p);
+  parms_["H"]=p.h;
+  return solve_omega(G0_omega);
+}
+
+std::pair<matsubara_green_function_t, itime_green_function_t>
+alps::ImpuritySolver::solve_omega(const matsubara_green_function_t& G0_omega)
+{
+  assert(is_master());
+  alps::Parameters parms(parms_);
   
-  std::string basename=parms["BASENAME"];
-  //std::filesystem::remove(basename+".h5");
-  alps::write_parameter_file(basename+".h5", parms);
+  //std::filesystem::remove(basename_+".h5");
+  alps::write_parameter_file(basename_+".h5", parms);
   
   std::ostringstream G0_omega_text;
   alps::oxstream G0_omega_xml(G0_omega_text);
@@ -120,10 +127,9 @@ alps::ImpuritySolver::solve_omega(const matsubara_green_function_t& G0_omega, co
   write_freq(G0_omega_xml,G0_omega);
   parms["G0(omega)"] = G0_omega_text.str();
   int res=solve_it(parms);
-  //std::filesystem::remove(basename+".h5");
+  //std::filesystem::remove(basename_+".h5");
   if (res)
-    boost::throw_exception(
-                           std::runtime_error(" solver finished with nonzero exit code"));
+    throw std::runtime_error(" solver finished with nonzero exit code");
   
   std::pair<matsubara_green_function_t, itime_green_function_t> G = 
   dynamic_cast<MatsubaraImpurityTask*>(get_task())

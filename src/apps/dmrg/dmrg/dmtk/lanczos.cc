@@ -197,7 +197,7 @@ void tqli(dmtk::Vector<double>& d, dmtk::Vector<double>& e,
   Vector<int> iwork(liwork);
   int info;
 
-  FORTRAN_ID(dstevd)(calc,n,d.array(),e.array(),z.array(),n,work.array(),lwork,iwork.array(),liwork,info);
+  dstevd_(calc,n,d.array(),e.array(),z.array(),n,work.array(),lwork,iwork.array(),liwork,info);
   if(info != 0) cout << "ERROR in dstevd\n";
 }
 

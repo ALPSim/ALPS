@@ -21,7 +21,7 @@
 #include <alps/osiris_export.h>
 #include <alps/osiris/dump.h>
 #include <filesystem>
-#include <boost/cstdint.hpp>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 #include <stdio.h>

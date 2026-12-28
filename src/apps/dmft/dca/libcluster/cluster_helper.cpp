@@ -21,21 +21,12 @@
 #include "cluster_graph.h"
 #include "cluster_helper.h"
 
-void ClusterHelper::define_parameters(alps::params &p){
-  p.define<std::string>("dca.LATTICE", "name of the cluster");
-  p.define<std::string>("dca.LATTICE_LIBRARY", "name of the xml cluster definition file");
-  p.define<bool>("dca.AFM_SELFCONSISTENCY", false, "Use the AFM double unit cell framework");
-  p.define<bool>("dca.CO_SELFCONSISTENCY", false, "Use the charge order double unit cell framework.");
-  p.define<int>("dca.SITES",  "number of cluster sites");
-  p.define<int>("dca.L", "linear discretization of cluster k-point integration (even, Simpson's rule)");
-}
 namespace {
 // The patch momenta are integrated with Simpson's rule, which needs an even
 // number of intervals in each direction: for odd L the momenta lie halfway
 // between its nodes, and the weights neither are Simpson's nor add up to L^d,
 // by which the coarse-graining divides (#441).
-int checked_L(const alps::params& params) {
-  const int L = params["dca.L"];
+int checked_L(int L) {
   if (L < 2 || L % 2 != 0)
     throw std::invalid_argument("dca.L = " + std::to_string(L) + ": the number of lattice momenta per cluster"
                                 " momentum and direction must be even and at least 2, for Simpson's rule.");
@@ -43,19 +34,19 @@ int checked_L(const alps::params& params) {
 }
 }
 
-ClusterHelper::ClusterHelper(const alps::params& params) :
-alps_graph(params["dca.LATTICE"],params["dca.LATTICE_LIBRARY"],checked_L(params)),
-paramagnet_(!params["dca.AFM_SELFCONSISTENCY"]),
+ClusterHelper::ClusterHelper(const alps::input::dca_cluster_parameters& params) :
+alps_graph(params.lattice,params.lattice_library,checked_L(params.L)),
+paramagnet_(!params.afm_selfconsistency),
 epsilon_(1e-9),
-cluster_name_(params["dca.LATTICE"].as<std::string>())
+cluster_name_(params.lattice)
 {
   //check that the numer of sites is consistent between the 'SITES' parameter and what we get from the cluster.
-  if (int(params["dca.SITES"]) != alps_graph::unit_cell_volume()){
-   std::stringstream error_message; error_message<<"the graph: "<<params["dca.LATTICE"].as<std::string>()<<" unit cell volume is not :"<<params["dca.SITES"].as<int>();
+  if (params.sites != alps_graph::unit_cell_volume()){
+   std::stringstream error_message; error_message<<"the graph: "<<params.lattice<<" unit cell volume is not :"<<params.sites;
    throw std::runtime_error(error_message.str());
   }
   //generate the symmetry tables for this transformer.
-  setup_tables(params);
+  setup_tables();
   
   //Find the periodicity in each direction
   find_periodicity();
@@ -376,7 +367,7 @@ void ClusterHelper::extract_and_arrange_cluster_coordinates(){
   }
 
 }
-void ClusterHelper::setup_tables(const alps::params &params)
+void ClusterHelper::setup_tables()
 {
   detect_if_bipartite();
   

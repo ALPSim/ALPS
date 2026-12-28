@@ -28,7 +28,6 @@
 #include <alps/utilities/size.hpp>
 #include <alps/type_traits/element_type.hpp>
 
-#include <boost/throw_exception.hpp>
 #include <iomanip>
 #include <iostream>
 #include <iterator>

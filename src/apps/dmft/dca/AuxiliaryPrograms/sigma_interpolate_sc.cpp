@@ -23,11 +23,14 @@ void define_parameters_commandline(alps::params &p){
   p.define<std::string>("g0", "hdf5 path to the G0 obtained with the interpolated self-energy");
   p.define<double>("mult_anomalous", 1., "factor applied to the interpolated anomalous self-energy");
 }
-void define_dca_parameters(alps::params &p);
-void define_selfconsistency_parameters(alps::params &p);
-void define_parameters_pfile(alps::params &p){
-  define_selfconsistency_parameters(p);
-  define_dca_parameters(p);
+alps::input::dca_cluster_parameters read_pfile(const std::string &file){
+  alps::params p(file);
+  alps::input::define_dca_selfconsistency_parameters(p);
+  alps::input::define_dca_cluster_parameters(p);
+  // this tool works in Nambu space, whatever the file says
+  p["sc.NAMBU"]=true;
+  p["dca.CO_SELFCONSISTENCY"]=false;
+  return alps::input::read_dca_cluster_parameters(p);
 }
 
 
@@ -40,39 +43,37 @@ void run(int argc, char **argv){
   }
 
   //parse parameters: open old and new parameter file
-  alps::params parms_old(p["pfile_old"].as<std::string>());
-  alps::params parms_new(p["pfile_new"].as<std::string>());
-  define_parameters_pfile(parms_old);
-  define_parameters_pfile(parms_new);
+  const alps::input::dca_cluster_parameters parms_old=read_pfile(p["pfile_old"].as<std::string>());
+  const alps::input::dca_cluster_parameters parms_new=read_pfile(p["pfile_new"].as<std::string>());
   // the Green's functions here have 2 flavors (2x2 in Nambu space) (#471)
-  for (const alps::params* parms : {&parms_old, &parms_new})
-    if (int((*parms)["FLAVORS"]) != 2)
-      throw std::invalid_argument("FLAVORS = " + std::to_string(int((*parms)["FLAVORS"]))
+  for (const alps::input::dca_cluster_parameters* parms : {&parms_old, &parms_new})
+    if (parms->flavors != 2)
+      throw std::invalid_argument("FLAVORS = " + std::to_string(parms->flavors)
                                   + ": the self-energy interpolation works for FLAVORS = 2.");
 
   const double mult_anomalous=p["mult_anomalous"];
 
   //general error check
-  double beta_old=parms_old["BETA"];
-  double mu_old=parms_old["MU"];
-  double eta1_old=parms_old["dca.ETA1"];
-  double nsites_old=parms_old["dca.SITES"];
-  int nfreq_old = parms_old["NMATSUBARA"];
+  double beta_old=parms_old.beta;
+  double mu_old=parms_old.mu;
+  double eta1_old=parms_old.eta1;
+  double nsites_old=parms_old.sites;
+  int nfreq_old = parms_old.n_matsubara;
 
-  double beta_new=parms_new["BETA"];
-  double mu_new=parms_new["MU"];
+  double beta_new=parms_new.beta;
+  double mu_new=parms_new.mu;
   // the starting G0 of the new run has its initial fields, as dca's own
   // starting G0 (compute_noninteracting_G0), in its data and its tail (#469)
-  double h_new=parms_new["dca.H_INIT"];
-  double eta1_new=parms_new["dca.ETA1_INIT"];
-  double eta2_new=parms_new["dca.ETA2_INIT"];
+  double h_new=parms_new.h_init;
+  double eta1_new=parms_new.eta1_init;
+  double eta2_new=parms_new.eta2_init;
   // G0(tau) and its tails are real; dca refuses a complex pairing field
-  if(eta2_new!=0. || double(parms_new["dca.ETA2"])!=0.)
+  if(eta2_new!=0. || parms_new.eta2!=0.)
     throw std::invalid_argument("sc.NAMBU: a complex pairing field dca.ETA1 + i dca.ETA2 differs from the real field |eta|"
                                 " only by a global phase, and G0(tau) is real; set dca.ETA2 and dca.ETA2_INIT to 0"
                                 " in the new parameter file.");
-  int nfreq_new=parms_new["NMATSUBARA"];
-  double nsites_new=parms_new["dca.SITES"];
+  int nfreq_new=parms_new.n_matsubara;
+  double nsites_new=parms_new.sites;
   
   std::cout<<"adjusting parameters: "<<std::endl;
   std::cout<<"new beta: "<<beta_new<<"(old: "<<beta_old<<")"<<std::endl;
@@ -113,8 +114,8 @@ void run(int argc, char **argv){
   }
 
   //interpolate cluster geometry in k-space
-  std::string cluster_name_new=parms_new["dca.LATTICE"];
-  std::string cluster_name_old=parms_old["dca.LATTICE"];
+  std::string cluster_name_new=parms_new.lattice;
+  std::string cluster_name_old=parms_old.lattice;
   if(cluster_name_new != cluster_name_old){
     throw std::invalid_argument("you are trying to interpolate different clusters. Please reimplement using gftools");
   }

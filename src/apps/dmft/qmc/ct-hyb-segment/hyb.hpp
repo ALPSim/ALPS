@@ -15,6 +15,7 @@
 #define HYB_HPP
 
 #include <alps/mc/mcbase.hpp>
+#include <alps/input/ct_hyb_segment.hpp>
 #include <alps/utilities/signal.hpp>
 #include "green_function.h"
 #include "hybsegment.hpp"
@@ -41,8 +42,7 @@ class hybridization:public alps::mcbase
 public:
   //constructor
   hybridization(const alps::params &parms, int crank);
-  void sanity_check(const alps::params &parms); //check whether parameters make sense
-  void show_info(const alps::params &parms, int crank);
+  void show_info(const alps::input::ct_hyb_segment_parameters &input, int crank);
   //Monte Carlo update and measurements functions
   void measure();
   void update();
@@ -51,6 +51,7 @@ public:
   friend std::ostream &operator<<(std::ostream &os, const hybridization &hyb);
   virtual ~hybridization(){}
 private:
+  hybridization(const alps::params &parms, int crank, const alps::input::ct_hyb_segment_parameters &input);
   bool VERBOSE;
   int crank;
   //initialize all measurements and measurement vectors (with 0)

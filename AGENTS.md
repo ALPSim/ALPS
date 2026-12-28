@@ -13,6 +13,8 @@ testing guide, and [REVIEW.md](REVIEW.md) what reviewers look for.
 - Add only the tests a real bug would fail
   ([when to add a test](tests/README.md#when-to-add-a-test)).
 - A change to numerical results is checked against an independent value.
+- New C++ code uses the standard library where C++17 has an equivalent, not
+  Boost.
 - Code that cannot do what the input asks stops with an error. It does not
   print a warning and compute something else.
 - Describe a bug without assigning blame. Saying which change introduced it is
@@ -22,4 +24,4 @@ testing guide, and [REVIEW.md](REVIEW.md) what reviewers look for.
   review. Do not invent attribution or claim independence without evidence.
 - For scientific credit, update `CITATION.cff` and `CITATIONS.yaml` per
   [the citation instructions](.github/scripts/citations/README.md).
-  `CITATION.md` is generated; do not edit it.
+  Files under `.github/scripts/citations/generated/` are generated; do not edit them.

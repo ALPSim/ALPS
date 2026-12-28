@@ -13,7 +13,6 @@
 
 #include "ising.hpp"
 
-#include <boost/lambda/lambda.hpp>
 
 ising_sim::ising_sim(parameters_type const & parms, std::size_t seed_offset)
     : alps::mcbase(parms, seed_offset)
@@ -71,7 +70,7 @@ void ising_sim::measure() {
             for (int d = 0; d < length; ++d)
                 corr[d] += spins[i] * spins[( i + d ) % length ];
         }
-        std::transform(corr.begin(), corr.end(), corr.begin(), boost::lambda::_1 / double(length));
+        std::transform(corr.begin(), corr.end(), corr.begin(), [n = double(length)](auto const & x) { return x / n; });
         ten /= length;
         tmag /= length;
         measurements["Energy"] << ten;

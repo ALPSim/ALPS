@@ -18,11 +18,11 @@
 #include "hirschfyesim.h"
 #include <alps/parameter.h>
 #include <alps/parameter_input.hpp>
+#include <alps/ngs/make_parameters_from_deprecated.hpp>
 #include <alps/utilities/copyright.hpp>
 #include <alps/cli.hpp>
 #include <alps/cli/options.hpp>
 #include <alps/utilities/vectorio.hpp>
-#include <boost/throw_exception.hpp>
 
 bool parse_options(int argc, char** argv, std::string& infile, std::string& outfile)
 {
@@ -61,21 +61,27 @@ int main(int argc, char** argv)
     alps::Parameters parms = alps::read_parameter_file(infile);
     parms["INFILE"]=infile;
     parms["OUTFILE"]=outfile;
-    int N=(int)parms["NMATSUBARA"];
-    int sites=parms.value_or_default("SITES", 1);
-    int flavors=parms.value_or_default("FLAVORS", 2);
+    alps::params defined = alps::make_parameters_from_deprecated(parms);
+    alps::input::define_hirschfye_parameters(defined);
+    alps::input::require_parameters(defined, "hirschfye");
+    const alps::input::hirschfye_parameters input = alps::input::read_hirschfye_parameters(defined);
+    int N=input.n_matsubara;
+    int sites=input.sites;
+    int flavors=input.flavors;
     
     alps::hdf5::archive ar(infile, "r");
     matsubara_green_function_t g0(N, sites, flavors); g0.read_hdf5(ar, "/G0");
     if (alps::cli_is_master()) {
       std::cout << "ALPS Hirsch-Fye solver for the single site impurity problem.\n\n";
       alps::print_copyright(std::cout, "hirschfye");
+      std::cout << std::flush;
+      defined.has_unused(std::cerr);
     }
     alps::scheduler::BasicFactory<HirschFyeSim,HirschFyeRun> factory;
-    alps::ImpuritySolver solver(factory,parms,argc,argv);
+    alps::ImpuritySolver solver(factory,parms,input.basename,input.max_time,argc,argv);
 		
 		// write g into output file
-    solver.solve_omega(g0,parms);
+    solver.solve_omega(g0);
 #ifndef BOOST_NO_EXCEPTIONS
 	}
 	catch (std::exception& exc) {

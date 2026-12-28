@@ -32,7 +32,6 @@
 #include <alps/scheduler/signal.hpp>
 #include <alps/parameter.h>
 #include <boost/smart_ptr.hpp>
-#include <boost/noncopyable.hpp>
 
 #include <exception>
 #include <iostream>
@@ -49,9 +48,11 @@ ALPS_DECL void print_copyright(std::ostream& out);
 // the base class for schedulers, defining common functions
 //-----------------------------------------------------------------------
 
-class ALPS_DECL Scheduler : public boost::noncopyable
+class ALPS_DECL Scheduler
 {
 public: 
+  Scheduler(const Scheduler&) = delete;
+  Scheduler& operator=(const Scheduler&) = delete;
   Scheduler(const NoJobfileOptions&, const Factory&);    
 
   virtual ~Scheduler();
@@ -67,7 +68,7 @@ public:
 
   ResultsType getSummary() const {
     if (!make_summary)
-      boost::throw_exception(std::runtime_error("No summary has been made"));
+      throw std::runtime_error("No summary has been made");
     return sim_results;
   }
        

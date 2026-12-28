@@ -9,6 +9,7 @@ endif()
 
 add_library(alps_maxent STATIC
   src/maxent_run.cpp src/maxent_helper.cpp src/maxent_simulation.cpp
+  src/maxent_input.cpp
   src/maxent_params.cpp src/maxent_grid.cpp src/maxent_kernel.cpp
   src/maxent_backcont.cpp src/default_model.cpp)
 add_library(ALPS::maxent ALIAS alps_maxent)

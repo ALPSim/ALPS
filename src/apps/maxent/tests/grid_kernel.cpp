@@ -26,6 +26,13 @@
 #include <stdexcept>
 #include <string>
 
+namespace {
+alps::input::maxent_parameters read(alps::params parameters) {
+  alps::input::define_maxent_parameters(parameters);
+  return alps::input::read_maxent_parameters(parameters);
+}
+}
+
 TEST(MaxEntDefaultModel, TabulatedInterpolationAndExtrapolation) {
   alps::testing::TemporaryDirectory temporary;
   const auto filename = temporary.path() / "model.dat";
@@ -33,11 +40,11 @@ TEST(MaxEntDefaultModel, TabulatedInterpolationAndExtrapolation) {
     std::ofstream model(filename.string());
     model << "\n  # comment\n\n-2 0.08 trailing annotation\n0 0.10\n\n2 0.12\n\n";
   }
-  alps::params parameters;
-  parameters["DEFAULT_MODEL"] = filename.string();
-  parameters["OMEGA_MIN"] = -3.0;
-  parameters["OMEGA_MAX"] = 3.0;
-  TabFunction model(parameters, "DEFAULT_MODEL");
+  alps::input::maxent_parameters parameters{};
+  parameters.default_model = filename.string();
+  parameters.omega_min = -3.0;
+  parameters.omega_max = 3.0;
+  TabFunction model(parameters);
   for (double omega : {-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0})
     EXPECT_NEAR(model(omega), 0.10 + 0.01 * omega, 1e-14);
 }
@@ -45,10 +52,10 @@ TEST(MaxEntDefaultModel, TabulatedInterpolationAndExtrapolation) {
 TEST(MaxEntDefaultModel, RejectInvalidTables) {
   alps::testing::TemporaryDirectory temporary;
   const auto filename = temporary.path() / "model.dat";
-  alps::params parameters;
-  parameters["DEFAULT_MODEL"] = filename.string();
-  parameters["OMEGA_MIN"] = -2.0;
-  parameters["OMEGA_MAX"] = 2.0;
+  alps::input::maxent_parameters parameters{};
+  parameters.default_model = filename.string();
+  parameters.omega_min = -2.0;
+  parameters.omega_max = 2.0;
   for (const char* contents : {"", "# comment only\n", "0 1\n",
                                "-2 1\ninvalid row\n2 1\n", "-2 1\n0\n2 1\n",
                                "-2 1\n-2 1\n", "2 1\n-2 1\n"}) {
@@ -57,7 +64,7 @@ TEST(MaxEntDefaultModel, RejectInvalidTables) {
       std::ofstream model(filename.string());
       model << contents;
     }
-    EXPECT_THROW(TabFunction(parameters, "DEFAULT_MODEL"), std::invalid_argument);
+    EXPECT_THROW(TabFunction invalid(parameters), std::invalid_argument);
   }
 }
 
@@ -101,12 +108,12 @@ TEST(MaxEntGrid, EndpointsAndOrdering) {
     for (const char* name : {"Lorentzian", "half lorentzian", "half-lorentzian", "Quadratic",
                              "linear"}) {
       SCOPED_TRACE(std::string(name) + ": " + std::to_string(count));
-      alps::params parameters;
-      parameters["NFREQ"] = count;
-      parameters["FREQUENCY_GRID"] = std::string(name);
-      parameters["CUT"] = 0.01;
-      parameters["SPREAD"] = 4.0;
-      parameters["LOG_MIN"] = 1e-4;
+      alps::input::maxent_parameters parameters{};
+      parameters.nfreq = count;
+      parameters.frequency_grid = name;
+      parameters.cut = 0.01;
+      parameters.spread = 4.0;
+      parameters.log_min = 1e-4;
       grid points(parameters);
       ASSERT_EQ(points.t_array().size(), static_cast<std::size_t>(count + 1));
       EXPECT_NEAR(points(0), 0.0, 1e-10);
@@ -124,24 +131,24 @@ TEST(MaxEntGrid, EndpointsAndOrdering) {
 TEST(MaxEntGrid, RejectDegenerateLorentzianCut) {
   for (const char* name : {"Lorentzian", "half lorentzian"}) {
     SCOPED_TRACE(name);
-    alps::params parameters;
-    parameters["NFREQ"] = 31;
-    parameters["FREQUENCY_GRID"] = std::string(name);
-    parameters["CUT"] = 0.5;
+    alps::input::maxent_parameters parameters{};
+    parameters.nfreq = 31;
+    parameters.frequency_grid = name;
+    parameters.cut = 0.5;
     EXPECT_THROW(grid invalid(parameters), std::invalid_argument);
-    parameters["CUT"] = std::numeric_limits<double>::quiet_NaN();
+    parameters.cut = std::numeric_limits<double>::quiet_NaN();
     EXPECT_THROW(grid invalid(parameters), std::invalid_argument);
   }
 }
 
 TEST(MaxEntGrid, LogarithmicBoundsAndSymmetry) {
-  alps::params parameters;
-  parameters["FREQUENCY_GRID"] = std::string("log");
-  parameters["CUT"] = 0.01;
-  parameters["LOG_MIN"] = 1e-4;
+  alps::input::maxent_parameters parameters{};
+  parameters.frequency_grid = "log";
+  parameters.cut = 0.01;
+  parameters.log_min = 1e-4;
   for (int count : {3, 4, 5, 31, 129, 2000, 2001}) {
     SCOPED_TRACE(count);
-    parameters["NFREQ"] = count;
+    parameters.nfreq = count;
     grid points(parameters);
     ASSERT_EQ(points.t_array().size(), static_cast<std::size_t>(count + 1));
     EXPECT_NEAR(points(0), 0.0, 1e-14);
@@ -157,12 +164,12 @@ TEST(MaxEntGrid, LogarithmicBoundsAndSymmetry) {
     }
   }
   for (int count : {0, 1, 2}) {
-    parameters["NFREQ"] = count;
+    parameters.nfreq = count;
     EXPECT_THROW(grid invalid(parameters), std::invalid_argument);
   }
-  parameters["NFREQ"] = 5;
+  parameters.nfreq = 5;
   for (double minimum : {-1.0, 0.0, 0.5, 1.0, std::numeric_limits<double>::quiet_NaN()}) {
-    parameters["LOG_MIN"] = minimum;
+    parameters.log_min = minimum;
     EXPECT_THROW(grid invalid(parameters), std::invalid_argument);
   }
 }
@@ -181,7 +188,7 @@ TEST(MaxEntKernel, FermionicLegendreMoments) {
   vector_type frequencies(3);
   frequencies << -1.0, 0.0, 1.0;
   vector_type input_grid = vector_type::Zero(4);
-  kernel continuation(parameters, frequencies, input_grid);
+  kernel continuation(read(parameters), frequencies, input_grid);
   ASSERT_EQ(continuation.getDataspaceType(), legendre_dataspace);
   ASSERT_EQ(continuation.getKernelType(), legendre_fermionic_kernel);
   const auto& values = continuation();
@@ -213,7 +220,7 @@ TEST(MaxEntKernel, TimeBosonicLimitsWithoutOverflow) {
   vector_type frequencies(7);
   frequencies << -10.0, -1.0, -1e-12, 0.0, 1e-12, 1.0, 10.0;
   vector_type input_grid = vector_type::Zero(count);
-  kernel continuation(parameters, frequencies, input_grid);
+  kernel continuation(read(parameters), frequencies, input_grid);
   ASSERT_EQ(continuation.getKernelType(), time_bosonic_kernel);
   const auto& values = continuation();
   ASSERT_TRUE(values.allFinite());
@@ -249,7 +256,7 @@ TEST(MaxEntKernel, ComplexBosonicConvention) {
   vector_type frequencies(2);
   frequencies << -1.0, 2.0;
   vector_type input_grid = vector_type::Zero(4);
-  kernel continuation(parameters, frequencies, input_grid);
+  kernel continuation(read(parameters), frequencies, input_grid);
   ASSERT_EQ(continuation.getKernelType(), frequency_bosonic_kernel);
   // Omega / (i*nu - Omega) at nu=0 and nu=1, with real/imaginary rows.
   matrix_type expected(4, 2);
@@ -272,11 +279,11 @@ TEST(MaxEntParameters, RejectUnsupportedContinuations) {
   vector_type frequencies(3);
   frequencies << -1.0, 0.0, 1.0;
   vector_type input_grid = vector_type::Zero(4);
-  EXPECT_THROW(kernel(parameters, frequencies, input_grid), std::invalid_argument);
+  EXPECT_THROW(kernel(read(parameters), frequencies, input_grid), std::invalid_argument);
 
   parameters["BACKCONTINUE"] = true;
   parameters["COVARIANCE_MATRIX"] = std::string("HDF5");
-  EXPECT_THROW(MaxEntSimulation::define_parameters(parameters), std::invalid_argument);
+  EXPECT_THROW(alps::input::define_maxent_parameters(parameters), std::invalid_argument);
 
   // An input file that names COVARIANCE_MATRIX, even empty, selects HDF5
   // covariance input; supplied text is how files and dicts reach params.
@@ -284,5 +291,5 @@ TEST(MaxEntParameters, RejectUnsupportedContinuations) {
   from_file.supply("BACKCONTINUE", "1");
   from_file.supply("DATA_IN_HDF5", "1");
   from_file.supply("COVARIANCE_MATRIX", "");
-  EXPECT_THROW(MaxEntSimulation::define_parameters(from_file), std::invalid_argument);
+  EXPECT_THROW(alps::input::define_maxent_parameters(from_file), std::invalid_argument);
 }

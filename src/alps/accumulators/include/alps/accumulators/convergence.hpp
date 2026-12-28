@@ -9,9 +9,7 @@
 
 #include <alps/config.hpp>
 #include <string>
-// ALPS: for boost::throw_exception and std::logic_error, so that this header
-// compiles on its own.
-#include <boost/throw_exception.hpp>
+// ALPS: for std::logic_error, so that this header compiles on its own.
 #include <stdexcept>
 
 namespace alps {
@@ -19,7 +17,7 @@ namespace alps {
 enum error_convergence {CONVERGED, MAYBE_CONVERGED, NOT_CONVERGED};
 
 template<typename T> inline std::string convergence_to_text(T) {
-	boost::throw_exception(std::logic_error("Not Implemented"));
+	throw std::logic_error("Not Implemented");
 	return std::string();
 }
 

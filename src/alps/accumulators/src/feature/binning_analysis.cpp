@@ -12,33 +12,9 @@
 #include <boost/preprocessor/seq/for_each.hpp>
 
 #include <algorithm>
+#include <stdexcept>
 
 #define ALPS_ACCUMULATOR_VALUE_TYPES_SEQ BOOST_PP_TUPLE_TO_SEQ(ALPS_ACCUMULATOR_VALUE_TYPES_SIZE, (ALPS_ACCUMULATOR_VALUE_TYPES))
-
-// DEBUG: to force boost assertion to be an exception, to work nicely with google test
-#define BOOST_ENABLE_ASSERT_HANDLER
-#include "boost/assert.hpp"
-
-namespace boost {
-    inline void assertion_failed_msg(char const * expr, char const * msg, char const * function, char const * file, long line)
-    {
-        std::ostringstream errmsg;
-        errmsg << "Boost assertion " << expr << " failed in "
-               << function << ":\n"
-               << file << "(" << line << "): "
-               << msg;
-        throw std::logic_error(errmsg.str());
-    }
-
-    inline void assertion_failed(char const * expr, char const * function, char const * file, long line)
-    {
-        std::ostringstream errmsg;
-        errmsg << "Boost assertion " << expr << " failed in "
-               << function << ":\n"
-               << file << "(" << line << ")";
-        throw std::logic_error(errmsg.str());
-    }
-}
 
 namespace alps {
     namespace accumulators {
@@ -55,6 +31,7 @@ namespace alps {
                 , m_ac_sum2()
                 , m_ac_partial()
                 , m_ac_count()
+                , m_ac_offset()
             {}
 
             template<typename T, typename B>
@@ -64,6 +41,7 @@ namespace alps {
                 , m_ac_sum2(arg.m_ac_sum2)
                 , m_ac_partial(arg.m_ac_partial)
                 , m_ac_count(arg.m_ac_count)
+                , m_ac_offset(arg.m_ac_offset)
             {}
 
             // This method is broken and does not compile
@@ -119,15 +97,14 @@ namespace alps {
                 //  (1) formal validity, which improves with n,
                 //  (2) statistical uncertainty, which improves with N/n,
                 //
-                // where N is the total number of steps. Here, 8 means
-                // N/n = 2**8 = 256, which from the \chi^2 distribution
-                // can be worked out to be a ~90% confidence interval
-                // for an accuracy of 10%.
-                if (m_ac_sum2.size()<8) {
-                    bin_level = 0;
-                } else if (bin_level > m_ac_sum2.size() - 8) {
-                    bin_level = m_ac_sum2.size() - 8;
-                }
+                // where N is the total number of steps, of all runs if they
+                // were merged. We use the longest bins of which there are at
+                // least 128. From the \chi^2 distribution, 256 bins can be
+                // worked out to give a ~90% confidence interval for an
+                // accuracy of 10%.
+                // ALPS: ALPSCore chooses the bins from the longest single run,
+                // so its bins are too short for many short runs.
+                bin_level = std::min<std::size_t>(bin_level, binning_depth() - 1);
 
                 typedef typename alps::accumulators::error_type<B>::type error_type;
                 typedef typename alps::numeric::scalar<error_type>::type error_scalar_type;
@@ -140,14 +117,17 @@ namespace alps {
                 error_scalar_type one = 1;
 
                 error_scalar_type binlen = 1ll << bin_level;
-                BOOST_ASSERT_MSG(bin_level<m_ac_count.size(),"bin_level within the range of m_ac_count");
+                if (!(bin_level<m_ac_count.size())) throw std::logic_error("bin_level within the range of m_ac_count");
                 error_scalar_type N_i = m_ac_count[bin_level];
-                BOOST_ASSERT_MSG(bin_level<m_ac_sum.size(),"bin_level within the range of m_ac_sum");
+                if (!(bin_level<m_ac_sum.size())) throw std::logic_error("bin_level within the range of m_ac_sum");
                 error_type sum_i = m_ac_sum[bin_level];
-                BOOST_ASSERT_MSG(bin_level<m_ac_sum2.size(),"bin_level within the range of m_ac_sum2");
+                if (!(bin_level<m_ac_sum2.size())) throw std::logic_error("bin_level within the range of m_ac_sum2");
                 error_type sum2_i = m_ac_sum2[bin_level];
                 error_type var_i = (sum2_i / binlen - sum_i * sum_i / (N_i * binlen)) / (N_i * binlen);
-                return sqrt(var_i / (N_i - one));
+                // This is the squared error of the mean of the full bins. The
+                // mean also has the samples after the last full bin of each run.
+                error_scalar_type full = N_i * binlen / static_cast<error_scalar_type>(B::count());
+                return sqrt(var_i / (N_i - one) * full);
             }
 
             template<typename T, typename B>
@@ -186,23 +166,34 @@ namespace alps {
                 using alps::numeric::check_size;
 
                 B::operator()(val);
-                if(B::count() == (1UL << m_ac_sum2.size())) {
+                // ALPS: after a merge all levels start new bins, so that every bin has its full length
+                const typename count_type<B>::type since = B::count() - m_ac_offset;
+                while (m_ac_partial.size() < m_ac_sum2.size()) {
+                    m_ac_partial.push_back(T());
+                    check_size(m_ac_partial.back(), val);
+                }
+                while (B::count() >= (1UL << m_ac_sum2.size())) {
+                    // Without a merge the first bin of a new level has all samples so far;
+                    // after one it waits for the start of a bin.
+                    const bool first = !m_ac_offset && B::count() == (1UL << m_ac_sum2.size());
+                    if (!first && ((since - 1) & ((1UL << m_ac_sum2.size()) - 1)))
+                        break;
                     m_ac_sum2.push_back(T());
                     check_size(m_ac_sum2.back(), val);
                     m_ac_sum.push_back(T());
                     check_size(m_ac_sum.back(), val);
-                    m_ac_partial.push_back(m_ac_sum[0]);
+                    m_ac_partial.push_back(first ? m_ac_sum[0] : T());
                     check_size(m_ac_partial.back(), val);
                     m_ac_count.push_back(typename count_type<B>::type());
                 }
-                BOOST_ASSERT_MSG(m_ac_partial.size() >= m_ac_sum2.size(), "m_ac_partial is as large as m_ac_sum2");
-                BOOST_ASSERT_MSG(m_ac_count.size() >= m_ac_sum2.size(), "m_ac_count is as large as m_ac_sum2");
-                BOOST_ASSERT_MSG(m_ac_sum.size() >= m_ac_sum2.size(), "m_ac_sum is as large as m_ac_sum2");
+                if (!(m_ac_partial.size() >= m_ac_sum2.size())) throw std::logic_error("m_ac_partial is as large as m_ac_sum2");
+                if (!(m_ac_count.size() >= m_ac_sum2.size())) throw std::logic_error("m_ac_count is as large as m_ac_sum2");
+                if (!(m_ac_sum.size() >= m_ac_sum2.size())) throw std::logic_error("m_ac_sum is as large as m_ac_sum2");
                 for (unsigned i = 0; i < m_ac_sum2.size(); ++i) {
                     m_ac_partial[i] += val;
 
-                    // in other words: (B::count() % (1L << i) == 0)
-                    if (!(B::count() & ((1ll << i) - 1))) {
+                    // in other words: (since % (1L << i) == 0)
+                    if (!(since & ((1ll << i) - 1))) {
                         m_ac_sum2[i] += m_ac_partial[i] * m_ac_partial[i];
                         m_ac_sum[i] += m_ac_partial[i];
                         m_ac_count[i]++;
@@ -220,6 +211,7 @@ namespace alps {
                 ar["tau/data"] = m_ac_sum2;
                 ar["tau/ac_count"] = m_ac_count; // FIXME: proper dataset name? to be saved always?
                 ar["tau/ac_partial"] = m_ac_partial;  // FIXME: proper dataset name? to be saved always?
+                ar["tau/ac_offset"] = m_ac_offset;
             }
 
             template<typename T, typename B>
@@ -232,6 +224,9 @@ namespace alps {
                     ar["tau/ac_count"] >> m_ac_count; // FIXME: proper dataset name?
                 if (ar.is_data("tau/ac_partial"))
                     ar["tau/ac_partial"] >> m_ac_partial;  // FIXME: proper dataset name?
+                m_ac_offset = 0;
+                if (ar.is_data("tau/ac_offset"))
+                    ar["tau/ac_offset"] >> m_ac_offset;
             }
 
             template<typename T, typename B>
@@ -250,6 +245,7 @@ namespace alps {
                 m_ac_sum2 = std::vector<T>();
                 m_ac_partial = std::vector<T>();
                 m_ac_count = std::vector<typename count_type<B>::type>();
+                m_ac_offset = 0;
             }
 
 #ifdef ALPS_HAVE_MPI
@@ -275,6 +271,8 @@ namespace alps {
                     alps::numeric::rectangularize(m_ac_sum2);
                     B::reduce_if(comm, std::vector<T>(m_ac_sum2), m_ac_sum2, std::plus<mean_scalar_type>(), root);
 
+                    m_ac_partial.clear();
+                    m_ac_offset = B::count();
                 } else
                     const_cast<Accumulator<T, binning_analysis_tag, B> const *>(this)->collective_merge(comm, root);
             }

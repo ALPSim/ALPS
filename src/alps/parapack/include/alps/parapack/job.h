@@ -128,7 +128,7 @@ public:
   template<typename PROXY>
   void suspend_remote_clones(PROXY& proxy, alps::parapack::option const& opt) {
     if (on_memory()) {
-      BOOST_FOREACH(cid_t cid, running_) {
+      for (cid_t cid : running_) {
         if (clone_status_[cid] == clone_status::Running && !proxy.is_local(clone_master_[cid])) {
           clone_status_[cid] = clone_status::Stopping;
           proxy.suspend(clone_master_[cid]);
@@ -179,7 +179,7 @@ public:
   template<typename GROUP>
   void clone_suspended(cid_t cid, GROUP const& g, clone_info const& info) {
     if (clone_status_[cid] != clone_status::Stopping)
-      boost::throw_exception(std::logic_error("clone is not stopping"));
+      throw std::logic_error("clone is not stopping");
     std::cout << logger::header() << logger::clone(task_id_, cid)
               << " suspended (" << precision(info.progress() * 100, 3)
               << "% done)" << " on " << logger::group(g) << std::endl;

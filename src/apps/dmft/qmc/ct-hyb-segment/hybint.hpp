@@ -16,7 +16,7 @@
 #define HYB_INT_HPP
 #include <vector>
 #include <fstream>
-#include <alps/params.hpp>
+#include <alps/input/ct_hyb_segment.hpp>
 #include <alps/hdf5/vector.hpp>
 #include "./green_function.h"
 
@@ -27,7 +27,7 @@ namespace cthyb_segment {
 class interaction_matrix{
 public:
   //constructor
-  interaction_matrix(const alps::params &p);
+  interaction_matrix(const alps::input::ct_hyb_segment_parameters &input);
   //element access routines
   double &operator()(std::size_t flavor_i, std::size_t flavor_j){
     return val_[flavor_i*n_orbitals_+flavor_j];
@@ -48,19 +48,16 @@ private:
 //this class handles the 'mu' term (chemical potential term). In the most simple case, 'mu' is just a constant for all orbitals. More complicated situations happen, where e.g. there is a double counting which is orbital dependent.
 class chemical_potential{
 public:
-  chemical_potential(const alps::params &p){
+  chemical_potential(const alps::input::ct_hyb_segment_parameters &input){
     extern int global_mpi_rank;
-    val_.resize(p["FLAVORS"]);
-    if(p.exists("MU")) {
-      if (!p.exists("U")) {
-        throw std::runtime_error("Parameter U must exist when MU is set! Or use MU_VECTOR instead.");
-      }
-      val_.assign(p["FLAVORS"], p["MU"].as<double>() + p["U"].as<double>()/2.);
+    val_.resize(input.n_orbitals);
+    if(input.mu) {
+      val_.assign(input.n_orbitals, *input.mu + input.U.value()/2.);
     }
-    if(p.exists("MU_VECTOR")){
-      if(p.exists("MU") && !global_mpi_rank){ std::cout << "Warning::parameter MU_VECTOR exists, ignoring parameter MU" << std::flush << std::endl; };
-      std::string mufilename=p["MU_VECTOR"];
-      if(p.exists("MU_IN_HDF5") && p["MU_IN_HDF5"]){//attempt to read from h5 archive
+    if(input.mu_vector){
+      if(input.mu && !global_mpi_rank){ std::cout << "Warning::parameter MU_VECTOR exists, ignoring parameter MU" << std::flush << std::endl; };
+      std::string mufilename=*input.mu_vector;
+      if(input.mu_in_hdf5){//attempt to read from h5 archive
         alps::hdf5::archive ar(mufilename, alps::hdf5::archive::READ);
         ar["/MUvector"] >> val_;
       }
@@ -75,9 +72,7 @@ public:
           if(!mu_file.good()) throw std::runtime_error("Problem reading in MU_VECTOR.");
         }
       }
-    }else if (!p.exists("MU")) {
-      throw std::invalid_argument("please either define MU or MU_VECTOR in your parameters");
-      }
+    }
   }
   std::size_t n_orbitals(void)const { return val_.size(); }
   const double &operator[] (std::size_t flavor)const {

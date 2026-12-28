@@ -17,9 +17,7 @@
 #include <alps/type_traits/is_sequence.hpp>
 #include <alps/type_traits/element_type.hpp>
 
-#include <boost/utility/enable_if.hpp>
-#include <boost/lambda/lambda.hpp>
-#include <boost/bind/bind.hpp>
+#include <type_traits>
 
 #include <algorithm>
 
@@ -27,27 +25,27 @@ namespace alps {
 namespace numeric {
 
   template <class X, class BinaryPredicate>                                                                                                                     
-  inline typename boost::disable_if< is_sequence<X>, bool>::type                                                                         
+  inline typename std::enable_if< !is_sequence<X>::value, bool>::type                                                                         
         at_least_one (const X& value1, const X& value2, const BinaryPredicate& pred) {                                                                               
     return pred(value1, value2);                                                                                                  
   }                                                                                                                                      
                                                                                                                                          
   template <class X, class BinaryPredicate>                                                                                                                   
-  inline typename boost::enable_if< is_sequence<X>, bool>::type                                                                          
+  inline typename std::enable_if< is_sequence<X>::value, bool>::type                                                                          
         at_least_one (const X& sequence, const typename element_type<X>::type & value, const BinaryPredicate& pred) {                                                
-    return sequence.end() != std::find_if(sequence.begin(), sequence.end(), boost::bind<bool>(pred, boost::lambda::_1, value) );                      
+    return sequence.end() != std::find_if(sequence.begin(), sequence.end(), [&pred, &value](auto const & x) -> bool { return pred(x, value); } );                      
   }                                                                                                                                      
                                                                                                                                          
   template <class X, class BinaryPredicate>                                                                                                                   
-  inline typename boost::enable_if< is_sequence<X>, bool>::type                                                                          
+  inline typename std::enable_if< is_sequence<X>::value, bool>::type                                                                          
         at_least_one (const typename element_type<X>::type & value, const X& sequence, const BinaryPredicate& pred) {                                                
-    return sequence.end() != std::find_if(sequence.begin(), sequence.end(), boost::bind<bool>(pred, value, boost::lambda::_1 ) );                      
+    return sequence.end() != std::find_if(sequence.begin(), sequence.end(), [&pred, &value](auto const & x) -> bool { return pred(value, x); } );                      
   }                                                                                                                                      
                                                                                                                                          
   template <class X, class BinaryPredicate>                                                                                                                    
-  inline typename boost::enable_if< is_sequence<X>, bool>::type                                                                          
+  inline typename std::enable_if< is_sequence<X>::value, bool>::type                                                                          
         at_least_one (const X& sequence1, const X& sequence2, const BinaryPredicate& pred) {                                                                         
-    return !(std::equal(sequence1.begin(), sequence1.end(), sequence2.begin(), !boost::bind<bool>(pred, boost::lambda::_1, boost::lambda::_2)));     
+    return !(std::equal(sequence1.begin(), sequence1.end(), sequence2.begin(), [&pred](auto const & a, auto const & b) { return !pred(a, b); }));     
   }
 
 

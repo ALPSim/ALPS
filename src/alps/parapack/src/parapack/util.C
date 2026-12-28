@@ -15,7 +15,6 @@
 #include <boost/spirit/include/classic_actor.hpp>
 #include <boost/spirit/include/classic_core.hpp>
 #include <boost/lexical_cast.hpp>
-#include <boost/throw_exception.hpp>
 #include <random>
 #include <stdexcept>
 
@@ -50,7 +49,7 @@ double parse_percentage(std::string const& str) {
   using namespace boost::spirit::classic;
   double r;
   if (!parse(str.c_str(), real_p[assign_a(r)] >> '%' >> end_p, space_p).full)
-    boost::throw_exception(std::runtime_error("error in parsing \"" + str + '\"'));
+    throw std::runtime_error("error in parsing \"" + str + '\"');
   return 0.01 * r;
 }
 

@@ -455,12 +455,12 @@ TEST_P(BlockLoop, ConvergesToCoarseGrainedLatticeGreensFunction) {
   // elements, whose sign the zone average below cannot see (it vanishes for
   // the d-wave F).
   {
-    alps::params p;
-    p["dca.LATTICE"] = c.cluster.lattice;
-    p["dca.LATTICE_LIBRARY"] = std::string(DCA_CLUSTER_DIR) + "/" + c.cluster.library;
-    p["dca.SITES"] = c.cluster.sites;
-    p["dca.L"] = c.cluster.L;
-    p["dca.AFM_SELFCONSISTENCY"] = false;
+    alps::input::dca_cluster_parameters p;
+    p.lattice = c.cluster.lattice;
+    p.lattice_library = std::string(DCA_CLUSTER_DIR) + "/" + c.cluster.library;
+    p.sites = c.cluster.sites;
+    p.L = c.cluster.L;
+    p.afm_selfconsistency = false;
     const ClusterHelper helper(p);
     const int rows = helper.n_lattice_momenta(), columns = dim + 1;  // the momentum and its weight
     std::vector<double> lattice(std::size_t(rows) * columns);

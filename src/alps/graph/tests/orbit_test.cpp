@@ -19,7 +19,7 @@
 #include <boost/graph/adjacency_list.hpp>
 #include <iostream>
 #include <boost/random/mersenne_twister.hpp>
-#include <boost/algorithm/cxx11/is_sorted.hpp>
+#include <algorithm>
 
 
 using alps::graph::canonical_properties;

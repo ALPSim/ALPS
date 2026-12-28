@@ -23,7 +23,7 @@
 #ifndef ALPS_RANDOM_BUFFERED_GENERATOR_HPP
 #define ALPS_RANDOM_BUFFERED_GENERATOR_HPP
 
-#include <boost/assert.hpp>
+#include <cassert>
 #include <boost/ref.hpp>
 #include <vector>
 #include <algorithm>
@@ -72,7 +72,7 @@ public:
    : buffer_(buffer_size)
    , ptr_(buffer_.end()) 
   {
-    BOOST_ASSERT(buffer_size!=0);
+    assert(buffer_size!=0);
   }
 
   /// the copy constructor copies the buffer
@@ -101,7 +101,7 @@ public:
       fill_buffer(buffer_);
       ptr_=buffer_.begin();
     }
-    BOOST_ASSERT(ptr_!=buffer_.end());
+    assert(ptr_!=buffer_.end());
     return *ptr_++;
   }
   

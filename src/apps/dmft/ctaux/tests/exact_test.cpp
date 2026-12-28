@@ -25,7 +25,7 @@
 // orbitals.
 //
 // Both diagonalize the impurity problem (256 states) and compare in units of
-// the error bars (dmft_hypothesis.hpp): the densities and double occupancy of
+// the error bars (alps/testing/mc_hypothesis.hpp): the densities and double occupancy of
 // each site, G(K, iw_n) at the lowest frequencies, and the tail of the G that
 // dca received, c2 = <{[c,H],c^+}> and c3 = <{[[c,H],H],c^+}>, which ctaux
 // computes from the tail of G0 and the measured densities.
@@ -61,12 +61,12 @@
 #include <Eigen/Dense>
 
 #include "alps/hdf5.hpp"
-#include "alps/params.hpp"
+#include "alps/input/dca.hpp"
 #include "cluster.h"
 #include "cluster_transform.h"
 #include "ctauxnames.h"
 #include "dca_test_run.hpp"
-#include "dmft_hypothesis.hpp"
+#include "alps/testing/mc_hypothesis.hpp"
 
 namespace {
 using namespace ctaux_test;
@@ -325,8 +325,8 @@ void expect_staggered_double_cell(const std::string& name, const std::string& fr
   ASSERT_NO_FATAL_FAILURE(run_dca(dir, c));
 
   // the cluster Hamiltonian of each spin in real space, and the modes of the cluster momenta
-  alps::params p = cluster_parameters(c);
-  p["dca.AFM_SELFCONSISTENCY"] = true;
+  alps::input::dca_cluster_parameters p = cluster_parameters(c);
+  p.afm_selfconsistency = true;
   const ClusterHelper cluster(p);
   const int N = c.sites, d = cluster.dimension();
   auto phase = [&](int k, int i) {

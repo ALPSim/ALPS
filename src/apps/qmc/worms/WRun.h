@@ -149,7 +149,7 @@ private:
       if(lambda==0. || fabs(lambda*time)<1e-10)
         return time;
       if ((-lambda*time > log_numeric_limits_double ) && is_thermalized())
-        boost::throw_exception(std::logic_error("Exceeding std::numeric_limits<double>::max() in integrated weight"));        
+        throw std::logic_error("Exceeding std::numeric_limits<double>::max() in integrated weight");        
       return 1./lambda*(1.-std::exp(-lambda*time));
 #endif
     }   // WRun::integrated_weight

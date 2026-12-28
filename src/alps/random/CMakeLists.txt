@@ -13,7 +13,6 @@ target_sources(alps_headers INTERFACE
     include/alps/random/buffered_rng.h
     include/alps/random/buffered_uniform_01.hpp
     include/alps/random/mersenne_twister.hpp
-    include/alps/random/multivariate_normal_distribution.hpp
     include/alps/random/parallel.hpp
     include/alps/random/parallel/detail/get_prime.hpp
     include/alps/random/parallel/detail/primelist_64.hpp

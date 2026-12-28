@@ -26,14 +26,11 @@
 
 #include <boost/random/mersenne_twister.hpp>
 #include <boost/config.hpp>
-#include <boost/limits.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/integer_traits.hpp>
-#include <boost/cstdint.hpp>
+#include <limits>
+#include <cstdint>
 #include <boost/detail/workaround.hpp>
 #include <boost/parameter/macros.hpp>
 #include <boost/preprocessor/cat.hpp>
-#include <boost/assert.hpp>
 
 #include <iostream>
 #include <stdexcept>
@@ -128,13 +125,13 @@ class well
         typedef UIntType result_type;
 
 /// INTERNAL ONLY
-        BOOST_STATIC_CONSTANT(result_type, min_value = 0);
+        static const result_type min_value = 0;
 /// INTERNAL ONLY
-        BOOST_STATIC_CONSTANT(result_type, max_value);
+        static const result_type max_value;
 /// INTERNAL ONLY
-        BOOST_STATIC_CONSTANT(bool, has_fixed_range = true);
+        static const bool has_fixed_range = true;
 /// INTERNAL ONLY
-        BOOST_STATIC_CONSTANT(typename RNG::result_type, max_streams = RNG::max_streams);
+        static const typename RNG::result_type max_streams = RNG::max_streams;
         
     
 #ifdef ALPS_DOXYGEN
@@ -163,7 +160,7 @@ class well
   {
     unsigned int num = p[stream_number|0u];
     unsigned int total=p[total_streams|1u];
-    BOOST_ASSERT(num < total);
+    assert(num < total);
   
     p[first] += num*statesize;                           
     unsigned int j;                                        
@@ -181,7 +178,7 @@ class well
     unsigned int stream = p[stream_number|0u];
     unsigned int s=p[global_seed|5489u];
     unsigned int total = p[total_streams|1u];
-    BOOST_ASSERT(stream < total);
+    assert(stream < total);
 
     
     //seeds the seeder, which in turn gives the seedvalue for the well-rng
@@ -199,12 +196,12 @@ class well
       state_i = 0;
     
   }
-        result_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const
+        result_type min() const
         {
             return min_value;
         }
         
-        result_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const
+        result_type max() const
         {
             result_type res = 0;
             for(int i = 0; i < 32; ++i)

@@ -35,12 +35,12 @@
 #ifndef ALPS_GRAPH_DETAIL_CANONICAL_PROPERTIES_IMPL_HPP
 #define ALPS_GRAPH_DETAIL_CANONICAL_PROPERTIES_IMPL_HPP
 
-#include <boost/mpl/not.hpp>
+#include <type_traits>
 #include <boost/tuple/tuple_io.hpp>
 #include <boost/graph/properties.hpp>
 #include <boost/tuple/tuple_comparison.hpp>
 #include <boost/multi_array.hpp>
-#include <boost/algorithm/minmax.hpp>
+#include <algorithm>
 
 #include <boost/container/flat_map.hpp>
 #include <boost/container/flat_set.hpp>
@@ -50,7 +50,6 @@
 
 #include <map>
 #include <vector>
-#include <algorithm>
 
 #ifndef NDEBUG
 #include <alps/graph/detail/assert_helpers.hpp>
@@ -244,7 +243,7 @@ namespace alps {
                         std::size_t const orbit_m = Io[jt->front()];
                         if ( it->front() != jt->front() && orbit_n != orbit_m ) {
                             std::size_t a,b;
-                            boost::tie(a,b) = boost::minmax(orbit_n, orbit_m);
+                            boost::tie(a,b) = std::minmax(orbit_n, orbit_m);
                             std::copy(orbit[b].begin(), orbit[b].end(), std::back_inserter(orbit[a]));
                             std::sort(orbit[a].begin(), orbit[a].end());
                             orbit.erase(orbit.begin() + b);
@@ -257,7 +256,7 @@ namespace alps {
             template<typename Graph> void initial_partition(
                   Graph const & G
                 , typename partition_type<Graph>::type & pi
-                , boost::mpl::false_
+                , std::false_type
             ) {
                 pi.resize(1);
                 typename boost::graph_traits<Graph>::vertex_iterator it, end;
@@ -269,7 +268,7 @@ namespace alps {
             template<typename Graph> void initial_partition(
                   Graph const & G
                 , typename partition_type<Graph>::type & pi
-                , boost::mpl::true_
+                , std::true_type
             ) {
                 boost::container::flat_set<typename boost::property_map<Graph, alps::vertex_type_t>::type::value_type> color_set;
                 typename boost::graph_traits<Graph>::vertex_iterator it, end;
@@ -285,7 +284,7 @@ namespace alps {
                   Graph const & G
                 , typename partition_type<Graph>::type & pi
                 , typename boost::graph_traits<Graph>::vertex_descriptor v
-                , boost::mpl::false_
+                , std::false_type
             ) {
                 pi.resize(2);
                 pi.back().push_back(v);
@@ -300,7 +299,7 @@ namespace alps {
                   Graph const & G
                 , typename partition_type<Graph>::type & pi
                 , typename boost::graph_traits<Graph>::vertex_descriptor v
-                , boost::mpl::true_
+                , std::true_type
             ) {
                 boost::container::flat_set<typename boost::property_map<Graph, alps::vertex_type_t>::type::value_type> color_set;
                 typename boost::graph_traits<Graph>::vertex_iterator it, end;
@@ -420,13 +419,13 @@ namespace alps {
                     template <typename T, typename T2, typename Tuple, int N>
                     struct position_helper
                     {
-                        BOOST_STATIC_CONSTANT(int, value = (position_helper<T, typename ::boost::tuples::element<N+1,Tuple>::type, Tuple, N+1>::value));
+                        static const int value = (position_helper<T, typename ::boost::tuples::element<N+1,Tuple>::type, Tuple, N+1>::value);
                     };
 
                     template <typename T, typename Tuple, int N>
                     struct position_helper<T,T,Tuple,N>
                     {
-                        BOOST_STATIC_CONSTANT(int, value = N);
+                        static const int value = N;
                     };
 
                     template <typename T, typename T2, typename Tuple>
@@ -438,7 +437,7 @@ namespace alps {
                     template <typename T, typename Tuple>
                     struct position
                     {
-                        BOOST_STATIC_CONSTANT(int, value = (position_helper<T, typename ::boost::tuples::element<0,Tuple>::type, Tuple, 0>::value) );
+                        static const int value = (position_helper<T, typename ::boost::tuples::element<0,Tuple>::type, Tuple, 0>::value);
                     };
                 } // end get_part_helper
 
@@ -477,7 +476,7 @@ namespace alps {
                     template <typename Graph, bool EdgeVertex>
                     class impl {
                       public:
-                        BOOST_STATIC_CONSTANT(bool, needs_hidden_label = false );
+                        static const bool needs_hidden_label = false;
                         impl(Graph const&) {}
                         template <typename InternalLabel>
                         void update_graph_label( InternalLabel &, typename partition_type<Graph>::type const &, Graph const &) const {}
@@ -491,7 +490,7 @@ namespace alps {
                     template <typename Graph, bool EdgeVertex>
                     class impl {
                       public:
-                        BOOST_STATIC_CONSTANT(bool, needs_hidden_label = false );
+                        static const bool needs_hidden_label = false;
                         typedef Graph                                                                          graph_type;
                         typedef typename boost::property_map<graph_type,alps::vertex_type_t>::type::value_type color_type;
 
@@ -527,7 +526,7 @@ namespace alps {
                     template <typename Graph, bool EdgeVertex>
                     class impl {
                       public:
-                        BOOST_STATIC_CONSTANT(bool, needs_hidden_label = false );
+                        static const bool needs_hidden_label = false;
                         typedef Graph                                                                        graph_type;
                         typedef typename boost::property_map<graph_type,alps::edge_type_t>::type::value_type color_type;
                       private:
@@ -578,7 +577,7 @@ namespace alps {
                     template <typename Graph, bool EdgeVertex>
                     class impl {
                       public:
-                        BOOST_STATIC_CONSTANT(bool, needs_hidden_label = true );
+                        static const bool needs_hidden_label = true;
                         typedef Graph                                                                        graph_type;
                         typedef typename boost::property_map<graph_type,alps::edge_type_t>::type::value_type color_type;
 

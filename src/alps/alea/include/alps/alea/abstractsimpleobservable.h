@@ -95,7 +95,7 @@ public:
   virtual result_type mean() const =0;
 
   /// the variance
-  virtual result_type variance() const { boost::throw_exception(std::logic_error("No variance provided in observable"));  return result_type();}
+  virtual result_type variance() const { throw std::logic_error("No variance provided in observable");  return result_type();}
 
   /// the error
   virtual result_type error() const =0;
@@ -105,16 +105,16 @@ public:
   virtual bool has_minmax() const { return false;}
 
   /// the minimum value
-  virtual value_type min BOOST_PREVENT_MACRO_SUBSTITUTION () const { boost::throw_exception(std::logic_error("No min provided in observable")); return value_type();}
+  virtual value_type min() const { throw std::logic_error("No min provided in observable"); return value_type();}
 
   /// the maximum value
-  virtual value_type max BOOST_PREVENT_MACRO_SUBSTITUTION () const { boost::throw_exception(std::logic_error("No max provided in observable")); return value_type();}
+  virtual value_type max() const { throw std::logic_error("No max provided in observable"); return value_type();}
 
   /// is autocorrelation information available ?
   virtual bool has_tau() const { return false;}
 
   /// the autocorrelation time, throws an exception if not available
-  virtual time_type tau() const { boost::throw_exception(std::logic_error("No autocorrelation time provided in observable")); return time_type();}
+  virtual time_type tau() const { throw std::logic_error("No autocorrelation time provided in observable"); return time_type();}
 
   /// is variance  available ?
   virtual bool has_variance() const { return false;}
@@ -128,12 +128,12 @@ public:
   virtual count_type bin_size() const { return 0;}
   /// the value of a bin
   virtual const value_type& bin_value(count_type) const
-  { boost::throw_exception(std::logic_error("bin_value called but no bins present")); return *(new value_type());}
+  { throw std::logic_error("bin_value called but no bins present"); return *(new value_type());}
   /// the number of bins with squared values
   virtual count_type bin_number2() const { return 0;}
   /// the squared value of a bin
   virtual const value_type& bin_value2(count_type) const
-  { boost::throw_exception(std::logic_error("bin_value2 called but no bins present")); return *(new value_type());}
+  { throw std::logic_error("bin_value2 called but no bins present"); return *(new value_type());}
 
   //@name Slicing of observables
   /** slice the data type using a single argument.

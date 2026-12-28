@@ -75,13 +75,13 @@ template <class I, class STATE>
 site_basis<I,STATE>::site_basis(const SiteBasisDescriptor<I>& b)
  : basis_(b)
 {
-  if ((I)(b.num_states())==std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ())
-    boost::throw_exception(std::runtime_error("Cannot build infinite set of basis states\n"));
+  if ((I)(b.num_states())==std::numeric_limits<I>::max())
+    throw std::runtime_error("Cannot build infinite set of basis states\n");
   std::stack<std::pair<typename SiteBasisDescriptor<I>::const_iterator,half_integer<I> > > s;
   typename SiteBasisDescriptor<I>::const_iterator it=b.begin();
   std::vector<half_integer<I> > quantumnumbers(basis_.size());
   const_cast<QuantumNumberDescriptor<I>&>(*it).set_parameters(b.get_parameters(true));
-  for(half_integer<I> q=it->max BOOST_PREVENT_MACRO_SUBSTITUTION ();q>=it->min BOOST_PREVENT_MACRO_SUBSTITUTION ();--q) 
+  for(half_integer<I> q=it->max();q>=it->min();--q) 
     s.push(std::make_pair(it,q));
   while(!s.empty()) {
     it=s.top().first;
@@ -95,12 +95,12 @@ site_basis<I,STATE>::site_basis(const SiteBasisDescriptor<I>& b)
       for(typename SiteBasisDescriptor<I>::const_iterator qit=b.begin();qit!=it;++qit)
         p[qit->name()]=quantumnumbers[qit-b.begin()];
       const_cast<QuantumNumberDescriptor<I>&>(*it).set_parameters(p);
-      for(half_integer<I> q=it->max BOOST_PREVENT_MACRO_SUBSTITUTION ();q>=it->min BOOST_PREVENT_MACRO_SUBSTITUTION ();--q)
+      for(half_integer<I> q=it->max();q>=it->min();--q)
         s.push(std::make_pair(it,q));
     }
   }
   if(!check_sort())
-    boost::throw_exception(std::logic_error("Site basis not sorted correctly"));
+    throw std::logic_error("Site basis not sorted correctly");
 }
 
 }

@@ -63,7 +63,7 @@ public:
       else {
         std::cerr << "Invalid parameter for the type of the fitter:\n"
                   << sim_param["FITTER"] << " is not a valid option\n";
-        boost::throw_exception(std::runtime_error("invalid fitter specified"));
+        throw std::runtime_error("invalid fitter specified");
       }
     } else
       theFitter = new EstGradFitter(sim_file_name);

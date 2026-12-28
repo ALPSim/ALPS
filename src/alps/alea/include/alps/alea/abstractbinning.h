@@ -36,22 +36,22 @@ class AbstractBinning {
   typedef typename change_value_type<T,int>::type convergence_type;
   AbstractBinning(std::size_t=0) {}
 
-  time_type tau()                  const { boost::throw_exception(std::logic_error("Called non-implemented function of AbstractBinning")); return time_type(); }
+  time_type tau()                  const { throw std::logic_error("Called non-implemented function of AbstractBinning"); return time_type(); }
   uint32_t max_bin_number()        const { return 0; }
   uint32_t bin_number()            const { return 0; }
   uint32_t filled_bin_number()     const { return 0; }
   uint32_t filled_bin_number2()     const { return 0; }
   uint32_t bin_size()              const { return 0; }
   const value_type& bin_value(uint32_t  ) const {
-    boost::throw_exception(std::logic_error("Binning is not supported for this observable"));
+    throw std::logic_error("Binning is not supported for this observable");
     return *(new value_type); // dummy return
   } 
   const value_type& bin_value2(uint32_t  ) const {
-    boost::throw_exception(std::logic_error("Binning is not supported for this observable"));
+    throw std::logic_error("Binning is not supported for this observable");
     return *(new value_type); // dummy return
   } 
   const std::vector<value_type>& bins() const {
-    boost::throw_exception(std::logic_error("Binning is not supported for this observable"));
+    throw std::logic_error("Binning is not supported for this observable");
     return *(new std::vector<value_type>); // dummy return
   }
   void extract_timeseries(ODump& dump) const { dump << 0 << 0 << 0;}

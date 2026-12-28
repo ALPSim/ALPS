@@ -14,7 +14,7 @@
 // with the exact values in units of their error bars. It also checks that
 // INFILE, MU, H, EPS_f and EPSSQ_f given with ATOMIC=1 change nothing.
 
-#include "dmft_hypothesis.hpp"
+#include "alps/testing/mc_hypothesis.hpp"
 
 #include <alps/testing/temporary_directory.hpp>
 

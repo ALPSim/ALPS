@@ -29,7 +29,7 @@ void WRun::check_spins()
        w1->state() - (w1-1)->state() )) {
       std::cerr <<   *w0 <<  " " << *w1<< "\n";
       std::cerr <<   *(w0-1) <<  " " << *(w1-1) << "\n";
-      boost::throw_exception(std::logic_error("Worm end state problem"));
+      throw std::logic_error("Worm end state problem");
     }
     bool result=false;
     for (int i=0;i<num_sites();i++) {
@@ -74,7 +74,7 @@ void WRun::check_spins()
       } while(j!=first_kink(i));
   }
   if(result)
-    boost::throw_exception(std::logic_error("invalid spin configuration"));
+    throw std::logic_error("invalid spin configuration");
 }   // WRun::check_spins
    
   

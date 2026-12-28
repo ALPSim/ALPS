@@ -16,7 +16,6 @@
 
 #include <alps/utilities/os.hpp>
 #include <alps/version.h>
-#include <boost/throw_exception.hpp>
 #include <filesystem>
 #include <stdexcept>
 #include <vector>

@@ -85,7 +85,7 @@ OperatorDescriptor<I>::apply(STATE state, const SiteBasisDescriptor<I>& basis, c
   p.copy_undefined(basis.get_parameters(false));
   for (std::size_t i=0;i<basis.size();++i) {
     if (p.defined(basis[i].name()))
-      boost::throw_exception(std::runtime_error(basis[i].name()+" exists as quantum number and as parameter"));
+      throw std::runtime_error(basis[i].name()+" exists as quantum number and as parameter");
     else
       p[basis[i].name()]=get_quantumnumber(state,i);
   }
@@ -105,7 +105,7 @@ OperatorDescriptor<I>::apply(STATE state, const SiteBasisDescriptor<I>& basis, c
             e.negate();
         }
         if (isarg && (it->second!=0))
-          boost::throw_exception(std::runtime_error("Cannot apply offdiagonal operator inside function argument or power"));
+          throw std::runtime_error("Cannot apply offdiagonal operator inside function argument or power");
         get_quantumnumber(state,i)+=it->second; // apply change to QN
         break;
       }
@@ -113,7 +113,7 @@ OperatorDescriptor<I>::apply(STATE state, const SiteBasisDescriptor<I>& basis, c
         fermion_count=!fermion_count;
     }
     if (i>=basis.size())
-      boost::throw_exception(std::runtime_error("Not all quantum numbers exist when applying operator " +name()));
+      throw std::runtime_error("Not all quantum numbers exist when applying operator " +name());
   }
   if (!basis.valid(state))
     return boost::make_tuple(state,expression::Expression<T>(),false);
@@ -129,7 +129,7 @@ OperatorDescriptor<I>::OperatorDescriptor(const XMLTag& intag, std::istream& is)
   name_ = tag.attributes["name"];
   matrixelement_ = tag.attributes["matrixelement"];
   if (name_=="" || matrixelement_=="")
-    boost::throw_exception(std::runtime_error("name and matrix element need to be given for <OPERATOR>"));
+    throw std::runtime_error("name and matrix element need to be given for <OPERATOR>");
   if (tag.type!=XMLTag::SINGLE) {
     tag = parse_tag(is);
     while (tag.name=="CHANGE") {
@@ -138,12 +138,12 @@ OperatorDescriptor<I>::OperatorDescriptor(const XMLTag& intag, std::istream& is)
       if (tag.type!=XMLTag::SINGLE) {
         tag = parse_tag(is);
         if (tag.name !="/CHANGE")
-          boost::throw_exception(std::runtime_error("Illegal tag <" + tag.name + "> in <OPERATOR> element."));
+          throw std::runtime_error("Illegal tag <" + tag.name + "> in <OPERATOR> element.");
         }
       tag = parse_tag(is);
     }
     if (tag.name !="/OPERATOR")
-      boost::throw_exception(std::runtime_error("Illegal tag <" + tag.name + "> in <OPERATOR> element"));
+      throw std::runtime_error("Illegal tag <" + tag.name + "> in <OPERATOR> element");
   }
 }
 

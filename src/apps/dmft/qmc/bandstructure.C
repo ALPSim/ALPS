@@ -109,23 +109,25 @@ std::complex<double> Bandstructure::HilbertIntegral_AFM(const std::complex<doubl
   throw std::logic_error("This should not be executed at any time.");
 }
 
-void Bandstructure::set_parms(alps::Parameters& parms) const {
+void Bandstructure::set_parms(alps::input::dmft_parameters& parms) const {
+  parms.eps.resize(epssq_.size());
+  parms.epssq.resize(epssq_.size());
   for (unsigned int f=0; f<epssq_.size(); ++f) {
-    if (parms.defined("EPS_"+boost::lexical_cast<std::string>(f))) {
-      double value_by_user=static_cast<double>(parms["EPS_"+boost::lexical_cast<std::string>(f)]);
+    if (parms.eps[f]) {
+      double value_by_user=*parms.eps[f];
       if (std::abs(value_by_user-eps_[f])/(std::abs(value_by_user)+std::abs(eps_[f]))>1e-3 && std::abs(value_by_user-eps_[f])>1e-10) {
         std::cout<<"WARNING: Bandstructure: inconsistency in parameter 'EPS_"<<f<<"': value set by user = "<<value_by_user<<"; value expected/computed by program = "<<eps_[f]<<std::endl;
       }
     } else {
-      parms["EPS_"+boost::lexical_cast<std::string>(f)] = eps_[f];
+      parms.eps[f] = eps_[f];
     }
-    if (parms.defined("EPSSQ_"+boost::lexical_cast<std::string>(f))) {
-      double value_by_user=static_cast<double>(parms["EPSSQ_"+boost::lexical_cast<std::string>(f)]);
+    if (parms.epssq[f]) {
+      double value_by_user=*parms.epssq[f];
       if (std::abs(value_by_user-epssq_[f])/(std::abs(value_by_user)+std::abs(epssq_[f]))>1e-3 && std::abs(value_by_user-epssq_[f])>1e-10) {
         std::cout<<"WARNING: Bandstructure: inconsistency in parameter 'EPSSQ_"<<f<<"': value set by user = "<<value_by_user<<"; value expected/computed by program = "<<epssq_[f]<<std::endl;
       }
     } else {
-      parms["EPSSQ_"+boost::lexical_cast<std::string>(f)] = epssq_[f];
+      parms.epssq[f] = epssq_[f];
     }
   }
 }
@@ -192,20 +194,20 @@ private:
 };
 
 
-DOSBandstructure::DOSBandstructure(const alps::Parameters& parms, bool verbose)
+DOSBandstructure::DOSBandstructure(const alps::input::dmft_parameters& parms, bool verbose)
   : Bandstructure(parms),
-    dos_(static_cast<unsigned>(parms.value_or_default("FLAVORS", 2))/2),
-    dos_min_(static_cast<unsigned>(parms.value_or_default("FLAVORS", 2))/2),
-    dos_step_(static_cast<unsigned>(parms.value_or_default("FLAVORS", 2))/2)
+    dos_(parms.flavors/2),
+    dos_min_(parms.flavors/2),
+    dos_step_(parms.flavors/2)
 {
-  std::ifstream dos_file(parms["DOSFILE"].c_str());
+  std::ifstream dos_file(parms.dosfile->c_str());
   if(!dos_file.good()) {
-    std::cerr<<"ERROR: DOSBandstructure: problem to read DOSFILE = " << parms["DOSFILE"] << std::endl;
+    std::cerr<<"ERROR: DOSBandstructure: problem to read DOSFILE = " << *parms.dosfile << std::endl;
     throw std::runtime_error("DOSFILE is not good!");
   }
-  unsigned n_bands = static_cast<unsigned>(parms.value_or_default("FLAVORS", 2))/2;
+  unsigned n_bands = parms.flavors/2;
   double eps, d;
-  if (verbose) std::cout<<"BANDSTRUCTURE:"<<std::endl<<"Using density of states loaded from: "<<parms["DOSFILE"]<<std::endl;
+  if (verbose) std::cout<<"BANDSTRUCTURE:"<<std::endl<<"Using density of states loaded from: "<<*parms.dosfile<<std::endl;
   std::vector<std::vector<double> > e_(n_bands);
   if (verbose) std::cout<<"(Note: Assuming equidistant energy intervals.)"<<std::endl;
   if (verbose && n_bands>1) std::cout<<"(Note: Assuming the same number of bins for all bands.)"<<std::endl;
@@ -307,14 +309,14 @@ std::complex<double> HexagonalLatticeBandstructure::HilbertIntegral_AFM(const st
 // ---------------------------------------------------------------------------------------------
 
 
-boost::shared_ptr<Bandstructure> BandstructureFactory(const alps::Parameters& parms, bool verbose) {
-  if (parms.defined("DOSFILE")) {
+boost::shared_ptr<Bandstructure> BandstructureFactory(const alps::input::dmft_parameters& parms, bool verbose) {
+  if (parms.dosfile) {
     boost::shared_ptr<Bandstructure> bandstruct(new DOSBandstructure(parms,verbose));
     return bandstruct;
-  } else if (parms.defined("TWODBS") && parms["TWODBS"]=="hexagonal") {
+  } else if (parms.twodbs && *parms.twodbs=="hexagonal") {
     boost::shared_ptr<Bandstructure> bandstruct(new HexagonalLatticeBandstructure(parms,verbose));
     return bandstruct;
-  } else if (parms.defined("TWODBS")) {
+  } else if (parms.twodbs) {
     boost::shared_ptr<Bandstructure> bandstruct(new SquareLatticeBandstructure(parms,verbose));
     return bandstruct;
   } else {
