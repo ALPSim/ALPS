@@ -254,7 +254,7 @@ Set<C>& Set<C>::operator<<(C p) {
       }
       break;
     default:
-      boost::throw_exception(std::logic_error("Default reached in Set<C>& Set<C>::operator<<(C p)"));
+      throw std::logic_error("Default reached in Set<C>& Set<C>::operator<<(C p)");
   }
   return *this;   
 }   // operator<<

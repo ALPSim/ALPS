@@ -25,8 +25,6 @@
 #include <alps/config.h>
 #include <alps/random/pseudo_des.h>
 
-#include <boost/utility.hpp>
-#include <boost/throw_exception.hpp>
 #include <boost/generator_iterator.hpp>
 
 #include <iostream>

@@ -150,7 +150,7 @@ namespace
   {
     char* str = reinterpret_cast<char*>(data);
     if(!setString(str, ldata, (*params)[getString(name, lname)]))
-      boost::throw_exception(std::runtime_error("alps_get_parameter :: buffer is too small."));
+      throw std::runtime_error("alps_get_parameter :: buffer is too small.");
   }
 
   /**
@@ -216,7 +216,7 @@ namespace
       {
 	idump >> tmp;
 	if(!setString(values + i*len, len, tmp))
-	  boost::throw_exception(std::runtime_error("alps_resotre :: buffer is too small."));
+	  throw std::runtime_error("alps_resotre :: buffer is too small.");
       }
   }
 
@@ -307,7 +307,7 @@ void alps_get_parameter_(void* data, char* name, int* type, int* caller, int len
       getParameter<double>(data, params, name, len1);
       break;
     default:
-      boost::throw_exception(std::runtime_error("alps_get_parameter : an invalid type is specified."));
+      throw std::runtime_error("alps_get_parameter : an invalid type is specified.");
       break;
     }
 }
@@ -342,7 +342,7 @@ void alps_dump_(void* data, int* count,  int* type, int* caller, int lchar)
       dump<double>(data, *count, ptr.m_pointer->odump());
       break;
     default:
-      boost::throw_exception(std::runtime_error("alps_dump : an invalid type is specified."));
+      throw std::runtime_error("alps_dump : an invalid type is specified.");
       break;
     }
 }
@@ -377,7 +377,7 @@ void alps_restore_(void* data, int* count,  int* type, int* caller, int lchar)
       restore<double>(data, *count, ptr.m_pointer->idump());
       break;
     default:
-      boost::throw_exception(std::runtime_error("alps_restore : an invalid type is specified."));
+      throw std::runtime_error("alps_restore : an invalid type is specified.");
       break;
     }
 }
@@ -415,7 +415,7 @@ void alps_init_observable_(int* count, int* type, char* name, int* caller, int l
 	obs << alps::RealVectorObservable(str);
       break;
     default:
-      boost::throw_exception(std::runtime_error("alps_init_observable : an invalid type is specified."));
+      throw std::runtime_error("alps_init_observable : an invalid type is specified.");
       break;
     }
 }
@@ -447,7 +447,7 @@ void alps_accumulate_observable_(void* data, int* count, int* type, char* name, 
       accumulate<double>(data, *count, obs, str);
       break;
     default:
-      boost::throw_exception(std::runtime_error("alps_accumulate_observable : an invalid type is specified."));
+      throw std::runtime_error("alps_accumulate_observable : an invalid type is specified.");
       break;
     }
 

@@ -66,7 +66,7 @@ void InteractionExpansion::reset_perturbation_series()
   // The vertices, and so the sign of the configuration, stay the same: keep
   // the sign. Setting it to 1 here lost it whenever it was negative.
   for(spin_t z=0;z<n_flavors;++z){
-    resize(M[z].matrix(),0,0);
+    M[z].matrix().resize(0,0);
   }
   green_matsubara = bare_green_matsubara;
   green_itime     = bare_green_itime;
@@ -77,8 +77,8 @@ void InteractionExpansion::reset_perturbation_series()
   }
   for(unsigned int z=0;z<M2.size();++z){
     double max_diff=0;
-    for(unsigned int j=0;j<num_cols(M2[z].matrix());++j){
-      for(unsigned int i=0;i<num_rows(M2[z].matrix());++i){
+    for(unsigned int j=0;j<M2[z].matrix().cols();++j){
+      for(unsigned int i=0;i<M2[z].matrix().rows();++i){
         double diff=M[z].matrix()(i,j)-M2[z].matrix()(i,j);
         if(std::abs(diff)>max_diff) max_diff=std::abs(diff);
       }

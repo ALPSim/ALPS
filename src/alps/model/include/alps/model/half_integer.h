@@ -18,14 +18,8 @@
 #define ALPS_MODEL_HALF_INTEGER_H
 
 #include <boost/config.hpp>
-#include <boost/mpl/and.hpp>
-#include <boost/mpl/not.hpp>
-#include <boost/throw_exception.hpp>
 #include <boost/type.hpp>
-#include <boost/type_traits/is_float.hpp>
-#include <boost/type_traits/is_integral.hpp>
-#include <boost/type_traits/is_same.hpp>
-#include <boost/utility/enable_if.hpp>
+#include <type_traits>
 #include <boost/cast.hpp>
 #include <cassert>
 #include <cmath>
@@ -51,14 +45,14 @@ public:
 #ifndef BOOST_NO_SFINAE
   template <typename J>
   half_integer(J x, typename
-    boost::enable_if<boost::is_integral<J> >::type* = 0)
+    std::enable_if<std::is_integral<J>::value >::type* = 0)
     : val_(2*boost::numeric_cast<I>(x)) {}
   template <typename J>
-  half_integer(J x, typename boost::enable_if<
-                  boost::mpl::and_<
-                     boost::is_float<J>,
-                     boost::mpl::not_<boost::is_same<J,double> > 
-                  > >::type* = 0)
+  half_integer(J x, typename std::enable_if<
+                  std::conjunction<
+                     std::is_floating_point<J>,
+                     std::negation<std::is_same<J,double> > 
+                  >::value >::type* = 0)
      : val_(integer_type(std::floor(2*x+0.5))) {}
 #else
   half_integer(int x) : val_(2*boost::numeric_cast<I>(x)) {}
@@ -73,7 +67,7 @@ public:
   integer_type to_integer() const 
   { 
     if (get_twice()%2!=0) 
-      boost::throw_exception(std::runtime_error("Cannot convert odd half-integer to integer"));
+      throw std::runtime_error("Cannot convert odd half-integer to integer");
     return get_twice()/2;
   }
 
@@ -135,27 +129,27 @@ public:
 
   integer_type distance(const half_integer& x) const
   {
-    if ((*this==max BOOST_PREVENT_MACRO_SUBSTITUTION ()) !=
-        (x==max BOOST_PREVENT_MACRO_SUBSTITUTION ()))
-      return std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+    if ((*this==max()) !=
+        (x==max()))
+      return std::numeric_limits<I>::max();
     if (std::numeric_limits<I>::is_signed &&
-        (*this==min BOOST_PREVENT_MACRO_SUBSTITUTION ()) !=
-        (x==min BOOST_PREVENT_MACRO_SUBSTITUTION ()))
-      return std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ();
+        (*this==min()) !=
+        (x==min()))
+      return std::numeric_limits<I>::max();
     assert(static_cast<integer_type>(std::abs(val_)) % 2 == static_cast<integer_type>(std::abs(x.get_twice())) % 2);
     return (val_-x.get_twice())/2;
   }
-  static half_integer max BOOST_PREVENT_MACRO_SUBSTITUTION ()
+  static half_integer max()
   {
-    return half_integer(std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION (),
+    return half_integer(std::numeric_limits<I>::max(),
                         to_distinguish());
   }
-  static half_integer min BOOST_PREVENT_MACRO_SUBSTITUTION ()
+  static half_integer min()
   {
     return std::numeric_limits<I>::is_signed ?
-      -half_integer(std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION (),
+      -half_integer(std::numeric_limits<I>::max(),
                     to_distinguish()) :
-      half_integer(std::numeric_limits<I>::min BOOST_PREVENT_MACRO_SUBSTITUTION (),
+      half_integer(std::numeric_limits<I>::min(),
                    to_distinguish());
   }
   
@@ -181,7 +175,7 @@ inline double to_double(const half_integer<I>& x)
 template <class I>
 inline double half_integer_limit()
 {
-  return 0.5*(std::numeric_limits<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION () - 1);
+  return 0.5*(std::numeric_limits<I>::max() - 1);
 }
 
 // Warn if x does not fit in a half_integer<I>; returns false then.
@@ -263,10 +257,10 @@ template <class I>
 inline
 std::ostream& operator<<(std::ostream& os, const alps::half_integer<I>& x)
 {
-  if (x == alps::half_integer<I>::max BOOST_PREVENT_MACRO_SUBSTITUTION ())
+  if (x == alps::half_integer<I>::max())
     return os << "infinity";
   else if (std::numeric_limits<I>::is_signed &&
-           x == alps::half_integer<I>::min BOOST_PREVENT_MACRO_SUBSTITUTION ())
+           x == alps::half_integer<I>::min())
     return os << "-infinity";
   else if (x.get_twice()%2 ==0)
     return os << x.get_twice()/2;

@@ -15,7 +15,7 @@
 #include "measurement.h"
 #include <alps/input/looper.hpp>
 #include <alps/scheduler/measurement_operators.h>
-#include <boost/foreach.hpp>
+#include <boost/range/iterator_range.hpp>
 #include <boost/optional.hpp>
 #include <boost/tuple/tuple.hpp>
 #include <vector>
@@ -100,18 +100,18 @@ struct custom_measurement {
     }
     template<typename M>
     void init_observables(M& m, bool is_signed) {
-      BOOST_FOREACH(s_elements_type const& elms, average_elements)
+      for (s_elements_type const& elms : average_elements)
         add_scalar_obs(m, boost::get<0>(elms), is_signed);
       if (local_elements.size()) {
-        BOOST_FOREACH(s_elements_type const& elms, local_elements)
+        for (s_elements_type const& elms : local_elements)
           add_vector_obs(m, boost::get<0>(elms), site_label, is_signed);
       }
       if (correlation_elements.size()) {
-        BOOST_FOREACH(p_elements_type const& elms, correlation_elements)
+        for (p_elements_type const& elms : correlation_elements)
           add_vector_obs(m, boost::get<0>(elms), distance_label, is_signed);
       }
       if (strfactor_elements.size()) {
-        BOOST_FOREACH(p_elements_type const& elms, strfactor_elements)
+        for (p_elements_type const& elms : strfactor_elements)
           add_vector_obs(m, boost::get<0>(elms), momenta_label, is_signed);
       }
     }
@@ -134,13 +134,11 @@ struct custom_measurement {
       std::vector<int>& /* spins_c */) {
 
       // average
-      BOOST_FOREACH(s_elements_type const& elms, average_elements) {
+      for (s_elements_type const& elms : average_elements) {
         double v = 0;
-        BOOST_FOREACH(typename real_site_descriptor<lattice_t>::type const& rs,
-          sites(lat.rg())) {
+        for (typename real_site_descriptor<lattice_t>::type const& rs : boost::make_iterator_range(sites(lat.rg()))) {
           int st = 0;
-          BOOST_FOREACH(typename virtual_site_descriptor<lattice_t>::type const& vs,
-            sites(lat, rs))
+          for (typename virtual_site_descriptor<lattice_t>::type const& vs : boost::make_iterator_range(sites(lat, rs)))
             st += (1 - spins[vs]);
           v += boost::get<1>(elms)[get(site_type_t(), lat.rg(), rs)][st];
         }
@@ -148,13 +146,11 @@ struct custom_measurement {
       }
 
       // local
-      BOOST_FOREACH(s_elements_type const& elms, local_elements) {
+      for (s_elements_type const& elms : local_elements) {
         local = 0;
-        BOOST_FOREACH(typename real_site_descriptor<lattice_t>::type const& rs,
-          sites(lat.rg())) {
+        for (typename real_site_descriptor<lattice_t>::type const& rs : boost::make_iterator_range(sites(lat.rg()))) {
           int st = 0;
-          BOOST_FOREACH(typename virtual_site_descriptor<lattice_t>::type const& vs,
-            sites(lat, rs))
+          for (typename virtual_site_descriptor<lattice_t>::type const& vs : boost::make_iterator_range(sites(lat, rs)))
             st += (1 - spins[vs]);
           local[rs] = sign * boost::get<1>(elms)[get(site_type_t(), lat.rg(), rs)][st];
         }
@@ -162,36 +158,29 @@ struct custom_measurement {
       }
 
       // correlation
-      BOOST_FOREACH(p_elements_type const& elms, correlation_elements) {
+      for (p_elements_type const& elms : correlation_elements) {
         corr = 0;
         if (origin) {
           int st0 = 0;
-          BOOST_FOREACH(typename virtual_site_descriptor<lattice_t>::type const& vs0,
-            sites(lat, origin.get()))
+          for (typename virtual_site_descriptor<lattice_t>::type const& vs0 : boost::make_iterator_range(sites(lat, origin.get())))
             st0 += (1 - spins[vs0]);
           double v0 = boost::get<1>(elms)[get(site_type_t(), lat.rg(), origin.get())][st0];
-          BOOST_FOREACH(typename real_site_descriptor<lattice_t>::type const& rs1,
-            sites(lat.rg())) {
+          for (typename real_site_descriptor<lattice_t>::type const& rs1 : boost::make_iterator_range(sites(lat.rg()))) {
             int st1 = 0;
-            BOOST_FOREACH(typename virtual_site_descriptor<lattice_t>::type const& vs1,
-              sites(lat, rs1))
+            for (typename virtual_site_descriptor<lattice_t>::type const& vs1 : boost::make_iterator_range(sites(lat, rs1)))
               st1 += (1 - spins[vs1]);
             double v1 = boost::get<2>(elms)[get(site_type_t(), lat.rg(), rs1)][st1];
             corr[rs1] = sign * v0 * v1;
           }
         } else {
-          BOOST_FOREACH(typename real_site_descriptor<lattice_t>::type const& rs0,
-            sites(lat.rg())) {
+          for (typename real_site_descriptor<lattice_t>::type const& rs0 : boost::make_iterator_range(sites(lat.rg()))) {
             int st0 = 0;
-            BOOST_FOREACH(typename virtual_site_descriptor<lattice_t>::type const& vs0,
-              sites(lat, rs0))
+            for (typename virtual_site_descriptor<lattice_t>::type const& vs0 : boost::make_iterator_range(sites(lat, rs0)))
               st0 += (1 - spins[vs0]);
             double v0 = boost::get<1>(elms)[get(site_type_t(), lat.rg(), rs0)][st0];
-            BOOST_FOREACH(typename real_site_descriptor<lattice_t>::type const& rs1,
-              sites(lat.rg())) {
+            for (typename real_site_descriptor<lattice_t>::type const& rs1 : boost::make_iterator_range(sites(lat.rg()))) {
               int st1 = 0;
-              BOOST_FOREACH(typename virtual_site_descriptor<lattice_t>::type const& vs1,
-                sites(lat, rs1))
+              for (typename virtual_site_descriptor<lattice_t>::type const& vs1 : boost::make_iterator_range(sites(lat, rs1)))
                 st1 += (1 - spins[vs1]);
               double v1 = boost::get<2>(elms)[get(site_type_t(), lat.rg(), rs1)][st1];
               int d = distance(lat, rs0, rs1);
@@ -204,18 +193,16 @@ struct custom_measurement {
       }
 
       // structure factor
-      BOOST_FOREACH(p_elements_type const& elms, strfactor_elements) {
+      for (p_elements_type const& elms : strfactor_elements) {
         sfac = 0;
         int k = 0;
         typename momentum_iterator<lattice_t>::type mit, mit_end;
         for (boost::tie(mit, mit_end) = momenta(lat); mit != mit_end; ++mit, ++k) {
           std::complex<double> v0, v1;
-          BOOST_FOREACH(typename real_site_descriptor<lattice_t>::type const& rs,
-            sites(lat.rg())) {
+          for (typename real_site_descriptor<lattice_t>::type const& rs : boost::make_iterator_range(sites(lat.rg()))) {
             int t = get(site_type_t(), lat.rg(), rs);
             int st = 0;
-            BOOST_FOREACH(typename virtual_site_descriptor<lattice_t>::type const& vs,
-              sites(lat, rs))
+            for (typename virtual_site_descriptor<lattice_t>::type const& vs : boost::make_iterator_range(sites(lat, rs)))
               st += (1 - spins[vs]);
             double phase = alps::numeric::scalar_product(momentum(*mit,lat), coordinate(rs));
             std::complex<double> cphase(std::cos(phase), std::sin(phase));

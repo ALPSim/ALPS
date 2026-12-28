@@ -36,7 +36,7 @@ std::string algorithm_name(Parameters const& params) {
 abstract_worker::~abstract_worker() {}
 
 void abstract_worker::init_observables(Parameters const&, ObservableSet&) {
-  boost::throw_exception(std::runtime_error("abstract_worker::init_observables() should be implemented"));
+  throw std::runtime_error("abstract_worker::init_observables() should be implemented");
 }
 void abstract_worker::init_observables(Parameters const& params, std::vector<ObservableSet>& obs) {
   obs.resize(1);
@@ -44,7 +44,7 @@ void abstract_worker::init_observables(Parameters const& params, std::vector<Obs
 }
 
 void abstract_worker::run(ObservableSet&) {
-  boost::throw_exception(std::runtime_error("abstract_worker::run() should be implemented"));
+  throw std::runtime_error("abstract_worker::run() should be implemented");
 }
 void abstract_worker::run(std::vector<ObservableSet>& obs) {
   this->run(obs[0]);
@@ -61,23 +61,23 @@ void abstract_worker::save_worker(ODump& dump) const { this->save(dump); }
 abstract_evaluator::~abstract_evaluator() {}
 
 void abstract_evaluator::load(ObservableSet const&, ObservableSet&) {
-  boost::throw_exception(std::runtime_error("abstract_evaluator::load() should be implemented"));
+  throw std::runtime_error("abstract_evaluator::load() should be implemented");
 }
 
 void abstract_evaluator::load(std::vector<ObservableSet> const& obs_in,
                               std::vector<ObservableSet>& obs_out) {
   if (obs_out.size() == 0) obs_out.resize(obs_in.size());
   if (obs_out.size() != obs_in.size())
-    boost::throw_exception(std::runtime_error("inconsistent size of ObservableSet"));
+    throw std::runtime_error("inconsistent size of ObservableSet");
   for (std::size_t r = 0; r < obs_out.size(); ++r) this->load(obs_in[r], obs_out[r]);
 }
 
 void abstract_evaluator::evaluate(ObservableSet&) const {
-  boost::throw_exception(std::runtime_error("abstract_evaluator::evaluate() should be implemented"));
+  throw std::runtime_error("abstract_evaluator::evaluate() should be implemented");
 }
 
 void abstract_evaluator::evaluate(std::vector<ObservableSet>& obs_out) const {
-  BOOST_FOREACH(ObservableSet& m, obs_out) { this->evaluate(m); }
+  for (ObservableSet& m : obs_out) { this->evaluate(m); }
 }
 
 //
@@ -177,7 +177,7 @@ worker_factory* worker_factory::instance() {
 worker_factory::creator_pointer_type worker_factory::make_creator(Parameters const& params) const {
   if (worker_creators_.size() == 0) {
     std::cerr << "Error: no algorithm registered\n";
-    boost::throw_exception(std::runtime_error("worker_factory::make_creator()"));
+    throw std::runtime_error("worker_factory::make_creator()");
   }
   std::string algoname = algorithm_name(params);
   if (worker_creators_.size() == 1) {
@@ -196,7 +196,7 @@ worker_factory::creator_pointer_type worker_factory::make_creator(Parameters con
       std::cerr << "\"" << itr->first << "\"";
     }
     std::cerr << std::endl;
-    boost::throw_exception(std::runtime_error("worker_factory::make_creator()"));
+    throw std::runtime_error("worker_factory::make_creator()");
   }
   creator_map_type::const_iterator itr = worker_creators_.find(algoname);
   if (itr == worker_creators_.end() || itr->second == 0) {
@@ -207,7 +207,7 @@ worker_factory::creator_pointer_type worker_factory::make_creator(Parameters con
       std::cerr << "\"" << itr->first << "\"";
     }
     std::cerr << ")\n";
-    boost::throw_exception(std::runtime_error("worker_factory::make_creator()"));
+    throw std::runtime_error("worker_factory::make_creator()");
   }
   return itr->second;
 }
@@ -323,7 +323,7 @@ parallel_worker_factory::creator_pointer_type
 parallel_worker_factory::make_creator(Parameters const& params) const {
   if (worker_creators_.size() == 0) {
     std::cerr << "Error: no algorithm registered\n";
-    boost::throw_exception(std::runtime_error("parallel_worker_factory::make_creator()"));
+    throw std::runtime_error("parallel_worker_factory::make_creator()");
   }
   std::string algoname = algorithm_name(params);
   if (worker_creators_.size() == 1) {
@@ -342,7 +342,7 @@ parallel_worker_factory::make_creator(Parameters const& params) const {
       std::cerr << "\"" << itr->first << "\"";
     }
     std::cerr << std::endl;
-    boost::throw_exception(std::runtime_error("worker_factory::make_creator()"));
+    throw std::runtime_error("worker_factory::make_creator()");
   }
   creator_map_type::const_iterator itr = worker_creators_.find(algoname);
   if (itr == worker_creators_.end() || itr->second == 0) {
@@ -353,7 +353,7 @@ parallel_worker_factory::make_creator(Parameters const& params) const {
       std::cerr << "\"" << itr->first << "\"";
     }
     std::cerr << ")\n";
-    boost::throw_exception(std::runtime_error("worker_factory::make_creator()"));
+    throw std::runtime_error("worker_factory::make_creator()");
   }
   return itr->second;
 }

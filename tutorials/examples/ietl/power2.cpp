@@ -27,18 +27,16 @@
  *
  **************************************************************************/
 
-#include <boost/numeric/ublas/symmetric.hpp>
-#include <boost/numeric/ublas/vector.hpp>
-#include <boost/numeric/ublas/io.hpp>
-#include <ietl/interface/ublas.h>
+#include <Eigen/Core>
+#include <ietl/interface/eigen.h>
 #include <ietl/vectorspace.h>
 #include <ietl/iteration.h>
 #include <ietl/power.h>
 #include <boost/random.hpp>
-#include <boost/limits.hpp>
+#include <limits>
 
-typedef boost::numeric::ublas::symmetric_matrix<double, boost::numeric::ublas::lower> Matrix; 
-typedef boost::numeric::ublas::vector<double> Vector;
+typedef Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> Matrix;
+typedef Eigen::Matrix<double, Eigen::Dynamic, 1> Vector;
 
 int main () {
   int N = 10;
@@ -46,9 +44,9 @@ int main () {
   int n = 1;
   for(int i=0;i<N;i++)
     for(int j=0;j<=i;j++)
-      mat(i,j) = n++;   
+      mat(i,j) = mat(j,i) = n++;
   
-  std::cout << "Matrix: " << mat << std::endl;
+  std::cout << "Matrix:\n" << mat << std::endl;
   
   ietl::wrapper_vectorspace<Vector> vec(N);
   boost::lagged_fibonacci607 gen;  
@@ -60,6 +58,6 @@ int main () {
   std::pair<double,Vector> result = ietl::power(mat, gen, iter, vec); 
   std::cout.precision(20);
   std::cout << "Eigenvalue: "<< result.first << std::endl;
-  std::cout << "Eigenvector: " << result.second << std::endl;  
+  std::cout << "Eigenvector: " << result.second.transpose() << std::endl;  
   return 0;
 }

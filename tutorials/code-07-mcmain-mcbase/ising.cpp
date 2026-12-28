@@ -13,7 +13,6 @@
 
 #include "ising.hpp"
 
-#include <boost/lambda/lambda.hpp>
 
 ising_sim::ising_sim(parameters_type const & parms, std::size_t seed_offset)
     : alps::mcbase(parms, seed_offset)

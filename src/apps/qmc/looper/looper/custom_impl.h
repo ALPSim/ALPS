@@ -16,8 +16,7 @@
 #include <alps/model.h>
 #include <alps/scheduler/measurement_operators.h>
 #include <alps/numeric/is_nonzero.hpp>
-#include <boost/foreach.hpp>
-#include <boost/next_prior.hpp>
+#include <boost/range/iterator_range.hpp>
 
 namespace looper {
 
@@ -68,19 +67,19 @@ init(lattice_t const& lat,
 
     unsigned int max_type = 0;
     std::set<unsigned int> types;
-    BOOST_FOREACH(typename real_site_descriptor<lattice_t>::type const& s, sites(lat.rg())) {
+    for (typename real_site_descriptor<lattice_t>::type const& s : boost::make_iterator_range(sites(lat.rg()))) {
       unsigned int t = get(site_type_t(), lat.rg(), s);
       types.insert(t);
       max_type = max(max_type, t);
     }
 
-    BOOST_FOREACH(s_expression_type const& ex, average_expressions) {
+    for (s_expression_type const& ex : average_expressions) {
       average_elements.push_back(s_elements_type());
       s_elements_type& elms = average_elements.back();
       elms.get<0>() = ex.first;
       elms.get<1>().resize(max_type + 1);
       bool valid = true;
-      BOOST_FOREACH(unsigned int t, types)
+      for (unsigned int t : types)
         valid &= build_diagonal_matrix(ex.second, params_, mh, t, elms.get<1>()[t]);
       if (!valid) {
         std::cout << "WARNING: \"" << ex.first
@@ -89,13 +88,13 @@ init(lattice_t const& lat,
         average_elements.pop_back();
       }
     }
-    BOOST_FOREACH(s_expression_type const& ex, local_expressions) {
+    for (s_expression_type const& ex : local_expressions) {
       local_elements.push_back(s_elements_type());
       s_elements_type& elms = local_elements.back();
       elms.get<0>() = ex.first;
       elms.get<1>().resize(max_type + 1);
       bool valid = true;
-      BOOST_FOREACH(unsigned int t, types)
+      for (unsigned int t : types)
         valid &= build_diagonal_matrix(ex.second, params_, mh, t, elms.get<1>()[t]);
       if (!valid) {
         std::cout << "WARNING: \"" << ex.first
@@ -104,14 +103,14 @@ init(lattice_t const& lat,
         local_elements.pop_back();
       }
     }
-    BOOST_FOREACH(p_expression_type const& ex, correlation_expressions) {
+    for (p_expression_type const& ex : correlation_expressions) {
       correlation_elements.push_back(p_elements_type());
       p_elements_type& elms = correlation_elements.back();
       elms.get<0>() = ex.first;
       elms.get<1>().resize(max_type + 1);
       elms.get<2>().resize(max_type + 1);
       bool valid = true;
-      BOOST_FOREACH(unsigned int t, types) {
+      for (unsigned int t : types) {
         valid &= build_diagonal_matrix(ex.second.first, params_, mh, t, elms.get<1>()[t]);
         valid &= build_diagonal_matrix(ex.second.second, params_, mh, t, elms.get<2>()[t]);
       }
@@ -122,14 +121,14 @@ init(lattice_t const& lat,
         correlation_elements.pop_back();
       }
     }
-    BOOST_FOREACH(p_expression_type const& ex, structurefactor_expressions) {
+    for (p_expression_type const& ex : structurefactor_expressions) {
       strfactor_elements.push_back(p_elements_type());
       p_elements_type& elms = strfactor_elements.back();
       elms.get<0>() = ex.first;
       elms.get<1>().resize(max_type + 1);
       elms.get<2>().resize(max_type + 1);
       bool valid = true;
-      BOOST_FOREACH(unsigned int t, types) {
+      for (unsigned int t : types) {
         valid &= build_diagonal_matrix(ex.second.first, params_, mh, t, elms.get<1>()[t]);
         valid &= build_diagonal_matrix(ex.second.second, params_, mh, t, elms.get<2>()[t]);
       }

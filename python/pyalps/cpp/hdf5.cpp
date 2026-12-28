@@ -234,7 +234,7 @@ namespace alps {
                     try {
                         arr = alps::python::numpy_module().attr("asarray")(
                             l, nb::arg("dtype") = stack_dtype.empty()
-                                ? nb::none() : nb::cast(stack_dtype));
+                                ? nb::object(nb::none()) : nb::cast(stack_dtype));
                     } catch (nb::python_error &) {
                         arr = nb::object();
                     }

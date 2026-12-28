@@ -88,7 +88,7 @@ def test_comment_is_added_once_then_updated():
 def test_site_issue_is_opened_once_per_pr():
     helper = load_helper()
     text = helper.report([("dmrg", ["src/apps/dmrg/dmrg.h"], ["dmrg.md"])], for_site=True)
-    assert "The PR changes files" in text and "open an issue there" not in text
+    assert "The PR changes files" in text and "once this PR is merged" not in text
     assert "| Area | Changed in ALPS | Pages |" in text
 
     helper.gh = FakeGh({"search/issues": {"items": [{"title": "ALPS #50: check the website pages"}]},

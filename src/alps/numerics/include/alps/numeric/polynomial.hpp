@@ -20,8 +20,6 @@
 #include <alps/numeric/vector_functions.hpp>
 
 #include <boost/iterator/counting_iterator.hpp>
-#include <boost/bind/bind.hpp>
-#include <boost/lambda/lambda.hpp>
 
 
 namespace alps {
@@ -66,7 +64,7 @@ struct polynomial
       
       std::vector<T>  C_prime;
       C_prime.reserve(C.size()-1);
-      std::transform(boost::counting_iterator<unsigned int>(1), boost::counting_iterator<unsigned int>(C.size()), C.begin()+1, std::back_inserter(C_prime), boost::lambda::_1 * boost::lambda::_2);
+      std::transform(boost::counting_iterator<unsigned int>(1), boost::counting_iterator<unsigned int>(C.size()), C.begin()+1, std::back_inserter(C_prime), [](unsigned int i, auto const & c) { return i * c; });
 
       return std::inner_product(C_prime.begin(), C_prime.end(), X.begin(), 0.);
     }  

@@ -18,6 +18,7 @@
 
 #include <boost/variant/variant.hpp>
 #include <boost/variant/get.hpp>
+#include <cstdint>
 
 #ifdef ALPS_HAVE_MPI
     #include <alps/utilities/boost_mpi.hpp>
@@ -172,7 +173,7 @@ namespace alps {
                 }
 
                 // count
-                boost::uint64_t count() const;
+                std::uint64_t count() const;
 
             // mean, error
             #define ALPS_ACCUMULATOR_PROPERTY_PROXY(PROPERTY, TYPE)                                                 \
@@ -463,7 +464,7 @@ namespace alps {
                 accumulator_wrapper & operator=(std::shared_ptr<accumulator_wrapper> const & rhs);
 
                 // count
-                boost::uint64_t count() const;
+                std::uint64_t count() const;
 
             private:
                 // Visitors that need access to m_variant

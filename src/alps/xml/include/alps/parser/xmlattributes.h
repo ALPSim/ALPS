@@ -25,7 +25,6 @@
 #include <alps/config.h>
 #include <alps/xml_export.h>
 #include <boost/lexical_cast.hpp>
-#include <boost/throw_exception.hpp>
 #include <cstddef>
 #include <filesystem>
 #include <map>
@@ -104,7 +103,7 @@ public:
   }
   const value_type& operator[](const key_type& k) const {
     if (!defined(k))
-      boost::throw_exception(std::runtime_error("attribute not defined"));
+      throw std::runtime_error("attribute not defined");
     return list_[map_.find(k)->second].value();
   }
   value_type value_or_default(const key_type& k, const value_type& v) const {

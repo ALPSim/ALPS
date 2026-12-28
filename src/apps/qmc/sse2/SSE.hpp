@@ -22,7 +22,7 @@
 #include "../qmc.h"
 #include "SSE.Classes.hpp"
 #include "SSE.Histogram.hpp"
-#include <boost/cstdint.hpp>
+#include <cstdint>
 #include <boost/multi_array.hpp>
 #include <boost/vector_property_map.hpp>
 #include <vector>

@@ -16,14 +16,21 @@ block(SCOPE_FOR VARIABLES PROPAGATE pyalps_FOUND pyalps_NOT_FOUND_MESSAGE)
   endif()
   # nanobind types are shared only between modules with matching internals ABIs.
   # Check at configure time: a mismatch can otherwise abort Python on import.
-  if(NOT NB_DIR OR NOT EXISTS "${NB_DIR}/src/nb_abi.h")
+  # nanobind 3 defines the ABI version in src/nb_internals.h, nanobind 2 in src/nb_abi.h.
+  # Read both, so that an extension on the other major version gets the mismatch below.
+  set(consumer_abi "")
+  foreach(header IN ITEMS nb_internals.h nb_abi.h)
+    if(NB_DIR AND NOT consumer_abi AND EXISTS "${NB_DIR}/src/${header}")
+      file(STRINGS "${NB_DIR}/src/${header}" abi_line
+        REGEX "^#[ \t]*define[ \t]+NB_INTERNALS_VERSION[ \t]+[0-9]+")
+      string(REGEX MATCH "[0-9]+$" consumer_abi "${abi_line}")
+    endif()
+  endforeach()
+  if(NOT consumer_abi)
     set(pyalps_FOUND FALSE)
     set(pyalps_NOT_FOUND_MESSAGE "Call find_package(nanobind CONFIG REQUIRED) before find_package(pyalps)")
     return()
   endif()
-  file(STRINGS "${NB_DIR}/src/nb_abi.h" abi_line
-    REGEX "^#[ \t]*define[ \t]+NB_INTERNALS_VERSION[ \t]+[0-9]+")
-  string(REGEX MATCH "[0-9]+$" consumer_abi "${abi_line}")
   string(JSON wheel_abi ERROR_VARIABLE abi_error GET "${metadata}" nanobind internals_abi)
   string(JSON wheel_nb_version ERROR_VARIABLE version_error GET "${metadata}" nanobind version)
   if(abi_error OR version_error OR NOT consumer_abi STREQUAL wheel_abi)

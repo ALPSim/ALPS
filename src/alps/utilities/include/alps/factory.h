@@ -23,7 +23,6 @@
 
 #include <alps/config.h>
 #include <boost/shared_ptr.hpp>
-#include <boost/throw_exception.hpp>
 #include <map>
 #include <stdexcept>
 
@@ -117,7 +116,7 @@ public:
   {
     const_iterator it = creators_.find(k);
     if (it == creators_.end() || it->second == 0)
-      boost::throw_exception(std::runtime_error("Type not registered in alps::factory::create"));
+      throw std::runtime_error("Type not registered in alps::factory::create");
     return it->second->create();
   }
 

@@ -6,5 +6,4 @@ target_link_libraries(alps_numeric_io INTERFACE ALPS::numerics ALPS::hdf5)
 target_sources(alps_numeric_io INTERFACE
   FILE_SET numeric_io_headers TYPE HEADERS
   BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/include"
-  FILES include/alps/hdf5/matrix.hpp
-        include/alps/hdf5/numeric_vector.hpp)
+  FILES include/alps/hdf5/eigen.hpp)

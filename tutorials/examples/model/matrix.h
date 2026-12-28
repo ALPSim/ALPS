@@ -23,13 +23,13 @@
 
 #include <boost/tuple/tuple.hpp>
 #include <boost/tuple/tuple_comparison.hpp>
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/matrix_sparse.hpp>
-#include <boost/numeric/ublas/io.hpp>
+#include <alps/expression/eigen.h>
+#include <Eigen/Core>
+#include <Eigen/SparseCore>
 #include <cmath>
 
 
-template <class T, class M = boost::numeric::ublas::matrix<T> >
+template <class T, class M = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> >
 class HamiltonianMatrix : public alps::graph_helper<>
 {
 public:
@@ -40,12 +40,14 @@ public:
   void output(std::ostream& o, bool /* is_single */ = false) const 
   { 
     if (!built_) build(); 
-    o << matrix_;
+    // print all elements, also for a sparse matrix, one row per line
+    o << Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>(matrix_).format(
+           Eigen::IOFormat(Eigen::StreamPrecision, Eigen::DontAlignCols, ", ", "\n", "[", "]"));
   }
 
-  int rows() { return matrix_.size1(); }
-  int cols() { return matrix_.size2(); }
-  const T& operator()(int i, int j) const { return matrix_(i,j); }
+  int rows() { return matrix_.rows(); }
+  int cols() { return matrix_.cols(); }
+  T operator()(int i, int j) const { return matrix_.coeff(i,j); }
 
 
   void build() const;
@@ -138,8 +140,8 @@ void HamiltonianMatrix<T,M>::build() const
 
   // build matrix
   
-  matrix_.resize(states.size(),states.size(),false);
-  matrix_.clear();
+  matrix_.resize(states.size(),states.size());
+  matrix_.setZero();
   std::cout << states << "\n";
 
   // loop over sites
@@ -156,8 +158,8 @@ void HamiltonianMatrix<T,M>::build() const
           newstate[s]=js;                      // build target state
           int j = states.index(newstate);      // lookup target state
           if (j<states.size()) {
-            matrix_(i,j)+=val;                 // set matrix element
-            alps::simplify(matrix_(i,j));
+            matrix_.coeffRef(i,j)+=val;        // set matrix element
+            alps::simplify(matrix_.coeffRef(i,j));
           }
         }
       }
@@ -193,8 +195,8 @@ void HamiltonianMatrix<T,M>::build() const
                 if (f)
                   val=-val;
               }
-              matrix_(i,j)+=val;                    // set matrix element
-              alps::simplify(matrix_(i,j));
+              matrix_.coeffRef(i,j)+=val;           // set matrix element
+              alps::simplify(matrix_.coeffRef(i,j));
             }
           }
         }

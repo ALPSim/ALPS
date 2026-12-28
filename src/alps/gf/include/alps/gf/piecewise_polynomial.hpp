@@ -12,7 +12,6 @@
 #include <type_traits>
 #include <vector>
 #include <cassert>
-#include <boost/typeof/typeof.hpp>
 
 #include <alps/numeric/tensors.hpp>
 #include <alps/hdf5/archive.hpp>
@@ -319,7 +318,7 @@ namespace alps {
                 if (section_edges_ != other.section_edges_) {
                     throw std::runtime_error("Computing overlap between piecewise polynomials with different section edges are not supported");
                 }
-                typedef BOOST_TYPEOF(static_cast<T>(1.0)*static_cast<T2>(1.0))  Tr;
+                typedef decltype(static_cast<T>(1.0)*static_cast<T2>(1.0))  Tr;
 
                 const int k = this->order();
                 const int k2 = other.order();

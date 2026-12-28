@@ -19,7 +19,6 @@
 
 #include <alps/parser/parser.h>
 #include <alps/parser/xslt_path.h>
-#include <boost/throw_exception.hpp>
 #include <stdexcept>
 
 namespace alps {
@@ -36,7 +35,7 @@ ModelLibrary::ModelLibrary(const Parameters& parms)
   
   std::ifstream libfile(p.string().c_str());
   if(!libfile)
-    boost::throw_exception(std::runtime_error("Could not find model library file " + libname));
+    throw std::runtime_error("Could not find model library file " + libname);
   read_xml(libfile);
 }
 
@@ -45,7 +44,7 @@ void ModelLibrary::read_xml(const XMLTag& intag, std::istream& p)
 {
   XMLTag tag(intag);
   if (tag.name !="MODELS")
-    boost::throw_exception(std::runtime_error("<MODELS> tag needed at start of model library"));
+    throw std::runtime_error("<MODELS> tag needed at start of model library");
   tag=parse_tag(p);
   while (tag.name!="/MODELS") {
      if (tag.name=="SITEBASIS")
@@ -53,7 +52,7 @@ void ModelLibrary::read_xml(const XMLTag& intag, std::istream& p)
      else if (tag.name=="BASIS")
       bases_[tag.attributes["name"]]=BasisDescriptor<short>(tag,p,sitebases_);
     else if (tag.name=="OPERATOR")
-      boost::throw_exception(std::runtime_error("Global operator descriptions were removed after ALPS 1.2"));
+      throw std::runtime_error("Global operator descriptions were removed after ALPS 1.2");
     else if (tag.name=="SITEOPERATOR")
       site_operators_[tag.attributes["name"]]=SiteOperator(tag,p);
     else if (tag.name=="BONDOPERATOR")
@@ -63,7 +62,7 @@ void ModelLibrary::read_xml(const XMLTag& intag, std::istream& p)
     else if (tag.name=="HAMILTONIAN")
       hamiltonians_[tag.attributes["name"]]=HamiltonianDescriptor<short>(tag,p,bases_,global_operators_);
     else
-      boost::throw_exception(std::runtime_error("encountered unknown tag <" + tag.name+ "> while parsing <MODELS>"));
+      throw std::runtime_error("encountered unknown tag <" + tag.name+ "> while parsing <MODELS>");
     tag=parse_tag(p);
   }
 }
@@ -119,14 +118,14 @@ bool ModelLibrary::has_global_operator(const std::string& name) const
 const BasisDescriptor<short>& ModelLibrary::get_basis(const std::string& name) const
 {
   if (!has_basis(name))
-    boost::throw_exception(std::runtime_error("No basis named '" +name+"' found in model library"));
+    throw std::runtime_error("No basis named '" +name+"' found in model library");
   return bases_.find(name)->second;
 }
 
 const HamiltonianDescriptor<short>& ModelLibrary::get_hamiltonian(const std::string& name) const
 {
   if (!has_hamiltonian(name))
-    boost::throw_exception(std::runtime_error("No Hamiltonian named '" +name+"' found in model library"));
+    throw std::runtime_error("No Hamiltonian named '" +name+"' found in model library");
   return hamiltonians_.find(name)->second;
 }
 
@@ -144,14 +143,14 @@ HamiltonianDescriptor<short> ModelLibrary::get_hamiltonian(const std::string& na
 const SiteBasisDescriptor<short>& ModelLibrary::get_site_basis(const std::string& name) const
 {
   if (!has_site_basis(name))
-    boost::throw_exception(std::runtime_error("No site basis named '" +name+"' found in model library"));
+    throw std::runtime_error("No site basis named '" +name+"' found in model library");
   return sitebases_.find(name)->second;
 }
 
 SiteOperator ModelLibrary::get_site_operator(const std::string& name,Parameters const& p) const
 {
   if (!has_site_operator(name))
-    boost::throw_exception(std::runtime_error("No site operator named '" +name+"' found in model library"));
+    throw std::runtime_error("No site operator named '" +name+"' found in model library");
   SiteOperator op(site_operators_.find(name)->second);
   op.substitute_operators(*this,p);
   return op;
@@ -160,7 +159,7 @@ SiteOperator ModelLibrary::get_site_operator(const std::string& name,Parameters 
 BondOperator ModelLibrary::get_bond_operator(const std::string& name,Parameters const& p) const
 {
   if (!has_bond_operator(name))
-    boost::throw_exception(std::runtime_error("No bond operator named '" +name+"' found in model library"));
+    throw std::runtime_error("No bond operator named '" +name+"' found in model library");
   BondOperator op(bond_operators_.find(name)->second);
   op.substitute_operators(*this,p);
   return op;
@@ -169,7 +168,7 @@ BondOperator ModelLibrary::get_bond_operator(const std::string& name,Parameters 
 GlobalOperator ModelLibrary::get_global_operator(const std::string& name,Parameters const& p) const
 {
   if (!has_global_operator(name))
-    boost::throw_exception(std::runtime_error("No bond operator named '" +name+"' found in model library"));
+    throw std::runtime_error("No bond operator named '" +name+"' found in model library");
   GlobalOperator op(global_operators_.find(name)->second);
   op.substitute_operators(*this,p);
   return op;

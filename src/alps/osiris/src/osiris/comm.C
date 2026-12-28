@@ -54,7 +54,7 @@ void alps::comm_init(int& argc, char**& argv, bool usempi)
 void alps::comm_init(int&, char**&, bool usempi)
 {
   if (usempi)
-    boost::throw_exception(std::runtime_error("This program has not been compiled for use with MPI"));
+    throw std::runtime_error("This program has not been compiled for use with MPI");
 }
 
 #endif

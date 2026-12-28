@@ -73,7 +73,7 @@ public:
     }
     if (tmp.length()==0) {
       std::cerr << "no more arguments left\n";
-      boost::throw_exception(std::runtime_error("too few input values"));
+      throw std::runtime_error("too few input values");
     }
     if (paramsSet) return alps::evaluate<T>(tmp, myParams);
     else return alps::evaluate<T>(tmp);

@@ -27,20 +27,20 @@ namespace alps { namespace numeric {
 
 template<unsigned int N, class T>
 inline bool is_negative(T x,
-  typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0)
 { return is_nonzero<N>(x) && x < T(0); }
 template<unsigned int N, class T>
 inline bool is_negative(const T& x,
-  typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0)
 { return is_nonzero<N>(x) && x < T(0); }
 
 template<class T>
 inline bool is_negative(T x,
-  typename boost::enable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<std::is_arithmetic<T>::value >::type* = 0)
 { return is_nonzero(x) && x < T(0); }
 template<class T>
 inline bool is_negative(const T& x,
-  typename boost::disable_if<boost::is_arithmetic<T> >::type* = 0)
+  typename std::enable_if<!std::is_arithmetic<T>::value >::type* = 0)
 { return is_nonzero(x) && x < T(0); }
 
 inline bool is_negative(unsigned char) { return false; }

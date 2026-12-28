@@ -15,11 +15,11 @@
 #ifndef ALPS_GRAPH_CANONICAL_PROPERTIES_HPP
 #define ALPS_GRAPH_CANONICAL_PROPERTIES_HPP
 
+#include <type_traits>
 #include <alps/graph/canonical_properties_traits.hpp>
 #include <alps/graph/detail/canonical_properties_impl.hpp>
 #include <boost/graph/properties.hpp>
 
-#include <boost/mpl/if.hpp>
 #include <boost/container/flat_map.hpp>
 
 #ifndef NDEBUG
@@ -43,13 +43,13 @@ namespace alps {
             // pi = (V1, V2, ..., Vr), Vi = (n1, n2, ..., nk), ni element of G
             // uncolored graphs: pi is a unit partition (pi has only one part)
             // vertex colored graphs: pi has for each color one part
-            detail::initial_partition(G, pi, boost::mpl::bool_<has_property<alps::vertex_type_t, Graph>::vertex_property>());
-            typedef typename boost::mpl::if_c<
+            detail::initial_partition(G, pi, std::bool_constant<has_property<alps::vertex_type_t, Graph>::vertex_property>());
+            typedef typename std::conditional<
                   has_property<alps::vertex_type_t, Graph>::vertex_property
                 , detail::label::simple_vertex_coloring_policy
                 , detail::label::no_coloring_policy
             >::type vertex_policy;
-            typedef typename boost::mpl::if_c<
+            typedef typename std::conditional<
                   has_property<alps::edge_type_t, Graph>::edge_property
                 , detail::label::simple_edge_coloring_policy
                 , detail::label::no_coloring_policy
@@ -77,11 +77,11 @@ namespace alps {
             // pi = (V1, V2, ..., Vr), Vi = (n1, n2, ..., nk), ni element of G
             // uncolored graphs: pi is a unit partition (pi has only one part)
             // vertex colored graphs: pi has for each color one part
-            detail::initial_partition(G, pi, boost::mpl::bool_<has_property<alps::vertex_type_t, Graph>::vertex_property>());
+            detail::initial_partition(G, pi, std::bool_constant<has_property<alps::vertex_type_t, Graph>::vertex_property>());
 
             // Build the label coloring helpers
-            BOOST_STATIC_ASSERT(( has_property<alps::edge_type_t, Graph>::edge_property ));
-            typedef typename boost::mpl::if_c<
+            static_assert(has_property<alps::edge_type_t, Graph>::edge_property);
+            typedef typename std::conditional<
                   has_property<alps::vertex_type_t, Graph>::vertex_property
                 , detail::label::simple_vertex_coloring_policy
                 , detail::label::no_coloring_policy
@@ -119,16 +119,16 @@ namespace alps {
             // uncolored graphs: pi is a unit partition (pi has only one part)
             // vertex colored graphs: pi has for each color one part
             if(num_vertices(G) == 1)
-                detail::initial_partition(G, pi, boost::mpl::bool_<has_property<alps::vertex_type_t, Graph>::vertex_property>());
+                detail::initial_partition(G, pi, std::bool_constant<has_property<alps::vertex_type_t, Graph>::vertex_property>());
                 // symmetry breaking vertex is the only vertex -> there is only a single partition
             else
-                detail::initial_partition(G, pi, v, boost::mpl::bool_<has_property<alps::vertex_type_t, Graph>::vertex_property>());
-            typedef typename boost::mpl::if_c<
+                detail::initial_partition(G, pi, v, std::bool_constant<has_property<alps::vertex_type_t, Graph>::vertex_property>());
+            typedef typename std::conditional<
                   has_property<alps::vertex_type_t, Graph>::vertex_property
                 , detail::label::simple_vertex_coloring_policy
                 , detail::label::no_coloring_policy
             >::type vertex_policy;
-            typedef typename boost::mpl::if_c<
+            typedef typename std::conditional<
                   has_property<alps::edge_type_t, Graph>::edge_property
                 , detail::label::simple_edge_coloring_policy
                 , detail::label::no_coloring_policy

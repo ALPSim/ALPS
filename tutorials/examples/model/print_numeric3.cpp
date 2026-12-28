@@ -14,8 +14,6 @@
 
 /* $Id$ */
 
-#include <boost/numeric/ublas/matrix_sparse.hpp>
-#include <boost/numeric/ublas/io.hpp>
 
 #include <alps/model/hamiltonian_matrix.hpp>
 
@@ -24,19 +22,18 @@ int main()
 #ifndef BOOST_NO_EXCEPTIONS
 try {
 #endif
-  using namespace boost::numeric::ublas ;
 
   alps::Parameters parms;
   std::cin >> parms;
 
-  alps::hamiltonian_matrix<compressed_matrix<double, row_major> > matrix(parms);
+  alps::hamiltonian_matrix<Eigen::SparseMatrix<double, Eigen::RowMajor> > matrix(parms);
 
   if (matrix.uses_translation_invariance()) {
       std::cout << matrix.bloch_states_vector() << "\n";
   } else {
       std::cout << matrix.states_vector() << "\n";
   }
-  std::cout << matrix.matrix() << "\n";
+  std::cout << Eigen::MatrixXd(matrix.matrix()) << "\n";
 
 #ifndef BOOST_NO_EXCEPTIONS
 }

@@ -64,29 +64,29 @@ int SpinFactory::findDominantMatrixString(const alps::Parameters& parms) const
   int count = 0;
   /* should be done more elegantly ... */
   if (parms.defined("J")) 
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J"]));
+    count = std::max(count, countElements(parms["J"]));
   if (parms.defined("J'"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J'"]));
+    count = std::max(count, countElements(parms["J'"]));
   if (parms.defined("J0"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J0"]));
+    count = std::max(count, countElements(parms["J0"]));
   if (parms.defined("J1"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J1"]));
+    count = std::max(count, countElements(parms["J1"]));
   if (parms.defined("J2"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J2"]));
+    count = std::max(count, countElements(parms["J2"]));
   if (parms.defined("J3"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["J3"]));
+    count = std::max(count, countElements(parms["J3"]));
   if (parms.defined("D"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D"]));
+    count = std::max(count, countElements(parms["D"]));
   if (parms.defined("D'"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D'"]));
+    count = std::max(count, countElements(parms["D'"]));
   if (parms.defined("D0"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D0"]));
+    count = std::max(count, countElements(parms["D0"]));
   if (parms.defined("D1"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D1"]));
+    count = std::max(count, countElements(parms["D1"]));
   if (parms.defined("D2"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D2"]));
+    count = std::max(count, countElements(parms["D2"]));
   if (parms.defined("D3"))
-    count = std::max BOOST_PREVENT_MACRO_SUBSTITUTION (count, countElements(parms["D3"]));
+    count = std::max(count, countElements(parms["D3"]));
 
   return count;
 }
@@ -101,7 +101,7 @@ void SpinFactory::produceError(const alps::Parameters& parms) const
             << "Cannot produce model " << parms["MODEL"] << " with strings "
             << parms["D"] << " for D and " << parms["J"] 
             << " for J.\nAborting\n";
-  boost::throw_exception(std::runtime_error("invalid parameters"));
+  throw std::runtime_error("invalid parameters");
   std::exit(-5);
 }
 
@@ -166,8 +166,8 @@ alps::scheduler::Worker* SpinFactory::make_worker(
   else if (parms["MODEL"]=="Potts") {
     // the Potts field h favours color 0; with two numbers the first was silently ignored
     if (parms.defined("h") && countElements(parms["h"]) != 1)
-      boost::throw_exception(std::runtime_error(
-        "The Potts model takes one value for h, the field on color 0; got h=\"" + std::string(parms["h"]) + "\"."));
+      throw std::runtime_error(
+        "The Potts model takes one value for h, the field on color 0; got h=\"" + std::string(parms["h"]) + "\".");
     switch (int(parms["q"])) {
     case 3:
       return new SpinSim< PottsMoment<3>, MIdMatrix<double,2> >(where,parms,node);
@@ -176,12 +176,12 @@ alps::scheduler::Worker* SpinFactory::make_worker(
     case 10:
       return new SpinSim< PottsMoment<10>, MIdMatrix<double,2> >(where,parms,node);
     default:
-      boost::throw_exception(std::runtime_error(std::string(parms["q"]) 
-            + "-state Potts model not implemented in file factory.C"));
+      throw std::runtime_error(std::string(parms["q"]) 
+            + "-state Potts model not implemented in file factory.C");
     }
   }
   else 
-    boost::throw_exception(std::runtime_error(std::string(parms["MODEL"])
-              + " model not implemented in file factory.C"));
+    throw std::runtime_error(std::string(parms["MODEL"])
+              + " model not implemented in file factory.C");
   return 0;
 }

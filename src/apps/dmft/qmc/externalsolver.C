@@ -324,10 +324,10 @@ void ExternalSolver::call(std::string const& infile, std::string const& outfile)
   std::cerr << "Calling external solver " << exe_.string() << " as: "<<command<<std::endl;
   int result = std::system(command.c_str());
   if (result)
-    boost::throw_exception(std::runtime_error("System error code " +boost::lexical_cast<std::string>(result) + " encountered when executing command:\n"+command));
+    throw std::runtime_error("System error code " +boost::lexical_cast<std::string>(result) + " encountered when executing command:\n"+command);
   
   std::filesystem::remove(infile);
   
   if (!std::filesystem::exists(outfile))
-    boost::throw_exception(std::runtime_error("The external impurity solver failed to write the output file named " + outfile));
+    throw std::runtime_error("The external impurity solver failed to write the output file named " + outfile);
 }

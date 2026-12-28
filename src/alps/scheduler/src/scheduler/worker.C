@@ -71,7 +71,7 @@ Worker::Worker(const ProcessList& w,const alps::Parameters&  myparms,int32_t n)
     done_(false)
 {
   if( node<0||(node>=(int32_t)where.size()&&where.size()!=0))
-    boost::throw_exception(std::logic_error("illegal node number " + boost::lexical_cast<std::string,int>(n)+" in Worker::Worker"));
+    throw std::logic_error("illegal node number " + boost::lexical_cast<std::string,int>(n)+" in Worker::Worker");
   
   // TODO: create slave runs
 
@@ -93,7 +93,7 @@ Worker::Worker(const alps::Parameters&  myparms,int32_t n)
     done_(false)
 {
   if( node<0||(node>=(int32_t)where.size()&&where.size()!=0))
-    boost::throw_exception(std::logic_error("illegal node number " + boost::lexical_cast<std::string,int>(n)+" in Worker::Worker"));
+    throw std::logic_error("illegal node number " + boost::lexical_cast<std::string,int>(n)+" in Worker::Worker");
   
   // TODO: create slave runs
 
@@ -113,7 +113,7 @@ void Worker::load_worker(IDump& dump)
 {
   int32_t l(dump);
   if(l!=MCDump_run)
-    boost::throw_exception(std::runtime_error("dump does not contain a run"));
+    throw std::runtime_error("dump does not contain a run");
   int32_t u;
   dump >> u >> version;
   dump.set_version(version);
@@ -123,7 +123,7 @@ void Worker::load_worker(IDump& dump)
         + boost::lexical_cast<std::string,int32_t>(version) + 
         + " but this program can read only up to version "
         + boost::lexical_cast<std::string,int32_t>(MCDump_worker_version);
-    boost::throw_exception(std::runtime_error(msg));
+    throw std::runtime_error(msg);
   }
 
   if (version < 400) {
@@ -172,7 +172,7 @@ void Worker::load(hdf5::archive & ar)
 
   std::stringstream rngstream(state);
   if (rngname != rng_name())
-    boost::throw_exception(std::runtime_error("Created RNG " + rng_name() + " but attenprint to load " + rngname));
+    throw std::runtime_error("Created RNG " + rng_name() + " but attenprint to load " + rngname);
   engine_ptr->read(rngstream);
   if(node == 0)
       ar["/log/alps"] >> info;
@@ -243,7 +243,7 @@ void Worker::run()
 
 void Worker::write_xml(const std::filesystem::path&) const
 {
-  boost::throw_exception(std::runtime_error("XML output not implemented for the worker"));
+  throw std::runtime_error("XML output not implemented for the worker");
 }
 
 void Worker::load_from_file(const std::filesystem::path& fn,const std::filesystem::path& hdf5path)
@@ -369,7 +369,7 @@ void Worker::set_parameters(const alps::Parameters& p)
         << parms[it->key()] << " [= " << simplify_value(parms[it->key()],parms)
         << "], value2: " 
         << it->value() << " [= " << simplify_value(it->value(),p) << "]" << std::endl;
-        boost::throw_exception(std::runtime_error("Cannot change parameter " + it->key()));
+        throw std::runtime_error("Cannot change parameter " + it->key());
       }
       parms[it->key()]=it->value();
     }    

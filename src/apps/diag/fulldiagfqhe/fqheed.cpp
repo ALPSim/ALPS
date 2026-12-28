@@ -10,9 +10,9 @@
  *****************************************************************************/
 
 
-#include <boost/numeric/bindings/lapack/driver/syev.hpp>
-#include <boost/numeric/bindings/ublas.hpp>
-#include <boost/numeric/bindings/upper.hpp>
+#include <boost/numeric/ublas/matrix.hpp>
+#include <boost/numeric/ublas/vector.hpp>
+#include <alps/numeric/lapack.hpp>
 #include <alps/config.h>
 #include <alps/alea.h>
 
@@ -32,8 +32,6 @@ int maxstatestoprint=50; /* Maximum number of states to print out */
 /*****************************************/
 
 namespace ublas = boost::numeric::ublas;
-namespace lapack = boost::numeric::bindings::lapack;
-namespace bindings = boost::numeric::bindings;
 typedef boost::numeric::ublas::vector<double> dvector_type;
 typedef boost::numeric::ublas::vector<int> ivector_type;
 typedef ublas::matrix<double, ublas::column_major> dmatrix_type;
@@ -195,7 +193,8 @@ public:
         std::cout << " Computing Matrix Elements Finished "<< std::endl;
 
         std::cout << " Diagonalizing Matrix "<< std::endl;
-        bindings::lapack::syev('V', bindings::upper(HamiltonianMatrix), EigenvaluesVector);
+        // upper triangle of the column-major matrix; the eigenvectors replace it
+        alps::numeric::lapack::eigh('V', 'U', nmax, &HamiltonianMatrix(0,0), nmax, &EigenvaluesVector(0));
         std::cout << " Diagonalization finished "<< std::endl;
 
 

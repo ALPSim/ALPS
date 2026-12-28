@@ -122,7 +122,7 @@ multi_array<T,2> get_matrix(T,const SiteOperator& m, const SiteBasisDescriptor<I
   for (std::size_t i=0;i<f_matrix.shape()[0];++i)
     for (std::size_t j=0;j<f_matrix.shape()[1];++j)
       if (!ignore_fermion && f_matrix[i][j].second)
-        boost::throw_exception(std::runtime_error("Cannot convert fermionic operator to a bosonic matrix"));
+        throw std::runtime_error("Cannot convert fermionic operator to a bosonic matrix");
       else
         matrix[i][j]=f_matrix[i][j].first;
 
@@ -180,16 +180,16 @@ SiteOperator::matrix(const SiteBasisDescriptor<I>& b,  const Parameters& p) cons
         if (numeric::is_nonzero(term) && j < states.size()) {
           if (numeric::is_nonzero(mat[i][j].first)) {
             if (mat[i][j].second != evaluator.fermionic()) 
-              boost::throw_exception(std::runtime_error("Inconsistent fermionic nature of a matrix element: "
+              throw std::runtime_error("Inconsistent fermionic nature of a matrix element: "
                                     + boost::lexical_cast<std::string>(*tit) + " is inconsistent with "
                                     + boost::lexical_cast<std::string>(mat[i][j].first) + 
-                                    ". Please contact the library authors for an extension to the ALPS model library."));
+                                    ". Please contact the library authors for an extension to the ALPS model library.");
           }
           else
             mat[i][j].second=evaluator.fermionic();
-          if (boost::is_arithmetic<T>::value || is_complex<T>::value)
+          if (std::is_arithmetic<T>::value || is_complex<T>::value)
             if (!can_evaluate(boost::lexical_cast<std::string>(term)))
-              boost::throw_exception(std::runtime_error("Cannot evaluate expression " + boost::lexical_cast<std::string>(term)));
+              throw std::runtime_error("Cannot evaluate expression " + boost::lexical_cast<std::string>(term));
           mat[i][j].first += evaluate<T>(term);
           simplify(mat[i][j].first);
         }

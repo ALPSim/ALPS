@@ -82,52 +82,52 @@ bool Observable::is_signed() const
 void Observable::set_sign(const Observable&)
 {
   if(is_signed())
-    boost::throw_exception(std::logic_error("alps::Observable::set_sign not implemented."));
+    throw std::logic_error("alps::Observable::set_sign not implemented.");
   else
-    boost::throw_exception(std::logic_error("alps::Observable::set_sign called for unsigned Observable"));
+    throw std::logic_error("alps::Observable::set_sign called for unsigned Observable");
 }
 
 void Observable::clear_sign()
 {
   if(signed())
-    boost::throw_exception(std::logic_error("alps::Observable::clear_sign not implemented."));
+    throw std::logic_error("alps::Observable::clear_sign not implemented.");
   else
-    boost::throw_exception(std::logic_error("alps::Observable::clear_sign called for unsigned Observable"));
+    throw std::logic_error("alps::Observable::clear_sign called for unsigned Observable");
 }
 
 
 void Observable::set_sign_name(const std::string&)
 {
   if(signed())
-    boost::throw_exception(std::logic_error("alps::Observable::set_sign_name not implemented."));
+    throw std::logic_error("alps::Observable::set_sign_name not implemented.");
   else
-    boost::throw_exception(std::logic_error("alps::Observable::set_sign_name called for unsigned Observable"));
+    throw std::logic_error("alps::Observable::set_sign_name called for unsigned Observable");
 }
 
 const std::string Observable::sign_name() const
 {
   if(signed())
-    boost::throw_exception(std::logic_error("alps::Observable::sign_name not implemented."));
+    throw std::logic_error("alps::Observable::sign_name not implemented.");
   else
-    boost::throw_exception(std::logic_error("alps::Observable::sign_name called for unsigned Observable"));
+    throw std::logic_error("alps::Observable::sign_name called for unsigned Observable");
   return "";
 }
 
 const Observable& Observable::sign() const
 {
   if(signed())
-    boost::throw_exception(std::logic_error("alps::Observable::sign not implemented."));
+    throw std::logic_error("alps::Observable::sign not implemented.");
   else
-    boost::throw_exception(std::logic_error("alps::Observable::sign called for unsigned Observable"));
+    throw std::logic_error("alps::Observable::sign called for unsigned Observable");
   return (*reinterpret_cast<Observable*>(1));
 }
 
 const Observable& Observable::signed_observable() const
 {
   if(signed())
-    boost::throw_exception(std::logic_error("alps::Observable::signed_observable not implemented."));
+    throw std::logic_error("alps::Observable::signed_observable not implemented.");
   else
-    boost::throw_exception(std::logic_error("alps::Observable::signed_observable called for unsigned Observable"));
+    throw std::logic_error("alps::Observable::signed_observable called for unsigned Observable");
   return (*reinterpret_cast<Observable*>(1));
 }
 
@@ -153,12 +153,12 @@ bool Observable::can_merge(const Observable&) const
 
 void Observable::merge(const Observable&)
 {
-  boost::throw_exception(std::logic_error("alps::Observable::merge not implemented."));
+  throw std::logic_error("alps::Observable::merge not implemented.");
 }
 
 Observable* Observable::convert_mergeable() const
 {
-  boost::throw_exception(std::logic_error("alps::Observable::convert_mergeable not implemented."));
+  throw std::logic_error("alps::Observable::convert_mergeable not implemented.");
   return 0;
 }
 

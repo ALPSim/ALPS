@@ -25,7 +25,6 @@
 #include <alps/parser/parser.h>
 
 #include <algorithm>
-#include <boost/functional.hpp>
 
 #include <iostream>
 
@@ -51,8 +50,8 @@ public:
   typedef typename std::vector<HistogramObservableData<T> >::iterator iterator;
   typedef typename std::vector<HistogramObservableData<T> >::const_iterator const_iterator;
 
-  BOOST_STATIC_CONSTANT(uint32_t, version = alps::type_tag<T>::type::value
-      + (alps::type_tag<integer_type>::type::value << 8) + (6<<16));
+  static const uint32_t version = alps::type_tag<T>::type::value
+      + (alps::type_tag<integer_type>::type::value << 8) + (6<<16);
 
   //constructors
   HistogramObservableEvaluator(const std::string& n="");
@@ -276,7 +275,7 @@ inline HistogramObservableEvaluator<T>::HistogramObservableEvaluator(const std::
     automatic_naming_(false),
     all_(infile,intag)
 {
-    supertype::set_range(all_.min BOOST_PREVENT_MACRO_SUBSTITUTION (),all_.BOOST_PREVENT_MACRO_SUBSTITUTION max(),all_.stepsize());
+    supertype::set_range(all_.min(),all_.max(),all_.stepsize());
     update_super();
 }
 

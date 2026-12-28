@@ -17,87 +17,68 @@
 #ifndef IETL_LAPACK_H
 #define IETL_LAPACK_H
 
-#include <boost/numeric/bindings/lapack/driver/stev.hpp>
-#include <boost/numeric/bindings/lapack/computational/steqr.hpp>
-#include <boost/numeric/bindings/lapack/driver/syev.hpp>
-#include <boost/numeric/bindings/lapack/driver/heev.hpp>
-#include <complex>
-#include <cstdlib>
+#include <Eigen/Eigenvalues>
+#include <algorithm>
+#include <cstddef>
 #include <vector>
-#include <stdexcept>
 #include <cassert>
 
 #undef minor
 
-namespace ietl {
-  template <class T>
-    T* get_data(const std::vector<T>& v) {
-    if (v.empty())
-      return 0;
-    else
-      return const_cast<T*>(&v[0]);
-  }
-}
- 
-namespace ietl_lapack_dispatch {  
-
-  inline void stev(const char& jobz, fortran_int_t n, double dd[],double de[],
-                   double dz[],fortran_int_t ldz,fortran_int_t info) {
-    double* dwork = new double[2*n -2];
-    LAPACK_DSTEV(&jobz,&n,dd,de,dz,&ldz,dwork,&info);
-    delete[] dwork;
-    if (info)
-      throw std::runtime_error("Error return from dstev");
-  }
-
-
-  inline void stev(const char& jobz, fortran_int_t n, double dd[],double de[],
-                   std::complex<double> dz[],fortran_int_t ldz,fortran_int_t info) {
-    double* dwork = new double[2*n -2];
-    LAPACK_ZSTEQR(&jobz,&n,dd,de,dz,&ldz,dwork,&info);
-    delete[] dwork;
-    if (info)
-      throw std::runtime_error("Error return from zsteqr");
-  }
-  
-} // ietl2lapack_dispatch ends here.
+// Eigenvalues and eigenvectors of the Lanczos tridiagonal matrix, computed
+// with Eigen's symmetric tridiagonal QR solver. The functions keep the names
+// and conventions of the LAPACK routine dstev that they used to call: the
+// eigenvalues come in ascending order, and the return value is 0 on success.
 
 namespace ietl2lapack {
-      
+
+  namespace detail {
+    template <class Vector>
+    int stev(const Vector& alpha, const Vector& beta, Vector& eval,
+             typename Vector::value_type* z, std::size_t ldz, std::ptrdiff_t size) {
+      typedef typename Vector::value_type real_type;
+      typedef Eigen::Matrix<real_type, Eigen::Dynamic, Eigen::Dynamic> matrix_type;
+      typedef Eigen::Matrix<real_type, Eigen::Dynamic, 1> vector_type;
+      assert(size >= 0);
+      const std::size_t n = size > 0 ? std::size_t(size) : alpha.size();
+      assert(eval.size() >= n);
+      assert(alpha.size() >= n);
+      assert(beta.size() >= n);
+      if (n == 0) return 0;
+      // Eigen's tridiagonal solver does not scale its input, and its deflation
+      // test is not scale invariant: it loses accuracy on matrices with very
+      // small entries and fails on very large ones. So solve T / |T|_max.
+      vector_type diagonal = Eigen::Map<const vector_type>(&alpha[0], n);
+      vector_type subdiagonal = Eigen::Map<const vector_type>(n > 1 ? &beta[0] : 0, n - 1);
+      real_type scale = diagonal.cwiseAbs().maxCoeff();
+      if (n > 1) scale = (std::max)(scale, subdiagonal.cwiseAbs().maxCoeff());
+      if (!(scale > 0)) scale = 1;  // the zero matrix
+      diagonal /= scale;
+      subdiagonal /= scale;
+      Eigen::SelfAdjointEigenSolver<matrix_type> solver;
+      solver.computeFromTridiagonal(diagonal, subdiagonal,
+                                    z ? Eigen::ComputeEigenvectors : Eigen::EigenvaluesOnly);
+      if (solver.info() != Eigen::Success) return 1;
+      Eigen::Map<vector_type>(&eval[0], n) = scale * solver.eigenvalues();
+      if (z)
+        Eigen::Map<matrix_type, 0, Eigen::OuterStride<> >(z, n, n, Eigen::OuterStride<>(ldz))
+          = solver.eigenvectors();
+      return 0;
+    }
+  }
+
+  /// Eigenvalues of the n x n tridiagonal matrix with diagonal alpha and
+  /// subdiagonal beta (n = 0: the size of alpha).
   template<class Vector>
-    fortran_int_t stev(const Vector& alpha, const Vector& beta, Vector& eval, fortran_int_t n) {  
-    if (n==0) n = alpha.size();
-    std::copy(alpha.begin(),alpha.begin() + n, eval.begin()); 
-    assert(eval.size() >= n);
-    assert(alpha.size() >= n);
-    assert(beta.size() >= n);
-    Vector beta_tmp(n);
-    std::copy(beta.begin(),beta.begin() + n, beta_tmp.begin()); 
-    Vector z; // not referenced
-    char _jobz = 'N';
-    fortran_int_t _info=0;    
-    fortran_int_t _ldz = 1; 
-    ietl_lapack_dispatch::stev(_jobz, n, ietl::get_data(eval), ietl::get_data(beta_tmp), ietl::get_data(z),_ldz, _info);
-    return _info;
+    int stev(const Vector& alpha, const Vector& beta, Vector& eval, std::ptrdiff_t n) {
+    return detail::stev(alpha, beta, eval, 0, 1, n);
   }
-  
+
+  /// As above; the columns of z are the orthonormal eigenvectors.
   template<class Vector, class FortranMatrix>
-    int stev(const Vector& alpha, const Vector& beta, Vector& eval, FortranMatrix& z, fortran_int_t n) {  
-    if (n==0) n = alpha.size();
-    std::copy(alpha.begin(),alpha.begin() + n, eval.begin()); 
-        assert(eval.size()>=static_cast<std::size_t>(n));
-    assert(alpha.size()>=static_cast<std::size_t>(n));
-    assert(beta.size()>=static_cast<std::size_t>(n)); 
-    Vector beta_tmp(n);
-    std::copy(beta.begin(),beta.begin() + n, beta_tmp.begin()); 
-    char _jobz;
-    fortran_int_t _info=0;
-    _jobz = 'V';
-    fortran_int_t _ldz = z.minor(); 
-    ietl_lapack_dispatch::stev(_jobz, n, ietl::get_data(eval), ietl::get_data(beta_tmp),z.data(),_ldz, _info);
-    return _info;
+    int stev(const Vector& alpha, const Vector& beta, Vector& eval, FortranMatrix& z, std::ptrdiff_t n) {
+    return detail::stev(alpha, beta, eval, z.data(), z.minor(), n);
   }
-  
-  
-} 
+
+}
 #endif

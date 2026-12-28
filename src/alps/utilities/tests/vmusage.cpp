@@ -14,7 +14,6 @@
 
 #include <alps/utilities/vmusage.hpp>
 #include <boost/lexical_cast.hpp>
-#include <boost/foreach.hpp>
 #include <iostream>
 
 #include <gtest/gtest.h>

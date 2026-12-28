@@ -36,7 +36,7 @@
 #include <alps/hdf5.hpp>
 
 #include <filesystem>
-#include <boost/type_traits.hpp>
+#include <type_traits>
 #include <complex>
 #include <vector>
 #include <string>
@@ -161,7 +161,7 @@ class ALPS_DECL Observable {
   {
     RecordableObservable<T>* obs = dynamic_cast<RecordableObservable<T>*>(this);
     if (obs==0)
-      boost::throw_exception(std::runtime_error("Cannot add measurement to observable " + name()));
+      throw std::runtime_error("Cannot add measurement to observable " + name());
     obs->add(x);
   }
 
@@ -170,7 +170,7 @@ class ALPS_DECL Observable {
   {
     RecordableObservable<T>* obs = dynamic_cast<RecordableObservable<T>*>(this);
     if (obs==0)
-      boost::throw_exception(std::runtime_error("Cannot add measurement to observable " + name()));
+      throw std::runtime_error("Cannot add measurement to observable " + name());
     obs->add(x,s);
   }
 private:
@@ -198,7 +198,7 @@ struct pick_add_merge<false> {
 template <class T>
 void Observable::operator<<(const T& x)
 {
-    detail::pick_add_merge<boost::is_base_and_derived<Observable,T>::value>::add_or_merge(*this,x);
+    detail::pick_add_merge<std::is_base_of<Observable,T>::value && !std::is_same<Observable,T>::value>::add_or_merge(*this,x);
 }
 
 } // end namespace alps

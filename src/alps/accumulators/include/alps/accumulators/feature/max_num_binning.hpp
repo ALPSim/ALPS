@@ -24,7 +24,6 @@
 #include <alps/numeric/outer_product.hpp>
 #include <alps/type_traits/covariance_type.hpp>
 
-#include <boost/utility.hpp>
 #include <boost/function.hpp>
 
 #include <stdexcept>

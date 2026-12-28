@@ -20,13 +20,12 @@ int main()
 #ifndef BOOST_NO_EXCEPTIONS
 try {
 #endif
-  using namespace boost::numeric::ublas ;
 
   alps::Parameters parms;
   std::cin >> parms;
 
   HamiltonianMatrix<alps::Expression,
-    compressed_matrix<alps::Expression,row_major> > matrix(parms);
+    Eigen::SparseMatrix<alps::Expression, Eigen::RowMajor> > matrix(parms);
 //  HamiltonianMatrix<alps::Expression> matrix(parms);
 
   std::cout << matrix << "\n";

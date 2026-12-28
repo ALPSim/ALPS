@@ -20,7 +20,7 @@ namespace alps {
 
 void CompositeXMLHandler::add_handler(XMLHandlerBase& handler) {
   if (handlers_.find(handler.basename()) != handlers_.end())
-    boost::throw_exception(std::invalid_argument("XMLHandlerSet: duplicated handler for tag : " + handler.basename()));
+    throw std::invalid_argument("XMLHandlerSet: duplicated handler for tag : " + handler.basename());
   handlers_[handler.basename()] = &handler;
 }
 bool CompositeXMLHandler::has_handler(const XMLHandlerBase& handler) const {
@@ -34,15 +34,15 @@ void CompositeXMLHandler::start_element(const std::string& name,
   const XMLAttributes& attributes, xml::tag_type type) {
   if (level_ == 0) {
     if (type == xml::element && name != basename())
-      boost::throw_exception(std::runtime_error(
-        "XMLCompositeHandler: unknown start tag : " + name));
+      throw std::runtime_error(
+        "XMLCompositeHandler: unknown start tag : " + name);
     start_top(name, attributes, type);
   } else if (level_ == 1) {
     if (start_element_impl(name, attributes, type) == false) {
       map_type::const_iterator h = handlers_.find(name);
       if (h == handlers_.end())
-        boost::throw_exception(std::runtime_error(
-          "XMLCompositeHandler: unknown start tag : " + name));
+        throw std::runtime_error(
+          "XMLCompositeHandler: unknown start tag : " + name);
       start_child(name, attributes, type);
       current_ = h->second;
       current_->start_element(name, attributes, type);
@@ -50,8 +50,8 @@ void CompositeXMLHandler::start_element(const std::string& name,
   } else {
     if (current_ == 0) {
       if (start_element_impl(name, attributes, type) == false) {
-        boost::throw_exception(std::runtime_error(
-          "XMLCompositeHandler: unknown start tag : " + name));
+        throw std::runtime_error(
+          "XMLCompositeHandler: unknown start tag : " + name);
       }
     } else {
       current_->start_element(name, attributes, type);
@@ -66,8 +66,8 @@ void CompositeXMLHandler::end_element(const std::string& name,
   } else {
     if (current_ == 0) {
       if (end_element_impl(name, type) == false)
-        boost::throw_exception(std::runtime_error(
-          "XMLCompositeHandler: unknown end tag : " + name));
+        throw std::runtime_error(
+          "XMLCompositeHandler: unknown end tag : " + name);
     } else {
       current_->end_element(name, type);
       if (level_ == 2) {
@@ -81,8 +81,8 @@ void CompositeXMLHandler::end_element(const std::string& name,
 void CompositeXMLHandler::text(const std::string& text) {
   if (current_ == 0) {
     if (text_impl(text) == false)
-      boost::throw_exception(std::runtime_error(
-        "XMLCompositeHandler: text is not allowed here"));
+      throw std::runtime_error(
+        "XMLCompositeHandler: text is not allowed here");
   } else {
     current_->text(text);
   }

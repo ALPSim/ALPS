@@ -23,10 +23,6 @@
 
 #include <boost/accumulators/numeric/functional/vector.hpp>
 #include <boost/accumulators/numeric/functional.hpp>
-#include <boost/throw_exception.hpp>
-#include <boost/lambda/lambda.hpp>
-#include <boost/lambda/bind.hpp>
-#include <boost/bind/bind.hpp>
 
 #include <vector>
 #include <algorithm>
@@ -43,7 +39,7 @@ namespace alps {
                 template<typename T>                                                                                            \
                 std::vector<T> & OP_NAME (std::vector<T> & lhs, std::vector<T> const & rhs) {                                   \
                     if(lhs.size() != rhs.size())                                                                                \
-                        boost::throw_exception(std::runtime_error("std::vectors must have the same size!" + ALPS_STACKTRACE));  \
+                        throw std::runtime_error("std::vectors must have the same size!" + ALPS_STACKTRACE);  \
                     else                                                                                                        \
                         std::transform(lhs.begin(), lhs.end(), rhs.begin(), lhs.begin(), std:: OPERATOR <T>() );                \
                     return lhs;                                                                                                 \
@@ -60,7 +56,7 @@ namespace alps {
             template<> struct inf<std::vector<double> > {
                 operator std::vector<double> const() {
                     std::vector<double> retval;
-                    BOOST_FOREACH(double & arg, retval) {
+                    for (double & arg : retval) {
                         arg = std::numeric_limits<double>::infinity();
                     }
                     return retval;
@@ -142,7 +138,7 @@ namespace alps {
             }
             template<typename T>
             std::vector<T> operator / (T const & scalar, std::vector<T> rhs) {
-                std::transform(rhs.begin(), rhs.end(), rhs.begin(), scalar / boost::lambda::_1);
+                std::transform(rhs.begin(), rhs.end(), rhs.begin(), [scalar](T const & x) { return scalar / x; });
                 return rhs;
             }
 
@@ -185,7 +181,8 @@ namespace alps {
 
             template<typename T, typename U> std::vector<T> pow(std::vector<T> vec, U index) {
                 using std::pow;
-                std::transform(vec.begin(), vec.end(), vec.begin(), boost::lambda::bind<T>(static_cast<T (*)(T, U)>(&pow), boost::lambda::_1, index));
+                T (*power)(T, U) = &pow;
+                std::transform(vec.begin(), vec.end(), vec.begin(), [power, index](T const & x) -> T { return power(x, index); });
                 return vec;
             }
         }

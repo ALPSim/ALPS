@@ -28,22 +28,22 @@ namespace alps {
 
 template<class C>
 struct fixed_capacity_traits {
-  BOOST_STATIC_CONSTANT(bool, capacity_is_fixed = false);
+  static const bool capacity_is_fixed = false;
 };
 
 // specializations for fixed_capacity_[vector,deque]
 
 template<class T, std::size_t N, class C>
 struct fixed_capacity_traits<fixed_capacity_vector<T, N, C> > {
-  BOOST_STATIC_CONSTANT(bool, capacity_is_fixed = true);
-  BOOST_STATIC_CONSTANT(std::size_t, static_max_size = N);
+  static const bool capacity_is_fixed = true;
+  static const std::size_t static_max_size = N;
 };
 
 
 template<class T, std::size_t N, class C>
 struct fixed_capacity_traits<fixed_capacity_deque<T, N, C> > {
-  BOOST_STATIC_CONSTANT(bool, capacity_is_fixed = true);
-  BOOST_STATIC_CONSTANT(std::size_t, static_max_size = N);
+  static const bool capacity_is_fixed = true;
+  static const std::size_t static_max_size = N;
 };
 
 // specializations for adaptors using fixed_capacity_[vector,deque] as

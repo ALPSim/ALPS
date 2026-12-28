@@ -17,12 +17,12 @@
 #ifndef ALPS_LATTICE_PROPERTYMAP_H
 #define ALPS_LATTICE_PROPERTYMAP_H
 
+#include <type_traits>
 #include <alps/config.h>
 #include <boost/pending/property.hpp>
 #include <boost/graph/graph_traits.hpp>
-#include <boost/any.hpp>
 #include <boost/version.hpp>
-#include <boost/mpl/if.hpp>
+#include <boost/any.hpp>
 
 
 //
@@ -80,13 +80,13 @@ struct get_const_type_member {
 
 template <bool Found, class PropertyList, class Tag, class Default>
 struct found_property_type_or_default_impl {
-  BOOST_STATIC_CONSTANT(bool, found=false);
+  static const bool found=false;
   typedef Default type;
 };
 
 template <class PropertyList, class Tag, class Default>
 struct found_property_type_or_default_impl<true,PropertyList,Tag,Default> {
-  BOOST_STATIC_CONSTANT(bool, found=true);
+  static const bool found=true;
   typedef typename boost::property_value<PropertyList,Tag>::type type;
 };
 // helper functions to probe for graph properties
@@ -109,12 +109,12 @@ struct found_property_type_or_default
 
 template <class Property, class Graph, class Default=int>
 struct has_property {
-  BOOST_STATIC_CONSTANT(bool, vertex_property=false);
-  BOOST_STATIC_CONSTANT(bool, edge_property=false);
-  BOOST_STATIC_CONSTANT(bool, graph_property=false);
-  BOOST_STATIC_CONSTANT(bool, any_property=false);
-  BOOST_STATIC_CONSTANT(bool, site_property = vertex_property);
-  BOOST_STATIC_CONSTANT(bool, bond_property = edge_property);
+  static const bool vertex_property=false;
+  static const bool edge_property=false;
+  static const bool graph_property=false;
+  static const bool any_property=false;
+  static const bool site_property = vertex_property;
+  static const bool bond_property = edge_property;
   typedef Default vertex_property_type;
   typedef Default edge_property_type;
   typedef Default graph_property_type;
@@ -128,17 +128,17 @@ template <class s1, class s2, class s3, class VP, class EP, class GP, class s4, 
 struct has_property<P, boost::adjacency_list<s1,s2,s3,VP,EP,GP,s4>, D>
 {
   typedef boost::adjacency_list<s1,s2,s3,VP,EP,GP,s4> Graph;
-  BOOST_STATIC_CONSTANT(bool, vertex_property = (detail::found_property_type_or_default<VP,P,D>::found));
-  BOOST_STATIC_CONSTANT(bool, edge_property   = (detail::found_property_type_or_default<EP,P,D>::found));
-  BOOST_STATIC_CONSTANT(bool, graph_property  = (detail::found_property_type_or_default<GP,P,D>::found));
-  BOOST_STATIC_CONSTANT(bool, any_property = (edge_property || vertex_property || graph_property));
-  BOOST_STATIC_CONSTANT(bool, site_property = vertex_property);
-  BOOST_STATIC_CONSTANT(bool, bond_property = edge_property);
+  static const bool vertex_property = (detail::found_property_type_or_default<VP,P,D>::found);
+  static const bool edge_property   = (detail::found_property_type_or_default<EP,P,D>::found);
+  static const bool graph_property  = (detail::found_property_type_or_default<GP,P,D>::found);
+  static const bool any_property = (edge_property || vertex_property || graph_property);
+  static const bool site_property = vertex_property;
+  static const bool bond_property = edge_property;
   typedef typename detail::found_property_type_or_default<VP,P,D>::type vertex_property_type;
   typedef typename detail::found_property_type_or_default<EP,P,D>::type edge_property_type;
   typedef typename detail::found_property_type_or_default<GP,P,D>::type graph_property_type;
-  typedef typename boost::mpl::if_c<edge_property,edge_property_type,
-    typename boost::mpl::if_c<vertex_property,vertex_property_type,
+  typedef typename std::conditional<edge_property,edge_property_type,
+    typename std::conditional<vertex_property,vertex_property_type,
     graph_property_type>::type>::type property_type;
   typedef property_type type;
   typedef vertex_property_type site_property_type;
@@ -162,18 +162,18 @@ template <class s1, class s2, class s3, class VP, class EP, class GP, class s4, 
 struct has_property<P, const boost::adjacency_list<s1,s2,s3,VP,EP,GP,s4>, D>
 {
   typedef boost::adjacency_list<s1,s2,s3,VP,EP,GP,s4> Graph;
-  BOOST_STATIC_CONSTANT(bool, vertex_property = (detail::found_property_type_or_default<VP,P,D>::found));
-  BOOST_STATIC_CONSTANT(bool, edge_property   = (detail::found_property_type_or_default<EP,P,D>::found));
-  BOOST_STATIC_CONSTANT(bool, graph_property  = (detail::found_property_type_or_default<GP,P,D>::found));
-  BOOST_STATIC_CONSTANT(bool, any_property =
-    (edge_property || vertex_property || graph_property));
-  BOOST_STATIC_CONSTANT(bool, site_property = vertex_property);
-  BOOST_STATIC_CONSTANT(bool, bond_property = edge_property);
+  static const bool vertex_property = (detail::found_property_type_or_default<VP,P,D>::found);
+  static const bool edge_property   = (detail::found_property_type_or_default<EP,P,D>::found);
+  static const bool graph_property  = (detail::found_property_type_or_default<GP,P,D>::found);
+  static const bool any_property =
+    (edge_property || vertex_property || graph_property);
+  static const bool site_property = vertex_property;
+  static const bool bond_property = edge_property;
   typedef typename detail::found_property_type_or_default<VP,P,D>::type vertex_property_type;
   typedef typename detail::found_property_type_or_default<EP,P,D>::type edge_property_type;
   typedef typename detail::found_property_type_or_default<GP,P,D>::type graph_property_type;
-  typedef typename boost::mpl::if_c<edge_property,edge_property_type,
-    typename boost::mpl::if_c<vertex_property,vertex_property_type,
+  typedef typename std::conditional<edge_property,edge_property_type,
+    typename std::conditional<vertex_property,vertex_property_type,
     graph_property_type>::type>::type property_type;
   typedef property_type type;
   typedef vertex_property_type site_property_type;
@@ -198,7 +198,7 @@ struct property_map
 {
   typedef typename boost::mpl::eval_if_c<
       has_property<P,G>::graph_property
-    , boost::add_reference<typename boost::graph_property<G,P>::type>
+    , std::add_lvalue_reference<typename boost::graph_property<G,P>::type>
     , boost::mpl::eval_if_c<
           has_property<P,G>::any_property
         , boost::property_map<G,P>
@@ -208,7 +208,7 @@ struct property_map
 
   typedef typename boost::mpl::eval_if_c<
       has_property<P,G>::graph_property
-    , boost::add_reference<typename boost::graph_property<G,P>::type const>
+    , std::add_lvalue_reference<typename boost::graph_property<G,P>::type const>
     , boost::mpl::eval_if_c<
           has_property<P,G>::any_property
         , detail::get_const_type_member< boost::property_map<G,P> >
@@ -222,7 +222,7 @@ struct property_map<P, const G, Default>
 {
   typedef typename boost::mpl::eval_if_c<
       has_property<P,G>::graph_property
-    , boost::add_reference<typename boost::graph_property<G,P>::type const>
+    , std::add_lvalue_reference<typename boost::graph_property<G,P>::type const>
     , boost::mpl::eval_if_c<
           has_property<P,G>::any_property
         , detail::get_const_type_member< boost::property_map<G,P> >
@@ -250,7 +250,7 @@ struct put_get_helper<true>
   template <class P, class G>
   static typename property_map<P,G,int>::type get_property (P p, G& g) 
   { 
-    BOOST_STATIC_ASSERT((has_property<P,G>::graph_property));
+    static_assert(has_property<P,G>::graph_property);
     return boost::get_property(g,p);
   }
 };
@@ -261,7 +261,7 @@ struct put_get_helper<false>
   template <class P, class G, class V>
   static singleton_property_map<V> get (P, const G&, const V& v)
   { 
-    BOOST_STATIC_ASSERT((!has_property<P,G>::any_property));
+    static_assert(!has_property<P,G>::any_property);
     return singleton_property_map<V>(v);
   }
 
@@ -269,8 +269,8 @@ struct put_get_helper<false>
   template <class P, class G>
   static typename property_map<P,G,int>::type get_property (P p, G& g) 
   { 
-    BOOST_STATIC_ASSERT((has_property<P,G>::any_property));
-    BOOST_STATIC_ASSERT((!has_property<P,G>::graph_property));
+    static_assert(has_property<P,G>::any_property);
+    static_assert(!has_property<P,G>::graph_property);
     return boost::get(p,g);
   }
 };

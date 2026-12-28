@@ -87,8 +87,9 @@ execute_process(
   COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir
   OUTPUT_VARIABLE nanobind_ROOT
   OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
-find_package(nanobind 2.15.0 EXACT CONFIG REQUIRED)
-file(STRINGS "${NB_DIR}/src/nb_abi.h" _nb_abi_line
+find_package(nanobind 3.1.0 EXACT CONFIG REQUIRED)
+# nanobind 3 defines its internals ABI in nb_internals.h (nanobind 2: nb_abi.h).
+file(STRINGS "${NB_DIR}/src/nb_internals.h" _nb_abi_line
   REGEX "^#[ \t]*define[ \t]+NB_INTERNALS_VERSION[ \t]+[0-9]+")
 string(REGEX MATCH "[0-9]+$" PYALPS_NANOBIND_ABI "${_nb_abi_line}")
 if(NOT PYALPS_NANOBIND_ABI)

@@ -18,8 +18,7 @@
 #include "power.h"
 #include <alps/alea.h>
 #include <boost/call_traits.hpp>
-#include <boost/mpl/bool.hpp>
-#include <boost/type_traits/is_base_of.hpp>
+#include <type_traits>
 #include <string>
 #include <vector>
 
@@ -57,13 +56,13 @@ void add_vector_obs(alps::ObservableSet& m, std::string const& name,
 
 // for path integral
 template<typename OP>
-inline void proceed(boost::mpl::true_, double& t, OP const& op) { t = op.time(); }
+inline void proceed(std::true_type, double& t, OP const& op) { t = op.time(); }
 template<typename OP>
-inline void proceed(boost::mpl::false_, double, OP const&) {}
+inline void proceed(std::false_type, double, OP const&) {}
 
 // for sse
-inline void proceed(boost::mpl::true_, double& t) { t += 1; }
-inline void proceed(boost::mpl::false_, double) {}
+inline void proceed(std::true_type, double& t) { t += 1; }
+inline void proceed(std::false_type, double) {}
 
 
 //
@@ -241,7 +240,7 @@ private:
 public:
   static void pre_evaluate(alps::ObservableSet& m, alps::Parameters const& params,
     alps::ObservableSet const& m_in) {
-    impl<boost::is_base_of<has_pre_evaluator_tag, MEASUREMENT>::value, MEASUREMENT>::
+    impl<std::is_base_of<has_pre_evaluator_tag, MEASUREMENT>::value, MEASUREMENT>::
       pre_evaluate(m, params, m_in);
   }
 };
@@ -264,7 +263,7 @@ private:
 public:
   static void evaluate(alps::ObservableSet& m, alps::Parameters const& params,
     alps::ObservableSet const& m_in) {
-    impl<boost::is_base_of<has_evaluator_tag, MEASUREMENT>::value, MEASUREMENT>::
+    impl<std::is_base_of<has_evaluator_tag, MEASUREMENT>::value, MEASUREMENT>::
       evaluate(m, params, m_in);
   }
 };
@@ -313,7 +312,7 @@ struct accumulator {
 };
 
 template<typename ESTIMATOR, typename FRAGMENT>
-struct accumulator<ESTIMATOR, FRAGMENT, boost::mpl::true_> {
+struct accumulator<ESTIMATOR, FRAGMENT, std::true_type> {
   typedef ESTIMATOR estimator_t;
   typedef typename estimate<estimator_t>::type estimate_t;
   typedef typename estimator_t::lattice_t lattice_t;

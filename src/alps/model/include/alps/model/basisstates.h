@@ -273,7 +273,7 @@ void basis_states<I,S,SS>::build(const std::vector<std::pair<std::string,half_in
   if (!check_sort()) {
     std::sort(super_type::begin(),super_type::end());
     if (!check_sort())
-      boost::throw_exception(std::logic_error("Basis not sorted correctly"));
+      throw std::logic_error("Basis not sorted correctly");
   }
 }
 
