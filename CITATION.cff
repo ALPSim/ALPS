@@ -1,6 +1,6 @@
 # Bibliographic authority. Application citation rules live in CITATIONS.yaml.
 cff-version: 1.2.0
-message: For application-specific citation guidance, see CITATIONS.yaml and the generated CITATION.md.
+message: For application-specific citation guidance, see CITATIONS.yaml and https://alps.comp-phys.org/documentation/pubs/refs/
 title: 'ALPS: Algorithms and Libraries for Physics Simulations'
 authors:
 - name: ALPS collaboration

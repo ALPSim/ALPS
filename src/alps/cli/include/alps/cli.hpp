@@ -25,7 +25,7 @@ private:
 /// True for serial execution or MPI rank zero, independent of scheduler mode.
 ALPS_CLI_DECL bool cli_is_master();
 
-/// Handle a standalone --help/-h, --license/-l, or --citations query on rank zero.
+/// Handle a standalone --help/-h, --license/-l, --citations, or --bibtex query on rank zero.
 /// An optional --mpi is accepted. Multiple queries or calculation arguments are
 /// rejected. Returns false for a calculation invocation (including after --).
 ALPS_CLI_DECL bool handle_cli_information(int argc, char** argv,
