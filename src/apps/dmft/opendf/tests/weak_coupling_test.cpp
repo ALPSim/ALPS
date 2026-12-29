@@ -13,6 +13,9 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <vector>
+
 using namespace opendf;
 
 namespace {
@@ -98,4 +101,40 @@ TEST(weak_coupling, first_and_second_order)
     EXPECT_GT(sigma2.abs().maxCoeff(), 1e-8);
     EXPECT_LT((odd - sigma1).abs().maxCoeff(), 1e-3 * sigma1.abs().maxCoeff());
     EXPECT_LT((even - sigma2).abs().maxCoeff(), 1e-3 * sigma2.abs().maxCoeff());
+}
+
+// The physical self-energy to first order in U, away from half filling. The impurity is a level
+// at -mu without bath, with the density n0 = f(-mu) per spin, so g = 1/(iw + mu - U n0). On the
+// lattice the first order is the Hartree term with the lattice density n = 1/N sum_k f(e_k - mu):
+// the dual fermions must turn U n0 into U n. The reference has no Matsubara sum and no dual
+// quantities; the finite frequency box costs a relative 4e-4.
+TEST(weak_coupling, hartree_term_of_the_lattice)
+{
+    const double U = 1e-3, beta = 2.0, mu = 0.7;
+    const int nf = 8, nb = 2 * nf, kpts = 4; // nb: all pairs of fermionic frequencies
+    const lattice lat = lattice::from_name("triangular", 1.0, 0.6);
+    const auto fermi = [&](double e) { return 1.0 / (std::exp(beta * e) + 1.0); };
+    df_parameters p = opendf_test::quiet();
+    p.nbosonic = nb;
+    p.df_sc_iter = 1;
+
+    const double n0 = fermi(-mu);
+    std::vector<gk_type> correction; // for +U and -U: the even orders cancel in the difference
+    for (double u : {U, -U}) {
+        df_input in = weak_coupling_input(u, beta, nf, nb);
+        in.delta.setZero();
+        for (int w = 0; w < in.fgrid.size; ++w) in.gw[w] = 1.0 / (in.fgrid.value(w) + mu - u * n0);
+        ladder_df df(in, lat, kpts);
+        df.run(p);
+        gk_type sigma = df.sigma_lat(mu);
+        for (int k = 0; k < sigma.rows(); ++k) sigma.row(k) -= df.sigma_dmft(mu).transpose();
+        correction.push_back(sigma);
+    }
+    const kmesh mesh(2, kpts);
+    double n = 0;
+    for (int k = 0; k < mesh.size(); ++k)
+        n += fermi(lat.dispersion({mesh.value(mesh.indices(k)[0]), mesh.value(mesh.indices(k)[1])}) - mu) / mesh.size();
+    ASSERT_GT(std::abs(n - n0), 0.1);
+    const Eigen::ArrayXcd slope = (correction[0] - correction[1]).col(nf) / (2 * U);
+    for (int k = 0; k < mesh.size(); ++k) EXPECT_LT(std::abs(slope[k] / (n - n0) - 1.0), 1e-3);
 }
