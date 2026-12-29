@@ -14,15 +14,26 @@
 ! オリジナルコード：宮下精二著「熱・統計力学」(培風館 1993年) p.263
 
 module ising_mod
+  use, intrinsic :: iso_c_binding, only: c_short, c_double
   implicit none
-  real, parameter :: V0 = .465661288D-9
 
+  ! Random numbers in [0,1) from the C library. The 48 bits of XSEED are the
+  ! state of the generator: each thread has its own, and checkpoints keep it.
+  interface
+     function erand48(xsubi) bind(C, name="erand48")
+       import :: c_short, c_double
+       integer(c_short), intent(inout) :: xsubi(3)
+       real(c_double) :: erand48
+     end function erand48
+  end interface
+
+  integer(c_short) :: XSEED(3)
   integer, allocatable, dimension(:) :: IP, IM
   integer, allocatable, dimension(:,:) :: IS
   real*8, allocatable, dimension(:) :: P
-  integer :: K, MCS, INT, L, IX
+  integer :: K, MCS, INT, L
   real :: TEMP
-  !$omp threadprivate (K, MCS, INT, TEMP, IP, IM, P, IS, IX, L)
+  !$omp threadprivate (K, MCS, INT, TEMP, IP, IM, P, IS, XSEED, L)
 end module ising_mod
 
 ! subroutine alps_init
@@ -32,20 +43,22 @@ subroutine alps_init(caller)
   include "alps/fortran/alps_fortran.h"
   integer :: caller(2)
   integer :: i, j
-  real*8 :: W
+  integer :: BITS(3)
+  real*8 :: W, SEED
 
   call alps_get_parameter(TEMP, "TEMPERATURE", ALPS_REAL, caller)
   call alps_get_parameter(L, "L", ALPS_INT, caller)
   call alps_get_parameter(MCS, "MCS", ALPS_INT, caller)
   call alps_get_parameter(INT, "INT", ALPS_INT, caller)
-  call alps_get_parameter(IX, "WORKER_SEED", ALPS_INT, caller)
+  ! ALPS gives each run its own seed below 2**32, too large for an integer
+  call alps_get_parameter(SEED, "WORKER_SEED", ALPS_DOUBLE_PRECISION, caller)
 
   write(0, *) "----- alps_init -----"
   write(0, *) "   TEMP = ", TEMP
   write(0, *) "   MCS = ", MCS
   write(0, *) "   INT = ", INT
   write(0, *) "   L = ", L
-  write(0, *) "   SEED = ", IX
+  write(0, *) "   SEED = ", SEED
 
   allocate( IP(L) )
   allocate( IM(L) )
@@ -53,6 +66,13 @@ subroutine alps_init(caller)
   allocate( IS(L, L) )
 
   K = 0
+
+  ! the state that srand48(SEED) sets: three numbers of 16 bits, stored as signed
+  BITS(1) = 13070
+  BITS(2) = mod(SEED, 65536.D0)
+  BITS(3) = SEED / 65536.D0
+  where (BITS > 32767) BITS = BITS - 65536
+  XSEED = BITS
 
   do i = -4, 4
      W = exp(float(i)/TEMP)
@@ -90,8 +110,7 @@ subroutine alps_run(caller)
         M = IS(IP(i), j) + IS(i, IP(j)) + IS(IM(i), j) + IS(i, IM(j))
         IS(i, j) = -1
 
-        IX = IAND(IX * 5 * 11, 2147483647) ! this should be replaced with a better RNG
-        if(P(M).gt.V0*IX) IS(i, j) = 1
+        if(P(M).gt.erand48(XSEED)) IS(i, j) = 1
      end do
   end do
 
@@ -158,9 +177,11 @@ subroutine alps_save(caller)
   implicit none
   include "alps/fortran/alps_fortran.h"
   integer caller(2)
+  integer :: BITS(3)
 
   call alps_dump(K, 1, ALPS_INT, caller)
-  call alps_dump(IX, 1, ALPS_INT, caller)
+  BITS = XSEED
+  call alps_dump(BITS, 3, ALPS_INT, caller)
   call alps_dump(IS, L * L, ALPS_INT, caller)
 
   return
@@ -172,9 +193,11 @@ subroutine alps_load(caller)
   implicit none
   include "alps/fortran/alps_fortran.h"
   integer :: caller(2)
+  integer :: BITS(3)
 
   call alps_restore(K, 1, ALPS_INT, caller)
-  call alps_restore(IX, 1, ALPS_INT, caller)
+  call alps_restore(BITS, 3, ALPS_INT, caller)
+  XSEED = BITS
   call alps_restore(IS, L * L, ALPS_INT, caller)
 
   return
