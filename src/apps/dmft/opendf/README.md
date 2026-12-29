@@ -97,15 +97,19 @@ of an iteration, and Σ(iω₀) and G0 in the `Greens_<iteration>.h5` must scatt
 loop with another seed or `dca.INITIAL_G0 = ISOLATED` must agree. More `MAX_TIME` lowers the noise,
 more iterations remove a drift.
 
-**2. Freeze the bath** together with the parameters it belongs to:
+**2. Freeze the bath** together with the parameters it belongs to. If a run in a used directory is stopped early,
+`dmft/G0_out.h5` can still be the bath of the run before it; the first line refuses this.
+It then creates no `bath`. Rename or remove the `bath` of an earlier calculation first:
 
 ```sh
-head -n "$(wc -l < common.ini)" dmft/p.ini | cmp - common.ini &&    # not edited since step 1
+grep -q "^dca stopped" dmft/log &&                                   # step 1 ran to its end
+  head -n "$(wc -l < common.ini)" dmft/p.ini | cmp - common.ini &&   # and common.ini is unchanged since
   mkdir bath && cp dmft/G0_out.h5 bath/G0.h5 && cp common.ini bath/ &&
   (cd bath && sha256sum G0.h5 common.ini > SHA256SUMS) && chmod -R a-w bath
 ```
 
-**3. Run single iterations from the frozen bath**, each in its own directory with its own `SEED`:
+**3. Run single iterations from the frozen bath**, each in its own directory. Give every run its own `SEED`:
+`opendf` compares the seeds of several vertex runs, but not those of `g` and `vertex`, and without `SEED` all runs use 42.
 
 ```ini
 # g/job.ini: one-particle run, the longer one
@@ -124,7 +128,8 @@ ctaux.NOMEGA4_BOSE = 4
 ```
 
 Start every one of them with this script. It must run inside the job, on the node that computes, because the
-bath can be missing there although it was visible when the job was submitted:
+bath can be missing there although it was visible when the job was submitted. Steps 2 and 3 need GNU coreutils
+(`sha256sum --quiet`):
 
 ```sh
 #!/bin/sh
@@ -137,7 +142,7 @@ check() { (cd "$bath" && [ -r G0.h5 ] && grep -q ' G0.h5$' SHA256SUMS && grep -q
 check
 cd "$2" || stop "no directory $2"
 if ls | grep -qvx job.ini; then stop "$2 may contain only job.ini; use a new directory"; fi
-if grep -Eq '^ *(BETA|MU|U|t|tprime|dca\..*|sc\..*) *=' job.ini; then stop "$2/job.ini changes the physics or the bath"; fi
+if grep -Eq '^[[:space:]]*(BETA|MU|U|t|tprime|dca\..*|sc\..*)[[:space:]]*=' job.ini; then stop "$2/job.ini changes the physics or the bath"; fi
 cat "$bath/common.ini" job.ini > p.ini || stop "cannot write $2/p.ini"
 dca p.ini --dca.G0_OMEGA_INPUT="$bath/G0.h5" --dca.G0_OMEGA_OUTPUT=G0_next.h5 --sc.MAX_IT=1 > log 2>&1 ||
   stop "dca failed, see $2/log"
@@ -171,9 +176,10 @@ Then look at `/df/status` ([below](#output)), first at `dmft_mismatch`.
 *Direct route:* leave out the run `g` and `--ctaux_one_particle`. One run then supplies everything, and
 steps 1–3 are otherwise the same.
 
-Which route is more precise for the same computer time depends on the quantity and on the split. At U = 2,
-T = 1/3, with a quarter of the time for the vertex, the error of the staged spin susceptibility at (π, π) was
-2.4 times that of the direct one; for Im Σ(k, iω₀) no significant difference was found.
+Which route is more precise for the same computer time depends on the quantity and on the split. In one test (U = 2,
+T = 1/3, one rank, 32 repetitions, a quarter of the staged time for the vertex) the statistical error of the
+vertex part of the spin susceptibility at (π, π) was 2.4 times larger in the staged route. That of Im Σ(k, iω₀)
+was about 1.4 times smaller, but whether this is significant depends on the statistical test.
 
 *Several vertex runs* with different `SEED` are averaged if given as lists in the same order:
 `--input=a/sim.h5,b/sim.h5 --ctaux_greens=a/Greens_0.h5,b/Greens_0.h5`.
@@ -222,11 +228,15 @@ bath need not be that μ.
 
 `opendf` subtracts the disconnected parts of the two-particle Green's function and amputates
 its legs. The statistical error is not propagated: repeat step 3 with other
-seeds to see its effect. At U = 2, T = 1/3 and half filling, with 10 positive fermionic frequencies
-and `nbosonic = 5`, Im Σ(k, iω₀) is 0.6 % larger at the antinode and 0.5 % at the node than the dual
-fermion result of Schäfer et al., [Phys. Rev. X 11, 011058](https://doi.org/10.1103/PhysRevX.11.011058),
-with a statistical error of 0.1 %. That result was computed with the original opendf; 0.4 % is the effect of
-the numerical corrections listed [below](#provenance).
+seeds to see its effect.
+
+At U = 2, T = 1/3 and half filling, with 10 positive fermionic frequencies and `nbosonic = 5`, Im Σ(k, iω₀)
+is larger in magnitude than the dual fermion (DF) values in the data archive of Schäfer et al.,
+[Phys. Rev. X 11, 011058](https://doi.org/10.1103/PhysRevX.11.011058), by 0.6 % at the antinode and 0.5 % at the
+node, with a statistical error of 0.1 %. The numerical corrections with respect to the original code, listed
+[below](#provenance), account for 0.4 %. The static spin susceptibility at (π, π), with the bubble and extrapolated in the
+fermionic box, is about 1 % above the DMFT and DF values of the archive, with a statistical error of 0.1 %. The cause is
+not known: do not rely on it to better than 1 %. Other parameters were not compared.
 
 ### Output
 
