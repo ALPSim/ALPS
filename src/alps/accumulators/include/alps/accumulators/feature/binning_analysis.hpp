@@ -346,6 +346,13 @@ namespace alps {
                     std::vector<typename alps::accumulators::error_type<B>::type> m_ac_errors;
                     convergence_flags m_ac_operands_converged; ///< worst of the results this one was computed from
 
+                protected:
+                    // for a class on top whose flag depends on more than the errors here
+                    void limit_convergence(convergence_flags const & converged) {
+                        detail::worse_convergence(m_ac_operands_converged, converged);
+                    }
+
+                private:
                     template<typename R> void combine_convergence(R const & arg) {
                         convergence_flags converged = converged_errors();
                         detail::worse_convergence(converged, arg.converged_errors());
@@ -381,22 +388,28 @@ namespace alps {
                         combine_convergence(dynamic_cast<self_type const &>(arg));
                         using alps::numeric::operator*;
                         using alps::numeric::operator+;
+                        using std::abs;
+                        using alps::numeric::abs;
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
-                            *it = arg.mean() * *it + this->mean() * dynamic_cast<self_type const &>(arg).error(it - m_ac_errors.begin());
+                            *it = abs(arg.mean()) * *it + abs(this->mean()) * dynamic_cast<self_type const &>(arg).error(it - m_ac_errors.begin());
                         B::operator*=(arg);
                     }
                     template<typename U> void augmul (U const & arg, typename std::enable_if<!is_rel_or_scalar_type<U>::value, int>::type = 0) {
                         combine_convergence(dynamic_cast<scalar_result_type const &>(arg));
                         using alps::numeric::operator*;
                         using alps::numeric::operator+;
+                        using std::abs;
+                        using alps::numeric::abs;
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
-                            *it =  (*it)*arg.mean() + this->mean() * dynamic_cast<scalar_result_type const &>(arg).error(it - m_ac_errors.begin());
+                            *it = *it * abs(arg.mean()) + abs(this->mean()) * dynamic_cast<scalar_result_type const &>(arg).error(it - m_ac_errors.begin());
                         B::operator*=(arg);
                     }
                     template<typename U> void augmul (U const & arg, typename std::enable_if<std::is_scalar<U>::value, int>::type = 0) {
                         using alps::numeric::operator*;
+                        using std::abs;
+                        using alps::numeric::abs;
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
-                            *it = *it * static_cast<error_scalar_type>(arg);
+                            *it = *it * abs(static_cast<error_scalar_type>(arg));
                         B::operator*=(arg);
                     }
 
@@ -405,8 +418,10 @@ namespace alps {
                         using alps::numeric::operator*;
                         using alps::numeric::operator/;
                         using alps::numeric::operator+;
+                        using std::abs;
+                        using alps::numeric::abs;
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
-                            *it = *it / arg.mean() + this->mean() * dynamic_cast<self_type const &>(arg).error(it - m_ac_errors.begin()) / (arg.mean() * arg.mean());
+                            *it = *it / abs(arg.mean()) + abs(this->mean()) * dynamic_cast<self_type const &>(arg).error(it - m_ac_errors.begin()) / (arg.mean() * arg.mean());
                         B::operator/=(arg);
                     }
                     template<typename U> void augdiv (U const & arg, typename std::enable_if<!is_rel_or_scalar_type<U>::value, int>::type = 0) {
@@ -414,14 +429,18 @@ namespace alps {
                         using alps::numeric::operator*;
                         using alps::numeric::operator/;
                         using alps::numeric::operator+;
+                        using std::abs;
+                        using alps::numeric::abs;
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
-                            *it = *it / arg.mean() + this->mean() * dynamic_cast<scalar_result_type const &>(arg).error(it - m_ac_errors.begin()) / (arg.mean() * arg.mean());
+                            *it = *it / abs(arg.mean()) + abs(this->mean()) * dynamic_cast<scalar_result_type const &>(arg).error(it - m_ac_errors.begin()) / (arg.mean() * arg.mean());
                         B::operator/=(arg);
                     }
                     template<typename U> void augdiv (U const & arg, typename std::enable_if<std::is_scalar<U>::value, int>::type = 0) {
                         using alps::numeric::operator/;
+                        using std::abs;
+                        using alps::numeric::abs;
                         for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
-                            *it = *it / static_cast<error_scalar_type>(arg);
+                            *it = *it / abs(static_cast<error_scalar_type>(arg));
                         B::operator/=(arg);
                     }
             };

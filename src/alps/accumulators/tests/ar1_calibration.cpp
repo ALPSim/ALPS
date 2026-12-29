@@ -204,13 +204,15 @@ TEST(AccumulatorCalibration, ConvergenceOfAFunctionOfResults) {
         {0, alps::CONVERGED}, {0.995, alps::NOT_CONVERGED}};
     for (const auto & c : cases) {
         acc::accumulator_set measurements;
-        measurements << acc::FullBinningAccumulator<double>("x") << acc::FullBinningAccumulator<double>("x2");
+        measurements << acc::FullBinningAccumulator<double>("x") << acc::FullBinningAccumulator<double>("x2")
+                     << acc::FullBinningAccumulator<double>("noise");
         normal xi(17);
         double slow = xi();
         for (long t = 0; t < 6000; ++t) {
             const double x = 10 + std::exp(slow / 2) * xi();
             measurements["x"] << x;
             measurements["x2"] << x * x;
+            measurements["noise"] << 50 * xi();
             slow = c.phi * slow + std::sqrt(1 - c.phi * c.phi) * xi();
         }
         const acc::result_set results(measurements);
@@ -220,9 +222,46 @@ TEST(AccumulatorCalibration, ConvergenceOfAFunctionOfResults) {
         EXPECT_EQ(alps::CONVERGED, x2.converged_errors<double>()) << c.phi;
         EXPECT_EQ(c.converged, variance.converged_errors<double>()) << c.phi;
         EXPECT_EQ(c.converged, (-variance / 2 + 1).converged_errors<double>()) << c.phi;
-        // no better than what it was computed from
+        // no better than what it was computed from, even if other noise dominates
         EXPECT_EQ(c.converged, (x + variance).converged_errors<double>()) << c.phi;
+        EXPECT_EQ(c.converged, (results["noise"] + variance).converged_errors<double>()) << c.phi;
+        EXPECT_EQ(c.converged, (variance + results["noise"]).converged_errors<double>()) << c.phi;
     }
+}
+
+// The signs of the means and of constant factors change neither errors nor flags.
+template <typename A> class SignsOfMeans : public ::testing::Test {};
+typedef ::testing::Types<acc::NoBinningAccumulator<double>, acc::LogBinningAccumulator<double>,
+                         acc::FullBinningAccumulator<double> > sign_types;
+TYPED_TEST_CASE(SignsOfMeans, sign_types);
+
+template <typename A> int flag(acc::result_wrapper const & r) { return r.converged_errors<double>(); }
+template <> int flag<acc::NoBinningAccumulator<double> >(acc::result_wrapper const &) { return alps::CONVERGED; }
+
+TYPED_TEST(SignsOfMeans, ErrorsAndConvergence) {
+    acc::accumulator_set measurements;
+    measurements << TypeParam("a") << TypeParam("minus_a") << TypeParam("b") << TypeParam("one");
+    normal xi(17);
+    for (long t = 0; t < 20000; ++t) {
+        const double a = 10 + xi();
+        measurements["a"] << a;
+        measurements["minus_a"] << -a;
+        measurements["b"] << 10 + xi();
+        measurements["one"] << 1.;
+    }
+    const acc::result_set results(measurements);
+    const acc::result_wrapper & a = results["a"], & minus_a = results["minus_a"], & b = results["b"];
+    const acc::result_wrapper & one = results["one"];
+    const acc::result_wrapper positive[] = {a * b, b * a, a / b, b / a, a * 2, a / 2};
+    const acc::result_wrapper negative[] = {minus_a * b, b * minus_a, minus_a / b, b / minus_a, a * -2, a / -2};
+    for (int i = 0; i < 6; ++i) {
+        const double error = positive[i].template error<double>();
+        EXPECT_GT(error, 0) << i;
+        EXPECT_NEAR(error, negative[i].template error<double>(), 1e-10 * error) << i;
+        EXPECT_NE(alps::NOT_CONVERGED, flag<TypeParam>(positive[i])) << i;
+        EXPECT_EQ(flag<TypeParam>(positive[i]), flag<TypeParam>(negative[i])) << i;
+    }
+    EXPECT_EQ(alps::CONVERGED, flag<TypeParam>(one * one)); // only rounding errors
 }
 
 // Result files have the flag where pyalps.checkConvergence reads it.

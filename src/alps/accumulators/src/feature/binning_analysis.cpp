@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 #define ALPS_ACCUMULATOR_VALUE_TYPES_SEQ BOOST_PP_TUPLE_TO_SEQ(ALPS_ACCUMULATOR_VALUE_TYPES_SIZE, (ALPS_ACCUMULATOR_VALUE_TYPES))
@@ -65,7 +66,9 @@ namespace alps {
                 }
                 if (!std::isfinite(square))
                     return NOT_CONVERGED;
-                if (square == 0)
+                // only rounding errors, as for the square of a constant
+                const long double rounding = n * std::numeric_limits<double>::epsilon() * mean;
+                if (square <= rounding * rounding)
                     return CONVERGED;
                 const long double r = neighbours / square + 1.0L / n, scatter = 1 / std::sqrt((long double)n);
                 return r > std::max(0.2L, 2.5L * scatter) ? NOT_CONVERGED

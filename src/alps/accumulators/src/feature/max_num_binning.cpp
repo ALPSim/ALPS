@@ -446,8 +446,10 @@ namespace alps {
                 using alps::numeric::atan;                                                        \
                 typedef typename value_type<B>::type (*fptr_type)(typename value_type<B>::type);  \
                 fptr_type fptr=& FUNCTION_NAME;                                                   \
+                typename convergence_type<B>::type const operand = converged_errors();            \
                 transform(fptr);                                                                  \
                 B:: FUNCTION_NAME ();                                                             \
+                B::limit_convergence(operand);                                                    \
             }
 
             NUMERIC_FUNCTION_IMPLEMENTATION(sin)
@@ -498,8 +500,10 @@ namespace alps {
                 using alps::numeric::invert;
 
                 typedef typename value_type<B>::type value_type;
+                typename convergence_type<B>::type const operand = converged_errors();
                 transform(invert<value_type>());
                 B::inverse();
+                B::limit_convergence(operand);
             }
 
             template<typename T, typename B>

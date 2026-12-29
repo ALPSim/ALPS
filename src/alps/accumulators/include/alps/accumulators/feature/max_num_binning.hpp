@@ -406,8 +406,12 @@ namespace alps {
                 template<typename U> void aug ## OP_TOKEN (U const & arg, typename std::enable_if<!std::is_scalar<U>::value, int>::type = 0) { \
                     typedef typename value_type<B>::type self_value_type; \
                     typedef typename value_type<U>::type arg_value_type; \
+                    /* ALPS: a result is not better converged than its operands */ \
+                    typename convergence_type<B>::type operands = converged_errors(); \
+                    detail::worse_convergence(operands, arg.converged_errors()); \
                     transform(boost::function<self_value_type(self_value_type, arg_value_type)>( OP_STD <self_value_type, arg_value_type, self_value_type>()), arg); \
                     B:: OPEQ_NAME (arg);                                \
+                    B::limit_convergence(operands);                     \
                 }                                                       \
                 template<typename U> void aug ## OP_TOKEN (U const & arg, typename std::enable_if<std::is_scalar<U>::value, int>::type = 0) { \
                     using alps::numeric:: OP_NAME ;                     \
