@@ -150,7 +150,10 @@ def test_sdk_exports_installed_applications(tmp_path):
     expect_ctaux = os.environ.get("ALPS_TEST_EXPECT_CTAUX") == "1"
     assert any(Path(path).stem == "ctaux" for path in paths) == expect_ctaux, \
         "set ALPS_TEST_EXPECT_CTAUX=1 exactly when the SDK was built with ALPS_ENABLE_NFFT=ON"
-    expected = 26 + expect_ctaux
+    # opendf and opendf_atomic are built when FFTW is found, which NFFT needs too.
+    opendf = {Path(path).stem for path in paths} & {"opendf", "opendf_atomic"}
+    assert len(opendf) == 2 or not (opendf or expect_ctaux), opendf
+    expected = 26 + expect_ctaux + len(opendf)
     assert len(paths) == expected
     assert len(set(paths)) == expected
     assert all(Path(path).is_file() for path in paths)
