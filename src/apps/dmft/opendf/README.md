@@ -113,7 +113,10 @@ divergent momenta.
   first-order (Hartree-like) dual diagram is only complete when `nbosonic` covers the
   fermionic box; the default `nbosonic=1` keeps the Ω = 0 term only.
 - `add_lattice_bubble` adds the bare lattice bubble to the susceptibility; its frequency sum
-  converges slowly.
+  converges slowly. Without it, `spin_susc` and `charge_susc` are the vertex part only.
+- With the bubble, `spin_susc` is ∫dτ ⟨S_z S_z⟩ = ¼ ∫dτ ⟨m m⟩ with m = n↑ − n↓, and `charge_susc`
+  is ½ ∫dτ ⟨δn δn⟩ with n = n↑ + n↓. Schäfer et al. (above) plot the susceptibility of m, that is,
+  4 `spin_susc`.
 - Convergence is measured by the mean absolute residual of the dual Dyson equation.
 
 ## Provenance
