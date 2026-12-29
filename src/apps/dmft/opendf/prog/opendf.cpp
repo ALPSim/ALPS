@@ -143,6 +143,7 @@ void write_status(alps::hdf5::archive& ar, ladder_df const& df, alps::params con
     ar[top + "/status/bs_unsummed"] << st.bs_unsummed;
     ar[top + "/status/max_eigenvalue"] << st.max_eigenvalue;
     ar[top + "/status/divergent_points"] << st.divergent_points;
+    ar[top + "/status/unchecked_points"] << st.unchecked_points;
     ar[top + "/status/finite"] << st.finite;
     ar[top + "/status/ladder_valid"] << st.ladder_valid();
 }
@@ -207,7 +208,7 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
             n_divergent += static_cast<int>((!spin.isFinite()).count() + (!charge.isFinite()).count());
         }
         if (n_divergent > 0)
-            std::cerr << "Warning: the ladder diverges (leading eigenvalue >= 1) at " << n_divergent
+            std::cerr << "Warning: the ladder diverges at " << n_divergent
                       << " susceptibility points; they are saved as NaN." << std::endl;
     }
 
@@ -313,12 +314,17 @@ int run(alps::params& p)
                   << " iteration(s) the residual of the dual Green's function is " << st.diff << " (df_sc_cutoff = "
                   << dp.df_sc_cutoff << "). See /df/status/converged." << std::endl;
     std::cout << "Largest leading eigenvalue of the ladder: " << st.max_eigenvalue << std::endl;
-    if (!st.ladder_valid()) {
+    if (st.unchecked_points > 0)
+        std::cerr << "Warning: at " << st.unchecked_points << " (W, q, channel) point(s) the eigenvalue solver failed, "
+                     "so it was not verified that the ladder series converges there. The solution itself does not "
+                     "depend on these eigenvalues. See /df/status/unchecked_points." << std::endl;
+    if (st.ladder_failed()) {
         if (!st.finite)
             std::cerr << "Error: the result contains NaN or infinite values." << std::endl;
         if (st.divergent_points > 0 || st.bs_unsummed > 0)
             std::cerr << "Error: the ladder series diverges or was not summed: " << st.divergent_points
-                      << " (W, q, channel) point(s) have a leading eigenvalue >= 1 (largest: " << st.max_eigenvalue
+                      << " (W, q, channel) point(s) have a leading eigenvalue >= 1 or det(1 - V chi) <= 0 (largest "
+                         "eigenvalue: " << st.max_eigenvalue
                       << "), and at " << st.bs_unsummed
                       << " point(s) of the last iteration the series could not be summed.\n"
                          "This happens close to or beyond an instability of the DMFT solution, or with eval_bs_sc "

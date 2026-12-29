@@ -51,12 +51,17 @@ matrix_type bethe_salpeter::solve_iterations(int n_iter, double mix, double tol)
 
 matrix_type bethe_salpeter::second_order() const { return vertex_ * bubble_.asDiagonal() * vertex_; }
 
-std::complex<double> bethe_salpeter::leading_eigenvalue() const
+std::complex<double> bethe_salpeter::leading_eigenvalue(int max_iterations) const
 {
-    const matrix_type v_chi = vertex_ * bubble_.asDiagonal();
-    if (!v_chi.allFinite()) return std::numeric_limits<double>::quiet_NaN();
-    Eigen::ComplexEigenSolver<matrix_type> es(v_chi, false);
-    if (es.info() != Eigen::Success) throw std::runtime_error("Bethe-Salpeter equation: eigenvalue solver failed");
+    // chi^1/2 V chi^1/2 has the eigenvalues of V chi and is better balanced: on V chi itself the
+    // QR iteration can stall, for example for a V that does not depend on frequency (rank one).
+    const Eigen::VectorXcd root = bubble_.array().sqrt();
+    const matrix_type kernel = root.asDiagonal() * vertex_ * root.asDiagonal();
+    if (!kernel.allFinite()) return std::numeric_limits<double>::quiet_NaN();
+    Eigen::ComplexEigenSolver<matrix_type> es(kernel.rows());
+    if (max_iterations > 0) es.setMaxIterations(max_iterations);
+    es.compute(kernel, false);
+    if (es.info() != Eigen::Success) return std::numeric_limits<double>::quiet_NaN();
     auto const& ev = es.eigenvalues();
     std::complex<double> lead = ev[0];
     for (Eigen::Index i = 1; i < ev.size(); ++i) {

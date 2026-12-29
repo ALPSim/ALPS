@@ -46,8 +46,10 @@ public:
     /// The second-order term V chi V.
     matrix_type second_order() const;
 
-    /// The eigenvalue of V chi with the largest real part (NaN if V chi is not finite).
-    std::complex<double> leading_eigenvalue() const;
+    /// The eigenvalue of V chi with the largest real part. NaN if V chi is not finite, or if
+    /// the eigenvalue solver does not converge: then the eigenvalue is unknown, which says
+    /// nothing about F. max_iterations limits the solver (0: its default).
+    std::complex<double> leading_eigenvalue(int max_iterations = 0) const;
 
 private:
     Eigen::VectorXcd bubble_;

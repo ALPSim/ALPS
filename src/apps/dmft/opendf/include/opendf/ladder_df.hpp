@@ -56,6 +56,7 @@ struct df_parameters {
     bool eval_bs_sc = false;      ///< solve the ladder equation by iteration instead of inversion
     int n_bs_iter = 100;          ///< maximum iterations of the ladder equation (with eval_bs_sc)
     double bs_mix = 1.0;          ///< mixing of the ladder-equation iterations (with eval_bs_sc)
+    int eigenvalue_max_iter = 0;  ///< iteration limit of the eigenvalue solver behind the ladder check (0: its default)
     std::string diff_stream; ///< convergence history file; empty for none
     bool verbose = true;
 };
@@ -74,16 +75,25 @@ struct df_status {
     /// converge within n_bs_iter steps.
     int bs_unsummed = 0;
     /// Leading eigenvalue (largest real part) of V chi over all (W, q, channel) points used,
-    /// for the final dual Green's function.
+    /// for the final dual Green's function. NaN if none could be computed.
     double max_eigenvalue = std::numeric_limits<double>::quiet_NaN();
-    /// Number of (W, q, channel) points (symmetry classes) with a leading eigenvalue >= 1.
+    /// Number of (W, q, channel) points (symmetry classes) where the ladder diverges: a leading
+    /// eigenvalue >= 1 or, where the eigenvalue is unavailable, det(1 - V chi) <= 0.
     int divergent_points = 0;
+    /// Number of (W, q, channel) points where the eigenvalue solver failed and the determinant
+    /// does not show a divergence. The solution there is as good as elsewhere, but it was not
+    /// verified that the ladder series converges.
+    int unchecked_points = 0;
 
     /// False if the Green's functions or self-energies contain NaN or infinity.
     bool finite = false;
 
-    /// True if the result is finite and is the ladder sum at every point.
-    bool ladder_valid() const { return evaluated && finite && bs_unsummed == 0 && divergent_points == 0; }
+    /// True if the result is not a ladder dual fermion solution: not computed, not finite, or
+    /// the ladder diverges or was not summed somewhere.
+    bool ladder_failed() const { return !evaluated || !finite || bs_unsummed > 0 || divergent_points > 0; }
+    /// True if the result is finite and was verified to be the ladder sum at every point.
+    /// Neither valid nor failed: there are unchecked_points.
+    bool ladder_valid() const { return !ladder_failed() && unchecked_points == 0; }
 };
 
 enum class channel { density, magnetic };
@@ -126,11 +136,12 @@ public:
     gk_type bubbles(gk_type const& g, int m) const;
 
     /// Spin (magnetic) or charge (density) susceptibility at bosonic frequency W_m on the mesh.
-    /// Points where the ladder diverges (leading eigenvalue >= 1) are NaN.
+    /// Points where the ladder diverges (see df_status::divergent_points) are NaN.
     Eigen::ArrayXcd susceptibility(channel c, int m, bool add_lattice_bubble = false) const;
 
     /// Leading eigenvalue (largest real part) of V chi at bosonic frequency W_m for every mesh
-    /// point q. An eigenvalue that reaches 1 marks an instability in that channel.
+    /// point q. An eigenvalue that reaches 1 marks an instability in that channel. NaN where
+    /// the eigenvalue solver failed.
     Eigen::ArrayXcd leading_eigenvalues(channel c, int m) const;
 
     /// Computes the frequency-diagonal part of the ladder vertex, F(W, q; w, w), for all
@@ -151,6 +162,9 @@ private:
     int nk() const { return mesh_.size(); }
     int nbosonic_used(df_parameters const& p) const;
     matrix_type const& vertex(channel c, int m) const;
+    /// Does the ladder for this bubble and vertex diverge, given its leading eigenvalue? Falls
+    /// back on the determinant where the eigenvalue is NaN.
+    static bool diverges(std::complex<double> eigenvalue, Eigen::VectorXcd const& bubble, matrix_type const& v);
     gk_type shift(gk_type const& g, int m) const;
     /// One evaluation of the dual self-energy from the current dual Green's function.
     gk_type dual_self_energy(df_parameters const& p, std::vector<gk_type>* store_vertex, int& unsummed,
@@ -166,6 +180,7 @@ private:
     gk_type gd0_, gd_, sigma_d_, glat_;
     std::vector<gk_type> full_diag_vertex_;
     df_status status_;
+    int eigenvalue_max_iter_ = 0;
     mutable std::map<std::pair<int, int>, Eigen::ArrayXcd> eigenvalue_cache_;
 };
 

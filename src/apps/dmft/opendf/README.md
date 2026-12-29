@@ -80,14 +80,16 @@ ladder `spin_eigenvalue_W…_k`, `charge_eigenvalue_W…_k`, the `parameters`, a
 | Entry | Meaning |
 |---|---|
 | `converged`, `iterations`, `diff` | whether the dual fermion iterations reached `df_sc_cutoff`. A run that did not converge prints a warning, is saved and exits with 0. |
-| `ladder_valid` | 1 if the result is the ladder sum: it is finite and the leading eigenvalue of the Bethe–Salpeter kernel is below 1 at every (Ω, q) in both channels. |
-| `max_eigenvalue`, `divergent_points`, `bs_unsummed` | the largest leading eigenvalue; the number of points where it is ≥ 1; the number of points where the series was not summed in the last iteration. |
+| `ladder_valid` | 1 if the result was verified to be the ladder sum: it is finite and the leading eigenvalue of the Bethe–Salpeter kernel is below 1 at every (Ω, q) in both channels. |
+| `max_eigenvalue`, `divergent_points`, `bs_unsummed` | the largest leading eigenvalue (NaN if none could be computed); the number of points where the ladder diverges; the number of points where the series was not summed in the last iteration. |
+| `unchecked_points` | the number of points where the eigenvalue solver failed and the determinant shows no divergence. The solution does not depend on these eigenvalues and is saved, with a warning and exit code 0, but `ladder_valid` is 0. |
 | `dmft_mismatch` | max over ω of the difference between the k-averaged DMFT lattice Green's function and `gw`: zero for a converged DMFT solution on this lattice and k-mesh. |
 | `nbosonic` | number of bosonic frequencies actually used. |
 
-If the ladder is not valid (close to or beyond an instability of the DMFT solution) the
-program exits with code 2 and writes only `/df/status`. `--allow_bs_divergence=1` saves the
-flagged result anyway; susceptibilities are NaN at the divergent momenta.
+If the ladder diverges, was not summed or the result is not finite (close to or beyond an
+instability of the DMFT solution) the program exits with code 2 and writes only `/df/status`.
+`--allow_bs_divergence=1` saves the flagged result anyway; susceptibilities are NaN at the
+divergent momenta.
 
 ### Things to know
 
