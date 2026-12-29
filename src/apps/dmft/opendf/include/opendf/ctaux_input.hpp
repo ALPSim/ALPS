@@ -29,6 +29,8 @@ struct ctaux_data {
     double g0_tail2 = 0; ///< coefficient of 1/(i w)^2 of g0
     double g0_tail3 = 0; ///< and of 1/(i w)^3
     double u = 0;        ///< interaction U of the run
+    double t = 0, tprime = 0; ///< hopping of the run
+    double mu_parameter = 0;  ///< MU of the run. ctaux does not use it; the chemical potential is that of g0
     /// G4 as ctaux defines it, [m + nbosonic](n, n'): (1/beta) times the Fourier transform of
     /// <T c_up(w) c^+_up(w+W) c_s(w'+W) c^+_s(w')>, s = down (ud) or up (uu).
     std::vector<matrix_type> g4_ud, g4_uu;
@@ -41,35 +43,46 @@ struct ctaux_data {
 /// and takes the hybridization function from g0. To lowest order F_ud = -U.
 df_input input_from_ctaux(ctaux_data const& data);
 
-/// The one-particle result of another run, usually the converged one-particle calculation that
-/// the two-particle run started from: g, g0 and Sigma = 1/g0 - 1/g at n = 0, 1, ...
+/// Throws unless the run was for this lattice: hopping parameters, and the second moment of the
+/// dispersion in the tail of g0, which also depends on the dimension.
+void check_lattice(ctaux_data const& data, lattice const& lat);
+
+/// The one-particle functions of one `dca` iteration: g, g0 and Sigma = 1/g0 - 1/g at
+/// n = 0, 1, ..., averaged over the spins.
 struct ctaux_one_particle {
     double beta = 0;
     gw_type g, g0, sigma;
     double g0_tail2 = 0, g0_tail3 = 0;
-    double u = 0; ///< |U|, from the high-frequency tail of Sigma
+    double u2 = 0; ///< U^2, from the high-frequency tail of Sigma
+    bool spin_symmetric = true; ///< g and Sigma do not depend on the spin (g0 never does)
 };
 
-/// Largest relative difference of the bath Green's functions of the two runs on the frequencies
-/// of the vertex.
+/// Largest difference of 1/g0 of the two runs on the frequencies of the vertex, relative to the
+/// largest |Im Sigma| of `reference` there: how much the difference of the baths matters. (That of
+/// g0 itself is small whenever U is, also for a bath that is not converged at all.)
 double bath_difference(ctaux_data const& data, ctaux_one_particle const& reference);
 
 /// The staged input: the vertex F exactly as input_from_ctaux(data) gives it, with the
 /// disconnected parts and legs from the g of the two-particle run, and g and the hybridization
-/// function from `reference`. Throws if beta, U, the chemical potential or the second moment of
-/// the lattice dispersion of the two runs differ, if their baths differ by more than
-/// `bath_tolerance`, or if g, g0 and Sigma of `reference` do not satisfy the Dyson equation.
+/// function from `reference`, the converged one-particle run. Throws if beta, U^2, the chemical
+/// potential or the second moment of the dispersion of the two runs differ, or if bath_difference
+/// exceeds `bath_tolerance`.
 df_input input_from_ctaux(ctaux_data const& data, ctaux_one_particle const& reference, double bath_tolerance);
 
 namespace io {
 
-/// Reads the results of one `dca` iteration with `ctaux`: the bath Green's function from
-/// `greens_file` (Greens_<iteration>.h5), and G and G4 from one or several `sim.h5` (of runs
-/// from the same bath with different seeds, averaged with their numbers of measurements). Throws unless it is a
-/// paramagnetic single-site calculation with ctaux.FOURPOINT_MEAS_TYPE = MEAS_SPIN_CHANNEL_VERTEX.
-ctaux_data read_ctaux(std::vector<std::string> const& sim_files, std::string const& greens_file);
+/// Reads the results of `dca` iterations with `ctaux` and the two-particle measurement: G and G4
+/// from sim_files[i], a sim.h5, and the bath from greens_files[i], the Greens_<iteration>.h5 of the
+/// same iteration. Several pairs are runs from the same bath with different seeds; they are
+/// averaged with their numbers of measurements. Throws
+///  - unless each is a paramagnetic single-site Hubbard model calculation with
+///    ctaux.FOURPOINT_MEAS_TYPE = MEAS_SPIN_CHANNEL_VERTEX,
+///  - unless each Greens file belongs to its sim.h5: dca saves the G that ctaux measured,
+///  - if the model, frequencies or baths of the pairs differ, or a seed occurs twice.
+ctaux_data read_ctaux(std::vector<std::string> const& sim_files, std::vector<std::string> const& greens_files);
 
-/// Reads G, G0 and Sigma from the Greens_<iteration>.h5 of a `dca` iteration.
+/// Reads G, G0 and Sigma from the Greens_<iteration>.h5 of a `dca` iteration. Throws if they do not
+/// satisfy the Dyson equation.
 ctaux_one_particle read_ctaux_one_particle(std::string const& greens_file);
 
 } // namespace io

@@ -77,49 +77,80 @@ df_input input_from_ctaux(ctaux_data const& d)
     return in;
 }
 
+namespace {
+
+/// Throws unless |one - two| <= tolerance (also for NaN).
+void require_equal(std::string const& what, double one, double two, double tolerance)
+{
+    if (std::abs(one - two) <= tolerance) return;
+    std::ostringstream s;
+    s.precision(10);
+    s << "ctaux input: " << what << " differ: " << one << " and " << two;
+    throw std::invalid_argument(s.str());
+}
+
+// The tails g0 = 1/(i w) - mu/(i w)^2 + (mu^2 + <e^2>)/(i w)^3 and Sigma = s0 + s1/(i w) are exact
+// expressions in the parameters, not fits: they agree to rounding errors in files of runs of the
+// same model, however short. The tolerances only have to be above those.
+const double tail_tolerance = 1e-9;
+
+double second_moment(double tail2, double tail3) { return tail3 - tail2 * tail2; }
+
+} // namespace
+
+void check_lattice(ctaux_data const& d, lattice const& lat)
+{
+    // dca has the nearest-neighbor hopping t and, in two dimensions, the t' of square_nnn. The
+    // diagonal hopping of the triangular lattice does not exist there.
+    const bool nnn = lat.type() == lattice::kind::square_nnn;
+    const double tolerance = 1e-12 * (std::abs(d.t) + std::abs(d.tprime));
+    require_equal("t of the ctaux run and of the requested lattice", d.t, lat.t(), tolerance);
+    require_equal("tprime of the ctaux run and " + std::string(nnn ? "tp" : "the next-nearest-neighbor hopping")
+                      + " of the requested lattice",
+                  d.tprime, nnn ? lat.tp() : 0.0, tolerance);
+    if (lat.type() == lattice::kind::triangular && lat.tp() != 0.0)
+        throw std::invalid_argument("ctaux input: dca has no triangular lattice, so the runs cannot be for this one");
+    const double e2 = lat.dispersion_square_average();
+    require_equal("the second moment of the dispersion in the bath of the ctaux run (wrong dimension, or a bath that "
+                  "is not from the lattice, such as dca.INITIAL_G0 = ISOLATED?) and that of the requested lattice",
+                  second_moment(d.g0_tail2, d.g0_tail3), e2, tail_tolerance * (e2 + d.g0_tail2 * d.g0_tail2));
+}
+
 double bath_difference(ctaux_data const& d, ctaux_one_particle const& ref)
 {
     const int n = d.nfermionic + d.nbosonic;
     if (d.g0.size() < n || ref.g0.size() < n || ref.g.size() < n || ref.sigma.size() < n)
         throw std::invalid_argument("ctaux input: the one-particle run or the bath of the two-particle run has fewer "
                                     "than NOMEGA4 + NOMEGA4_BOSE frequencies");
-    return ((ref.g0.head(n) - d.g0.head(n)).abs() / d.g0.head(n).abs()).maxCoeff();
+    const gw_type inverse = 1.0 / ref.g0.head(n);
+    // Without interaction there is nothing to compare with: rounding errors only.
+    const double scale = std::max(ref.sigma.head(n).imag().abs().maxCoeff(), 1e-8 * inverse.abs().maxCoeff());
+    return (inverse - 1.0 / d.g0.head(n)).abs().maxCoeff() / scale;
 }
 
 df_input input_from_ctaux(ctaux_data const& d, ctaux_one_particle const& ref, double bath_tolerance)
 {
     df_input in = input_from_ctaux(d);
+    if (!ref.spin_symmetric) throw std::invalid_argument("ctaux input: G of the one-particle run depends on the spin");
 
-    auto require_equal = [](const char* what, double one, double two, double tolerance) {
-        if (std::abs(one - two) <= tolerance) return; // false for NaN
-        std::ostringstream s;
-        s << "ctaux input: " << what << " of the one-particle run (" << one << ") and of the two-particle run (" << two
-          << ") differ";
-        throw std::invalid_argument(s.str());
-    };
-    // g0 = 1/(i w) - mu/(i w)^2 + (mu^2 + <e^2>)/(i w)^3
-    const double e2 = ref.g0_tail3 - ref.g0_tail2 * ref.g0_tail2, e2_d = d.g0_tail3 - d.g0_tail2 * d.g0_tail2;
-    const double energy = std::sqrt(std::abs(e2_d));
-    require_equal("beta", ref.beta, d.beta, 1e-12 * d.beta);
-    require_equal("the chemical potential", -ref.g0_tail2, -d.g0_tail2, 1e-6 * energy);
-    require_equal("the second moment of the lattice dispersion", e2, e2_d, 1e-6 * std::abs(e2_d));
-    // U comes from a tail with measured densities, to which it is not sensitive at this level.
-    require_equal("|U|", ref.u, std::abs(d.u), 1e-2 * std::abs(d.u) + 1e-6 * energy);
+    const std::string runs = " of the one-particle and of the two-particle run";
+    const double e2 = second_moment(d.g0_tail2, d.g0_tail3);
+    const double scale = std::abs(e2) + d.g0_tail2 * d.g0_tail2;
+    require_equal("beta" + runs, ref.beta, d.beta, 1e-12 * d.beta);
+    require_equal("the chemical potentials (of G0)" + runs, -ref.g0_tail2, -d.g0_tail2, tail_tolerance * std::sqrt(scale));
+    require_equal("the second moments of the dispersion" + runs, second_moment(ref.g0_tail2, ref.g0_tail3), e2,
+                  tail_tolerance * scale);
+    require_equal("U^2" + runs, ref.u2, d.u * d.u, tail_tolerance * (d.u * d.u + scale));
 
     const double difference = bath_difference(d, ref);
     if (!(difference <= bath_tolerance)) {
         std::ostringstream s;
-        s << "ctaux input: the baths of the one-particle and of the two-particle run differ by up to " << difference
-          << " (relative; the tolerance is " << bath_tolerance
-          << "). Was the two-particle run started from the converged bath of the one-particle run?";
+        s << "ctaux input: 1/G0" << runs << " differ by up to " << difference
+          << " times the largest |Im Sigma|; the tolerance is " << bath_tolerance
+          << ". Were both started from the converged bath?";
         throw std::invalid_argument(s.str());
     }
     const int nf = d.nfermionic;
-    const gw_type dyson = 1.0 / ref.g0.head(nf) - 1.0 / ref.g.head(nf);
-    if (!((dyson - ref.sigma.head(nf)).abs().maxCoeff() <= 1e-8 * (1.0 / ref.g.head(nf)).abs().maxCoeff()))
-        throw std::invalid_argument("ctaux input: G, G0 and Sigma of the one-particle run do not satisfy the Dyson "
-                                    "equation Sigma = 1/G0 - 1/G");
-
     for (int i = 0; i < 2 * nf; ++i) {
         in.gw[i] = at(ref.g, i - nf);
         in.delta[i] = in.fgrid.value(i) - ref.g0_tail2 - 1.0 / at(ref.g0, i - nf);
@@ -148,28 +179,30 @@ std::vector<double> mean(alps::hdf5::archive& ar, std::string const& name)
 typedef alps::gf::omega_k_sigma_gf_with_tail dca_gf;
 
 /// A Green's function or self-energy that dca saved in the ALPS gf format, for one site and two
-/// equal spins; `f` is the spin average.
-dca_gf load_dca_gf(alps::hdf5::archive& ar, std::string const& name, gw_type& f)
+/// spins.
+struct loaded_gf {
+    dca_gf f;
+    gw_type spin[2];
+    bool symmetric; ///< the two spins are equal
+    gw_type mean() const { return 0.5 * (spin[0] + spin[1]); }
+};
+
+loaded_gf load_dca_gf(alps::hdf5::archive& ar, std::string const& name)
 {
     const std::string where = ar.get_filename() + ", " + name;
     if (!ar.is_group(name)) throw std::runtime_error(where + ": not found. Is this a Greens_<iteration>.h5 of dca?");
-    dca_gf x;
-    x.load(ar, name);
-    if (x.mesh2().extent() != 1 || x.mesh3().extent() != 2)
+    loaded_gf x;
+    x.f.load(ar, name);
+    if (x.f.mesh2().extent() != 1 || x.f.mesh3().extent() != 2)
         throw std::runtime_error(where + ": not a single-site function with two spins");
-    const int n = x.mesh1().extent();
-    f.resize(n);
-    const alps::gf::momentum_index k0(0);
-    const alps::gf::index up(0), down(1);
-    double asymmetry = 0, scale = 0;
-    for (int i = 0; i < n; ++i) {
-        const alps::gf::matsubara_index w(i);
-        f[i] = 0.5 * (x(w, k0, up) + x(w, k0, down));
-        asymmetry = std::max(asymmetry, std::abs(x(w, k0, up) - x(w, k0, down)));
-        scale = std::max(scale, std::abs(f[i]));
+    const int n = x.f.mesh1().extent();
+    for (int s = 0; s < 2; ++s) {
+        x.spin[s].resize(n);
+        for (int i = 0; i < n; ++i)
+            x.spin[s][i] = x.f(alps::gf::matsubara_index(i), alps::gf::momentum_index(0), alps::gf::index(s));
+        if (!x.spin[s].isFinite().all()) throw std::runtime_error(where + ": contains NaN or infinite values");
     }
-    if (!f.isFinite().all()) throw std::runtime_error(where + ": contains NaN or infinite values");
-    if (asymmetry > 1e-8 * scale) throw std::runtime_error(where + ": depends on the spin");
+    x.symmetric = (x.spin[0] - x.spin[1]).abs().maxCoeff() <= 1e-8 * x.spin[0].abs().maxCoeff();
     return x;
 }
 
@@ -185,105 +218,190 @@ double tail(dca_gf const& x, int order) { return 0.5 * (tail(x, order, 0) + tail
 
 } // namespace
 
-ctaux_data read_ctaux(std::vector<std::string> const& sim_files, std::string const& greens_file)
-{
-    if (sim_files.empty()) throw std::invalid_argument("ctaux input: no sim.h5 given");
-    ctaux_data d;
-
-    std::vector<double> ud_re, ud_im, uu_re, uu_im, g_re, g_im;
-    double weight = 0;
-    for (std::size_t f = 0; f < sim_files.size(); ++f) {
-        alps::hdf5::archive ar(sim_files[f], "r");
-        double beta = 0, u = 0;
-        int nf = 0, nb = 0, sites = 0;
-        bool afm = false, co = false, nambu = false;
-        ar["/parameters/BETA"] >> beta;
-        ar["/parameters/U"] >> u;
-        ar["/parameters/ctaux.NOMEGA4"] >> nf;
-        ar["/parameters/ctaux.NOMEGA4_BOSE"] >> nb;
-        ar["/parameters/dca.SITES"] >> sites;
-        ar["/parameters/dca.AFM_SELFCONSISTENCY"] >> afm;
-        ar["/parameters/dca.CO_SELFCONSISTENCY"] >> co;
-        ar["/parameters/sc.NAMBU"] >> nambu;
-        if (sites != 1 || afm || co || nambu)
-            throw std::runtime_error(sim_files[f] + ": the dual fermion input is a paramagnetic single-site "
-                                                    "calculation (dca.SITES = 1, no AFM, CO or NAMBU)");
-        if (f == 0) {
-            d.beta = beta;
-            d.u = u;
-            d.nfermionic = nf;
-            d.nbosonic = nb;
-        } else if (beta != d.beta || u != d.u || nf != d.nfermionic || nb != d.nbosonic) {
-            throw std::runtime_error(sim_files[f] + ": BETA, U, ctaux.NOMEGA4 or ctaux.NOMEGA4_BOSE differ from " +
-                                     sim_files[0]);
-        }
-        std::uint64_t count = 0;
-        ar[results + "Sign/count"] >> count;
-        double sign = 0;
-        ar[results + "Sign/mean/value"] >> sign;
-        if (count == 0 || !(sign > 0)) throw std::runtime_error(sim_files[f] + ": no measurements");
-        const double w = double(count);
-        weight += w;
-        auto add = [&](std::vector<double>& sum, std::string const& name) {
-            const std::vector<double> v = mean(ar, name);
-            if (sum.empty()) sum.assign(v.size(), 0.0);
-            if (sum.size() != v.size()) throw std::runtime_error(sim_files[f] + ": size of " + name);
-            for (std::size_t i = 0; i < v.size(); ++i) sum[i] += w * v[i] / sign;
-        };
-        const std::string g4 = "G4_Q_K_Kprime_nu_omega_omegaprime_ph_";
-        add(ud_re, g4 + "ud_re_0_0_0_times_sign");
-        add(ud_im, g4 + "ud_im_0_0_0_times_sign");
-        add(uu_re, g4 + "uu_re_0_0_0_times_sign");
-        add(uu_im, g4 + "uu_im_0_0_0_times_sign");
-        // The measured Green's function, which dca also saves for a single run. A single
-        // site has no sign problem (sign = 1).
-        for (const char* spin : {"up", "down"}) {
-            add(g_re, std::string("G_omega_") + spin + "_re0");
-            add(g_im, std::string("G_omega_") + spin + "_im0");
-        }
-    }
-    const int nf = d.nfermionic, nb = d.nbosonic;
-    if (ud_re.size() != std::size_t(2 * nb + 1) * 2 * nf * 2 * nf)
-        throw std::runtime_error("ctaux input: G4 does not have (2 NOMEGA4_BOSE + 1) (2 NOMEGA4)^2 values");
-    d.g4_ud.assign(2 * nb + 1, matrix_type(2 * nf, 2 * nf));
-    d.g4_uu = d.g4_ud;
-    for (int im = 0; im < 2 * nb + 1; ++im)
-        for (int i = 0; i < 2 * nf; ++i)
-            for (int j = 0; j < 2 * nf; ++j) {
-                const std::size_t k = (std::size_t(im) * 2 * nf + i) * 2 * nf + j;
-                d.g4_ud[im](i, j) = std::complex<double>(ud_re[k], ud_im[k]) / weight;
-                d.g4_uu[im](i, j) = std::complex<double>(uu_re[k], uu_im[k]) / weight;
-            }
-
-    d.g.resize(g_re.size());
-    for (std::size_t i = 0; i < g_re.size(); ++i) d.g[i] = std::complex<double>(g_re[i], g_im[i]) / (2.0 * weight);
-
-    // The bath Green's function of this iteration, which dca saved in the ALPS gf format.
-    alps::hdf5::archive ar(greens_file, "r");
-    const dca_gf g0 = load_dca_gf(ar, "/G0_komega", d.g0);
-    if (std::abs(g0.mesh1().beta() - d.beta) > 1e-12 * d.beta)
-        throw std::runtime_error(greens_file + ": BETA differs from " + sim_files[0]);
-    d.g0_tail2 = tail(g0, 2);
-    d.g0_tail3 = tail(g0, 3);
-    return d;
-}
-
 ctaux_one_particle read_ctaux_one_particle(std::string const& greens_file)
 {
     alps::hdf5::archive ar(greens_file, "r");
+    const loaded_gf g0 = load_dca_gf(ar, "/G0_komega"), g = load_dca_gf(ar, "/G_komega"),
+                    sigma = load_dca_gf(ar, "/Sigma_komega");
+    if (!g0.symmetric) throw std::runtime_error(greens_file + ": the bath Green's function depends on the spin");
     ctaux_one_particle p;
-    const dca_gf g0 = load_dca_gf(ar, "/G0_komega", p.g0);
-    load_dca_gf(ar, "/G_komega", p.g);
-    const dca_gf sigma = load_dca_gf(ar, "/Sigma_komega", p.sigma);
-    p.beta = g0.mesh1().beta();
-    p.g0_tail2 = tail(g0, 2);
-    p.g0_tail3 = tail(g0, 3);
+    p.beta = g0.f.mesh1().beta();
+    for (loaded_gf const* x : {&g, &sigma})
+        if (x->spin[0].size() != g0.spin[0].size() || x->f.mesh1().beta() != p.beta)
+            throw std::runtime_error(greens_file + ": G, G0 and Sigma have different frequencies");
+    for (int s = 0; s < 2; ++s) {
+        const gw_type inverse = 1.0 / g.spin[s];
+        if (!((1.0 / g0.spin[s] - inverse - sigma.spin[s]).abs().maxCoeff() <= 1e-10 * inverse.abs().maxCoeff()))
+            throw std::runtime_error(greens_file + ": G, G0 and Sigma do not satisfy the Dyson equation");
+    }
+    p.g = g.mean();
+    p.g0 = g0.mean();
+    p.sigma = sigma.mean();
+    p.spin_symmetric = g.symmetric && sigma.symmetric;
+    p.g0_tail2 = tail(g0.f, 2);
+    p.g0_tail3 = tail(g0.f, 3);
     // Sigma_s = s0 + s1/(i w) with s0 = U (n - 1/2) and s1 = U^2 n (1 - n) for the density n of the
     // other spin, so U^2 = 4 (s1 + s0^2) at any filling.
-    double u2 = 0;
-    for (int s = 0; s < 2; ++s) u2 += 2.0 * (tail(sigma, 1, s) + tail(sigma, 0, s) * tail(sigma, 0, s));
-    p.u = std::sqrt(std::max(u2, 0.0));
+    for (int s = 0; s < 2; ++s)
+        p.u2 += 2.0 * (tail(sigma.f, 1, s) + tail(sigma.f, 0, s) * tail(sigma.f, 0, s));
     return p;
+}
+
+namespace {
+
+/// One sim.h5: its parameters, and means divided by the sign.
+struct ctaux_run {
+    double beta = 0, u = 0, mu = 0, t = 0, tprime = 0;
+    int nfermionic = 0, nbosonic = 0, seed = 0;
+    double weight = 0; ///< number of measurements
+    gw_type g;
+    std::vector<double> ud_re, ud_im, uu_re, uu_im;
+};
+
+template <class T>
+T parameter(alps::hdf5::archive& ar, std::string const& name)
+{
+    if (!ar.is_data("/parameters/" + name))
+        throw std::runtime_error(ar.get_filename() + ": no parameter " + name + ". Is this a sim.h5 of ctaux?");
+    T value;
+    ar["/parameters/" + name] >> value;
+    return value;
+}
+
+ctaux_run read_run(std::string const& file)
+{
+    alps::hdf5::archive ar(file, "r");
+    if (parameter<int>(ar, "dca.SITES") != 1 || parameter<bool>(ar, "dca.AFM_SELFCONSISTENCY") ||
+        parameter<bool>(ar, "dca.CO_SELFCONSISTENCY") || parameter<bool>(ar, "sc.NAMBU"))
+        throw std::runtime_error(file + ": the dual fermion input is a paramagnetic single-site calculation "
+                                        "(dca.SITES = 1, no AFM, CO or NAMBU)");
+    if (parameter<double>(ar, "V") != 0.0)
+        throw std::runtime_error(file + ": V is not 0; opendf solves the Hubbard model with a local interaction");
+    ctaux_run r;
+    r.beta = parameter<double>(ar, "BETA");
+    r.u = parameter<double>(ar, "U");
+    r.mu = parameter<double>(ar, "MU");
+    r.t = parameter<double>(ar, "t");
+    r.tprime = parameter<double>(ar, "tprime");
+    r.nfermionic = parameter<int>(ar, "ctaux.NOMEGA4");
+    r.nbosonic = parameter<int>(ar, "ctaux.NOMEGA4_BOSE");
+    r.seed = parameter<int>(ar, "SEED");
+
+    std::uint64_t count = 0;
+    ar[results + "Sign/count"] >> count;
+    double sign = 0;
+    ar[results + "Sign/mean/value"] >> sign;
+    if (count == 0 || !(sign > 0)) throw std::runtime_error(file + ": no measurements");
+    r.weight = double(count);
+    const auto get = [&](std::string const& name) {
+        std::vector<double> v = mean(ar, name);
+        for (double& x : v) x /= sign;
+        return v;
+    };
+    const std::string g4 = "G4_Q_K_Kprime_nu_omega_omegaprime_ph_";
+    r.ud_re = get(g4 + "ud_re_0_0_0_times_sign");
+    r.ud_im = get(g4 + "ud_im_0_0_0_times_sign");
+    r.uu_re = get(g4 + "uu_re_0_0_0_times_sign");
+    r.uu_im = get(g4 + "uu_im_0_0_0_times_sign");
+    const std::size_t size = std::size_t(2 * r.nbosonic + 1) * 2 * r.nfermionic * 2 * r.nfermionic;
+    for (auto const* v : {&r.ud_re, &r.ud_im, &r.uu_re, &r.uu_im})
+        if (v->size() != size)
+            throw std::runtime_error(file + ": G4 does not have (2 NOMEGA4_BOSE + 1) (2 NOMEGA4)^2 values");
+    for (const char* spin : {"up", "down"}) {
+        const std::string name = std::string("G_omega_") + spin;
+        const std::vector<double> re = get(name + "_re0"), im = get(name + "_im0");
+        if (re.size() != im.size() || (r.g.size() > 0 && r.g.size() != Eigen::Index(re.size())))
+            throw std::runtime_error(file + ": size of " + name);
+        if (r.g.size() == 0) r.g = gw_type::Zero(re.size());
+        for (std::size_t i = 0; i < re.size(); ++i) r.g[i] += 0.5 * std::complex<double>(re[i], im[i]);
+    }
+    return r;
+}
+
+/// Is this the Greens_<iteration>.h5 of the iteration that ran ctaux? dca saves the G that ctaux
+/// measured, also when ctaux merged the results of several MPI ranks, so the two agree to rounding
+/// errors. Those of other iterations or seeds differ by the statistical error, 1e-4 or more.
+void check_companion(ctaux_run const& r, std::string const& sim_file, ctaux_one_particle const& p,
+                     std::string const& greens_file)
+{
+    const std::string files = greens_file + " and " + sim_file;
+    if (std::abs(p.beta - r.beta) > 1e-12 * r.beta) throw std::runtime_error(files + ": BETA differs");
+    if (p.g.size() != r.g.size() || !((p.g - r.g).abs().maxCoeff() <= 1e-10 * r.g.abs().maxCoeff()))
+        throw std::runtime_error(files + " are not from the same run and iteration: G differs. The Greens file must be "
+                                         "that of the last iteration in the directory of the sim.h5");
+    require_equal("U^2 in " + files, p.u2, r.u * r.u,
+                  tail_tolerance * (r.u * r.u + std::abs(p.g0_tail3) + p.g0_tail2 * p.g0_tail2));
+}
+
+} // namespace
+
+ctaux_data read_ctaux(std::vector<std::string> const& sim_files, std::vector<std::string> const& greens_files)
+{
+    if (sim_files.empty()) throw std::invalid_argument("ctaux input: no sim.h5 given");
+    if (greens_files.size() != sim_files.size())
+        throw std::invalid_argument("ctaux input: every sim.h5 needs the Greens_<iteration>.h5 of its own run, in the "
+                                    "same order (" + std::to_string(sim_files.size()) + " sim.h5 and "
+                                    + std::to_string(greens_files.size()) + " Greens files given)");
+    std::vector<ctaux_run> runs;
+    ctaux_one_particle first;
+    double weight = 0;
+    for (std::size_t f = 0; f < sim_files.size(); ++f) {
+        runs.push_back(read_run(sim_files[f]));
+        ctaux_run const &r = runs.back(), &r0 = runs.front();
+        const ctaux_one_particle p = read_ctaux_one_particle(greens_files[f]);
+        check_companion(r, sim_files[f], p, greens_files[f]);
+        weight += r.weight;
+        if (f == 0) {
+            first = p;
+            continue;
+        }
+        const std::string both = " of " + sim_files[0] + " and " + sim_files[f];
+        require_equal("BETA" + both, r0.beta, r.beta, 0);
+        require_equal("U" + both, r0.u, r.u, 0);
+        require_equal("MU" + both, r0.mu, r.mu, 0);
+        require_equal("t" + both, r0.t, r.t, 0);
+        require_equal("tprime" + both, r0.tprime, r.tprime, 0);
+        require_equal("ctaux.NOMEGA4" + both, r0.nfermionic, r.nfermionic, 0);
+        require_equal("ctaux.NOMEGA4_BOSE" + both, r0.nbosonic, r.nbosonic, 0);
+        if (r.g.size() != r0.g.size()) throw std::runtime_error("ctaux input: NMATSUBARA" + both + " differ");
+        // The seeds must have been started from the same bath file, which dca passes on unchanged.
+        if (!((p.g0 - first.g0).abs().maxCoeff() <= 1e-10 * first.g0.abs().maxCoeff()))
+            throw std::runtime_error("ctaux input: the baths (G0)" + both + " differ; only runs from the same bath "
+                                     "can be averaged");
+        for (std::size_t e = 0; e < f; ++e)
+            if (runs[e].seed == r.seed || (runs[e].g == r.g).all())
+                throw std::runtime_error("ctaux input: " + sim_files[e] + " and " + sim_files[f]
+                                         + " have the same SEED or the same results: they are not independent");
+    }
+
+    ctaux_data d;
+    ctaux_run const& r0 = runs.front();
+    d.beta = r0.beta;
+    d.u = r0.u;
+    d.t = r0.t;
+    d.tprime = r0.tprime;
+    d.mu_parameter = r0.mu;
+    d.nfermionic = r0.nfermionic;
+    d.nbosonic = r0.nbosonic;
+    d.g0 = first.g0;
+    d.g0_tail2 = first.g0_tail2;
+    d.g0_tail3 = first.g0_tail3;
+    const int nf = d.nfermionic, nb = d.nbosonic;
+    d.g = gw_type::Zero(r0.g.size());
+    d.g4_ud.assign(2 * nb + 1, matrix_type::Zero(2 * nf, 2 * nf));
+    d.g4_uu = d.g4_ud;
+    for (ctaux_run const& r : runs) {
+        const double w = r.weight / weight;
+        d.g += w * r.g;
+        for (int im = 0; im < 2 * nb + 1; ++im)
+            for (int i = 0; i < 2 * nf; ++i)
+                for (int j = 0; j < 2 * nf; ++j) {
+                    const std::size_t k = (std::size_t(im) * 2 * nf + i) * 2 * nf + j;
+                    d.g4_ud[im](i, j) += w * std::complex<double>(r.ud_re[k], r.ud_im[k]);
+                    d.g4_uu[im](i, j) += w * std::complex<double>(r.uu_re[k], r.uu_im[k]);
+                }
+    }
+    return d;
 }
 
 } // namespace io

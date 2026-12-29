@@ -27,7 +27,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
-#include <limits>
 #include <stdexcept>
 
 using namespace opendf;
@@ -107,7 +106,7 @@ ctaux_one_particle same_run(ctaux_data const& d)
     r.sigma = 1.0 / r.g0 - 1.0 / r.g;
     r.g0_tail2 = d.g0_tail2;
     r.g0_tail3 = d.g0_tail3;
-    r.u = d.u;
+    r.u2 = d.u * d.u;
     return r;
 }
 
@@ -125,7 +124,7 @@ TEST(ctaux_input, staged_sources)
 {
     const ctaux_data d = hubbard_atom();
     const ctaux_one_particle ref = same_run(d);
-    const double tol = 1e-2;
+    const double tol = 0.2; // the baths below differ by 0.09
     const df_input direct = input_from_ctaux(d), staged = input_from_ctaux(d, ref, tol);
     EXPECT_TRUE(same_impurity(staged, direct));
     EXPECT_TRUE(same_vertex(staged, direct));
@@ -165,12 +164,11 @@ TEST(ctaux_input, staged_incompatible_runs)
     const ctaux_data d = hubbard_atom();
     const std::vector<std::function<void(ctaux_one_particle&)>> changes = {
         [](ctaux_one_particle& r) { r.beta *= 1.01; },
-        [](ctaux_one_particle& r) { r.u *= 1.1; },
+        [](ctaux_one_particle& r) { r.u2 *= 1.02; },
         [](ctaux_one_particle& r) { r.g0_tail2 = -0.1, r.g0_tail3 = 0.01; }, // mu
         [](ctaux_one_particle& r) { r.g0_tail3 = 4.0; },                     // hopping
         [](ctaux_one_particle& r) { r.g0 *= 1.02, r.sigma = 1.0 / r.g0 - 1.0 / r.g; },
-        [](ctaux_one_particle& r) { r.sigma *= 1.001; },                     // Dyson equation
-        [](ctaux_one_particle& r) { r.g[0] = std::numeric_limits<double>::quiet_NaN(); },
+        [](ctaux_one_particle& r) { r.spin_symmetric = false; },
         [](ctaux_one_particle& r) { r.g0.conservativeResize(nf); },
     };
     for (std::size_t i = 0; i < changes.size(); ++i) {
@@ -183,18 +181,23 @@ TEST(ctaux_input, staged_incompatible_runs)
 namespace {
 
 /// The datasets of a sim.h5 that opendf reads.
-void write_sim(std::string const& file, ctaux_data const& d)
+void write_sim(std::string const& file, ctaux_data const& d, int seed = 1, std::uint64_t count = 10, double V = 0)
 {
     alps::hdf5::archive ar(file, "w");
     ar["/parameters/BETA"] << d.beta;
     ar["/parameters/U"] << d.u;
+    ar["/parameters/V"] << V;
+    ar["/parameters/MU"] << d.mu_parameter;
+    ar["/parameters/t"] << d.t;
+    ar["/parameters/tprime"] << d.tprime;
+    ar["/parameters/SEED"] << seed;
     ar["/parameters/ctaux.NOMEGA4"] << d.nfermionic;
     ar["/parameters/ctaux.NOMEGA4_BOSE"] << d.nbosonic;
     ar["/parameters/dca.SITES"] << 1;
     for (const char* flag : {"dca.AFM_SELFCONSISTENCY", "dca.CO_SELFCONSISTENCY", "sc.NAMBU"})
         ar[std::string("/parameters/") + flag] << false;
     const std::string results = "/simulation/results/";
-    ar[results + "Sign/count"] << std::uint64_t(10);
+    ar[results + "Sign/count"] << count;
     ar[results + "Sign/mean/value"] << 1.0;
     auto write = [&](std::string const& name, std::string const& tail, std::vector<std::complex<double>> const& x) {
         std::vector<double> re, im;
@@ -230,7 +233,7 @@ void write_greens(std::string const& file, ctaux_one_particle const& r)
         }
         x.save(ar, name);
     };
-    const double n = 0.3, u = r.u; // the density enters only through the tail of Sigma
+    const double n = 0.3, u = std::sqrt(r.u2); // the density enters only through the tail of Sigma
     write("/G0_komega", r.g0, 1, {1.0, r.g0_tail2, r.g0_tail3});
     write("/G_komega", r.g, 1, {1.0, 0.0, 0.0});
     write("/Sigma_komega", r.sigma, 0, {u * (n - 0.5), u * u * n * (1 - n)});
@@ -238,8 +241,9 @@ void write_greens(std::string const& file, ctaux_one_particle const& r)
 
 int run_opendf(std::string const& options)
 {
-    const std::string command = std::string(OPENDF_EXECUTABLE) + " --lattice=square --t=0.1 --kpts=4 --input_format=ctaux ";
-    return std::system((command + options + " > /dev/null 2>&1").c_str());
+    const std::string command = std::string(OPENDF_EXECUTABLE) + " --lattice=square --kpts=4 --input_format=ctaux ";
+    const std::string hopping = options.find("--t=") == std::string::npos ? " --t=0.1" : "";
+    return std::system((command + options + hopping + " > /dev/null 2>&1").c_str());
 }
 
 gw_type read_column(std::string const& file, std::string const& name)
@@ -252,27 +256,143 @@ gw_type read_column(std::string const& file, std::string const& name)
 
 } // namespace
 
+namespace {
+
+/// Data as from a run for the square lattice with t = 0.1, at the chemical potential mu.
+ctaux_data lattice_run(double mu)
+{
+    ctaux_data d = hubbard_atom();
+    d.t = 0.1;
+    d.g0 = 1.0 / (1.0 / d.g0 + mu);
+    d.g0_tail2 = -mu;
+    d.g0_tail3 = mu * mu + 4 * d.t * d.t;
+    return d;
+}
+
+/// Removes its files at the end.
+struct temp_files {
+    std::vector<std::string> names;
+    std::string operator()(std::string const& name)
+    {
+        names.push_back(opendf_test::temp_file(name));
+        return names.back();
+    }
+    ~temp_files()
+    {
+        for (auto const& f : names) std::filesystem::remove(f);
+    }
+};
+
+/// The message of the exception that f throws.
+std::string error_of(std::function<void()> const& f)
+{
+    try {
+        f();
+    } catch (std::exception const& e) {
+        return e.what();
+    }
+    return "no error";
+}
+
+} // namespace
+
+// Pairs of sim.h5 and Greens file that do not belong together, or runs that must not be averaged.
+TEST(ctaux_input, files_of_different_runs)
+{
+    temp_files file;
+    const std::string sim_a = file("sim_a.h5"), sim_b = file("sim_b.h5"), greens_a = file("greens_a.h5"),
+                      greens_b = file("greens_b.h5"), sim_x = file("sim_x.h5"), greens_x = file("greens_x.h5");
+    const ctaux_data a = lattice_run(0.2);
+    ctaux_data b = a; // another seed
+    b.g *= 1.0 + 1e-6;
+    b.g4_ud[0] *= 1.01;
+    write_sim(sim_a, a, 1, 10);
+    write_greens(greens_a, same_run(a));
+    write_sim(sim_b, b, 2, 30);
+    write_greens(greens_b, same_run(b));
+
+    const ctaux_data mean = io::read_ctaux({sim_a, sim_b}, {greens_a, greens_b});
+    EXPECT_LT((mean.g - (0.25 * a.g + 0.75 * b.g)).abs().maxCoeff(), 1e-14);
+    EXPECT_LT((mean.g4_ud[0] - (0.25 * a.g4_ud[0] + 0.75 * b.g4_ud[0])).norm(), 1e-12 * a.g4_ud[0].norm());
+
+    const auto read = [](std::vector<std::string> sims, std::vector<std::string> greens) {
+        return error_of([=] { io::read_ctaux(sims, greens); });
+    };
+    const auto expect_error = [](std::string const& message, std::string const& part) {
+        EXPECT_NE(message.find(part), std::string::npos) << message << "; expected: " << part;
+    };
+    expect_error(read({sim_a}, {greens_b}), "not from the same run"); // another seed or iteration
+    expect_error(read({sim_a, sim_b}, {greens_b, greens_a}), "not from the same run");
+    expect_error(read({sim_a, sim_b}, {greens_a}), "every sim.h5 needs");
+    expect_error(read({sim_a, sim_a}, {greens_a, greens_a}), "not independent");
+    write_sim(sim_x, a, 3); // a copy
+    expect_error(read({sim_a, sim_x}, {greens_a, greens_a}), "not independent");
+    write_sim(sim_x, b, 1); // the same seed
+    expect_error(read({sim_a, sim_x}, {greens_a, greens_b}), "not independent");
+
+    // the same G, but from a bath of its own, such as the non-interacting one
+    ctaux_data other_bath = b;
+    other_bath.g0 *= 1.0 + 1e-6;
+    write_greens(greens_x, same_run(other_bath));
+    expect_error(read({sim_a, sim_b}, {greens_a, greens_x}), "baths (G0)");
+    // G0 replaced without the rest
+    ctaux_one_particle replaced = same_run(a);
+    replaced.g0 *= 1.0 + 1e-6;
+    write_greens(greens_x, replaced);
+    expect_error(read({sim_a}, {greens_x}), "Dyson");
+
+    // metadata of the second run; its Greens file agrees with it
+    const std::vector<std::pair<std::string, std::function<void(ctaux_data&)>>> changes = {
+        {"BETA", [](ctaux_data& d) { d.beta *= 1.001; }}, {"U of", [](ctaux_data& d) { d.u *= 1.001; }},
+        {"MU", [](ctaux_data& d) { d.mu_parameter = 0.5; }}, {"t of", [](ctaux_data& d) { d.t *= 2; }},
+        {"tprime", [](ctaux_data& d) { d.tprime = 0.3; }}};
+    for (auto const& change : changes) {
+        ctaux_data x = b;
+        change.second(x);
+        write_sim(sim_x, x, 2);
+        write_greens(greens_x, same_run(x));
+        expect_error(read({sim_a, sim_x}, {greens_a, greens_x}), change.first);
+    }
+    // U of the sim.h5 against the tail of Sigma, for a single run
+    ctaux_data relabelled = a;
+    relabelled.u *= 0.99;
+    write_sim(sim_x, relabelled);
+    expect_error(read({sim_x}, {greens_a}), "U^2");
+    write_sim(sim_x, a, 1, 10, 0.5);
+    expect_error(read({sim_x}, {greens_a}), "V is not 0");
+}
+
+TEST(ctaux_input, lattice_of_the_run)
+{
+    ctaux_data d = lattice_run(0.2);
+    EXPECT_NO_THROW(check_lattice(d, lattice::from_name("square", 0.1, 0.0)));
+    EXPECT_THROW(check_lattice(d, lattice::from_name("square", 0.09, 0.0)), std::invalid_argument);
+    EXPECT_THROW(check_lattice(d, lattice::from_name("cubic3d", 0.1, 0.0)), std::invalid_argument);
+    EXPECT_THROW(check_lattice(d, lattice::from_name("triangular", 0.1, 0.1)), std::invalid_argument);
+    d.tprime = -0.03;
+    d.g0_tail3 += 4 * d.tprime * d.tprime;
+    EXPECT_NO_THROW(check_lattice(d, lattice::from_name("square_nnn", 0.1, -0.03)));
+    EXPECT_THROW(check_lattice(d, lattice::from_name("square_nnn", 0.1, 0.03)), std::invalid_argument);
+    EXPECT_THROW(check_lattice(d, lattice::from_name("square", 0.1, 0.0)), std::invalid_argument);
+}
+
 // From the files of separate runs through the program, at mu != 0: the DMFT self-energy it
 // reports is Sigma of the file that supplies the one-particle functions.
 TEST(ctaux_input, staged_files)
 {
-    using opendf_test::temp_file;
-    const double mu = 0.2;
-    ctaux_data d = hubbard_atom();
-    d.g0 = 1.0 / (1.0 / d.g0 + mu);
-    d.g0_tail2 = -mu;
-    d.g0_tail3 = mu * mu;
-    ctaux_one_particle own = same_run(d), other = own;
+    const ctaux_data d = lattice_run(0.2);
+    const ctaux_one_particle own = same_run(d);
+    ctaux_one_particle other = own;
     other.g *= 1.03;
-    other.g0 *= 1.005;
+    other.g0 *= 1.0003;
     other.sigma = 1.0 / other.g0 - 1.0 / other.g;
 
-    const std::string sim = temp_file("sim.h5"), greens = temp_file("greens.h5"), one = temp_file("one.h5"),
-                      out = temp_file("out.h5");
+    temp_files file;
+    const std::string sim = file("sim.h5"), greens = file("greens.h5"), one = file("one.h5"), out = file("out.h5");
     write_sim(sim, d);
     write_greens(greens, own);
     write_greens(one, other);
-    const std::string direct = "--input=" + sim + " --ctaux_greens=" + greens + " --output=" + out;
+    const std::string input = "--input=" + sim + " --output=" + out + " --ctaux_greens=", direct = input + greens;
 
     ASSERT_EQ(run_opendf(direct), 0);
     EXPECT_LT((read_column(out, "/df/sigma_dmft").tail(nf) - own.sigma.head(nf)).abs().maxCoeff(), 1e-12);
@@ -286,11 +406,11 @@ TEST(ctaux_input, staged_files)
         EXPECT_EQ(impurity, one);
         EXPECT_EQ(vertex, sim);
     }
-    // refused: baths further apart than asked for, another U, a file that is not from dca
+    // refused: the one-particle file in place of the Greens file of the two-particle run, also for
+    // both, another lattice, baths further apart than asked for, a file that is not from dca
+    EXPECT_NE(run_opendf(input + one), 0);
+    EXPECT_NE(run_opendf(input + one + " --ctaux_one_particle=" + one), 0);
+    EXPECT_NE(run_opendf(direct + " --t=0.11"), 0);
     EXPECT_NE(run_opendf(direct + " --ctaux_bath_tolerance=1e-3 --ctaux_one_particle=" + one), 0);
-    other.u = 2 * U;
-    write_greens(greens + ".u", other);
-    EXPECT_NE(run_opendf(direct + " --ctaux_one_particle=" + greens + ".u"), 0);
     EXPECT_NE(run_opendf(direct + " --ctaux_one_particle=" + sim), 0);
-    for (std::string const& f : {sim, greens, greens + ".u", one, out}) std::filesystem::remove(f);
 }

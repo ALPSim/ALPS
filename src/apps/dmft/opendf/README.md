@@ -57,30 +57,51 @@ legs carry (ν, ν+Ω, ν′+Ω, ν′).
    `ctaux.FOURPOINT_CHANNELS = PH`, and the frequency box `ctaux.NOMEGA4`,
    `ctaux.NOMEGA4_BOSE`. Several such runs with different `SEED` can be combined.
 3. `opendf --lattice=square --input_format=ctaux --input=sim.h5 --ctaux_greens=Greens_0.h5
-   --nbosonic=<up to NOMEGA4_BOSE + 1> --output=df.h5`, with the `sim.h5` (or several, separated
-   by commas) and the `Greens_0.h5` of step 2.
+   --nbosonic=<up to NOMEGA4_BOSE + 1> --output=df.h5`, with the `sim.h5` and the `Greens_0.h5`
+   of step 2. For several runs give both as lists, in the same order:
+   `--input=a/sim.h5,b/sim.h5 --ctaux_greens=a/Greens_0.h5,b/Greens_0.h5`.
+
+Set `nbosonic`: the default of 1 keeps only Ω = 0 (at U = 2, T = 1/3 that changed Im Σ at the
+antinode by 1 %).
 
 The two-particle measurement slows the sampling of G, so the G of step 2 is noisier than the one
-of a one-particle run of the same length. Step 1 can supply the one-particle functions instead:
-add `--ctaux_one_particle=<Greens_<iteration>.h5 of the last iteration of step 1>`. The steps stay
-separate jobs that share only these files:
+of a one-particle run of the same length. A one-particle run can supply the one-particle functions
+instead: run another iteration from the same bath without the two-particle measurement and add
+`--ctaux_one_particle=<its Greens_0.h5>`, or take the last `Greens_<iteration>.h5` of step 1. The
+runs stay separate jobs that share only these files:
 
 | Quantity | without `ctaux_one_particle` | with it |
 |---|---|---|
-| g and Σ of the impurity | `input` (step 2) | `ctaux_one_particle` (step 1) |
-| Δ and μ, from G0 | `ctaux_greens` (step 2) | `ctaux_one_particle` (step 1) |
-| vertex, with the g of its disconnected parts and legs | `input` (step 2) | `input` (step 2) |
+| g and Σ of the impurity | `input` | `ctaux_one_particle` |
+| Δ and μ, from G0 | `ctaux_greens` | `ctaux_one_particle` |
+| vertex, with the g of its disconnected parts and legs | `input` | `input` |
 
-`opendf` stops if β, U, μ or the second moment of the dispersion of the two steps differ, if their
-G0 differ by more than `ctaux_bath_tolerance` (relative, default 0.01), or if the file violates the
-Dyson equation. `/df/input_sources` records the files used.
+`/df/input_sources` records the files used. `opendf` stops if the files do not belong together:
+
+- *Each `sim.h5` and its Greens file:* the G in both must be the same to 1e-10. `dca` saves the G
+  that `ctaux` measured, also of a run on several MPI ranks, while another iteration or seed differs
+  by the statistical error. U must agree with the tail of Σ, and the Dyson equation must hold.
+- *Several runs:* β, U, `MU`, t, t′, the frequencies and G0 must be equal, and the seeds different.
+- *The lattice:* `t` and `tp` (for `square_nnn`; 0 otherwise) must be `t` and `tprime` of the run,
+  and the second moment of the dispersion in the tail of G0 that of the lattice. This excludes the
+  first iteration from `dca.INITIAL_G0 = ISOLATED`.
+- *The one-particle run:* β, U², μ and the second moment must agree, and 1/G0 must agree within
+  `ctaux_bath_tolerance` (default 0.01) times the largest \|Im Σ\|. With U = 2, T = 1/3 and runs of
+  30 s, 1/G0 changed by up to 0.005 from one converged iteration to the next, by 0.013 at the second
+  iteration, and the non-interacting bath was off by 0.15. Its t and t′ are only seen through
+  the second moment and the bath, because the Greens file does not contain them.
+
+The chemical potential is that of G0. `MU` of the run may differ from it, since `ctaux` does not use
+it. With `sc.ADJUST_MU` each iteration changes μ, so the bath that `dca` writes last does not have
+the μ of the last Greens file: use two runs from that same bath, with `sc.MAX_IT = 1`, for
+`ctaux_one_particle` and for the vertex.
 
 `opendf` subtracts the disconnected parts of the two-particle Green's function and amputates
 its legs. The statistical error of the vertex is not propagated: repeat step 2 with other
-seeds to see its effect. For U = 2 at half filling this reproduces the dual fermion
-self-energies of Schäfer et al., [Phys. Rev. X 11, 011058](https://doi.org/10.1103/PhysRevX.11.011058),
-which were computed with the original opendf, within about 1 % (T = 0.33 and 0.1, with 10 and
-16 fermionic frequencies).
+seeds to see its effect. At U = 2, T = 1/3 and half filling, with 10 positive fermionic frequencies
+and `nbosonic = 5`, this reproduced the dual fermion self-energy of Schäfer et al.,
+[Phys. Rev. X 11, 011058](https://doi.org/10.1103/PhysRevX.11.011058), which was computed with the
+original opendf, at the node and the antinode within the statistical error of 0.2 %.
 
 ### Output
 

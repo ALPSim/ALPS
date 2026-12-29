@@ -64,14 +64,16 @@ void define_parameters(alps::params& p)
                              "single-site dca iteration with ctaux and its two-particle measurement")
         .define<std::string>("ctaux_greens", "Greens_0.h5",
                              "with input_format=ctaux: the Greens_<iteration>.h5 that dca wrote in the iteration with "
-                             "the two-particle measurement. It supplies the bath G0")
+                             "the two-particle measurement, one for each sim.h5 in `input`, in the same order. It "
+                             "supplies the bath G0")
         .define<std::string>("ctaux_one_particle", "",
                              "with input_format=ctaux, optional: the Greens_<iteration>.h5 of the converged "
                              "one-particle run. It then supplies G, G0, Sigma and mu of the impurity; the vertex, "
                              "with its disconnected part and legs, still comes from `input` alone, and ctaux_greens "
                              "only serves to check that the runs belong together")
         .define<double>("ctaux_bath_tolerance", 1e-2,
-                        "with ctaux_one_particle: largest accepted relative difference of the G0 of the two runs")
+                        "with ctaux_one_particle: largest accepted difference of 1/G0 of the two runs, relative to the "
+                        "largest |Im Sigma|")
         .define<std::string>("output", "output.h5", "output file (may be the input file); the group /df is replaced")
         .define<bool>("resume", false, "start from the dual Green's function /df/gd of the output file")
         .define<double>("df_sc_mix", 1.0, "mixing between dual fermion iterations")
@@ -138,6 +140,15 @@ std::string point_name(kmesh const& mesh, int flat)
     const std::vector<int> idx = mesh.indices(flat);
     for (int d = 0; d < mesh.dim; ++d) s << (d ? "_" : "") << mesh.value(idx[d]);
     return s.str();
+}
+
+std::vector<std::string> split(std::string const& list)
+{
+    std::vector<std::string> out;
+    std::istringstream s(list);
+    for (std::string item; std::getline(s, item, ',');)
+        if (!item.empty()) out.push_back(item);
+    return out;
 }
 
 /// Which file supplied which part of the input, saved in /df/input_sources.
@@ -266,16 +277,14 @@ int run(alps::params& p)
         in = io::read_input(input_name, section);
         sources["impurity"] = sources["vertex"] = input_name;
     } else if (format == "ctaux") {
-        std::vector<std::string> sim_files;
-        for (std::size_t begin = 0; begin <= input_name.size();) {
-            const std::size_t end = std::min(input_name.find(',', begin), input_name.size());
-            if (end > begin) sim_files.push_back(input_name.substr(begin, end - begin));
-            begin = end + 1;
-        }
         const std::string greens = p["ctaux_greens"];
         std::cout << "Reading the ctaux results from " << input_name << " and " << greens << std::endl;
-        const ctaux_data data = io::read_ctaux(sim_files, greens);
+        const ctaux_data data = io::read_ctaux(split(input_name), split(greens));
+        check_lattice(data, lat);
         double mu = -data.g0_tail2;
+        if (std::abs(mu - data.mu_parameter) > 1e-9 * (1 + std::abs(mu)))
+            std::cout << "The chemical potential is that of the bath, " << mu << ", not the parameter MU = "
+                      << data.mu_parameter << " of the run, which ctaux does not use." << std::endl;
         sources["vertex"] = input_name;
         if (one_particle.empty()) {
             in = input_from_ctaux(data);
@@ -287,8 +296,8 @@ int run(alps::params& p)
             mu = -reference.g0_tail2;
             sources["impurity_g"] = sources["impurity_g0_mu"] = one_particle;
             std::cout << "G, G0, Sigma and mu of the impurity from " << one_particle
-                      << "; its bath differs from the one of the two-particle run by up to "
-                      << bath_difference(data, reference) << " (relative)" << std::endl;
+                      << "; 1/G0 differs from that of the two-particle run by up to "
+                      << bath_difference(data, reference) << " times the largest |Im Sigma|" << std::endl;
         }
         std::cout << "Vertex at " << 2 * data.nfermionic << " fermionic and " << 2 * data.nbosonic + 1
                   << " bosonic frequencies, beta = " << data.beta << std::endl;
