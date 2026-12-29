@@ -48,33 +48,143 @@ legs carry (ν, ν+Ω, ν′+Ω, ν′).
 
 ### Input from `dca` and `ctaux`
 
-`opendf` reads the result of a single-site DMFT calculation with `dca` and `ctaux` directly:
+`opendf` reads the result of a single-site DMFT calculation with `dca` and `ctaux` directly. All
+runs that enter one result start from the same frozen copy of the converged bath G0.
 
-1. Converge the DMFT solution: `dca` with `dca.LATTICE = Betts2D-1A`, `dca.SITES = 1` and
-   `solver.SOLVER = ctaux`, writing the bath with `dca.G0_OMEGA_OUTPUT`.
-2. Run one more iteration (`sc.MAX_IT = 1`) from that bath (`dca.G0_OMEGA_INPUT`) with the
-   two-particle measurement: `ctaux.FOURPOINT_MEAS_TYPE = MEAS_SPIN_CHANNEL_VERTEX`,
-   `ctaux.FOURPOINT_CHANNELS = PH`, and the frequency box `ctaux.NOMEGA4`,
-   `ctaux.NOMEGA4_BOSE`. Several such runs with different `SEED` can be combined.
-3. `opendf --lattice=square --input_format=ctaux --input=sim.h5 --ctaux_greens=Greens_0.h5
-   --nbosonic=<up to NOMEGA4_BOSE + 1> --output=df.h5`, with the `sim.h5` and the `Greens_0.h5`
-   of step 2. For several runs give both as lists, in the same order:
-   `--input=a/sim.h5,b/sim.h5 --ctaux_greens=a/Greens_0.h5,b/Greens_0.h5`.
+**1. Converge DMFT** in its own directory. `common.ini` holds the physics and the solver settings,
+here for U/t = 2, T/t = 1/3 at half filling, and `dmft/job.ini` the rest:
 
-Set `nbosonic`: the default of 1 keeps only Ω = 0 (at U = 2, T = 1/3 that changed Im Σ at the
-antinode by 1 %).
+```ini
+# common.ini
+BETA = 3
+MU = 0
+U = 2
+t = 1
+tprime = 0
+N = 256
+NMATSUBARA = 128
+dca.LATTICE = Betts2D-1A
+dca.LATTICE_LIBRARY = /path/to/share/alps/dca/cluster.xml
+dca.SITES = 1
+dca.L = 32
+solver.SOLVER = ctaux
+solver.INFILE_H5GF = solver_in.h5
+solver.OUTFILE_H5GF = solver_out.h5
+ctaux.THERMALIZATION = 1000
+ctaux.N_MEAS = 4
+```
 
-The two-particle measurement slows the sampling of G, so the G of step 2 is noisier than the one
-of a one-particle run of the same length. A one-particle run can supply the one-particle functions
-instead: run another iteration from the same bath without the two-particle measurement and add
-`--ctaux_one_particle=<its Greens_0.h5>`, or take the last `Greens_<iteration>.h5` of step 1. The
-runs stay separate jobs that share only these files:
+```ini
+# dmft/job.ini
+dca.G0_OMEGA_INPUT = G0_start.h5
+dca.G0_OMEGA_OUTPUT = G0_out.h5
+sc.MAX_IT = 10
+MAX_TIME = 60
+SEED = 11
+```
 
-| Quantity | without `ctaux_one_particle` | with it |
+```sh
+(cd dmft && cat ../common.ini job.ini > p.ini && dca p.ini > log 2>&1)
+grep "change of G" dmft/log
+```
+
+`MAX_TIME` is in seconds per iteration. For `ctaux` on several ranks set `solver.SOLVER = mpirun -n 8 ctaux`;
+`dca` itself runs on one core. Only in this step may `G0_start.h5` be missing: `dca` then warns, starts from
+the noninteracting bath and writes it to that file.
+
+*Judge convergence from these iterations.* The change of G must have fallen to a plateau, the noise
+of an iteration, and Σ(iω₀) and G0 in the `Greens_<iteration>.h5` must scatter without a drift. A second
+loop with another seed or `dca.INITIAL_G0 = ISOLATED` must agree. More `MAX_TIME` lowers the noise,
+more iterations remove a drift.
+
+**2. Freeze the bath** together with the parameters it belongs to:
+
+```sh
+head -n "$(wc -l < common.ini)" dmft/p.ini | cmp - common.ini &&    # not edited since step 1
+  mkdir bath && cp dmft/G0_out.h5 bath/G0.h5 && cp common.ini bath/ &&
+  (cd bath && sha256sum G0.h5 common.ini > SHA256SUMS) && chmod -R a-w bath
+```
+
+**3. Run single iterations from the frozen bath**, each in its own directory with its own `SEED`:
+
+```ini
+# g/job.ini: one-particle run, the longer one
+SEED = 101
+MAX_TIME = 10800
+```
+
+```ini
+# vertex/job.ini
+SEED = 201
+MAX_TIME = 3600
+ctaux.FOURPOINT_MEAS_TYPE = MEAS_SPIN_CHANNEL_VERTEX
+ctaux.FOURPOINT_CHANNELS = PH
+ctaux.NOMEGA4 = 10
+ctaux.NOMEGA4_BOSE = 4
+```
+
+Start every one of them with this script. It must run inside the job, on the node that computes, because the
+bath can be missing there although it was visible when the job was submitted:
+
+```sh
+#!/bin/sh
+# frozen_run.sh BATHDIR RUNDIR: one dca iteration from the frozen bath, with RUNDIR/job.ini
+stop() { echo "frozen_run.sh: $*" >&2; exit 1; }
+[ $# = 2 ] || stop "usage: frozen_run.sh BATHDIR RUNDIR"
+bath=$(cd "$1" && pwd) || stop "no directory $1"
+check() { (cd "$bath" && [ -r G0.h5 ] && grep -q ' G0.h5$' SHA256SUMS && grep -q ' common.ini$' SHA256SUMS &&
+           sha256sum -c --quiet SHA256SUMS) || stop "$bath does not hold the frozen bath"; }
+check
+cd "$2" || stop "no directory $2"
+if ls | grep -qvx job.ini; then stop "$2 may contain only job.ini; use a new directory"; fi
+if grep -Eq '^ *(BETA|MU|U|t|tprime|dca\..*|sc\..*) *=' job.ini; then stop "$2/job.ini changes the physics or the bath"; fi
+cat "$bath/common.ini" job.ini > p.ini || stop "cannot write $2/p.ini"
+dca p.ini --dca.G0_OMEGA_INPUT="$bath/G0.h5" --dca.G0_OMEGA_OUTPUT=G0_next.h5 --sc.MAX_IT=1 > log 2>&1 ||
+  stop "dca failed, see $2/log"
+if grep -q "Input file could not be found" log || [ -e G0_omega_input.dat ]; then stop "dca did not read the bath"; fi
+grep -q "^dca stopped after sc.MAX_IT=1 " log && [ -s sim.h5 ] && [ -s Greens_0.h5 ] || stop "incomplete run in $2"
+check
+```
+
+```sh
+sh frozen_run.sh bath vertex    # two independent jobs, in any order
+sh frozen_run.sh bath g
+```
+
+`dca` does not stop at a missing `dca.G0_OMEGA_INPUT`. It computes the noninteracting bath, **writes it to
+that path**, and the next job reads it without a warning. `opendf` cannot see this, because the two jobs then
+agree with each other. The script therefore takes the path once, checks the file before and after, and
+looks for the traces of the fallback. It cannot tell whether the frozen file is the right one: a bath that is
+not converged, or that belongs to another U and was frozen by hand with this `common.ini`, passes. The
+single change of G that such a run prints is not a measure of convergence.
+
+**4. Run `opendf`** when both jobs are done:
+
+```sh
+opendf --lattice=square --kpts=32 --nbosonic=5 --input_format=ctaux --output=df.h5 \
+  --input=vertex/sim.h5 --ctaux_greens=vertex/Greens_0.h5 --ctaux_one_particle=g/Greens_0.h5 > df.log
+grep "by up to 0 times" df.log    # both runs used the same bath
+```
+
+Then look at `/df/status` ([below](#output)), first at `dmft_mismatch`.
+
+*Direct route:* leave out the run `g` and `--ctaux_one_particle`. One run then supplies everything, and
+steps 1–3 are otherwise the same.
+
+*Several vertex runs* with different `SEED` are averaged if given as lists in the same order:
+`--input=a/sim.h5,b/sim.h5 --ctaux_greens=a/Greens_0.h5,b/Greens_0.h5`.
+
+*Shortcut:* the last `Greens_<iteration>.h5` of step 1 can serve as `ctaux_one_particle`, without the run `g`. Its bath
+differs from the frozen one by the noise of an iteration, so `opendf` may refuse it (below).
+
+Set `nbosonic` (up to `NOMEGA4_BOSE` + 1): the default of 1 keeps only Ω = 0 (at U = 2, T = 1/3 that changed
+Im Σ at the antinode by 1 %).
+
+| Quantity | direct | with `ctaux_one_particle` |
 |---|---|---|
 | g and Σ of the impurity | `input` | `ctaux_one_particle` |
 | Δ and μ, from G0 | `ctaux_greens` | `ctaux_one_particle` |
-| vertex, with the g of its disconnected parts and legs | `input` | `input` |
+| vertex: G4, with the g of its disconnected parts and legs | `input` | `input` |
 
 `/df/input_sources` records the files used. `opendf` stops if the files do not belong together:
 
@@ -90,24 +200,24 @@ runs stay separate jobs that share only these files:
   the smaller of max \|Im Σ\| and max \|Δ\| on the frequencies of the vertex. Its t and t′ are only
   seen through the second moment and the bath, because the Greens file does not contain them.
 
-If the one-particle run is refused because of its bath, start it from the same bath file as the
-two-particle run (`dca.G0_OMEGA_INPUT`, `sc.MAX_IT = 1`): the difference is then 0. Consecutive
-iterations always differ by their noise. In tests with U = 2, T = 1/3 and iterations of 30 s it was
-0.003 to 0.005; with U = 16, T = 0.2 and 40 s it was 0.008 to 0.015, so the last file of step 1 is
-often refused there. A larger difference means that the bath is not converged: iterate further, with
-more statistics. Raise the tolerance only after checking that the result does not depend on the bath.
+These checks tell whether the files are compatible, not whether they are good:
 
-These checks tell whether the files are compatible, not whether they are good. The one-particle run
-has to be converged and to have better statistics than the two-particle run; `opendf` cannot see
-either, and a short run from an acceptable bath passes. Compare runs with different seeds.
+- The bath difference is one number for all frequencies of the vertex. It does not bound the error at each
+  frequency: where Δ(iω₀) is small compared with max \|Δ\|, its relative difference can be much larger.
+- A difference of 0 only says that both runs used the same bath, not that the bath is converged.
+- A refused pair is incompatible at the chosen tolerance, because of noise or of an unconverged bath. The
+  way out is the frozen bath of step 2. Consecutive iterations always differ by their noise: with U = 2,
+  T = 1/3 and iterations of 30 s by 0.003 to 0.005, with U = 16, T = 0.2 and 40 s by 0.008 to 0.015. Raise the
+  tolerance only after checking that the result does not depend on the bath.
+- `opendf` does not see how long the runs were. Repeat them with other seeds.
 
 The chemical potential is that of G0. `MU` of the run may differ from it, since `ctaux` does not use
 it. With `sc.ADJUST_MU` each iteration changes μ, so the bath that `dca` writes last does not have
-the μ of the last Greens file: use two runs from that same bath, with `sc.MAX_IT = 1`, for
-`ctaux_one_particle` and for the vertex.
+the μ of the last Greens file: the shortcut above does not work there. `MU` in `common.ini` of the frozen
+bath need not be that μ.
 
 `opendf` subtracts the disconnected parts of the two-particle Green's function and amputates
-its legs. The statistical error of the vertex is not propagated: repeat step 2 with other
+its legs. The statistical error is not propagated: repeat step 3 with other
 seeds to see its effect. At U = 2, T = 1/3 and half filling, with 10 positive fermionic frequencies
 and `nbosonic = 5`, this reproduced the dual fermion self-energy of Schäfer et al.,
 [Phys. Rev. X 11, 011058](https://doi.org/10.1103/PhysRevX.11.011058), which was computed with the
@@ -130,7 +240,7 @@ ladder `spin_eigenvalue_W…_k`, `charge_eigenvalue_W…_k`, the `parameters`, a
 | `max_eigenvalue` | the largest leading eigenvalue at these frequencies; NaN if it is unknown at any point. |
 | `divergent_points`, `unchecked_points`, `bs_unsummed` | the number of points where the ladder is known to diverge (eigenvalue ≥ 1); where the eigenvalue solver failed, so that this is unknown; and where the series was not summed in the last iteration. |
 | `susc_valid`, `susc_max_eigenvalue`, `susc_divergent_points`, `susc_unchecked_points` | the same for **all** bosonic frequencies of the vertex, which the saved susceptibilities cover (with `save_susc`). |
-| `dmft_mismatch` | max over ω of the difference between the k-averaged DMFT lattice Green's function and `gw`: zero for a converged DMFT solution on this lattice and k-mesh. |
+| `dmft_mismatch` | max over ω of the difference between the k-averaged DMFT lattice Green's function and `gw`: zero for a converged DMFT solution on this lattice and k-mesh, apart from the noise of g. Above 1e-3 `opendf` warns. A large value shows a wrong or unconverged bath or lattice; a small one does not prove convergence. |
 | `nbosonic` | number of bosonic frequencies actually used. |
 
 If `ladder_valid` or, with `save_susc`, `susc_valid` is 0, the program exits with code 2 and
