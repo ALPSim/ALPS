@@ -114,6 +114,7 @@ subroutine alps_run(caller)
      end do
   end do
 
+  ! EN is the sum of s_i * s_j over the bonds: minus the energy for J = 1
   EN = 0.0D0
   MG = 0.0D0
   do i = 1, L
