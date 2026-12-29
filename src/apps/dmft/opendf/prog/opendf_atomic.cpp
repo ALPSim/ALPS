@@ -16,6 +16,7 @@
 #include <opendf/io.hpp>
 #include <opendf/parameters.hpp>
 
+#include <alps/cli.hpp>
 #include <alps/hdf5/archive.hpp>
 #include <alps/params.hpp>
 
@@ -42,6 +43,13 @@ void define_parameters(alps::params& p)
 int main(int argc, char* argv[])
 {
     try {
+        // --help, --license, --citations and --bibtex need no parameters.
+        if (alps::handle_cli_information(argc, argv, "opendf", [] {
+                alps::params p;
+                define_parameters(p);
+                p.print_help(std::cout);
+            }))
+            return 0;
         alps::params p(argc, argv);
         define_parameters(p);
         if (p.help_requested(std::cout)) return 0;

@@ -267,19 +267,21 @@ int run(alps::params& p)
     const std::string output_file = p["output"];
     if (!p.exists("lattice")) throw std::invalid_argument("Parameter 'lattice' is required: " + lattice_list());
     const lattice lat = lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]);
-    print_section("Ladder dual fermions on the " + p["lattice"].as<std::string>() + " lattice");
-
     const std::string format = p["input_format"];
     const std::string one_particle = p["ctaux_one_particle"];
+    if (format != "opendf" && format != "ctaux") throw std::invalid_argument("input_format is opendf or ctaux");
     if (format != "ctaux" && !one_particle.empty())
         throw std::invalid_argument("ctaux_one_particle needs input_format=ctaux");
+    alps::print_citations(std::cout, "opendf");
+    print_section("Ladder dual fermions on the " + p["lattice"].as<std::string>() + " lattice");
+
     df_input in;
     input_sources sources;
     if (format == "opendf") {
         std::cout << "Reading data from " << input_name << " /" << section << std::endl;
         in = io::read_input(input_name, section);
         sources["impurity"] = sources["vertex"] = input_name;
-    } else if (format == "ctaux") {
+    } else {
         const std::string greens = p["ctaux_greens"];
         std::cout << "Reading the ctaux results from " << input_name << " and " << greens << std::endl;
         const ctaux_data data = io::read_ctaux(split(input_name), split(greens));
@@ -306,8 +308,6 @@ int run(alps::params& p)
                   << " bosonic frequencies, beta = " << data.beta << std::endl;
         // dca's self-energy is 1/g0 - 1/g; with this mu the saved self-energies follow it.
         if (!p.supplied("mu")) p["mu"] = mu;
-    } else {
-        throw std::invalid_argument("input_format is opendf or ctaux");
     }
     p["beta"] = in.fgrid.beta;
     print_section("parameters");
@@ -416,18 +416,17 @@ int run(alps::params& p)
 
 int main(int argc, char* argv[])
 {
-    // --help, --license and --citations need no parameters.
-    if (alps::handle_cli_information(argc, argv, "opendf", [] {
-            alps::params p;
-            define_parameters(p);
-            p.print_help(std::cout);
-        }))
-        return 0;
     try {
+        // --help, --license, --citations and --bibtex need no parameters.
+        if (alps::handle_cli_information(argc, argv, "opendf", [] {
+                alps::params p;
+                define_parameters(p);
+                p.print_help(std::cout);
+            }))
+            return 0;
         alps::params p(argc, argv);
         define_parameters(p);
         if (p.help_requested(std::cout)) return 0;
-        alps::print_citations(std::cout, "opendf");
         alps::params known;
         define_parameters(known);
         // run() adds beta, from the input, and run_time to the saved parameters.

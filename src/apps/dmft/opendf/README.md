@@ -19,7 +19,7 @@ and FFTW 3; without one of them they are skipped. They run on one core.
 
 ```
 opendf --lattice=square --kpts=32 --input=dmft.h5 --inp_section=dmft --output=df.h5 --nbosonic=10
-opendf --help
+opendf --help        # also --license, --citations and --bibtex, here and in opendf_atomic
 ```
 
 Parameters are given as `--name=value` or in a parameter file (`opendf params.ini`). A parameter that the

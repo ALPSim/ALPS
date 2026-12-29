@@ -24,6 +24,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -263,4 +264,43 @@ TEST(cli, tp_needs_a_lattice_with_tp)
         for (size_t i = 0; i < sigma.size(); ++i) change = std::max(change, std::abs(with_tp[i] - sigma[i]));
         EXPECT_GT(change, 1e-3) << name;
     }
+}
+
+// Both programs answer the information options without input or output files. Combined with other
+// arguments they are an error with exit code 1, not an abort. citation_runs_test compares the texts.
+TEST(cli, information_options)
+{
+    const std::string dir = opendf_test::temp_file("cli_info"), log = opendf_test::temp_file("cli_info.log");
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directory(dir);
+    for (std::string const& exe : {opendf_exe, std::string(OPENDF_ATOMIC_EXECUTABLE)}) {
+        const std::string in_dir = "cd " + dir + " && " + exe;
+        for (std::string option : {"--help", "-h", "--license", "-l", "--citations", "--bibtex"}) {
+            EXPECT_EQ(run(in_dir + " " + option), 0) << exe << option;
+            for (std::string other : {"--t=2", "missing.ini", "--license --help"}) {
+                const std::string command = in_dir + " " + option + " " + other;
+                const int status = std::system(("(" + command + ") > /dev/null 2> " + log).c_str());
+                EXPECT_EQ(WIFEXITED(status) ? WEXITSTATUS(status) : -1, 1) << command;
+                EXPECT_EQ(content(log).rfind("Error: Use one of --help", 0), 0u) << command << "\n" << content(log);
+            }
+        }
+    }
+    EXPECT_TRUE(std::filesystem::is_empty(dir));
+    std::filesystem::remove_all(dir);
+}
+
+// The request to cite opens a calculation; it does not hide why one was refused.
+TEST(cli, citations_after_validation)
+{
+    const std::string file = atomic_file("cli_cite.h5", 4.0, 1.0), log = opendf_test::temp_file("cli_cite.log");
+    const std::string common =
+        "env -u ALPS_NO_CITATIONS " + opendf_exe + " --kpts=4 --inp_section=atomic --input=" + file + " --output=" + file;
+    const auto cites = [&](std::string const& options) {
+        (void)!std::system((common + options + " > " + log + " 2>&1").c_str());
+        return content(log).find("Recommended citations") != std::string::npos;
+    };
+    EXPECT_TRUE(cites(" --lattice=square"));
+    for (std::string bad : {"", " --lattice=kagome", " --lattice=square --tp=0.3", " --lattice=square --nbosonc=5",
+                            " --lattice=square --nbosonic=x", " --lattice=square --input_format=x"})
+        EXPECT_FALSE(cites(bad)) << bad;
 }
