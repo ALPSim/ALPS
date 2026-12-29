@@ -25,6 +25,7 @@
 #include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <set>
 #include <sstream>
 
@@ -62,7 +63,15 @@ void define_parameters(alps::params& p)
                              "opendf: g, delta and the vertex F in the opendf layout; ctaux: the output of a "
                              "single-site dca iteration with ctaux and its two-particle measurement")
         .define<std::string>("ctaux_greens", "Greens_0.h5",
-                             "with input_format=ctaux: the Greens_<iteration>.h5 that dca wrote in that iteration")
+                             "with input_format=ctaux: the Greens_<iteration>.h5 that dca wrote in the iteration with "
+                             "the two-particle measurement. It supplies the bath G0")
+        .define<std::string>("ctaux_one_particle", "",
+                             "with input_format=ctaux, optional: the Greens_<iteration>.h5 of the converged "
+                             "one-particle run. It then supplies G, G0, Sigma and mu of the impurity; the vertex, "
+                             "with its disconnected part and legs, still comes from `input` alone, and ctaux_greens "
+                             "only serves to check that the runs belong together")
+        .define<double>("ctaux_bath_tolerance", 1e-2,
+                        "with ctaux_one_particle: largest accepted relative difference of the G0 of the two runs")
         .define<std::string>("output", "output.h5", "output file (may be the input file); the group /df is replaced")
         .define<bool>("resume", false, "start from the dual Green's function /df/gd of the output file")
         .define<double>("df_sc_mix", 1.0, "mixing between dual fermion iterations")
@@ -127,13 +136,17 @@ std::string point_name(kmesh const& mesh, int flat)
     return s.str();
 }
 
-/// Replaces /df by the parameters and the status of the run.
-void write_status(alps::hdf5::archive& ar, ladder_df const& df, alps::params const& p)
+/// Which file supplied which part of the input, saved in /df/input_sources.
+typedef std::map<std::string, std::string> input_sources;
+
+/// Replaces /df by the parameters, the input files and the status of the run.
+void write_status(alps::hdf5::archive& ar, ladder_df const& df, alps::params const& p, input_sources const& sources)
 {
     const std::string top = "/df";
     df_status const& st = df.status();
     if (ar.is_group(top)) ar.delete_group(top); // no leftovers of an earlier run
     ar[top + "/parameters"] << p;
+    for (auto const& s : sources) ar[top + "/input_sources/" + s.first] << s.second;
     ar[top + "/status/iterations"] << st.iterations;
     ar[top + "/status/nbosonic"] << st.nbosonic;
     ar[top + "/status/converged"] << st.converged;
@@ -148,7 +161,7 @@ void write_status(alps::hdf5::archive& ar, ladder_df const& df, alps::params con
     ar[top + "/status/ladder_valid"] << st.ladder_valid();
 }
 
-void save(ladder_df const& df, gw_type const& delta_update, alps::params const& p)
+void save(ladder_df const& df, gw_type const& delta_update, alps::params const& p, input_sources const& sources)
 {
     const std::string output_file = p["output"];
     const std::string top = "/df";
@@ -160,7 +173,7 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
 
     std::cout << "Saving data to " << output_file << top << std::endl;
     alps::hdf5::archive ar(output_file, "w");
-    write_status(ar, df, p);
+    write_status(ar, df, p, sources);
 
     io::write(ar, top + "/delta_update", fgrid, delta_update);
 
@@ -235,10 +248,15 @@ int run(alps::params& p)
     print_section("Ladder dual fermions on the " + p["lattice"].as<std::string>() + " lattice");
 
     const std::string format = p["input_format"];
+    const std::string one_particle = p["ctaux_one_particle"];
+    if (format != "ctaux" && !one_particle.empty())
+        throw std::invalid_argument("ctaux_one_particle needs input_format=ctaux");
     df_input in;
+    input_sources sources;
     if (format == "opendf") {
         std::cout << "Reading data from " << input_name << " /" << section << std::endl;
         in = io::read_input(input_name, section);
+        sources["impurity"] = sources["vertex"] = input_name;
     } else if (format == "ctaux") {
         std::vector<std::string> sim_files;
         for (std::size_t begin = 0; begin <= input_name.size();) {
@@ -249,11 +267,25 @@ int run(alps::params& p)
         const std::string greens = p["ctaux_greens"];
         std::cout << "Reading the ctaux results from " << input_name << " and " << greens << std::endl;
         const ctaux_data data = io::read_ctaux(sim_files, greens);
-        in = input_from_ctaux(data);
+        double mu = -data.g0_tail2;
+        sources["vertex"] = input_name;
+        if (one_particle.empty()) {
+            in = input_from_ctaux(data);
+            sources["impurity_g"] = input_name;
+            sources["impurity_g0_mu"] = greens;
+        } else {
+            const ctaux_one_particle reference = io::read_ctaux_one_particle(one_particle);
+            in = input_from_ctaux(data, reference, p["ctaux_bath_tolerance"]);
+            mu = -reference.g0_tail2;
+            sources["impurity_g"] = sources["impurity_g0_mu"] = one_particle;
+            std::cout << "G, G0, Sigma and mu of the impurity from " << one_particle
+                      << "; its bath differs from the one of the two-particle run by up to "
+                      << bath_difference(data, reference) << " (relative)" << std::endl;
+        }
         std::cout << "Vertex at " << 2 * data.nfermionic << " fermionic and " << 2 * data.nbosonic + 1
                   << " bosonic frequencies, beta = " << data.beta << std::endl;
         // dca's self-energy is 1/g0 - 1/g; with this mu the saved self-energies follow it.
-        if (!p.supplied("mu")) p["mu"] = -data.g0_tail2;
+        if (!p.supplied("mu")) p["mu"] = mu;
     } else {
         throw std::invalid_argument("input_format is opendf or ctaux");
     }
@@ -334,7 +366,7 @@ int run(alps::params& p)
         if (!p["allow_bs_divergence"].as<bool>()) {
             // Leave no result behind, old or new: only the status.
             alps::hdf5::archive ar(output_file, "w");
-            write_status(ar, df, p);
+            write_status(ar, df, p, sources);
             std::cerr << "No results were saved, only /df/status. Set allow_bs_divergence=1 to save the flagged "
                          "result anyway." << std::endl;
             return 2;
@@ -346,7 +378,7 @@ int run(alps::params& p)
         std::cout << "Extracting the full equal-fermionic-frequency vertex" << std::endl;
         df.compute_full_diag_vertex(dp);
     }
-    save(df, delta_update, p);
+    save(df, delta_update, p, sources);
     return 0;
 }
 

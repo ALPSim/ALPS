@@ -54,7 +54,8 @@ if(ALPS_BUILD_TESTING)
   # explicit sums, the Hubbard atom as impurity (reference values and crossing
   # symmetry of its vertex), a divergent ladder, the programs' exit codes and
   # status output, and the vertex from the exact two-particle Green's function
-  # of the atom in the convention of ctaux.
+  # of the atom in the convention of ctaux, also with the one-particle functions
+  # of a separate run.
   add_executable(opendf_tests
       tests/lattice_test.cpp
       tests/bethe_salpeter_test.cpp
@@ -65,10 +66,11 @@ if(ALPS_BUILD_TESTING)
       tests/io_test.cpp
       tests/ctaux_input_test.cpp
       tests/cli_test.cpp)
-  target_link_libraries(opendf_tests PRIVATE alps_opendf)
+  target_link_libraries(opendf_tests PRIVATE alps_opendf ALPS::gf)
   # exact_two_particle.hpp: the two-particle Green's function by exact diagonalization
   target_include_directories(opendf_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/apps/dmft/ctaux/tests")
   target_compile_definitions(opendf_tests PRIVATE
+    "$<IF:$<CONFIG:Debug>,ALPS_GF_DEBUG,BOOST_DISABLE_ASSERTS>"
     OPENDF_EXECUTABLE="$<TARGET_FILE:opendf>"
     OPENDF_ATOMIC_EXECUTABLE="$<TARGET_FILE:opendf_atomic>")
   add_dependencies(opendf_tests opendf opendf_atomic)

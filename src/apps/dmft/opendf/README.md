@@ -60,6 +60,21 @@ legs carry (ν, ν+Ω, ν′+Ω, ν′).
    --nbosonic=<up to NOMEGA4_BOSE + 1> --output=df.h5`, with the `sim.h5` (or several, separated
    by commas) and the `Greens_0.h5` of step 2.
 
+The two-particle measurement slows the sampling of G, so the G of step 2 is noisier than the one
+of a one-particle run of the same length. Step 1 can supply the one-particle functions instead:
+add `--ctaux_one_particle=<Greens_<iteration>.h5 of the last iteration of step 1>`. The steps stay
+separate jobs that share only these files:
+
+| Quantity | without `ctaux_one_particle` | with it |
+|---|---|---|
+| g and Σ of the impurity | `input` (step 2) | `ctaux_one_particle` (step 1) |
+| Δ and μ, from G0 | `ctaux_greens` (step 2) | `ctaux_one_particle` (step 1) |
+| vertex, with the g of its disconnected parts and legs | `input` (step 2) | `input` (step 2) |
+
+`opendf` stops if β, U, μ or the second moment of the dispersion of the two steps differ, if their
+G0 differ by more than `ctaux_bath_tolerance` (relative, default 0.01), or if the file violates the
+Dyson equation. `/df/input_sources` records the files used.
+
 `opendf` subtracts the disconnected parts of the two-particle Green's function and amputates
 its legs. The statistical error of the vertex is not propagated: repeat step 2 with other
 seeds to see its effect. For U = 2 at half filling this reproduces the dual fermion
@@ -120,6 +135,6 @@ libraries, Eigen and FFTW. The following changes were made:
 - Susceptibilities are NaN instead of -1 where the ladder diverges. As upstream since 2016,
   they do not include the lattice bubble unless `add_lattice_bubble` is set.
 - The convergence history file is written only on request (`diff_file`).
-- `opendf` reads the output of `dca` and `ctaux` (`input_format=ctaux`); upstream needed
-  separate scripts for the vertex.
+- `opendf` reads the output of `dca` and `ctaux` (`input_format=ctaux`), optionally with the
+  one-particle functions of a separate run; upstream needed separate scripts for the vertex.
 - The code was relicensed under MIT.
