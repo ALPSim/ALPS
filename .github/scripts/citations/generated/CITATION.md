@@ -47,7 +47,7 @@ Cite the relevant impurity-solver references as well when using a solver through
 
 Cite the relevant impurity-solver references as well when using a solver through the DCA loop.
 
-Cite the impurity solver that produced the input Green's function and vertex as well.
+Cite also the impurity solver that produced the input.
 
 ## References
 

@@ -1392,8 +1392,7 @@ static const citation_entry citation_entries[] = {
    "* [3] H. Hafermann et al., Physical Review Letters 102, 206401 (2009).         *\n"
    "* [4] A. E. Antipov, J. P. F. LeBlanc, E. Gull, Physics Procedia 68, 43        *\n"
    "*     (2015).                                                                  *\n"
-   "* Cite the impurity solver that produced the input Green's function and vertex *\n"
-   "* as well.                                                                     *\n"
+   "* Cite also the impurity solver that produced the input.                       *\n"
    "* This is a request for scientific credit, separate from the MIT license       *\n"
    "* terms.                                                                       *\n"
    "* Full references: --citations; BibTeX: --bibtex                               *\n"
@@ -1417,7 +1416,7 @@ static const citation_entry citation_entries[] = {
    "  [4] A. E. Antipov, J. P. F. LeBlanc, E. Gull, \"Opendf - An Implementation of the Dual\n"
    "      Fermion Method for Strongly Correlated Systems.\" Physics Procedia 68, 43–51\n"
    "      (2015). https://doi.org/10.1016/j.phpro.2015.07.107\n"
-   "Cite the impurity solver that produced the input Green's function and vertex as well.\n"
+   "Cite also the impurity solver that produced the input.\n"
    "This is a request for scientific credit, separate from the MIT license terms.\n"
    "\n",
    "% Recommended citations for ALPS ladder dual fermion approximation (OpenDF); roles: --citations\n"

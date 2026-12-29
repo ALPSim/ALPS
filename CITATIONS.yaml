@@ -98,7 +98,7 @@ components:
     name: ALPS ladder dual fermion approximation (OpenDF)
     algorithm: [rubtsov2008df, hafermann2009df]
     implementation: [antipov2015opendf]
-    note: Cite the impurity solver that produced the input Green's function and vertex as well.
+    note: Cite also the impurity solver that produced the input.
   # ctaux prints one of these instead of ctaux when it measures the two-particle
   # Green's function (ctaux.FOURPOINT_MEAS_TYPE), by the channels it measures
   # (ctaux.FOURPOINT_CHANNELS).
