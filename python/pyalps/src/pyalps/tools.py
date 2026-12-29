@@ -613,10 +613,9 @@ def checkConvergence(sets):
   results = []
   for iset in flatten(sets):
     ar = pyalps.hdf5.archive(iset.props['filename']) 
-    if ar['/simulation/results'][iset.props['observable']]['mean']['error_convergence'] == 0:
-      result = True;
-    else:
-      result = False;
+    # a vector observable has one flag per element
+    converged = np.equal(ar['/simulation/results'][iset.props['observable']]['mean']['error_convergence'], 0)
+    result = converged if np.ndim(converged) else bool(converged)
     del ar;
     iset.props['checkConvergence'] = result
     results.append(iset);

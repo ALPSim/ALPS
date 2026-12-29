@@ -6,6 +6,9 @@
 #include <alps/config.hpp>
 #include <alps/accumulators.hpp>
 #include "gtest/gtest.h"
+
+#include <cmath>
+#include <random>
 //This program illustrates a problem with taking an inverse of an observable.
 
 template <typename A>
@@ -90,3 +93,34 @@ MAKE_TEST(LogBinningAccumulator,double,negation)
 MAKE_TEST(NoBinningAccumulator,double,negation)
 MAKE_TEST(MeanAccumulator,double,negation)
 
+// The error of f(x) is |f'(x)| times the error of x. With full binning it comes
+// from a jackknife, which gives another estimate of the same error.
+template <typename A>
+void test_function_errors(double tolerance)
+{
+  using alps::accumulators::result_wrapper;
+  alps::accumulators::accumulator_set measurements;
+  measurements<<A("x");
+  std::mt19937_64 random(17);
+  std::normal_distribution<double> noise(0.5, 0.1);
+  for(int count=0;count<20000;++count){
+      measurements["x"]<<noise(random);
+  }
+  const alps::accumulators::result_set results(measurements);
+  const result_wrapper& x=results["x"];
+  const double m=x.mean<double>();
+  const struct { const char* name; result_wrapper result; double slope; } functions[]={
+      {"sin", sin(x), std::cos(m)}, {"cos", cos(x), std::sin(m)}, {"tan", tan(x), 1/std::pow(std::cos(m),2)},
+      {"sinh", sinh(x), std::cosh(m)}, {"cosh", cosh(x), std::sinh(m)}, {"tanh", tanh(x), 1/std::pow(std::cosh(m),2)},
+      {"asin", asin(x), 1/std::sqrt(1-m*m)}, {"acos", acos(x), 1/std::sqrt(1-m*m)}, {"atan", atan(x), 1/(1+m*m)},
+      {"sq", sq(x), 2*m}, {"cb", cb(x), 3*m*m}, {"sqrt", sqrt(x), 0.5/std::sqrt(m)}, {"cbrt", cbrt(x), std::cbrt(m)/(3*m)},
+      {"log", log(x), 1/m}, {"abs", abs(x), 1}, {"inverse", x.inverse(), 1/(m*m)}};
+  for (const auto& f : functions) {
+      const double expected=f.slope*x.error<double>();
+      EXPECT_NEAR(f.result.template error<double>(), expected, tolerance*expected) << f.name;
+  }
+}
+
+TEST(accumulators, function_errors_NoBinningAccumulator) { test_function_errors<alps::accumulators::NoBinningAccumulator<double> >(1e-10); }
+TEST(accumulators, function_errors_LogBinningAccumulator) { test_function_errors<alps::accumulators::LogBinningAccumulator<double> >(1e-10); }
+TEST(accumulators, function_errors_FullBinningAccumulator) { test_function_errors<alps::accumulators::FullBinningAccumulator<double> >(0.2); }

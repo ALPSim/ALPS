@@ -94,6 +94,10 @@ One change to merged runs, marked `ALPS:` in `src/feature/binning_analysis.cpp`:
 the error comes from the longest bins of which all runs together have at least
 128, and measuring can go on after `merge` (#625).
 
+One addition: `converged_errors()`, which ALPSCore has only as commented-out
+code, tells whether the error has stopped growing with the bin length. Printed
+results and result files show it.
+
 One test change:
 
 - `tests/save_load.cpp` and `tests/mean_err_count.cpp` include

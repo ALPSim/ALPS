@@ -7,7 +7,8 @@ accumulators. Constant samples give an independent analytic value.
 import numpy as np
 import pytest
 
-from pyalps import ngs
+import pyalps
+from pyalps import hdf5, ngs
 
 
 def constant(value, count=64):
@@ -81,3 +82,31 @@ def test_binning_analysis_reports_an_error_and_a_count():
     assert result.mean == pytest.approx(0.5, abs=1e-9)
     assert result.error > 0.0
     assert isinstance(str(result), str) and str(result)
+
+
+def test_check_convergence_reads_the_flags_of_the_result_file(tmp_path):
+    # Uncorrelated samples, and samples repeated 64 times, which the longest
+    # bins of a run of 8192 only just cover.
+    rng = np.random.default_rng(1)
+    noise = rng.normal(size=8192)
+    repeated = np.repeat(rng.normal(size=128), 64)
+    results = ngs.results()
+    results["noise"] = samples(noise)
+    results["repeated"] = samples(repeated)
+    mixed = ngs.createRealVectorObservable("mixed")
+    for row in np.column_stack((noise, repeated)):
+        mixed << row
+    results["mixed"] = ngs.observable2result(mixed)
+    assert "NOT CONVERGED" in repr(results["repeated"])
+
+    filename = str(tmp_path / "results.h5")
+    with hdf5.archive(filename, "w") as archive:
+        ngs.saveResults(results, ngs.params({}), archive, "/simulation/results")
+    sets = []
+    for name in ("noise", "repeated", "mixed"):
+        dataset = pyalps.DataSet()
+        dataset.props = {"filename": filename, "observable": name}
+        sets.append(dataset)
+    checked = [dataset.props["checkConvergence"] for dataset in pyalps.checkConvergence(sets)]
+    assert checked[:2] == [True, False]
+    np.testing.assert_array_equal(checked[2], [True, False])

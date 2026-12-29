@@ -235,6 +235,7 @@ namespace alps {
                 , m_mn_jackknife_valid(false)
                 , m_mn_data_is_analyzed(true)
                 , m_mn_jackknife_bins(0)
+                , m_mn_jackknife_converged()
             {}
 
             template<typename T, typename B>
@@ -258,6 +259,14 @@ namespace alps {
             typename error_type<B>::type const & Result<T, max_num_binning_tag, B>::error() const {
                 analyze();
                 return m_mn_error;
+            }
+
+            template<typename T, typename B>
+            typename convergence_type<B>::type Result<T, max_num_binning_tag, B>::converged_errors() const {
+                analyze();
+                typename convergence_type<B>::type converged = B::converged_errors();
+                detail::worse_convergence(converged, m_mn_jackknife_converged);
+                return converged;
             }
 
             // Seem to be broken ...
@@ -357,6 +366,7 @@ namespace alps {
                 ar["@cannotrebin"] = m_mn_cannot_rebin;
                 ar["mean/value"] = m_mn_mean;
                 ar["mean/error"] = m_mn_error;
+                ar["mean/error_convergence"] = converged_errors();
                 ar["timeseries/data"] = m_mn_bins;
                 ar["timeseries/data/@binsize"] = m_mn_elements_in_bin;
                 ar["timeseries/data/@maxbinnum"] = m_mn_max_number;
@@ -436,8 +446,10 @@ namespace alps {
                 using alps::numeric::atan;                                                        \
                 typedef typename value_type<B>::type (*fptr_type)(typename value_type<B>::type);  \
                 fptr_type fptr=& FUNCTION_NAME;                                                   \
+                typename convergence_type<B>::type const operand = converged_errors();            \
                 transform(fptr);                                                                  \
                 B:: FUNCTION_NAME ();                                                             \
+                B::limit_convergence(operand);                                                    \
             }
 
             NUMERIC_FUNCTION_IMPLEMENTATION(sin)
@@ -471,11 +483,13 @@ namespace alps {
                 typename B::count_type const count = m_mn_count;
                 typename mean_type<B>::type const mean = m_mn_mean;
                 typename error_type<B>::type const error = m_mn_error;
+                typename convergence_type<B>::type const converged = m_mn_jackknife_converged;
                 transform(negate<value_type>());
                 if (was_analyzed) {
                     m_mn_count = count;
                     m_mn_mean = negate<typename mean_type<B>::type>()(mean);
                     m_mn_error = error;
+                    m_mn_jackknife_converged = converged;
                 }
                 B::negate();
             }
@@ -486,8 +500,10 @@ namespace alps {
                 using alps::numeric::invert;
 
                 typedef typename value_type<B>::type value_type;
+                typename convergence_type<B>::type const operand = converged_errors();
                 transform(invert<value_type>());
                 B::inverse();
+                B::limit_convergence(operand);
             }
 
             template<typename T, typename B>
@@ -543,6 +559,9 @@ namespace alps {
                         for (std::size_t i = 0; i < m_mn_bins.size(); ++i)
                             m_mn_error = m_mn_error + sq(m_mn_jackknife_bins[i + 1] - unbiased_mean);
                         m_mn_error = sqrt(m_mn_error / bin_number * (bin_number - static_cast<scalar_type>(1)));
+                        m_mn_jackknife_converged = detail::convergence_by_element(
+                            std::vector<typename mean_type<B>::type>(m_mn_jackknife_bins.begin() + 1, m_mn_jackknife_bins.end()),
+                            detail::jackknife_convergence);
                     }
                 }
                 m_mn_data_is_analyzed = true;

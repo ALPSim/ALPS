@@ -196,14 +196,16 @@ namespace alps {
                     template<typename U> void augmul (U const & arg, typename std::enable_if<!std::is_scalar<U>::value, int>::type = 0) {
                         using alps::numeric::operator*;
                         using alps::numeric::operator+;
-                        // FIXME? Originally: m_error = arg.mean() * m_error + this->mean() * arg.error();
-                        // FIXME? Changed to:
-                        m_error = m_error * arg.mean() + this->mean() * arg.error();
+                        using std::abs;
+                        using alps::numeric::abs;
+                        m_error = m_error * abs(arg.mean()) + abs(this->mean()) * arg.error();
                         B::operator*=(arg);
                     }
                     template<typename U> void augmul (U const & arg, typename std::enable_if<std::is_scalar<U>::value, int>::type = 0) {
                         using alps::numeric::operator*;
-                        m_error = m_error * static_cast<error_scalar_type>(arg);
+                        using std::abs;
+                        using alps::numeric::abs;
+                        m_error = m_error * abs(static_cast<error_scalar_type>(arg));
                         B::operator*=(arg);
                     }
 
@@ -211,12 +213,16 @@ namespace alps {
                         using alps::numeric::operator*;
                         using alps::numeric::operator/;
                         using alps::numeric::operator+;
-                        m_error = m_error / arg.mean() + this->mean() * arg.error() / (arg.mean() * arg.mean());
+                        using std::abs;
+                        using alps::numeric::abs;
+                        m_error = m_error / abs(arg.mean()) + abs(this->mean()) * arg.error() / (arg.mean() * arg.mean());
                         B::operator/=(arg);
                     }
                     template<typename U> void augdiv (U const & arg, typename std::enable_if<std::is_scalar<U>::value, int>::type = 0) {
                         using alps::numeric::operator/;
-                        m_error = m_error / static_cast<error_scalar_type>(arg);
+                        using std::abs;
+                        using alps::numeric::abs;
+                        m_error = m_error / abs(static_cast<error_scalar_type>(arg));
                         B::operator/=(arg);
                     }
             };
