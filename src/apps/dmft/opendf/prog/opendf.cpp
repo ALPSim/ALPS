@@ -15,6 +15,7 @@
 #include <opendf/ctaux_input.hpp>
 #include <opendf/io.hpp>
 #include <opendf/ladder_df.hpp>
+#include <opendf/parameters.hpp>
 
 #include <alps/cli.hpp>
 #include <alps/utilities/citations.hpp>
@@ -52,7 +53,7 @@ void define_parameters(alps::params& p)
         .define<double>("t", 1.0, "nearest-neighbor hopping")
         .define<double>("tp", 0.0,
                         "next-nearest-neighbor hopping (square_nnn), or hopping along one diagonal (triangular; 1 "
-                        "gives the isotropic triangular lattice)")
+                        "gives the isotropic triangular lattice); must be 0 for the other lattices")
         .define<int>("kpts", 16, "number of k-points along each axis of the Brillouin zone")
         .define<double>("mu", 0.0, "chemical potential; only shifts the self-energies that are saved")
         .define<std::string>("input", "output.h5",
@@ -427,7 +428,14 @@ int main(int argc, char* argv[])
         define_parameters(p);
         if (p.help_requested(std::cout)) return 0;
         alps::print_citations(std::cout, "opendf");
-        if (p.has_missing(std::cerr)) return 1;
+        alps::params known;
+        define_parameters(known);
+        // run() adds beta, from the input, and run_time to the saved parameters.
+        const bool unknown = has_unknown_parameters(p, known, {"beta", "run_time"}, std::cerr);
+        if (p.has_missing(std::cerr) || unknown) {
+            if (unknown) std::cerr << "Error: opendf does not have these parameters. See opendf --help." << std::endl;
+            return 1;
+        }
         return run(p);
     } catch (std::exception const& e) {
         std::cerr << "Error: " << e.what() << std::endl;

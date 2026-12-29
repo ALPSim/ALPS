@@ -14,27 +14,43 @@
 
 #include <opendf/atomic_limit.hpp>
 #include <opendf/io.hpp>
+#include <opendf/parameters.hpp>
 
 #include <alps/hdf5/archive.hpp>
 #include <alps/params.hpp>
 
 #include <iostream>
 
+namespace {
+
+void define_parameters(alps::params& p)
+{
+    p.description("Atomic-limit input for opendf: Green's function, hybridization function and vertex of the "
+                  "half-filled Hubbard atom.");
+    p.define<double>("U", 16, "Hubbard interaction")
+        .define<double>("beta", 1, "inverse temperature")
+        .define<int>("nfermionic", 40, "number of positive fermionic frequencies")
+        .define<int>("nbosonic", 1, "number of non-negative bosonic frequencies")
+        .define<int>("dim", 2, "dimension of the hypercubic lattice (sets the hybridization function)")
+        .define<double>("t", 1.0, "hopping (sets the hybridization function)")
+        .define<std::string>("output", "output.h5", "output file")
+        .define<std::string>("section", "atomic", "group of the output file to write");
+}
+
+} // namespace
+
 int main(int argc, char* argv[])
 {
     try {
         alps::params p(argc, argv);
-        p.description("Atomic-limit input for opendf: Green's function, hybridization function and vertex of the "
-                      "half-filled Hubbard atom.");
-        p.define<double>("U", 16, "Hubbard interaction")
-            .define<double>("beta", 1, "inverse temperature")
-            .define<int>("nfermionic", 40, "number of positive fermionic frequencies")
-            .define<int>("nbosonic", 1, "number of non-negative bosonic frequencies")
-            .define<int>("dim", 2, "dimension of the hypercubic lattice (sets the hybridization function)")
-            .define<double>("t", 1.0, "hopping (sets the hybridization function)")
-            .define<std::string>("output", "output.h5", "output file")
-            .define<std::string>("section", "atomic", "group of the output file to write");
+        define_parameters(p);
         if (p.help_requested(std::cout)) return 0;
+        alps::params known;
+        define_parameters(known);
+        if (opendf::has_unknown_parameters(p, known, {}, std::cerr)) {
+            std::cerr << "Error: opendf_atomic does not have these parameters. See opendf_atomic --help." << std::endl;
+            return 1;
+        }
         const opendf::df_input in =
             opendf::atomic_limit_input(p["U"], p["beta"], p["nfermionic"], p["nbosonic"], p["dim"], p["t"]);
         const std::string output_file = p["output"], section = p["section"];

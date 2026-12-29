@@ -25,6 +25,9 @@ lattice::lattice(kind k, int dim, double t, double tp) : kind_(k), dim_(dim), t_
 {
     if (kind_ == kind::hypercubic) {
         if (dim_ < 1 || dim_ > 4) throw std::invalid_argument("Hypercubic lattices are available in 1 to 4 dimensions");
+        if (tp_ != 0)
+            throw std::invalid_argument("tp is not 0, but the hypercubic lattices (cubic1d, cubic2d = square, cubic3d, "
+                                        "cubic4d) have no such hopping. Use tp with square_nnn or triangular");
     } else if (dim_ != 2) {
         throw std::invalid_argument("The triangular and square_nnn lattices are two-dimensional");
     }
@@ -37,10 +40,10 @@ std::vector<std::string> lattice::names()
 
 lattice lattice::from_name(std::string const& name, double t, double tp)
 {
-    if (name == "cubic1d") return lattice(kind::hypercubic, 1, t);
-    if (name == "cubic2d" || name == "square") return lattice(kind::hypercubic, 2, t);
-    if (name == "cubic3d") return lattice(kind::hypercubic, 3, t);
-    if (name == "cubic4d") return lattice(kind::hypercubic, 4, t);
+    if (name == "cubic1d") return lattice(kind::hypercubic, 1, t, tp);
+    if (name == "cubic2d" || name == "square") return lattice(kind::hypercubic, 2, t, tp);
+    if (name == "cubic3d") return lattice(kind::hypercubic, 3, t, tp);
+    if (name == "cubic4d") return lattice(kind::hypercubic, 4, t, tp);
     if (name == "triangular") return lattice(kind::triangular, 2, t, tp);
     if (name == "square_nnn") return lattice(kind::square_nnn, 2, t, tp);
     std::string known;

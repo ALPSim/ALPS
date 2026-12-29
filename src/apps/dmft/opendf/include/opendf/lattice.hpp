@@ -22,6 +22,8 @@ namespace opendf {
 ///   hypercubic (dim = 1..4):  e(k) = -2t sum_i cos k_i
 ///   triangular (dim = 2):     e(k) = -2t (cos kx + cos ky) - 2t' cos(kx - ky)
 ///   square_nnn (dim = 2):     e(k) = -2t (cos kx + cos ky) - 4t' cos kx cos ky
+///
+/// t' has to be 0 for the hypercubic lattices, which do not have it.
 class lattice {
 public:
     enum class kind { hypercubic, triangular, square_nnn };

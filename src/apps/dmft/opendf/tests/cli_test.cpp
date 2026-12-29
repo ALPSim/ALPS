@@ -13,14 +13,22 @@
 #include <gtest/gtest.h>
 
 #include <alps/hdf5/archive.hpp>
+#include <alps/hdf5/complex.hpp>
+#include <alps/hdf5/vector.hpp>
+#include <alps/params.hpp>
 
 #include <opendf/atomic_limit.hpp>
 #include <opendf/io.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <sys/wait.h>
+#include <vector>
 
 #include "test_utils.hpp"
 
@@ -172,4 +180,87 @@ TEST(cli, not_converged)
     bool converged = true;
     ar["/df/status/converged"] >> converged;
     EXPECT_FALSE(converged);
+}
+
+namespace {
+
+std::string content(std::string const& file)
+{
+    std::ifstream f(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+/// The command is refused with a message that contains `reason`, and leaves the output file alone.
+void expect_refused(std::string const& command, std::string const& output, std::string const& reason)
+{
+    const std::string before = content(output), log = opendf_test::temp_file("cli_refused.log");
+    ASSERT_FALSE(before.empty());
+    const int status = std::system((command + " --output=" + output + " > /dev/null 2> " + log).c_str());
+    EXPECT_EQ(WIFEXITED(status) ? WEXITSTATUS(status) : -1, 1) << command;
+    EXPECT_NE(content(log).find(reason), std::string::npos) << command << "\n" << content(log);
+    EXPECT_TRUE(content(output) == before) << command;
+}
+
+} // namespace
+
+// A misspelled parameter would otherwise leave the default in place.
+TEST(cli, unknown_parameter)
+{
+    const std::string file = atomic_file("cli_unknown.h5", 4.0, 1.0);
+    const std::string common = opendf_exe + " --lattice=square --kpts=4 --inp_section=atomic --input=" + file;
+    expect_refused(std::string(OPENDF_ATOMIC_EXECUTABLE) + " --nbosonc=2", file, "nbosonc = 2");
+    expect_refused(common + " --nbosonc=5", file, "nbosonc = 5");
+    // The program finds beta in the input.
+    expect_refused(common + " --beta=2", file, "beta = 2");
+
+    const std::string ini = opendf_test::temp_file("cli_unknown.ini");
+    std::ofstream(ini) << "kpts = 4\ndf_sc_itr = 5\n";
+    expect_refused(common + " " + ini, file, "df_sc_itr = 5");
+}
+
+// The parameters of an earlier run, which include the beta and run_time that it added, can be
+// used again: as alps::params saves them, and as plain values.
+TEST(cli, archived_parameters)
+{
+    const std::string file = atomic_file("cli_archived.h5", 4.0, 1.0);
+    ASSERT_EQ(run(opendf_exe + " --lattice=square_nnn --tp=0.3 --kpts=4 --inp_section=atomic --input=" + file +
+                  " --output=" + file),
+              0);
+    const std::string saved = opendf_test::temp_file("cli_saved.h5"), plain = opendf_test::temp_file("cli_plain.h5");
+    {
+        alps::params p;
+        alps::hdf5::archive(file, "r")["/df/parameters"] >> p;
+        alps::hdf5::archive(saved, "w")["/parameters"] << p;
+        alps::hdf5::archive ar(plain, "w");
+        for (std::string name : {"lattice", "input", "inp_section"}) ar["/parameters/" + name] << p[name].as<std::string>();
+        for (std::string name : {"tp", "beta"}) ar["/parameters/" + name] << p[name].as<double>();
+        for (std::string name : {"kpts", "run_time"}) ar["/parameters/" + name] << p[name].as<int>();
+    }
+    for (std::string const& archive : {saved, plain}) {
+        const std::string output = opendf_test::temp_file("cli_again.h5");
+        ASSERT_EQ(run(opendf_exe + " " + archive + " --output=" + output), 0) << archive;
+        EXPECT_EQ(read<double>(output, "/df/parameters/tp"), 0.3);
+        expect_refused(opendf_exe + " " + archive + " --beta=2", output, "beta = 2");
+        // opendf_atomic has none of the lattice parameters.
+        expect_refused(std::string(OPENDF_ATOMIC_EXECUTABLE) + " " + archive, output, "kpts = 4");
+    }
+}
+
+// tp is an error where the lattice does not have it, and changes the result where it does.
+TEST(cli, tp_needs_a_lattice_with_tp)
+{
+    const std::string file = atomic_file("cli_tp.h5", 4.0, 1.0);
+    const std::string common = opendf_exe + " --kpts=4 --inp_section=atomic --input=" + file;
+    ASSERT_EQ(run(common + " --lattice=square --tp=0 --output=" + file), 0);
+    for (std::string name : {"cubic1d", "cubic2d", "square", "cubic3d", "cubic4d"})
+        expect_refused(common + " --tp=0.3 --lattice=" + name, file, "tp is not 0");
+
+    const auto sigma = read<std::vector<std::complex<double>>>(file, "/df/sigma_local/data");
+    for (std::string name : {"square_nnn", "triangular"}) {
+        ASSERT_EQ(run(common + " --tp=0.3 --lattice=" + name + " --output=" + file), 0) << name;
+        const auto with_tp = read<std::vector<std::complex<double>>>(file, "/df/sigma_local/data");
+        double change = 0;
+        for (size_t i = 0; i < sigma.size(); ++i) change = std::max(change, std::abs(with_tp[i] - sigma[i]));
+        EXPECT_GT(change, 1e-3) << name;
+    }
 }

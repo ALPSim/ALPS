@@ -33,7 +33,8 @@ add_library(alps_opendf STATIC
     src/ladder_df.cpp
     src/io.cpp
     src/atomic_limit.cpp
-    src/ctaux_input.cpp)
+    src/ctaux_input.cpp
+    src/parameters.cpp)
 target_include_directories(alps_opendf PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 # FFTW is used in src/fft.cpp only; the headers expose Eigen.
 target_link_libraries(alps_opendf PUBLIC ALPS::alps Eigen3::Eigen PRIVATE ALPS::gf alps_opendf_fftw3)
