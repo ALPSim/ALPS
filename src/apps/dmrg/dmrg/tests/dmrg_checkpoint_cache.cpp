@@ -280,6 +280,25 @@ TEST_F(DmrgCheckpoint, KillsAfterAnIterationAreNotCounted)
   EXPECT_EQ(energy_of("final_kills"), e0);
 }
 
+// A checkpoint in a sweep beyond SWEEPS is refused, not run to the final sweep
+// (#495). That is not counted as a failed attempt: it resumes with enough sweeps.
+TEST_F(DmrgCheckpoint, CheckpointBeyondSweepsIsRefused)
+{
+  const std::string e0 = reference();
+  run("fewer", "", "kill:12");
+  parameters("fewer", replaced(physics, "SWEEPS=2", "SWEEPS=1") + "RESUME=1");
+  for (int attempt = 1; attempt <= 3; ++attempt) {
+    SCOPED_TRACE(attempt);
+    expect_refused(run("fewer"), "in sweep 2, beyond SWEEPS = 1");
+  }
+  EXPECT_TRUE(fs::exists(checkpoint("fewer") / "progress"));
+  resume("fewer");
+  const Outcome run = this->run("fewer");
+  EXPECT_TRUE(run.ok()) << run.output;
+  EXPECT_TRUE(run.says("resuming from checkpoint")) << run.output;
+  EXPECT_EQ(energy_of("fewer"), e0);
+}
+
 // RESUME needs checkpoints and excludes START_SWEEP.
 TEST_F(DmrgCheckpoint, ResumeNeedsCheckpointsAndExcludesStartSweep)
 {
