@@ -235,9 +235,23 @@ At U = 2, T = 1/3 and half filling, with 10 positive fermionic frequencies and `
 is larger in magnitude than the dual fermion (DF) values in the data archive of Schäfer et al.,
 [Phys. Rev. X 11, 011058](https://doi.org/10.1103/PhysRevX.11.011058), by 0.6 % at the antinode and 0.5 % at the
 node, with a statistical error of 0.1 %. The numerical corrections with respect to the original code, listed
-[below](#provenance), account for 0.4 %. The static spin susceptibility at (π, π), with the bubble and extrapolated in the
-fermionic box, is about 1 % above the DMFT and DF values of the archive, with a statistical error of 0.1 %. The cause is
-not known: do not rely on it to better than 1 %. Other parameters were not compared.
+[below](#provenance), account for 0.4 %. Other parameters were not compared.
+
+At the same point, the static susceptibility of n↑ − n↓ at (π, π) is:
+
+| | `opendf`, extrapolated | independent | archive |
+|---|---|---|---|
+| DMFT | 1.869 to 1.874 | 1.871 | 1.853 |
+| DF | 1.833 to 1.839 | none | 1.821 |
+
+The independent value is the DMFT response to a small staggered field, from exact diagonalization. `opendf` agrees with it within about
+0.2 %. The archive values are about 1 % below those of `opendf`, and the cause is not known. For DF this is unresolved: do not rely
+on it to better than 1 %.
+
+**The stored `spin_susc` cannot be compared with these numbers directly.** They are 4 `spin_susc`, extrapolated in the number of fermionic
+frequencies, plus the bubble summed over all frequencies. `opendf` does not extrapolate. With the full bubble and 10 positive
+frequencies, but no extrapolation, the DMFT value is 6 % too small. The range comes from linear and quadratic extrapolations; the
+statistical error is 0.001.
 
 ### Output
 
