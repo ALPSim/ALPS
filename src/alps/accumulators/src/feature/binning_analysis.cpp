@@ -472,111 +472,112 @@ namespace alps {
                 template<typename T, typename B>                            \
                 void Result<T, binning_analysis_tag, B>:: FUNCTION_NAME()
 
+            // ALPS: the error needs the mean before the function is applied, so B comes last
             NUMERIC_FUNCTION_DECL(sin) {
-                B::sin();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(cos(this->mean()) * *it);
+                B::sin();
             }
 
             NUMERIC_FUNCTION_DECL(cos) {
-                B::cos();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(-sin(this->mean()) * *it);
+                B::cos();
             }
 
             NUMERIC_FUNCTION_DECL(tan) {
-                B::tan();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(error_scalar_type(1) / (cos(this->mean()) * cos(this->mean())) * *it);
+                B::tan();
             }
 
             NUMERIC_FUNCTION_DECL(sinh) {
-                B::sinh();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(cosh(this->mean()) * *it);
+                B::sinh();
             }
 
             NUMERIC_FUNCTION_DECL(cosh) {
-                B::cosh();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(sinh(this->mean()) * *it);
+                B::cosh();
             }
 
             NUMERIC_FUNCTION_DECL(tanh) {
-                B::tanh();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(error_scalar_type(1) / (cosh(this->mean()) * cosh(this->mean())) * *it);
+                B::tanh();
             }
 
             NUMERIC_FUNCTION_DECL(asin) {
-                B::asin();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(error_scalar_type(1) / sqrt( -this->mean() * this->mean() + error_scalar_type(1) ) * *it);
+                B::asin();
             }
 
             NUMERIC_FUNCTION_DECL(acos) {
-                B::acos();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(error_scalar_type(-1) / sqrt( -this->mean() * this->mean() + error_scalar_type(1) ) * *it);
+                B::acos();
             }
 
             NUMERIC_FUNCTION_DECL(atan) {
-                B::atan();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(error_scalar_type(1) / (this->mean() * this->mean() + error_scalar_type(1)) * *it);
+                B::atan();
             }
 
             // abs does not change the error, so nothing has to be done ...
 
             NUMERIC_FUNCTION_DECL(sq) {
-                B::sq();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs( this->mean() * (*it) * error_scalar_type(2) );
+                B::sq();
             }
 
             NUMERIC_FUNCTION_DECL(sqrt) {
-                B::sqrt();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(*it / ( sqrt(this->mean()) * error_scalar_type(2) ));
+                B::sqrt();
             }
 
             NUMERIC_FUNCTION_DECL(cb) {
-                B::cb();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs( sq(this->mean()) * (*it) * error_scalar_type(3) );
+                B::cb();
             }
 
             NUMERIC_FUNCTION_DECL(cbrt) {
-                B::cbrt();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(*it / ( sq(cbrt(this->mean())) * error_scalar_type(3) ));
+                B::cbrt();
             }
 
             NUMERIC_FUNCTION_DECL(exp) {
-                B::exp();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = exp(this->mean()) * *it;
+                B::exp();
             }
 
             NUMERIC_FUNCTION_DECL(log) {
-                B::log();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(*it / this->mean());
+                B::log();
             }
 
             #define ALPS_ACCUMULATOR_INST_BINNING_ANALYSIS_RESULT(r, data, T)                         \

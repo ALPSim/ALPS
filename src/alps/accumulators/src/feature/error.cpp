@@ -186,9 +186,9 @@ namespace alps {
             #define NUMERIC_FUNCTION_IMPLEMENTATION(FUNCTION_NAME, ERROR)    \
                 template<typename T, typename B>                             \
                 void Result<T, error_tag, B>:: FUNCTION_NAME () {            \
-                    B:: FUNCTION_NAME ();                                    \
                     NUMERIC_FUNCTION_USING                                   \
-                    m_error = ERROR ;                                        \
+                    m_error = ERROR ; /* ALPS: with the mean of the argument */ \
+                    B:: FUNCTION_NAME ();                                    \
                 }
 
             NUMERIC_FUNCTION_IMPLEMENTATION(sin, abs(cos(this->mean()) * m_error))
