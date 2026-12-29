@@ -171,6 +171,10 @@ Then look at `/df/status` ([below](#output)), first at `dmft_mismatch`.
 *Direct route:* leave out the run `g` and `--ctaux_one_particle`. One run then supplies everything, and
 steps 1–3 are otherwise the same.
 
+Which route is more precise for the same computer time depends on the quantity and on the split. At U = 2,
+T = 1/3, with a quarter of the time for the vertex, the error of the staged spin susceptibility at (π, π) was
+2.4 times that of the direct one; for Im Σ(k, iω₀) no significant difference was found.
+
 *Several vertex runs* with different `SEED` are averaged if given as lists in the same order:
 `--input=a/sim.h5,b/sim.h5 --ctaux_greens=a/Greens_0.h5,b/Greens_0.h5`.
 
@@ -219,9 +223,10 @@ bath need not be that μ.
 `opendf` subtracts the disconnected parts of the two-particle Green's function and amputates
 its legs. The statistical error is not propagated: repeat step 3 with other
 seeds to see its effect. At U = 2, T = 1/3 and half filling, with 10 positive fermionic frequencies
-and `nbosonic = 5`, this reproduced the dual fermion self-energy of Schäfer et al.,
-[Phys. Rev. X 11, 011058](https://doi.org/10.1103/PhysRevX.11.011058), which was computed with the
-original opendf, at the node and the antinode within the statistical error of 0.2 %.
+and `nbosonic = 5`, Im Σ(k, iω₀) is 0.6 % larger at the antinode and 0.5 % at the node than the dual
+fermion result of Schäfer et al., [Phys. Rev. X 11, 011058](https://doi.org/10.1103/PhysRevX.11.011058),
+with a statistical error of 0.1 %. That result was computed with the original opendf; 0.4 % is the effect of
+the numerical corrections listed [below](#provenance).
 
 ### Output
 
