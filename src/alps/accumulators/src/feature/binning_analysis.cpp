@@ -3,6 +3,7 @@
  * All rights reserved. Use is subject to license terms. See LICENSE.TXT
  */
 
+#include <alps/accumulators/convergence.hpp>
 #include <alps/accumulators/feature/error.hpp>
 #include <alps/accumulators/feature/binning_analysis.hpp>
 #include <alps/hdf5/vector.hpp>
@@ -12,12 +13,82 @@
 #include <boost/preprocessor/seq/for_each.hpp>
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <stdexcept>
 
 #define ALPS_ACCUMULATOR_VALUE_TYPES_SEQ BOOST_PP_TUPLE_TO_SEQ(ALPS_ACCUMULATOR_VALUE_TYPES_SIZE, (ALPS_ACCUMULATOR_VALUE_TYPES))
 
 namespace alps {
     namespace accumulators {
+        namespace detail {
+
+            // The rule of ALEA. Of the errors at the three bin lengths before
+            // the last, shortest first, one that is at least the last error
+            // sets the answer to converged, one below 0.824 of it to not
+            // converged, and one below 0.9 of it to maybe converged unless it
+            // is already not converged.
+            int error_convergence(std::vector<long double> const & errors) {
+                const std::size_t range = 4;
+                if (errors.size() < range) // too few bin lengths to tell
+                    return MAYBE_CONVERGED;
+                const long double last = std::abs(errors.back());
+                if (!std::isfinite(last))
+                    return NOT_CONVERGED;
+                int converged = CONVERGED;
+                for (std::size_t i = errors.size() - range; i < errors.size() - 1; ++i) {
+                    const long double shorter = std::abs(errors[i]);
+                    if (shorter >= last)
+                        converged = CONVERGED;
+                    else if (shorter < 0.824 * last)
+                        converged = NOT_CONVERGED;
+                    else if (shorter < 0.9 * last && converged != NOT_CONVERGED)
+                        converged = MAYBE_CONVERGED;
+                }
+                return converged;
+            }
+
+            // The squared error is too small by a factor of about 1 + 2 r, with r the
+            // correlation of neighbouring bins: r = 0.1 makes the error 9% too small,
+            // r = 0.2 16%. With n bins r scatters by 1 / sqrt(n), so larger values
+            // are needed if there are few bins.
+            int jackknife_convergence(std::vector<long double> const & left_out) {
+                const std::size_t n = left_out.size();
+                if (n < 32) // too few bins to tell
+                    return MAYBE_CONVERGED;
+                long double mean = 0, square = 0, neighbours = 0;
+                for (long double x : left_out)
+                    mean += x / n;
+                for (std::size_t i = 0; i < n; ++i) {
+                    square += (left_out[i] - mean) * (left_out[i] - mean);
+                    if (i)
+                        neighbours += (left_out[i] - mean) * (left_out[i - 1] - mean);
+                }
+                if (!std::isfinite(square))
+                    return NOT_CONVERGED;
+                // only rounding errors, as for the square of a constant
+                const long double rounding = n * std::numeric_limits<double>::epsilon() * mean;
+                if (square <= rounding * rounding)
+                    return CONVERGED;
+                const long double r = neighbours / square + 1.0L / n, scatter = 1 / std::sqrt((long double)n);
+                return r > std::max(0.2L, 2.5L * scatter) ? NOT_CONVERGED
+                     : r > std::max(0.1L, 1.65L * scatter) ? MAYBE_CONVERGED : CONVERGED;
+            }
+
+            std::string convergence_warning(int converged) {
+                return converged == NOT_CONVERGED ? " WARNING: ERROR NOT CONVERGED"
+                     : converged == MAYBE_CONVERGED ? " WARNING: check error convergence" : "";
+            }
+
+            std::string convergence_warning(std::vector<int> const & converged) {
+                for (int level : {NOT_CONVERGED, MAYBE_CONVERGED})
+                    if (const auto n = std::count(converged.begin(), converged.end(), level))
+                        return convergence_warning(level) + " (" + std::to_string(n) + " of "
+                             + std::to_string(converged.size()) + " elements)";
+                return "";
+            }
+        }
+
         namespace impl {
 
             //
@@ -44,37 +115,13 @@ namespace alps {
                 , m_ac_offset(arg.m_ac_offset)
             {}
 
-            // This method is broken and does not compile
-            // Apparently, it has never been instantiated before...
-            /*
             template<typename T, typename B>
             typename alps::accumulators::convergence_type<B>::type Accumulator<T, binning_analysis_tag, B>::converged_errors() const {
-                typedef typename alps::numeric::scalar<typename convergence_type<T>::type>::type convergence_scalar_type;
-
-                typename alps::accumulators::convergence_type<B>::type conv;
-                typename alps::accumulators::error_type<B>::type err = error();
-                check_size(conv, err);
-                const unsigned int range = 4;
-                const unsigned int depth = (m_ac_sum2.size() < 8 ? 1 : m_ac_sum2.size() - 7);
-                if (depth < range)
-                    conv = 0 * conv + (convergence_scalar_type)MAYBE_CONVERGED;
-                else {
-                    conv = 0 * conv + (convergence_scalar_type)CONVERGED;
-                    // TODO: how to we iterate over the datatype?
-                    for (unsigned int i = depth - range; i < depth - 1; ++i) {
-                        typename slice_index<typename alps::accumulators::convergence_type<B>::type>::type it;
-                        result_type this_err(error(i));
-                        for (it = slices(conv).first; it != slices(conv).second; ++it)
-                            if (std::abs(slice_value(this_err, it)) >= std::abs(slice_value(err,it)))
-                                slice_value(conv,it) = CONVERGED;
-                            else if (std::abs(slice_value(this_err, it)) < 0.824 * std::abs(slice_value(err,it)))
-                                slice_value(conv,it) = NOT_CONVERGED;
-                            else if (std::abs(slice_value(this_err, it)) < 0.9 * std::abs(slice_value(err,it)) && slice_value(conv, it) != NOT_CONVERGED)
-                                slice_value(conv,it) = MAYBE_CONVERGED;
-                    }
-                }
-                return conv;
-            }*/
+                std::vector<typename alps::accumulators::error_type<B>::type> errors;
+                for (std::size_t i = 0; i < binning_depth(); ++i)
+                    errors.push_back(error(i));
+                return detail::convergence_by_element(errors, detail::error_convergence);
+            }
 
             template<typename T, typename B>
             typename alps::accumulators::error_type<B>::type const
@@ -99,9 +146,9 @@ namespace alps {
                 //
                 // where N is the total number of steps, of all runs if they
                 // were merged. We use the longest bins of which there are at
-                // least 128. From the \chi^2 distribution, 256 bins can be
-                // worked out to give a ~90% confidence interval for an
-                // accuracy of 10%.
+                // least 128, so 128 to 255 bins. From the \chi^2 distribution,
+                // the error is then within 10% with a probability of about
+                // 90% for 128 bins and 98% for 255.
                 // ALPS: ALPSCore chooses the bins from the longest single run,
                 // so its bins are too short for many short runs.
                 bin_level = std::min<std::size_t>(bin_level, binning_depth() - 1);
@@ -328,6 +375,7 @@ namespace alps {
                 : B()
                 , m_ac_autocorrelation()
                 , m_ac_errors()
+                , m_ac_operands_converged()
             {}
 
             template<typename T, typename B>
@@ -342,6 +390,7 @@ namespace alps {
             template<typename T, typename B>
             void Result<T, binning_analysis_tag, B>::save(hdf5::archive & ar) const {
                 B::save(ar);
+                ar["mean/error_convergence"] = converged_errors();
                 ar["error_bins"]=m_ac_errors;
                 ar["tau"] = m_ac_autocorrelation;
             }
@@ -351,6 +400,9 @@ namespace alps {
                 B::load(ar);
                 ar["error_bins"] >> m_ac_errors;
                 ar["tau"] >> m_ac_autocorrelation;
+                m_ac_operands_converged = convergence_flags();
+                if (ar.is_data("mean/error_convergence"))
+                    ar["mean/error_convergence"] >> m_ac_operands_converged;
             }
 
             template<typename T, typename B>
@@ -420,111 +472,112 @@ namespace alps {
                 template<typename T, typename B>                            \
                 void Result<T, binning_analysis_tag, B>:: FUNCTION_NAME()
 
+            // ALPS: the error needs the mean before the function is applied, so B comes last
             NUMERIC_FUNCTION_DECL(sin) {
-                B::sin();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(cos(this->mean()) * *it);
+                B::sin();
             }
 
             NUMERIC_FUNCTION_DECL(cos) {
-                B::cos();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(-sin(this->mean()) * *it);
+                B::cos();
             }
 
             NUMERIC_FUNCTION_DECL(tan) {
-                B::tan();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(error_scalar_type(1) / (cos(this->mean()) * cos(this->mean())) * *it);
+                B::tan();
             }
 
             NUMERIC_FUNCTION_DECL(sinh) {
-                B::sinh();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(cosh(this->mean()) * *it);
+                B::sinh();
             }
 
             NUMERIC_FUNCTION_DECL(cosh) {
-                B::cosh();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(sinh(this->mean()) * *it);
+                B::cosh();
             }
 
             NUMERIC_FUNCTION_DECL(tanh) {
-                B::tanh();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(error_scalar_type(1) / (cosh(this->mean()) * cosh(this->mean())) * *it);
+                B::tanh();
             }
 
             NUMERIC_FUNCTION_DECL(asin) {
-                B::asin();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(error_scalar_type(1) / sqrt( -this->mean() * this->mean() + error_scalar_type(1) ) * *it);
+                B::asin();
             }
 
             NUMERIC_FUNCTION_DECL(acos) {
-                B::acos();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(error_scalar_type(-1) / sqrt( -this->mean() * this->mean() + error_scalar_type(1) ) * *it);
+                B::acos();
             }
 
             NUMERIC_FUNCTION_DECL(atan) {
-                B::atan();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(error_scalar_type(1) / (this->mean() * this->mean() + error_scalar_type(1)) * *it);
+                B::atan();
             }
 
             // abs does not change the error, so nothing has to be done ...
 
             NUMERIC_FUNCTION_DECL(sq) {
-                B::sq();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs( this->mean() * (*it) * error_scalar_type(2) );
+                B::sq();
             }
 
             NUMERIC_FUNCTION_DECL(sqrt) {
-                B::sqrt();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(*it / ( sqrt(this->mean()) * error_scalar_type(2) ));
+                B::sqrt();
             }
 
             NUMERIC_FUNCTION_DECL(cb) {
-                B::cb();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs( sq(this->mean()) * (*it) * error_scalar_type(3) );
+                B::cb();
             }
 
             NUMERIC_FUNCTION_DECL(cbrt) {
-                B::cbrt();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(*it / ( sq(cbrt(this->mean())) * error_scalar_type(3) ));
+                B::cbrt();
             }
 
             NUMERIC_FUNCTION_DECL(exp) {
-                B::exp();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = exp(this->mean()) * *it;
+                B::exp();
             }
 
             NUMERIC_FUNCTION_DECL(log) {
-                B::log();
                 NUMERIC_FUNCTION_USING
                 for (error_iterator it = m_ac_errors.begin(); it != m_ac_errors.end(); ++it)
                     *it = abs(*it / this->mean());
+                B::log();
             }
 
             #define ALPS_ACCUMULATOR_INST_BINNING_ANALYSIS_RESULT(r, data, T)                         \
