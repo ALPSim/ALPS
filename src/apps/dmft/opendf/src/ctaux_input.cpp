@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 
@@ -122,10 +123,18 @@ double bath_difference(ctaux_data const& d, ctaux_one_particle const& ref)
     if (d.g0.size() < n || ref.g0.size() < n || ref.g.size() < n || ref.sigma.size() < n)
         throw std::invalid_argument("ctaux input: the one-particle run or the bath of the two-particle run has fewer "
                                     "than NOMEGA4 + NOMEGA4_BOSE frequencies");
-    const gw_type inverse = 1.0 / ref.g0.head(n);
-    // Without interaction there is nothing to compare with: rounding errors only.
-    const double scale = std::max(ref.sigma.head(n).imag().abs().maxCoeff(), 1e-8 * inverse.abs().maxCoeff());
-    return (inverse - 1.0 / d.g0.head(n)).abs().maxCoeff() / scale;
+    const gw_type inverse = 1.0 / ref.g0.head(n), inverse_d = 1.0 / d.g0.head(n);
+    const double difference = (inverse - inverse_d).abs().maxCoeff();
+    // Runs from one bath file have the same g0, also if Sigma or Delta vanishes.
+    if (difference <= 1e-12 * inverse_d.abs().maxCoeff()) return 0.0;
+    const matsubara_grid w(true, d.beta, 0, n);
+    double delta = 0, delta_d = 0; // max |Delta|, with 1/g0 = i w + mu - Delta
+    for (int i = 0; i < n; ++i) {
+        delta = std::max(delta, std::abs(w.value(i) - ref.g0_tail2 - inverse[i]));
+        delta_d = std::max(delta_d, std::abs(w.value(i) - d.g0_tail2 - inverse_d[i]));
+    }
+    const double scale = std::min({ref.sigma.head(n).imag().abs().maxCoeff(), delta, delta_d});
+    return scale > 0 ? difference / scale : std::numeric_limits<double>::infinity();
 }
 
 df_input input_from_ctaux(ctaux_data const& d, ctaux_one_particle const& ref, double bath_tolerance)
@@ -146,8 +155,8 @@ df_input input_from_ctaux(ctaux_data const& d, ctaux_one_particle const& ref, do
     if (!(difference <= bath_tolerance)) {
         std::ostringstream s;
         s << "ctaux input: 1/G0" << runs << " differ by up to " << difference
-          << " times the largest |Im Sigma|; the tolerance is " << bath_tolerance
-          << ". Were both started from the converged bath?";
+          << " times the smaller of max |Im Sigma| and max |Delta|; ctaux_bath_tolerance is " << bath_tolerance
+          << ". Start the one-particle run from the bath file of the two-particle run, or converge the bath further";
         throw std::invalid_argument(s.str());
     }
     const int nf = d.nfermionic;

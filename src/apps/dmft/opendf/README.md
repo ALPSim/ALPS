@@ -85,11 +85,21 @@ runs stay separate jobs that share only these files:
 - *The lattice:* `t` and `tp` (for `square_nnn`; 0 otherwise) must be `t` and `tprime` of the run,
   and the second moment of the dispersion in the tail of G0 that of the lattice. This excludes the
   first iteration from `dca.INITIAL_G0 = ISOLATED`.
-- *The one-particle run:* β, U², μ and the second moment must agree, and 1/G0 must agree within
-  `ctaux_bath_tolerance` (default 0.01) times the largest \|Im Σ\|. With U = 2, T = 1/3 and runs of
-  30 s, 1/G0 changed by up to 0.005 from one converged iteration to the next, by 0.013 at the second
-  iteration, and the non-interacting bath was off by 0.15. Its t and t′ are only seen through
-  the second moment and the bath, because the Greens file does not contain them.
+- *The one-particle run:* β, U², μ and the second moment must agree, and the baths within
+  `ctaux_bath_tolerance` (default 0.01): the largest difference of 1/G0, that is, of Δ, divided by
+  the smaller of max \|Im Σ\| and max \|Δ\| on the frequencies of the vertex. Its t and t′ are only
+  seen through the second moment and the bath, because the Greens file does not contain them.
+
+If the one-particle run is refused because of its bath, start it from the same bath file as the
+two-particle run (`dca.G0_OMEGA_INPUT`, `sc.MAX_IT = 1`): the difference is then 0. Consecutive
+iterations always differ by their noise. In tests with U = 2, T = 1/3 and iterations of 30 s it was
+0.003 to 0.005; with U = 16, T = 0.2 and 40 s it was 0.008 to 0.015, so the last file of step 1 is
+often refused there. A larger difference means that the bath is not converged: iterate further, with
+more statistics. Raise the tolerance only after checking that the result does not depend on the bath.
+
+These checks tell whether the files are compatible, not whether they are good. The one-particle run
+has to be converged and to have better statistics than the two-particle run; `opendf` cannot see
+either, and a short run from an acceptable bath passes. Compare runs with different seeds.
 
 The chemical potential is that of G0. `MU` of the run may differ from it, since `ctaux` does not use
 it. With `sc.ADJUST_MU` each iteration changes μ, so the bath that `dca` writes last does not have

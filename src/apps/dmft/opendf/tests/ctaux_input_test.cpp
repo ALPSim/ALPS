@@ -24,6 +24,8 @@
 #include "exact_two_particle.hpp" // of the ctaux tests
 #include "test_utils.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
@@ -96,6 +98,17 @@ TEST(ctaux_input, hubbard_atom)
 
 namespace {
 
+/// g0 at the frequencies of d for the hybridization function Delta = strength/(i w).
+gw_type bath(ctaux_data const& d, double strength)
+{
+    gw_type g0(d.g0.size());
+    for (int n = 0; n < g0.size(); ++n) {
+        const std::complex<double> iw(0.0, pi * (2 * n + 1) / d.beta);
+        g0[n] = 1.0 / (iw - d.g0_tail2 - strength / iw);
+    }
+    return g0;
+}
+
 /// The one-particle part of d as if it came from a run of its own.
 ctaux_one_particle same_run(ctaux_data const& d)
 {
@@ -122,9 +135,11 @@ bool same_vertex(df_input const& a, df_input const& b)
 // g and Delta only the one-particle run.
 TEST(ctaux_input, staged_sources)
 {
-    const ctaux_data d = hubbard_atom();
+    ctaux_data d = hubbard_atom();
+    d.g0 = bath(d, 1.0);
+    d.g0_tail3 = 1.0;
     const ctaux_one_particle ref = same_run(d);
-    const double tol = 0.2; // the baths below differ by 0.09
+    const double tol = 1e-2;
     const df_input direct = input_from_ctaux(d), staged = input_from_ctaux(d, ref, tol);
     EXPECT_TRUE(same_impurity(staged, direct));
     EXPECT_TRUE(same_vertex(staged, direct));
@@ -132,7 +147,7 @@ TEST(ctaux_input, staged_sources)
     // another g, or another g0, in the one-particle run
     ctaux_one_particle other = ref;
     other.g *= 1.03;
-    other.g0 *= 1.005;
+    other.g0 = bath(d, 1.005);
     other.sigma = 1.0 / other.g0 - 1.0 / other.g;
     const df_input new_reference = input_from_ctaux(d, other, tol);
     EXPECT_TRUE(same_vertex(new_reference, direct));
@@ -152,22 +167,24 @@ TEST(ctaux_input, staged_sources)
     EXPECT_FALSE(same_vertex(new_vertex, direct));
 
     // the bath of the two-particle run is only compared
-    ctaux_data bath = d;
-    bath.g0 *= 1.005;
-    const df_input new_bath = input_from_ctaux(bath, ref, tol);
+    ctaux_data shifted = d;
+    shifted.g0 = bath(d, 1.005);
+    const df_input new_bath = input_from_ctaux(shifted, ref, tol);
     EXPECT_TRUE(same_impurity(new_bath, direct));
     EXPECT_TRUE(same_vertex(new_bath, direct));
 }
 
 TEST(ctaux_input, staged_incompatible_runs)
 {
-    const ctaux_data d = hubbard_atom();
+    ctaux_data d = hubbard_atom();
+    d.g0 = bath(d, 1.0);
+    d.g0_tail3 = 1.0;
     const std::vector<std::function<void(ctaux_one_particle&)>> changes = {
         [](ctaux_one_particle& r) { r.beta *= 1.01; },
         [](ctaux_one_particle& r) { r.u2 *= 1.02; },
-        [](ctaux_one_particle& r) { r.g0_tail2 = -0.1, r.g0_tail3 = 0.01; }, // mu
+        [](ctaux_one_particle& r) { r.g0_tail2 = -0.1, r.g0_tail3 = 1.01; }, // mu
         [](ctaux_one_particle& r) { r.g0_tail3 = 4.0; },                     // hopping
-        [](ctaux_one_particle& r) { r.g0 *= 1.02, r.sigma = 1.0 / r.g0 - 1.0 / r.g; },
+        [&](ctaux_one_particle& r) { r.g0 = bath(d, 1.02), r.sigma = 1.0 / r.g0 - 1.0 / r.g; },
         [](ctaux_one_particle& r) { r.spin_symmetric = false; },
         [](ctaux_one_particle& r) { r.g0.conservativeResize(nf); },
     };
@@ -176,6 +193,46 @@ TEST(ctaux_input, staged_incompatible_runs)
         changes[i](r);
         EXPECT_THROW(input_from_ctaux(d, r, 1e-2), std::invalid_argument) << "change " << i;
     }
+}
+
+// An insulator: Sigma is 200 times Delta. A bath that is wrong by half of Delta, or by a factor of 3,
+// changes 1/g0 by at most 1 % of Sigma, but it is another bath. Sigma is the same and g follows
+// from it, so that nothing else differs.
+TEST(ctaux_input, staged_bath_of_an_insulator)
+{
+    const double strength = 0.01;
+    ctaux_data d = hubbard_atom();
+    const gw_type sigma = 1.0 / d.g0 - 1.0 / d.g;
+    const auto set_bath = [&](auto& run, double s) {
+        run.g0 = bath(d, s);
+        run.g0_tail3 = strength;
+        run.g = 1.0 / (1.0 / run.g0 - sigma);
+    };
+    set_bath(d, strength);
+    for (double factor : {0.5, 1.5, 3.0}) {
+        ctaux_one_particle wrong = same_run(d);
+        set_bath(wrong, factor * strength);
+        ASSERT_LT((1.0 / wrong.g0 - 1.0 / d.g0).abs().maxCoeff(), 1e-2 * sigma.abs().maxCoeff());
+        EXPECT_NEAR(bath_difference(d, wrong), std::abs(factor - 1.0) / std::min(factor, 1.0), 1e-9);
+        EXPECT_THROW(input_from_ctaux(d, wrong, 1e-2), std::invalid_argument) << factor;
+    }
+    ctaux_one_particle matching = same_run(d);
+    matching.g *= 1.01; // the noise of another run
+    matching.sigma = 1.0 / matching.g0 - 1.0 / matching.g;
+    EXPECT_EQ(bath_difference(d, matching), 0.0);
+    EXPECT_NO_THROW(input_from_ctaux(d, matching, 0.0));
+
+    // no bath at all, or no interaction: equal baths are fine, any other is not
+    const ctaux_data atom = hubbard_atom();
+    EXPECT_NO_THROW(input_from_ctaux(atom, same_run(atom), 0.0));
+    ctaux_one_particle other = same_run(atom);
+    other.g0 = bath(atom, 1e-6);
+    EXPECT_TRUE(std::isinf(bath_difference(atom, other)));
+    ctaux_one_particle free = same_run(d);
+    free.sigma.setZero();
+    EXPECT_EQ(bath_difference(d, free), 0.0);
+    free.g0 = bath(d, 1.001 * strength);
+    EXPECT_TRUE(std::isinf(bath_difference(d, free)));
 }
 
 namespace {
@@ -263,8 +320,8 @@ ctaux_data lattice_run(double mu)
 {
     ctaux_data d = hubbard_atom();
     d.t = 0.1;
-    d.g0 = 1.0 / (1.0 / d.g0 + mu);
     d.g0_tail2 = -mu;
+    d.g0 = bath(d, 4 * d.t * d.t);
     d.g0_tail3 = mu * mu + 4 * d.t * d.t;
     return d;
 }
@@ -384,7 +441,7 @@ TEST(ctaux_input, staged_files)
     const ctaux_one_particle own = same_run(d);
     ctaux_one_particle other = own;
     other.g *= 1.03;
-    other.g0 *= 1.0003;
+    other.g0 = bath(d, 1.005 * 4 * d.t * d.t);
     other.sigma = 1.0 / other.g0 - 1.0 / other.g;
 
     temp_files file;

@@ -68,12 +68,14 @@ void define_parameters(alps::params& p)
                              "supplies the bath G0")
         .define<std::string>("ctaux_one_particle", "",
                              "with input_format=ctaux, optional: the Greens_<iteration>.h5 of the converged "
-                             "one-particle run. It then supplies G, G0, Sigma and mu of the impurity; the vertex, "
+                             "one-particle run, with better statistics than the run with the vertex (opendf cannot check "
+                             "that). It then supplies G, G0, Sigma and mu of the impurity; the vertex, "
                              "with its disconnected part and legs, still comes from `input` alone, and ctaux_greens "
                              "only serves to check that the runs belong together")
         .define<double>("ctaux_bath_tolerance", 1e-2,
                         "with ctaux_one_particle: largest accepted difference of 1/G0 of the two runs, relative to the "
-                        "largest |Im Sigma|")
+                        "smaller of max |Im Sigma| and max |Delta| on the frequencies of the vertex. It is 0 for runs "
+                        "from the same bath file, which is the way out if a run is refused")
         .define<std::string>("output", "output.h5", "output file (may be the input file); the group /df is replaced")
         .define<bool>("resume", false, "start from the dual Green's function /df/gd of the output file")
         .define<double>("df_sc_mix", 1.0, "mixing between dual fermion iterations")
@@ -297,7 +299,7 @@ int run(alps::params& p)
             sources["impurity_g"] = sources["impurity_g0_mu"] = one_particle;
             std::cout << "G, G0, Sigma and mu of the impurity from " << one_particle
                       << "; 1/G0 differs from that of the two-particle run by up to "
-                      << bath_difference(data, reference) << " times the largest |Im Sigma|" << std::endl;
+                      << bath_difference(data, reference) << " times the smaller of max |Im Sigma| and max |Delta|" << std::endl;
         }
         std::cout << "Vertex at " << 2 * data.nfermionic << " fermionic and " << 2 * data.nbosonic + 1
                   << " bosonic frequencies, beta = " << data.beta << std::endl;

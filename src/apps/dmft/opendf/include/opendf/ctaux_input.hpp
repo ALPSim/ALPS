@@ -57,9 +57,11 @@ struct ctaux_one_particle {
     bool spin_symmetric = true; ///< g and Sigma do not depend on the spin (g0 never does)
 };
 
-/// Largest difference of 1/g0 of the two runs on the frequencies of the vertex, relative to the
-/// largest |Im Sigma| of `reference` there: how much the difference of the baths matters. (That of
-/// g0 itself is small whenever U is, also for a bath that is not converged at all.)
+/// Largest difference of 1/g0, that is, of the hybridization function Delta, between the two runs on
+/// the frequencies of the vertex, relative to the smaller of max |Im Sigma| (of `reference`) and
+/// max |Delta| (of either run) there. Either can be the small one: Sigma at weak coupling, Delta in
+/// an insulator, where the bath matters although it is tiny compared with Sigma. Zero if the baths
+/// agree to rounding errors; infinite if they differ and Sigma or Delta vanishes.
 double bath_difference(ctaux_data const& data, ctaux_one_particle const& reference);
 
 /// The staged input: the vertex F exactly as input_from_ctaux(data) gives it, with the
