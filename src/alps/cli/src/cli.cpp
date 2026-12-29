@@ -59,7 +59,7 @@ bool alps::handle_cli_information(int argc, char** argv, const std::string& comp
       break;
     }
     if (argument == "--help" || argument == "-h" || argument == "--license" ||
-        argument == "-l" || argument == "--citations") {
+        argument == "-l" || argument == "--citations" || argument == "--bibtex") {
       query = argument;
       ++queries;
     } else if (argument != "--mpi") {
@@ -68,7 +68,7 @@ bool alps::handle_cli_information(int argc, char** argv, const std::string& comp
   }
   if (!queries) return false;
   if (queries != 1 || extra_argument)
-    throw std::invalid_argument("Use one of --help, --license, or --citations without calculation arguments (optional --mpi)");
+    throw std::invalid_argument("Use one of --help, --license, --citations, or --bibtex without calculation arguments (optional --mpi)");
 
   cli_mpi_guard mpi(argc, argv);
   if (cli_is_master()) {
@@ -77,9 +77,12 @@ bool alps::handle_cli_information(int argc, char** argv, const std::string& comp
       std::cout << "\nInformation options (no simulation input required):\n"
                 << "  --help, -h    show help\n"
                 << "  --license, -l print license conditions\n"
-                << "  --citations   print recommended citations\n";
+                << "  --citations   print recommended citations\n"
+                << "  --bibtex      print the recommended citations as BibTeX\n";
     } else if (query == "--license" || query == "-l") {
       print_license(std::cout);
+    } else if (query == "--bibtex") {
+      std::cout << citation_bibtex(component);
     } else {
       print_citation_details(std::cout, component);
     }

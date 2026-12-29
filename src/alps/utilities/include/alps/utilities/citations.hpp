@@ -21,5 +21,8 @@ ALPS_UTILITIES_DECL void print_citations(std::ostream& out, const std::string& c
 ALPS_UTILITIES_DECL std::string citation_details(const std::string& component = "framework");
 ALPS_UTILITIES_DECL void print_citation_details(std::ostream& out, const std::string& component = "framework");
 
+/// BibTeX entries for the same references, used by --bibtex.
+ALPS_UTILITIES_DECL std::string citation_bibtex(const std::string& component = "framework");
+
 } // namespace alps
 #endif

@@ -407,7 +407,15 @@ namespace ietl
             //   (I-uu^\star)(A-\theta I)(I- uu^\star)t = -r
             rel_tol = 1. / pow(2.,double(iter.iterations()+1));
             vector_type told = t;
-            solver(u, theta, r, t, rel_tol);
+            // The solver amplifies the levels next to its shift. theta starts inside
+            // the spectrum, where the search would settle on a level. So begin with a
+            // Krylov space of 10 vectors, then shift outwards by |r| (see jd.h).
+            const magnitude_type norm_r = ietl::two_norm(r);
+            const magnitude_type shift = desired_ == Largest ? theta + norm_r : theta - norm_r;
+            if (iter.iterations() < 10)
+                t = r;
+            else
+                solver(u, shift, r, t, rel_tol);
             // std::cout << "Orthogonal? " << ietl::dot(t, u) << std::endl;
             // std::cout << "Expansion? " << ietl::dot(t, told) << std::endl;
         } while (true);

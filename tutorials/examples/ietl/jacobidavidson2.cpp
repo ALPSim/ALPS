@@ -155,7 +155,7 @@ int main () {
     jd_test.reset();
     // correction equation solver steps are more expensive with preconditioning,
     // but fewer are needed to have 'good' convergence
-    ietl::ietl_gmres solver2(3);
+    ietl::ietl_gmres solver2(20);
 
     std::cout << "solve with jacobi preconditioning...";
     std::cout.flush();

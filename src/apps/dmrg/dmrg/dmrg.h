@@ -925,6 +925,8 @@ void DMRGTask<value_type>::save(alps::hdf5::archive & ar) const
 
   if (!mps_tensors.empty()) {
     // tensors are row-major [left bond][local state][right bond]
+    ar["mps/form"] << std::string("mixed-canonical");
+    ar["mps/storage_order"] << std::string("row-major");
     ar["mps/length"] << int(mps_tensors.size());
     ar["mps/center"] << int(mps_tensors.size()/2);
     std::vector<int> types;
@@ -1018,6 +1020,18 @@ DMRGTask<value_type>::build_site_operator(alps::SiteOperator const& siteop, int 
     op1.set_site(site);
     dmtk::Term<value_type> real_t = op1;
     it->template get<0>().partial_evaluate(coords);
+    // A term on another site, such as Sz(j) in Sz(i)*Sz(j), is not split off
+    // as an operator on site i and stays in the coefficient. So does an
+    // undefined parameter, also one of the model.
+    if (!it->template get<0>().can_evaluate()) {
+      std::ostringstream coef;
+      it->template get<0>().output(coef);
+      throw std::runtime_error("dmrg: the site term '" + siteop.term()
+        + "' has the coefficient '" + coef.str() + "', which cannot be evaluated."
+        " Check it for an undefined parameter. In MEASURE_LOCAL and MEASURE_AVERAGE,"
+        " an expression can refer to site i only; a bond measurement takes the name"
+        " of a bond operator of the model, such as exchange");
+    }
     real_t.coef() = it->template get<0>().value();
     this_hami += real_t;
   }
