@@ -39,10 +39,14 @@ for K in 1 5 10 20 40; do
       --dca.G0_OMEGA_INPUT=../beta16/G0_converged.h5 > dca.log)
 done
 
-# Part 3 (Fig. 5): the frustrated plaquette, t'/t = 0.9, for five values of U.
-for U in 3 4 5 6 7; do
+# Part 3 (Fig. 5): the frustrated plaquette, t'/t = 0.9, at half filling, for
+# five values of U. The paper does not state the filling; density 1 reproduces
+# its signs, MU = 0 gives higher ones. Three iterations are enough because MU
+# starts close to its final value (U:MU).
+for run in 3:0.80 4:0.72 5:0.62 6:0.50 7:0.35; do
+  U=${run%:*}
   mkdir -p fig5/U$U
-  (cd fig5/U$U && dca "$here/parm_fig5" "$lib" --U=$U > dca.log)
+  (cd fig5/U$U && dca "$here/parm_fig5" "$lib" --U=$U --MU=${run#*:} > dca.log)
 done
 
 python3 "$here/analyze.py"
