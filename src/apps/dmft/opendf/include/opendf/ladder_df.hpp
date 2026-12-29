@@ -1,0 +1,172 @@
+/*****************************************************************************
+ *
+ * ALPS DMFT Project: OpenDF
+ *
+ * Copyright (C) 2015-2017 by Andrey E. Antipov
+ * Copyright (C) 2026 by the ALPS collaboration
+ *
+ * ALPS Project: https://alps.comp-phys.org/
+ * SPDX-License-Identifier: MIT
+ *
+ *****************************************************************************/
+
+#pragma once
+
+#include "opendf/bethe_salpeter.hpp"
+#include "opendf/fft.hpp"
+#include "opendf/grids.hpp"
+#include "opendf/lattice.hpp"
+
+#include <Eigen/Core>
+
+#include <limits>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace opendf {
+
+/// A function of (k, fermionic frequency): rows are mesh points (row-major flat index),
+/// columns are frequencies.
+using gk_type = Eigen::ArrayXXcd;
+/// A function of the fermionic frequency.
+using gw_type = Eigen::ArrayXcd;
+
+/// The solution of the impurity problem that the dual fermion calculation starts from.
+struct df_input {
+    matsubara_grid fgrid; ///< fermionic frequencies of g, Delta and the vertices
+    matsubara_grid bgrid; ///< bosonic frequencies W of the vertices
+    gw_type gw;           ///< impurity Green's function g(iw)
+    gw_type delta;        ///< hybridization function Delta(iw)
+    /// Full impurity vertices in the density and magnetic channels, one matrix F(nu1, nu2)
+    /// per bosonic frequency: density = F_upup + F_updn, magnetic = F_upup - F_updn.
+    std::vector<matrix_type> density_vertex, magnetic_vertex;
+
+    /// Throws std::invalid_argument if the sizes do not fit together.
+    void check() const;
+};
+
+struct df_parameters {
+    double df_sc_mix = 1.0;       ///< mixing of the dual Green's function between iterations
+    double df_sc_cutoff = 1e-7;   ///< convergence threshold for the residual of the dual Dyson equation
+    int df_sc_iter = 1000;        ///< maximum number of iterations
+    bool update_df_mixing = true; ///< reduce the mixing when the iterations cycle
+    int nbosonic = 1;             ///< bosonic frequencies W_m with |m| < nbosonic enter the self-energy
+    bool eval_bs_sc = false;      ///< solve the ladder equation by iteration instead of inversion
+    int n_bs_iter = 100;          ///< maximum iterations of the ladder equation (with eval_bs_sc)
+    double bs_mix = 1.0;          ///< mixing of the ladder-equation iterations (with eval_bs_sc)
+    std::string diff_stream; ///< convergence history file; empty for none
+    bool verbose = true;
+};
+
+/// What happened in the last ladder_df::run.
+struct df_status {
+    bool evaluated = false;     ///< run() has completed
+    int iterations = 0;
+    int nbosonic = 0;           ///< bosonic frequencies |m| < nbosonic were used
+    bool converged = false;     ///< the residual of the dual Dyson equation fell below df_sc_cutoff
+    double diff = 0.0;          ///< the last residual: mean |G_dual from Dyson's equation - G_dual|
+    double mixing = 1.0;        ///< the last mixing used
+    double dmft_mismatch = 0.0; ///< max over w of |1/N sum_k G_dmft(w, k) - g(w)|
+    /// Number of (W, q, channel) points of the last iteration where the ladder series could not
+    /// be summed: det(1 - V chi) was not positive, or, with eval_bs_sc, the iteration did not
+    /// converge within n_bs_iter steps.
+    int bs_unsummed = 0;
+    /// Leading eigenvalue (largest real part) of V chi over all (W, q, channel) points used,
+    /// for the final dual Green's function.
+    double max_eigenvalue = std::numeric_limits<double>::quiet_NaN();
+    /// Number of (W, q, channel) points (symmetry classes) with a leading eigenvalue >= 1.
+    int divergent_points = 0;
+
+    /// False if the Green's functions or self-energies contain NaN or infinity.
+    bool finite = false;
+
+    /// True if the result is finite and is the ladder sum at every point.
+    bool ladder_valid() const { return evaluated && finite && bs_unsummed == 0 && divergent_points == 0; }
+};
+
+enum class channel { density, magnetic };
+
+/// Ladder dual fermion approximation for the paramagnetic single-band Hubbard model.
+class ladder_df {
+public:
+    ladder_df(df_input in, lattice lat, int kpts);
+
+    /// Sets the dual Green's function, for example to resume a calculation.
+    void set_gd(gk_type gd);
+
+    /// Iterates the dual Green's function and self-energy to self-consistency and returns
+    /// the updated hybridization function. status() tells whether the iterations converged
+    /// and whether the ladder could be summed everywhere.
+    gw_type run(df_parameters const& p);
+    df_status const& status() const { return status_; }
+
+    df_input const& input() const { return in_; }
+    lattice const& lat() const { return lattice_; }
+    kmesh const& mesh() const { return mesh_; }
+    matsubara_grid const& fgrid() const { return in_.fgrid; }
+    matsubara_grid const& bgrid() const { return in_.bgrid; }
+
+    Eigen::ArrayXd const& dispersion() const { return disp_; }
+    gk_type const& gd0() const { return gd0_; }         ///< bare dual Green's function
+    gk_type const& gd() const { return gd_; }           ///< dual Green's function
+    gk_type const& sigma_d() const { return sigma_d_; } ///< dual self-energy
+    gk_type const& glat() const { return glat_; }       ///< lattice Green's function
+    gk_type glat_dmft() const;                          ///< DMFT lattice Green's function
+    gw_type glat_loc() const;                           ///< local part of the lattice Green's function
+    /// DMFT self-energy iw + mu - Delta - 1/g. The chemical potential is not part of the
+    /// input; it only shifts this output.
+    gw_type sigma_dmft(double mu) const;
+    /// Lattice self-energy: sigma_dmft + sigma_d / (1 + g sigma_d).
+    gk_type sigma_lat(double mu) const;
+
+    /// Dual bubble -T/N sum_k G(w, k) G(w + W_m, k + q) as a function of (q, w).
+    /// Frequencies outside the grid do not contribute.
+    gk_type bubbles(gk_type const& g, int m) const;
+
+    /// Spin (magnetic) or charge (density) susceptibility at bosonic frequency W_m on the mesh.
+    /// Points where the ladder diverges (leading eigenvalue >= 1) are NaN.
+    Eigen::ArrayXcd susceptibility(channel c, int m, bool add_lattice_bubble = false) const;
+
+    /// Leading eigenvalue (largest real part) of V chi at bosonic frequency W_m for every mesh
+    /// point q. An eigenvalue that reaches 1 marks an instability in that channel.
+    Eigen::ArrayXcd leading_eigenvalues(channel c, int m) const;
+
+    /// Computes the frequency-diagonal part of the ladder vertex, F(W, q; w, w), for all
+    /// |m| < nbosonic (needed by fluctuation_diagnostics).
+    void compute_full_diag_vertex(df_parameters const& p);
+    /// Indexed by the position of W on bgrid(); entries of unused frequencies are empty.
+    std::vector<gk_type> const& full_diag_vertex() const;
+
+    /// Fluctuation diagnostics: the contributions of each (W, q) to the dual self-energy (first)
+    /// and to the lattice self-energy (second) at the given mesh points k. Result[k][W position]
+    /// is a function of (q, w). With self_check, the sum over (W, q) is compared with the
+    /// self-energy from the Fourier transform, and a mismatch throws.
+    std::pair<std::vector<std::vector<gk_type>>, std::vector<std::vector<gk_type>>>
+    fluctuation_diagnostics(std::vector<int> const& kpoints, bool self_check = false) const;
+
+private:
+    int nw() const { return in_.fgrid.size; }
+    int nk() const { return mesh_.size(); }
+    int nbosonic_used(df_parameters const& p) const;
+    matrix_type const& vertex(channel c, int m) const;
+    gk_type shift(gk_type const& g, int m) const;
+    /// One evaluation of the dual self-energy from the current dual Green's function.
+    gk_type dual_self_energy(df_parameters const& p, std::vector<gk_type>* store_vertex, int& unsummed,
+                             double& min_det) const;
+    void update_lattice_gf();
+
+    df_input in_;
+    lattice lattice_;
+    kmesh mesh_;
+    mesh_fft fft_;
+    std::vector<std::vector<int>> classes_;
+    Eigen::ArrayXd disp_;
+    gk_type gd0_, gd_, sigma_d_, glat_;
+    std::vector<gk_type> full_diag_vertex_;
+    df_status status_;
+    mutable std::map<std::pair<int, int>, Eigen::ArrayXcd> eigenvalue_cache_;
+};
+
+} // namespace opendf

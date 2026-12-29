@@ -38,6 +38,7 @@ The framework paper applies to every component. A paper serving several roles is
 | `maxent` | [bryan1990](#bryan1990), [jarrell1996](#jarrell1996) | [levy2017maxent](#levy2017maxent) | — |
 | `dca` | [maier2005](#maier2005) | [gull2009dca](#gull2009dca), [gull2013dca](#gull2013dca) | — |
 | `ctaux` | [gull2008ctaux](#gull2008ctaux), [gull2011](#gull2011) | [gull2011submatrix](#gull2011submatrix) | — |
+| `opendf` | [rubtsov2008df](#rubtsov2008df), [hafermann2009df](#hafermann2009df) | [antipov2015opendf](#antipov2015opendf) | — |
 | `ctaux_ph` | [gull2008ctaux](#gull2008ctaux), [gull2011](#gull2011) | [gull2011submatrix](#gull2011submatrix), [dong2019charge](#dong2019charge) | — |
 | `ctaux_pp` | [gull2008ctaux](#gull2008ctaux), [gull2011](#gull2011) | [gull2011submatrix](#gull2011submatrix), [chen2015pairing](#chen2015pairing) | — |
 | `ctaux_ph_pp` | [gull2008ctaux](#gull2008ctaux), [gull2011](#gull2011) | [gull2011submatrix](#gull2011submatrix), [dong2019charge](#dong2019charge), [chen2015pairing](#chen2015pairing) | — |
@@ -45,6 +46,8 @@ The framework paper applies to every component. A paper serving several roles is
 Cite the relevant impurity-solver references as well when using a solver through the DMFT driver.
 
 Cite the relevant impurity-solver references as well when using a solver through the DCA loop.
+
+Cite the impurity solver that produced the input Green's function and vertex as well.
 
 ## References
 
@@ -211,6 +214,18 @@ X. Chen, J. P. F. LeBlanc, E. Gull, "Superconducting Fluctuations in the Normal 
 ### dong2019charge
 
 X. Dong, X. Chen, E. Gull, "Dynamical Charge Susceptibility in the Hubbard Model." Physical Review B 100, 235107 (2019). https://doi.org/10.1103/PhysRevB.100.235107
+
+### rubtsov2008df
+
+A. N. Rubtsov, M. I. Katsnelson, A. I. Lichtenstein, "Dual fermion approach to nonlocal correlations in the Hubbard model." Physical Review B 77, 033101 (2008). https://doi.org/10.1103/PhysRevB.77.033101
+
+### hafermann2009df
+
+H. Hafermann et al., "Efficient Perturbation Theory for Quantum Lattice Models." Physical Review Letters 102, 206401 (2009). https://doi.org/10.1103/PhysRevLett.102.206401
+
+### antipov2015opendf
+
+A. E. Antipov, J. P. F. LeBlanc, E. Gull, "Opendf - An Implementation of the Dual Fermion Method for Strongly Correlated Systems." Physics Procedia 68, 43–51 (2015). https://doi.org/10.1016/j.phpro.2015.07.107
 
 ## Policy provenance
 
