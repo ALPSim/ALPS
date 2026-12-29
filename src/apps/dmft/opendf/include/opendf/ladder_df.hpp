@@ -75,25 +75,34 @@ struct df_status {
     /// converge within n_bs_iter steps.
     int bs_unsummed = 0;
     /// Leading eigenvalue (largest real part) of V chi over all (W, q, channel) points used,
-    /// for the final dual Green's function. NaN if none could be computed.
+    /// for the final dual Green's function. NaN if it is unknown at any of them.
     double max_eigenvalue = std::numeric_limits<double>::quiet_NaN();
-    /// Number of (W, q, channel) points (symmetry classes) where the ladder diverges: a leading
-    /// eigenvalue >= 1 or, where the eigenvalue is unavailable, det(1 - V chi) <= 0.
+    /// Number of (W, q, channel) points (symmetry classes) with a leading eigenvalue >= 1: the
+    /// ladder is known to diverge there.
     int divergent_points = 0;
-    /// Number of (W, q, channel) points where the eigenvalue solver failed and the determinant
-    /// does not show a divergence. The solution there is as good as elsewhere, but it was not
-    /// verified that the ladder series converges.
+    /// Number of (W, q, channel) points where the eigenvalue solver failed, so that it is unknown
+    /// whether the ladder diverges. (The determinant does not tell: it is positive for an even
+    /// number of eigenvalues above 1.)
     int unchecked_points = 0;
 
     /// False if the Green's functions or self-energies contain NaN or infinity.
     bool finite = false;
 
-    /// True if the result is not a ladder dual fermion solution: not computed, not finite, or
-    /// the ladder diverges or was not summed somewhere.
-    bool ladder_failed() const { return !evaluated || !finite || bs_unsummed > 0 || divergent_points > 0; }
-    /// True if the result is finite and was verified to be the ladder sum at every point.
-    /// Neither valid nor failed: there are unchecked_points.
-    bool ladder_valid() const { return !ladder_failed() && unchecked_points == 0; }
+    /// True if the result is finite and was verified to be the ladder sum at every point used,
+    /// that is, for |m| < nbosonic. ladder_df::check_ladder looks at other frequencies.
+    bool ladder_valid() const
+    {
+        return evaluated && finite && bs_unsummed == 0 && divergent_points == 0 && unchecked_points == 0;
+    }
+};
+
+/// The leading eigenvalues at a range of bosonic frequencies, for all q (symmetry classes) and
+/// both channels. Same definitions as in df_status.
+struct ladder_check {
+    double max_eigenvalue = std::numeric_limits<double>::quiet_NaN();
+    int divergent_points = 0;
+    int unchecked_points = 0;
+    bool valid() const { return divergent_points == 0 && unchecked_points == 0; }
 };
 
 enum class channel { density, magnetic };
@@ -136,13 +145,16 @@ public:
     gk_type bubbles(gk_type const& g, int m) const;
 
     /// Spin (magnetic) or charge (density) susceptibility at bosonic frequency W_m on the mesh.
-    /// Points where the ladder diverges (see df_status::divergent_points) are NaN.
+    /// NaN where the ladder diverges or its leading eigenvalue is unknown.
     Eigen::ArrayXcd susceptibility(channel c, int m, bool add_lattice_bubble = false) const;
 
     /// Leading eigenvalue (largest real part) of V chi at bosonic frequency W_m for every mesh
     /// point q. An eigenvalue that reaches 1 marks an instability in that channel. NaN where
     /// the eigenvalue solver failed.
     Eigen::ArrayXcd leading_eigenvalues(channel c, int m) const;
+
+    /// The leading eigenvalues for m_min <= m <= m_max, which must be on bgrid().
+    ladder_check check_ladder(int m_min, int m_max) const;
 
     /// Computes the frequency-diagonal part of the ladder vertex, F(W, q; w, w), for all
     /// |m| < nbosonic (needed by fluctuation_diagnostics).
@@ -162,9 +174,6 @@ private:
     int nk() const { return mesh_.size(); }
     int nbosonic_used(df_parameters const& p) const;
     matrix_type const& vertex(channel c, int m) const;
-    /// Does the ladder for this bubble and vertex diverge, given its leading eigenvalue? Falls
-    /// back on the determinant where the eigenvalue is NaN.
-    static bool diverges(std::complex<double> eigenvalue, Eigen::VectorXcd const& bubble, matrix_type const& v);
     gk_type shift(gk_type const& g, int m) const;
     /// One evaluation of the dual self-energy from the current dual Green's function.
     gk_type dual_self_energy(df_parameters const& p, std::vector<gk_type>* store_vertex, int& unsummed,

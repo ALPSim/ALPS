@@ -305,27 +305,10 @@ gw_type ladder_df::run(df_parameters const& p)
     }
 
     // Is the result the ladder sum? Check the leading eigenvalues for the final dual G.
-    {
-        double max_ev = -std::numeric_limits<double>::infinity();
-        int divergent = 0, unchecked = 0;
-        for (int m = -nb + 1; m < nb; ++m) {
-            const gk_type dual_bubbles = bubbles(gd_, m);
-            for (channel c : {channel::magnetic, channel::density}) {
-                const Eigen::ArrayXcd ev = leading_eigenvalues(c, m);
-                for (auto const& members : classes_) {
-                    const int q = members.front();
-                    if (!std::isnan(ev[q].real())) max_ev = std::max(max_ev, ev[q].real());
-                    if (diverges(ev[q], dual_bubbles.row(q).transpose().matrix(), vertex(c, m)))
-                        ++divergent;
-                    else if (std::isnan(ev[q].real()))
-                        ++unchecked;
-                }
-            }
-        }
-        status_.max_eigenvalue = std::isfinite(max_ev) ? max_ev : std::numeric_limits<double>::quiet_NaN();
-        status_.divergent_points = divergent;
-        status_.unchecked_points = unchecked;
-    }
+    const ladder_check check = check_ladder(-nb + 1, nb - 1);
+    status_.max_eigenvalue = check.max_eigenvalue;
+    status_.divergent_points = check.divergent_points;
+    status_.unchecked_points = check.unchecked_points;
     status_.nbosonic = nb;
     status_.finite = gd_.allFinite() && sigma_d_.allFinite() && glat_.allFinite() && delta_out.allFinite();
     status_.evaluated = true;
@@ -342,12 +325,24 @@ void ladder_df::update_lattice_gf()
     }
 }
 
-bool ladder_df::diverges(std::complex<double> eigenvalue, Eigen::VectorXcd const& bubble, matrix_type const& v)
+ladder_check ladder_df::check_ladder(int m_min, int m_max) const
 {
-    if (!std::isnan(eigenvalue.real())) return !(eigenvalue.real() < 1.0);
-    std::complex<double> det;
-    bethe_salpeter(bubble, v).solve_inversion(&det);
-    return !(det.real() >= std::numeric_limits<double>::epsilon()); // also for NaN
+    ladder_check out;
+    double max_ev = -std::numeric_limits<double>::infinity();
+    for (int m = m_min; m <= m_max; ++m)
+        for (channel c : {channel::magnetic, channel::density}) {
+            const Eigen::ArrayXcd ev = leading_eigenvalues(c, m);
+            for (auto const& members : classes_) {
+                const double e = ev[members.front()].real();
+                max_ev = std::max(max_ev, e);
+                if (std::isnan(e))
+                    ++out.unchecked_points;
+                else if (!(e < 1.0))
+                    ++out.divergent_points;
+            }
+        }
+    if (out.unchecked_points == 0 && std::isfinite(max_ev)) out.max_eigenvalue = max_ev;
+    return out;
 }
 
 Eigen::ArrayXcd ladder_df::leading_eigenvalues(channel c, int m) const
@@ -388,9 +383,9 @@ Eigen::ArrayXcd ladder_df::susceptibility(channel c, int m, bool add_lattice_bub
         const int q = members.front();
         const Eigen::VectorXcd chi = dual_bubbles.row(q).transpose().matrix();
         const Eigen::VectorXcd gdl_bubble = gdl_bubbles.row(q).transpose().matrix();
-        // No number where the ladder diverges.
+        // No number where the ladder diverges or where that is unknown (NaN).
         std::complex<double> susc = std::numeric_limits<double>::quiet_NaN();
-        if (!diverges(eigenvalues[q], chi, v)) {
+        if (eigenvalues[q].real() < 1.0) {
             const matrix_type full = bethe_salpeter(chi, v).solve_inversion();
             susc = (gdl_bubble.transpose() * full * gdl_bubble)(0, 0) * norm;
             if (add_lattice_bubble) susc += lattice_bubbles.row(q).sum() * norm;

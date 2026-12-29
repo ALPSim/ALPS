@@ -14,6 +14,10 @@
 
 #include <alps/hdf5/archive.hpp>
 
+#include <opendf/atomic_limit.hpp>
+#include <opendf/io.hpp>
+
+#include <cmath>
 #include <cstdlib>
 #include <string>
 #include <sys/wait.h>
@@ -101,6 +105,60 @@ TEST(cli, divergent_ladder)
         EXPECT_FALSE(valid);
         EXPECT_TRUE(ar.is_group("/df/glat"));
     }
+}
+
+namespace {
+
+template <class T>
+T read(std::string const& file, std::string const& name)
+{
+    alps::hdf5::archive ar(file, "r");
+    T value;
+    ar[name] >> value;
+    return value;
+}
+
+} // namespace
+
+// The eigenvalue solver is stopped before it converges: this ladder is fine, but the program
+// cannot know, which is an error of its own kind.
+TEST(cli, unchecked_ladder)
+{
+    const std::string file = atomic_file("cli_unchecked.h5", 4.0, 1.0);
+    const std::string command = opendf_exe + " --lattice=square --kpts=4 --inp_section=atomic --input=" + file +
+                                " --output=" + file + " --eigenvalue_max_iter=1";
+    const std::string status = "/df/status/";
+    EXPECT_EQ(run(command), 2);
+    EXPECT_FALSE(alps::hdf5::archive(file, "r").is_group("/df/glat"));
+    EXPECT_FALSE(read<bool>(file, status + "ladder_valid"));
+    EXPECT_GT(read<int>(file, status + "unchecked_points"), 0);
+    EXPECT_EQ(read<int>(file, status + "divergent_points"), 0);
+
+    EXPECT_EQ(run(command + " --allow_bs_divergence=1"), 0);
+    EXPECT_TRUE(alps::hdf5::archive(file, "r").is_group("/df/glat"));
+    EXPECT_FALSE(read<bool>(file, status + "ladder_valid"));
+    EXPECT_TRUE(std::isnan(read<double>(file, status + "max_eigenvalue")));
+}
+
+// nbosonic = 1, but the ladder diverges at W != 0, where susceptibilities are saved as well.
+TEST(cli, susceptibility_beyond_nbosonic)
+{
+    const std::string file = opendf_test::temp_file("cli_susc.h5");
+    opendf::df_input in = opendf::atomic_limit_input(4.0, 1.0, 8, 2);
+    for (int im : {0, 2}) in.magnetic_vertex[im] *= 1e3; // W_{-1} and W_1
+    {
+        alps::hdf5::archive ar(file, "w");
+        opendf::io::write_input(ar, "atomic", in);
+    }
+    const std::string command =
+        opendf_exe + " --lattice=square --kpts=4 --inp_section=atomic --input=" + file + " --output=" + file;
+    EXPECT_EQ(run(command), 2);
+    EXPECT_TRUE(read<bool>(file, "/df/status/ladder_valid"));
+    EXPECT_FALSE(read<bool>(file, "/df/status/susc_valid"));
+    EXPECT_GT(read<int>(file, "/df/status/susc_divergent_points"), 0);
+    EXPECT_FALSE(alps::hdf5::archive(file, "r").is_group("/df/glat"));
+    EXPECT_EQ(run(command + " --save_susc=0"), 0);
+    EXPECT_TRUE(alps::hdf5::archive(file, "r").is_group("/df/glat"));
 }
 
 // Not converged is reported, but is not an error.

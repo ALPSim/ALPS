@@ -101,7 +101,9 @@ TEST(divergence, static_vertex)
         const gk_type g = df.gd0();
         df.run(p);
         EXPECT_TRUE(df.status().ladder_valid());
-        EXPECT_EQ(df.status().unchecked_points, 0);
+        EXPECT_EQ(df.status().max_eigenvalue,
+                  std::max(df.leading_eigenvalues(channel::magnetic, 0).real().maxCoeff(),
+                           df.leading_eigenvalues(channel::density, 0).real().maxCoeff()));
         // Sigma(k, w) = T/N sum_q V(q) G(k + q, w), V = U + U^2 chi + (3 V_m + V_d)/2 beyond second order
         const kmesh& mesh = df.mesh();
         gk_type sigma = gk_type::Zero(mesh.size(), g.cols());
@@ -115,31 +117,53 @@ TEST(divergence, static_vertex)
     }
 }
 
-// The leading eigenvalue is a diagnostic. Without it (here: one iteration of its solver) the
-// solution is unchanged and is neither called valid nor failed, but a divergence that shows
-// in the determinant is still found.
-TEST(divergence, unavailable_eigenvalue)
+// Two eigenvalues above 1: det(1 - V chi) is positive, so only the eigenvalues show that the
+// ladder diverges. If they cannot be computed (here: one iteration of the solver) the result must
+// not look verified. The vertex couples frequencies of equal sign only; the two blocks give a
+// complex conjugate pair of eigenvalues.
+TEST(divergence, unchecked_is_not_valid)
 {
     const lattice lat = lattice::from_name("triangular", 1.0, 0.6);
+    const int nf = 8;
+    df_input in = static_vertex(0.0, nf);
+    const auto set_blocks = [&](double u) {
+        for (int w1 = 0; w1 < 2 * nf; ++w1)
+            for (int w2 = 0; w2 < 2 * nf; ++w2) in.magnetic_vertex[0](w1, w2) = (w1 < nf) == (w2 < nf) ? u : 0.0;
+    };
+    // The largest eigenvalue, u Re sum_{w > 0} chi(w), is set to 2 and, as a control, to 0.5.
+    const ladder_df bare(in, lat, 4);
+    const double sum = bare.bubbles(bare.gd0(), 0).rightCols(nf).rowwise().sum().real().maxCoeff();
+    ASSERT_GT(sum, 0.0);
     df_parameters p = opendf_test::quiet();
-    p.df_sc_iter = 1;
-    ladder_df checked(static_vertex(0.5, 16), lat, 4), unchecked(static_vertex(0.5, 16), lat, 4);
-    checked.run(p);
-    p.eigenvalue_max_iter = 1;
-    unchecked.run(p);
-    EXPECT_GT(unchecked.status().unchecked_points, 0);
-    EXPECT_EQ(unchecked.status().divergent_points, 0);
-    EXPECT_FALSE(unchecked.status().ladder_failed());
-    EXPECT_FALSE(unchecked.status().ladder_valid());
-    EXPECT_TRUE((checked.sigma_d() == unchecked.sigma_d()).all());
-    EXPECT_TRUE((checked.susceptibility(channel::magnetic, 0) == unchecked.susceptibility(channel::magnetic, 0)).all());
-
-    p.df_sc_iter = 0; // only the final check sees the divergence
-    ladder_df divergent(static_vertex(50.0, 16), lat, 4);
-    divergent.run(p);
-    EXPECT_GT(divergent.status().divergent_points, 0);
-    EXPECT_TRUE(divergent.status().ladder_failed());
-    EXPECT_FALSE(divergent.susceptibility(channel::magnetic, 0).isFinite().all());
+    for (double largest : {2.0, 0.5}) {
+        set_blocks(largest / sum);
+        for (int solver_iterations : {0, 1}) {
+            p.df_sc_iter = 0; // the ladder of the bare dual Green's function
+            p.eigenvalue_max_iter = solver_iterations;
+            ladder_df df(in, lat, 4);
+            df.run(p);
+            const Eigen::ArrayXcd susc = df.susceptibility(channel::magnetic, 0);
+            const double eigenvalue = df.status().max_eigenvalue;
+            if (solver_iterations == 0) {
+                EXPECT_EQ(df.status().unchecked_points, 0);
+                EXPECT_EQ(df.status().divergent_points > 0, largest > 1);
+                EXPECT_EQ(df.status().ladder_valid(), largest < 1);
+                EXPECT_NEAR(eigenvalue, largest, 1e-10);
+                EXPECT_EQ(susc.isFinite().all(), largest < 1);
+            } else {
+                EXPECT_EQ(df.status().divergent_points, 0);
+                EXPECT_GT(df.status().unchecked_points, 0);
+                EXPECT_FALSE(df.status().ladder_valid());
+                EXPECT_TRUE(std::isnan(eigenvalue));
+                EXPECT_FALSE(susc.isFinite().all());
+            }
+            // the determinant sees nothing in any of these cases
+            p.df_sc_iter = 1;
+            ladder_df once(in, lat, 4);
+            once.run(p);
+            EXPECT_EQ(once.status().bs_unsummed, 0);
+        }
+    }
 }
 
 // A ladder cut off after a few terms (eval_bs_sc with small n_bs_iter) is not the ladder sum.

@@ -83,7 +83,11 @@ void define_parameters(alps::params& p)
         .define<int>("n_bs_iter", 100, "maximum number of Bethe-Salpeter iterations (with eval_bs_sc)")
         .define<double>("bs_mix", 1.0, "mixing between Bethe-Salpeter iterations (with eval_bs_sc)")
         .define<bool>("allow_bs_divergence", false,
-                      "save the results (flagged in /df/status) even if the ladder series diverges, was cut off at n_bs_iter, or the result is not finite")
+                      "save the results (flagged in /df/status) even if the ladder series diverges, was cut off at "
+                      "n_bs_iter or could not be checked, or the result is not finite")
+        .define<int>("eigenvalue_max_iter", 0,
+                     "iteration limit, per eigenvalue, of the solver for the leading eigenvalues that show whether the "
+                     "ladder converges (0: its default)")
         .define<std::string>("diff_file", "", "text file for the convergence history (none if empty)")
         .define<bool>("save_susc", true, "save susceptibilities")
         .define<bool>("add_lattice_bubble", false,
@@ -140,7 +144,8 @@ std::string point_name(kmesh const& mesh, int flat)
 typedef std::map<std::string, std::string> input_sources;
 
 /// Replaces /df by the parameters, the input files and the status of the run.
-void write_status(alps::hdf5::archive& ar, ladder_df const& df, alps::params const& p, input_sources const& sources)
+void write_status(alps::hdf5::archive& ar, ladder_df const& df, alps::params const& p, input_sources const& sources,
+                  ladder_check const& susc)
 {
     const std::string top = "/df";
     df_status const& st = df.status();
@@ -159,9 +164,17 @@ void write_status(alps::hdf5::archive& ar, ladder_df const& df, alps::params con
     ar[top + "/status/unchecked_points"] << st.unchecked_points;
     ar[top + "/status/finite"] << st.finite;
     ar[top + "/status/ladder_valid"] << st.ladder_valid();
+    if (p["save_susc"].as<bool>()) {
+        // The susceptibilities are for all bosonic frequencies of the vertex, not |m| < nbosonic.
+        ar[top + "/status/susc_max_eigenvalue"] << susc.max_eigenvalue;
+        ar[top + "/status/susc_divergent_points"] << susc.divergent_points;
+        ar[top + "/status/susc_unchecked_points"] << susc.unchecked_points;
+        ar[top + "/status/susc_valid"] << (st.ladder_valid() && susc.valid());
+    }
 }
 
-void save(ladder_df const& df, gw_type const& delta_update, alps::params const& p, input_sources const& sources)
+void save(ladder_df const& df, gw_type const& delta_update, alps::params const& p, input_sources const& sources,
+          ladder_check const& susc)
 {
     const std::string output_file = p["output"];
     const std::string top = "/df";
@@ -173,7 +186,7 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
 
     std::cout << "Saving data to " << output_file << top << std::endl;
     alps::hdf5::archive ar(output_file, "w");
-    write_status(ar, df, p, sources);
+    write_status(ar, df, p, sources, susc);
 
     io::write(ar, top + "/delta_update", fgrid, delta_update);
 
@@ -205,7 +218,6 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
     if (p["save_susc"].as<bool>()) {
         const bool add_bubble = p["add_lattice_bubble"];
         mesh_fft fft(mesh.dim, mesh.n);
-        int n_divergent = 0;
         for (int ib = 0; ib < bgrid.size; ++ib) {
             const int m = bgrid.n(ib);
             const Eigen::ArrayXcd spin = df.susceptibility(channel::magnetic, m, add_bubble);
@@ -218,11 +230,7 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
             io::write(ar, top + "/charge_susc" + w + "_r", mesh, fft.backward(charge), true);
             io::write(ar, top + "/spin_eigenvalue" + w + "_k", mesh, df.leading_eigenvalues(channel::magnetic, m));
             io::write(ar, top + "/charge_eigenvalue" + w + "_k", mesh, df.leading_eigenvalues(channel::density, m));
-            n_divergent += static_cast<int>((!spin.isFinite()).count() + (!charge.isFinite()).count());
         }
-        if (n_divergent > 0)
-            std::cerr << "Warning: the ladder diverges at " << n_divergent
-                      << " susceptibility points; they are saved as NaN." << std::endl;
     }
 
     if (p["fluct_diag"].as<bool>()) {
@@ -303,6 +311,7 @@ int run(alps::params& p)
     dp.eval_bs_sc = p["eval_bs_sc"];
     dp.n_bs_iter = p["n_bs_iter"];
     dp.bs_mix = p["bs_mix"];
+    dp.eigenvalue_max_iter = p["eigenvalue_max_iter"];
     dp.diff_stream = p["diff_file"].as<std::string>();
 
     ladder_df df(std::move(in), lat, p["kpts"]);
@@ -346,39 +355,48 @@ int run(alps::params& p)
                   << " iteration(s) the residual of the dual Green's function is " << st.diff << " (df_sc_cutoff = "
                   << dp.df_sc_cutoff << "). See /df/status/converged." << std::endl;
     std::cout << "Largest leading eigenvalue of the ladder: " << st.max_eigenvalue << std::endl;
-    if (st.unchecked_points > 0)
-        std::cerr << "Warning: at " << st.unchecked_points << " (W, q, channel) point(s) the eigenvalue solver failed, "
-                     "so it was not verified that the ladder series converges there. The solution itself does not "
-                     "depend on these eigenvalues. See /df/status/unchecked_points." << std::endl;
-    if (st.ladder_failed()) {
+    ladder_check susc;
+    if (p["save_susc"].as<bool>()) susc = df.check_ladder(df.bgrid().n_min, df.bgrid().n_max());
+    if (!st.ladder_valid() || !susc.valid()) {
         if (!st.finite)
             std::cerr << "Error: the result contains NaN or infinite values." << std::endl;
         if (st.divergent_points > 0 || st.bs_unsummed > 0)
             std::cerr << "Error: the ladder series diverges or was not summed: " << st.divergent_points
-                      << " (W, q, channel) point(s) have a leading eigenvalue >= 1 or det(1 - V chi) <= 0 (largest "
-                         "eigenvalue: " << st.max_eigenvalue
+                      << " (W, q, channel) point(s) have a leading eigenvalue >= 1 (largest: " << st.max_eigenvalue
                       << "), and at " << st.bs_unsummed
                       << " point(s) of the last iteration the series could not be summed.\n"
                          "This happens close to or beyond an instability of the DMFT solution, or with eval_bs_sc "
                          "and too few n_bs_iter."
                       << std::endl;
-        std::cerr << "The result is not a ladder dual fermion solution." << std::endl;
+        if (st.unchecked_points > 0)
+            std::cerr << "Error: at " << st.unchecked_points
+                      << " (W, q, channel) point(s) the eigenvalue solver failed, so it is unknown whether the ladder "
+                         "series converges there. A larger eigenvalue_max_iter may help."
+                      << std::endl;
+        if (st.ladder_valid())
+            std::cerr << "Error: the self-energy is valid, but the susceptibilities, which are for all bosonic "
+                         "frequencies of the vertex, are not: beyond nbosonic the ladder diverges at "
+                      << susc.divergent_points << " (W, q, channel) point(s) and could not be checked at "
+                      << susc.unchecked_points << ". Set save_susc=0 to save the results without them." << std::endl;
+        else
+            std::cerr << "The result was not verified to be a ladder dual fermion solution." << std::endl;
         if (!p["allow_bs_divergence"].as<bool>()) {
             // Leave no result behind, old or new: only the status.
             alps::hdf5::archive ar(output_file, "w");
-            write_status(ar, df, p, sources);
+            write_status(ar, df, p, sources, susc);
             std::cerr << "No results were saved, only /df/status. Set allow_bs_divergence=1 to save the flagged "
                          "result anyway." << std::endl;
             return 2;
         }
-        std::cerr << "allow_bs_divergence is set: saving, with /df/status/ladder_valid = 0." << std::endl;
+        std::cerr << "allow_bs_divergence is set: saving. /df/status says what is not valid; the susceptibilities are NaN "
+                     "where the ladder diverges or was not checked." << std::endl;
     }
 
     if (p["fluct_diag"].as<bool>()) {
         std::cout << "Extracting the full equal-fermionic-frequency vertex" << std::endl;
         df.compute_full_diag_vertex(dp);
     }
-    save(df, delta_update, p, sources);
+    save(df, delta_update, p, sources, susc);
     return 0;
 }
 
