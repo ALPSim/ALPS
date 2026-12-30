@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
-// Random numbers for the start vectors of the IETL solvers. Shared by all
-// IETL tutorials.
+// Random numbers for the start vectors of the IETL solvers and for disorder.
+// Shared by all IETL tutorials.
 #ifndef ALPS_TUTORIALS_IETL_RANDOM_HPP
 #define ALPS_TUTORIALS_IETL_RANDOM_HPP
 
