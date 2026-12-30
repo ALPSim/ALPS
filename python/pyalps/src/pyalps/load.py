@@ -295,6 +295,16 @@ class Hdf5Loader:
                 d.props.update(self.ReadParameters(proppath))
                 d.props['hdf5_path'] = respath
                 d.props['observable'] = 'MPS'
+                children = self.h5f.list_children(respath)
+                # files written before these fields existed are mixed canonical and row-major
+                d.props['form'] = str(self.h5f[respath+'/form']) if 'form' in children else 'mixed-canonical'
+                d.props['storage_order'] = (str(self.h5f[respath+'/storage_order'])
+                                            if 'storage_order' in children else 'row-major')
+                orders = {'row-major': 'C', 'column-major': 'F'}
+                if d.props['form'] != 'mixed-canonical':
+                    raise LayoutError("unknown MPS form '" + d.props['form'] + "' in " + f)
+                if d.props['storage_order'] not in orders:
+                    raise LayoutError("unknown MPS storage_order '" + d.props['storage_order'] + "' in " + f)
                 d.props['center'] = int(self.h5f[respath+'/center'])
                 d.props['site_type'] = [int(t) for t in self.h5f[respath+'/site_type']]
                 d.props['site_basis'] = {}
@@ -307,9 +317,12 @@ class Hdf5Loader:
                 for i in range(int(self.h5f[respath+'/length'])):
                     tpath = respath+'/tensors/'+str(i)
                     shape = tuple(int(n) for n in self.h5f[tpath+'/shape'])
-                    d.y.append(np.array(self.h5f[tpath+'/values']).reshape(shape))
+                    d.y.append(np.array(self.h5f[tpath+'/values']).reshape(
+                        shape, order=orders[d.props['storage_order']]))
                 d.x = range(len(d.y))
                 sets.append(d)
+            except LayoutError:
+                raise
             except Exception as e:
                 log(e)
                 log(traceback.format_exc())
@@ -797,6 +810,8 @@ def loadMPS(files,verbose=False):
         Returns:
             list of DataSet objects: one per file that holds an MPS.
             y is the list of site tensors, numpy arrays indexed [left bond, local state, right bond].
+            props['form'] is the canonical form ('mixed-canonical') and props['storage_order']
+            the order the flattened tensors were written in ('row-major').
             Local states are in the order of the ALPS site basis; props['site_basis'][t]
             maps each quantum number name to its value for every local state of site type t,
             and props['site_type'] gives the type of each site. Fermionic models use

@@ -21,8 +21,8 @@ Sources use `include/`, `src/` and `tests/` where applicable. Public include spe
 | `legacy_parameters/`, `expression/` | Older `alps::Parameters` and expression evaluation | `ALPS::alps` |
 | `graph/`, `lattice/`, `model/` | Graph helpers, lattice definitions and physical models | `ALPS::headers`, `ALPS::alps` |
 | `random/` | Random generators and their factories | `ALPS::alps` |
-| `aleav2/` | ALEA v2, ALPSCore's ALEA: accumulators and results (`<alps/alea.hpp>`, `<alps/alea/*.hpp>`); built when Eigen is found. See [its README](aleav2/README.md) | `ALPS::aleav2` |
-| `gf/` | ALPSCore's Green's functions on frequency, time and index meshes (`<alps/gf/*.hpp>`), with the tensors they use (`<alps/numeric/tensors.hpp>`); built when Eigen is found. See [its README](gf/README.md) | `ALPS::gf` |
+| `aleav2/` | ALEA v2, ALPSCore's ALEA: accumulators and results (`<alps/alea.hpp>`, `<alps/alea/*.hpp>`). See [its README](aleav2/README.md) | `ALPS::aleav2` |
+| `gf/` | ALPSCore's Green's functions on frequency, time and index meshes (`<alps/gf/*.hpp>`), with the tensors they use (`<alps/numeric/tensors.hpp>`). See [its README](gf/README.md) | `ALPS::gf` |
 | `accumulators/` | ALPSCore's accumulators (`<alps/accumulators.hpp>`, `<alps/accumulators/*.hpp>`). See [its README](accumulators/README.md) | `ALPS::accumulators` |
 | `alea/` | ALEA observables and results (`<alps/alea.h>`, `<alps/alea/*.h>`) | `ALPS::alps` |
 | `mc/` | ALPSCore's Monte Carlo simulation base (`<alps/mc/*.hpp>`) and ALPS's `<alps/progress_callback.hpp>`. See [its README](mc/README.md) | `ALPS::mc` |
@@ -37,13 +37,13 @@ Subsystem tests follow their source owner. Python package tests live in `python/
 
 ## Library boundaries
 
-`ALPS::configuration`, `ALPS::containers`, `ALPS::numerics`, `ALPS::numeric_io` and `ALPS::solver_headers` are interface targets. `ALPS::containers` supplies storage, while `ALPS::numerics` adds numerical algorithms and BLAS/LAPACK. Numerical archive adapters belong to `ALPS::numeric_io`, which combines numerics and HDF5. See the [SDK usage and migration instructions](../../CONTRIBUTING.md#consuming-the-c-sdk).
+`ALPS::configuration`, `ALPS::containers`, `ALPS::numerics`, `ALPS::numeric_io` and `ALPS::solver_headers` are interface targets. `ALPS::containers` supplies storage, while `ALPS::numerics` adds numerical algorithms and BLAS/LAPACK. Numerical archive adapters belong to `ALPS::numeric_io`, which combines numerics and HDF5. See the [SDK usage and migration instructions](#using-the-installed-sdk).
 
 Utilities, HDF5, typed params, ALPSCore's accumulators and Monte Carlo simulation base, Osiris, XML and command-line parsing are separate runtime libraries. `ALPS::alps` links them transitively. The params adapters from parameter and XML files and to the older `Parameters` remain in `params/adapters/` and are compiled into `ALPS::alps`; their `<alps/ngs/make_*.hpp>` headers are exposed through the aggregate interface.
 
 `ALPS::maxent` links the foundations, Osiris and numerical providers. Its executable adds `ALPS::cli` and reads HDF5 params directly. Both use the shared `<alps/solvers.hpp>` declarations and link without `ALPS::alps`, so MaxEnt's parameter parser is in `src/apps/maxent/src/maxent_input.hpp` rather than `input/`.
 
-The remaining simulation modules contribute to `ALPS::alps` or its aggregate compile interface, `ALPS::headers`; physical ownership does not make each directory an independent library. Foundation targets declare their own dependencies without inheriting that aggregate interface. Package discovery currently checks the complete SDK dependency set.
+The remaining simulation modules contribute to `ALPS::alps` or its aggregate compile interface, `ALPS::headers`; physical ownership does not make each directory an independent library. Foundation targets declare their own dependencies without inheriting that aggregate interface.
 
 Runtime libraries follow `BUILD_SHARED_LIBS` and have component-specific symbol exports. Python bindings require shared libraries and package one copy of each runtime component. Rebuild downstream binaries after changing the SDK or its dependency stack.
 
@@ -55,4 +55,40 @@ Run the native suite for shared-interface changes. Component labels support focu
 ctest --test-dir <build-dir> --output-on-failure -L '^(utility|hdf5|params|osiris|parser|cli|maxent)$'
 ```
 
-The installed-SDK consumers in `tests/cmake/` check aggregate/component links, shared/static builds, header ownership, relocation and downstream extension interoperability. CLI and MaxEnt regressions check existing input behavior and scientific results. See [CONTRIBUTING.md](../../CONTRIBUTING.md#run-the-tests) for the complete development workflow.
+The installed-SDK consumers in `tests/cmake/` check aggregate/component links, shared/static builds, header ownership, relocation and downstream extension interoperability. CLI and MaxEnt regressions check existing input behavior and scientific results. See the [testing guide](../../tests/README.md).
+
+## Using the installed SDK
+
+Set `ALPS_DIR` to the installed SDK's `share/alps` directory, or add the SDK installation prefix to `CMAKE_PREFIX_PATH`, alongside dependency prefixes:
+
+```cmake
+cmake_minimum_required(VERSION 3.27)
+project(my_simulation LANGUAGES C CXX)
+find_package(ALPS CONFIG REQUIRED)
+add_executable(my_simulation main.cpp)
+target_link_libraries(my_simulation PRIVATE ALPS::alps)
+```
+
+`ALPS::alps` carries headers, C++17 requirements, compile definitions and transitive dependencies. Use a compiler and configuration compatible with the SDK's ABI.
+
+A program that needs only part of ALPS can request a component, for example `find_package(ALPS CONFIG REQUIRED COMPONENTS utilities)`, and link its target:
+
+| Component | Target | Provides |
+| --- | --- | --- |
+| `utilities` | `ALPS::utilities` | Utility functions |
+| `hdf5` | `ALPS::hdf5` | Archives, including archive signal cleanup |
+| `params` | `ALPS::params` | Typed parameters read from INI files and HDF5 groups |
+| `xml`, `cli` | `ALPS::xml`, `ALPS::cli` | XML parsing and output; command-line parsing |
+
+Reading ALPS parameter and XML files (`make_parameters_from_file`, `make_parameters_from_xml`) and converting to the older `Parameters` still require `ALPS::alps`. `ALPS::headers` exposes the compile interface without linking; `ALPS::fortran` supplies the C++ Fortran bridge and its GNU Fortran compatibility flag. Package discovery still checks the SDK's complete dependency set, whichever components are requested.
+
+Matrices and vectors are Eigen types. To store them in HDF5 archives, link `ALPS::numeric_io` and include `<alps/hdf5/eigen.hpp>`. For example:
+
+```cmake
+find_package(ALPS CONFIG REQUIRED COMPONENTS numeric_io)
+target_link_libraries(my_simulation PRIVATE ALPS::numeric_io)
+```
+
+An SDK built with applications also exports executable targets such as `ALPS::spinmc` and the solver libraries `ALPS::maxent`, `ALPS::cthyb` and `ALPS::ctint`. Require them with `find_package(ALPS CONFIG REQUIRED COMPONENTS applications solvers)`. The solver API is in `<alps/solvers.hpp>`. Python extensions that share ALPS objects with pyalps use its separate [downstream CMake package](../../python/pyalps/README.md#downstream-native-extensions).
+
+Installation follows `GNUInstallDirs`. Unix SDKs continue to need their external Boost, HDF5 and numerical libraries after relocation. Redistributable Python wheels need auditwheel/delocate repair, as described in the [Python runtime guide](../../python/pyalps/README.md#native-runtime-layout).

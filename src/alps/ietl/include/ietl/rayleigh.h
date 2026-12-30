@@ -18,18 +18,25 @@
 #ifndef IETL_RAYLEIGH_H
 #define IETL_RAYLEIGH_H
 
+// Include the interface of the vector type (e.g. ietl/interface/eigen.h) first.
 #include <ietl/traits.h>
 #include <ietl/complex.h>
+#include <ietl/vectorspace.h>
+#include <cmath>
+#include <limits>
+#include <utility>
 
 // REQUIRES class SOLVER
 //
-//    bool solver(MATRIX matrix, MAGNITUDE_TYPE rho, VECTOR_TYPE v, VECTOR_TYPE y)
+//    void solver(MATRIX matrix, MAGNITUDE_TYPE rho, VECTOR_TYPE v, VECTOR_TYPE y)
 // 
 // Solves the equation
 //    y = (A - rho*I)^{-1} * v
 //
-// returns true, if singular, false otherwise.
-// 
+// and throws if it cannot. When rho has converged to an eigenvalue, A - rho*I is
+// singular; the exception then ends the iteration. If (rho, v) is not an
+// eigenpair the exception is passed on to the caller.
+//
 
 namespace ietl
 {
@@ -57,6 +64,7 @@ namespace ietl
     v = (1./ietl::two_norm(y))*y;
     ietl::mult(matrix, v, y);
     rho = ietl::real(ietl::dot(y, v) / ietl::two_norm(v));
+    const magnitude_type scale = ietl::two_norm(y); // |A v|, of the order of |A|
     
     // start iteration
     do {
@@ -65,7 +73,11 @@ namespace ietl
         solver(matrix, rho, v, y);
       }
       catch (...) {
-        break; // done with iteration
+        ietl::mult(matrix, v, y);
+        y -= rho*v;
+        if (ietl::two_norm(y) > std::sqrt(std::numeric_limits<magnitude_type>::epsilon())*scale)
+          throw;
+        break; // A - rho*I is singular: converged
       }
         
       theta = ietl::two_norm(y);

@@ -1,0 +1,105 @@
+<MODELS>
+<!-- Models for the spin-orbital export (alps2fcidump - -general). They use a copy
+     of the stock "alternative fermion" site basis without Sz, so that a BASIS
+     can fix N alone. -->
+<SITEBASIS name="alternative fermion">
+  <QUANTUMNUMBER name="Nup" min="0" max="1" type="fermionic"/>
+  <QUANTUMNUMBER name="Ndown" min="0" max="1" type="fermionic"/>
+  <QUANTUMNUMBER name="N" min="Nup+Ndown" max="Nup+Ndown"/>
+  <OPERATOR name="c_down" matrixelement="1">
+    <CHANGE quantumnumber="Ndown" change="-1"/>
+    <CHANGE quantumnumber="N" change="-1"/>
+  </OPERATOR>
+  <OPERATOR name="cdag_down" matrixelement="1">
+    <CHANGE quantumnumber="Ndown" change="1"/>
+    <CHANGE quantumnumber="N" change="1"/>
+  </OPERATOR>
+  <OPERATOR name="c_up" matrixelement="1">
+    <CHANGE quantumnumber="Nup" change="-1"/>
+    <CHANGE quantumnumber="N" change="-1"/>
+  </OPERATOR>
+  <OPERATOR name="cdag_up" matrixelement="1">
+    <CHANGE quantumnumber="Nup" change="1"/>
+    <CHANGE quantumnumber="N" change="1"/>
+  </OPERATOR>
+  <OPERATOR name="n" matrixelement="Nup+Ndown"/>
+  <OPERATOR name="n_up" matrixelement="Nup"/>
+  <OPERATOR name="n_down" matrixelement="Ndown"/>
+</SITEBASIS>
+<BASIS name="number-conserving fermion">
+  <SITEBASIS ref="alternative fermion"/>
+  <CONSTRAINT quantumnumber="N" value="N_total"/>
+</BASIS>
+<BONDOPERATOR name="fermion_hop" source="x" target="y">
+  cdag_up(x)*c_up(y)+cdag_up(y)*c_up(x)+cdag_down(x)*c_down(y)+cdag_down(y)*c_down(x)
+</BONDOPERATOR>
+<!-- A Hubbard chain with spin-orbit hopping
+       i lambda sum_<ij> (c+_{i up} c_{j dn} + c+_{i dn} c_{j up}) + h.c.
+     and fields Bx S^x + By S^y on every site. -->
+<HAMILTONIAN name="spin-orbit Hubbard">
+  <PARAMETER name="t" default="1"/>
+  <PARAMETER name="U" default="0"/>
+  <PARAMETER name="lambda" default="0"/>
+  <PARAMETER name="Bx" default="0"/>
+  <PARAMETER name="By" default="0"/>
+  <BASIS ref="number-conserving fermion"/>
+  <SITETERM site="i">
+    U*n_up(i)*n_down(i)
+    + Bx/2*(cdag_up(i)*c_down(i) + cdag_down(i)*c_up(i))
+    - I*By/2*(cdag_up(i)*c_down(i) - cdag_down(i)*c_up(i))
+  </SITETERM>
+  <BONDTERM source="i" target="j">
+    -t*fermion_hop(i,j)
+    + I*lambda*(cdag_up(i)*c_down(j) + cdag_down(i)*c_up(j))
+    - I*lambda*(cdag_down(j)*c_up(i) + cdag_up(j)*c_down(i))
+  </BONDTERM>
+</HAMILTONIAN>
+<!-- The same basis with every state: N is not fixed. -->
+<BASIS name="open fermion">
+  <SITEBASIS ref="alternative fermion"/>
+</BASIS>
+<HAMILTONIAN name="open spin-orbit">
+  <PARAMETER name="U" default="0"/>
+  <BASIS ref="open fermion"/>
+  <SITETERM site="i">U*n_up(i)*n_down(i)</SITETERM>
+</HAMILTONIAN>
+<!-- Pair hopping from j to i without its conjugate: not Hermitian. -->
+<HAMILTONIAN name="one-sided pair hopping">
+  <PARAMETER name="P" default="1"/>
+  <BASIS ref="number-conserving fermion"/>
+  <BONDTERM source="i" target="j">
+    P*cdag_up(i)*cdag_down(i)*c_down(j)*c_up(j)
+  </BONDTERM>
+</HAMILTONIAN>
+<!-- The same site basis with Nup and Ndown fixed. -->
+<BASIS name="spin-conserving fermion">
+  <SITEBASIS ref="alternative fermion"/>
+  <CONSTRAINT quantumnumber="Nup" value="Nup_total"/>
+  <CONSTRAINT quantumnumber="Ndown" value="Ndown_total"/>
+</BASIS>
+<!-- Hopping with a spin-dependent phase, t + i s for up and t - i s for down,
+     a field Bz S^z, U, nearest-neighbour Vup n_up n_up and Vdn n_down n_down,
+     and complex pair hopping (P + i Q) c+_{i up} c+_{i dn} c_{j dn} c_{j up}
+     + h.c. It conserves Nup and Ndown. -->
+<HAMILTONIAN name="spin-dependent phase">
+  <PARAMETER name="t" default="1"/>
+  <PARAMETER name="s" default="0"/>
+  <PARAMETER name="U" default="0"/>
+  <PARAMETER name="Bz" default="0"/>
+  <PARAMETER name="Vup" default="0"/>
+  <PARAMETER name="Vdn" default="0"/>
+  <PARAMETER name="P" default="0"/>
+  <PARAMETER name="Q" default="0"/>
+  <BASIS ref="spin-conserving fermion"/>
+  <SITETERM site="i">
+    U*n_up(i)*n_down(i) + Bz/2*(n_up(i) - n_down(i))
+  </SITETERM>
+  <BONDTERM source="i" target="j">
+    -(t+I*s)*cdag_up(i)*c_up(j) - (t-I*s)*cdag_up(j)*c_up(i)
+    - (t-I*s)*cdag_down(i)*c_down(j) - (t+I*s)*cdag_down(j)*c_down(i)
+    + Vup*n_up(i)*n_up(j) + Vdn*n_down(i)*n_down(j)
+    + (P+I*Q)*cdag_up(i)*cdag_down(i)*c_down(j)*c_up(j)
+    + (P-I*Q)*cdag_up(j)*cdag_down(j)*c_down(i)*c_up(i)
+  </BONDTERM>
+</HAMILTONIAN>
+</MODELS>
