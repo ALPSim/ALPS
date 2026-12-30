@@ -33,6 +33,7 @@
 #include <ietl/fmatrix.h>
 #include <ietl/traits.h>
 #include <ietl/iteration.h>
+#include <ietl/vectorspace.h>
 #include <Eigen/Core>
 #include <Eigen/Eigenvalues>
 
@@ -93,7 +94,7 @@ namespace ietl {
    };      
   
   // C L A S S :   I N D E X E R /////////////////////////////////////////////  
-  indexer::indexer(int pc) : location_(2*pc+1), deflated_(2*pc+1) {
+  inline indexer::indexer(int pc) : location_(2*pc+1), deflated_(2*pc+1) {
     pc_=pc;
     lastloc_=pc;
     lastvec_=pc;
@@ -102,13 +103,13 @@ namespace ietl {
       deflated_[i] = false; 
     }        
   }   
-  indexer::~indexer() {}
+  inline indexer::~indexer() {}
   
-  int indexer::cnv(int j) {      
+  inline int indexer::cnv(int j) {      
     return std::find(location_.begin(),location_.end(),j) - location_.begin();
   }
   
-  void indexer::next(){
+  inline void indexer::next(){
     lastvec_++;
     do {
       lastloc_++;
@@ -118,7 +119,7 @@ namespace ietl {
     location_[lastloc_] = lastvec_;
   }
   
-  void indexer::deflate(int old) {
+  inline void indexer::deflate(int old) {
     pc_--;
     int place = std::find(location_.begin(),location_.end(),old) - location_.begin();
     deflated_[place] = true;
@@ -362,6 +363,8 @@ namespace ietl {
     if (!converged && pc > 0)
       throw std::runtime_error("bandlanczos: no convergence within the maximum number of iterations");
     calc_approx_eigenvalues(dim_, iter.evs(), iter.ghost_tol(), iter.ghost_discarding(), iter.low());
+    if (eigenvals.size() < std::size_t(iter.evs()))
+      throw std::runtime_error("bandlanczos: the start vectors contain fewer distinct levels than wanted");
     // can be used for debugging, this returns ALL computed eigenvalues, even when not converged...
     // calc_approx_eigenvalues(iter.iterations()+1, -1, iter.ghost_tol(), iter.ghost_discarding(), iter.low());
   }

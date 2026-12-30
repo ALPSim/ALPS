@@ -1,0 +1,7 @@
+LATTICE="open chain lattice"
+L=2
+MODEL_LIBRARY="spin_orbit_models.xml"
+MODEL="spin-orbit Hubbard"
+t=0
+By=2
+N_total=1
