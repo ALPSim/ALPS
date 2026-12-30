@@ -204,6 +204,39 @@ TEST(Observables, FunctionsAreOneJackknifeOverMeasuredBins)
 // The sign s is +1 with probability 0.8, and O = 1 + 0.3 s + xi. The
 // samples are s O: <s O> = 0.9 and <s> = 0.6, so the ratio is 1.5. Its error
 // follows from Var(s O) = 1.64, Var(s) = 0.64 and Cov(s O, s) = 0.64.
+// White noise with a slowly changing amplitude, on top of a large mean: x and
+// x^2 are nearly uncorrelated, but the variance <x^2> - <x>^2 is not, and its
+// error is too small. The flag of a function looks at its own bins as well.
+TEST(Observables, ConvergenceOfAFunction)
+{
+    for (const double phi : {0., 0.995}) {
+        observable_set set;
+        set << observable("x") << observable("x2") << observable("noise") << observable("one");
+        statistics_test::normal xi(17);
+        double slow = xi();
+        for (int t = 0; t < 6000; ++t) {
+            const double x = 10 + std::exp(slow / 2) * xi();
+            set["x"] << x;
+            set["x2"] << x * x;
+            set["noise"] << 50 * xi();
+            set["one"] << 1.;
+            slow = phi * slow + std::sqrt(1 - phi * phi) * xi();
+        }
+        const result_set results = set.results();
+        const observable_result x = results["x"], x2 = results["x2"], noise = results["noise"];
+        const observable_result variance = x2 - x * x;
+        const alps::alea::error_convergence expected = phi == 0 ? alps::alea::CONVERGED : alps::alea::NOT_CONVERGED;
+        EXPECT_EQ(x.converged(), alps::alea::CONVERGED) << phi;
+        EXPECT_EQ(x2.converged(), alps::alea::CONVERGED) << phi;
+        EXPECT_EQ(variance.converged(), expected) << phi;
+        EXPECT_EQ((-variance / 2 + 1).converged(), expected) << phi;
+        // no better than what it was computed from, even if other noise dominates
+        EXPECT_EQ((noise + variance).converged(), expected) << phi;
+        // only rounding errors
+        EXPECT_EQ((results["one"] * results["one"]).converged(), alps::alea::CONVERGED);
+    }
+}
+
 TEST(Observables, SignedObservableIsARatioByJackknife)
 {
     const double exact_error = std::sqrt((1.64 / 0.36 + 0.81 * 0.64 / 0.1296 - 2 * 0.9 * 0.64 / 0.216) / n);

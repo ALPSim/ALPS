@@ -67,6 +67,50 @@ inline jackknife_pointer leave_one_out(const batch_data<double> &bins)
     return out;
 }
 
+/**
+ * Whether the error of a jackknife can be trusted, for each component. A
+ * function of results has no shorter bins to compare with, so this looks at
+ * the correlation r of neighbouring bins: the squared error is too small by a
+ * factor of about 1 + 2 r. With n bins r scatters by 1 / sqrt(n), so larger
+ * values are needed if there are few bins. `alps::accumulators` has the same
+ * rule.
+ */
+inline std::vector<error_convergence> jackknife_convergence(const jackknife_values &values)
+{
+    std::vector<ptrdiff_t> bins;    // those with samples, in the order of time
+    for (ptrdiff_t i = 0; i != values.count.size(); ++i)
+        if (values.count(i) != 0)
+            bins.push_back(i);
+    const size_t n = bins.size();
+    std::vector<error_convergence> out(values.left_out.rows(), MAYBE_CONVERGED);
+    if (n < 32)     // too few bins to tell
+        return out;
+    const long double scatter = 1 / std::sqrt((long double)n);
+    for (size_t k = 0; k != out.size(); ++k) {
+        long double mean = 0, square = 0, neighbours = 0, before = 0;
+        for (ptrdiff_t bin : bins)
+            mean += values.left_out(k, bin) / n;
+        for (size_t i = 0; i != n; ++i) {
+            const long double x = values.left_out(k, bins[i]) - mean;
+            square += x * x;
+            neighbours += x * before;
+            before = x;
+        }
+        // only rounding errors, as for the square of a constant
+        const long double rounding = n * std::numeric_limits<double>::epsilon() * mean;
+        if (!std::isfinite(square)) {
+            out[k] = NOT_CONVERGED;
+        } else if (square <= rounding * rounding) {
+            out[k] = CONVERGED;
+        } else {
+            const long double r = neighbours / square + 1.0L / n;
+            out[k] = r > std::max(0.2L, 2.5L * scatter) ? NOT_CONVERGED
+                   : r > std::max(0.1L, 1.65L * scatter) ? MAYBE_CONVERGED : CONVERGED;
+        }
+    }
+    return out;
+}
+
 /** The jackknife values of `f` of the operands, whose bins must line up */
 inline jackknife_pointer jackknife_function(const vector_function &f, const std::vector<jackknife_pointer> &operands,
                                             const std::string &name)
