@@ -19,6 +19,7 @@
 #include <boost/property_map/property_map.hpp>
 #include <boost/random/uniform_int.hpp>
 #include <vector>
+#include <type_traits>
 
 #include "potts.h"
 #include "ising.h"
@@ -72,6 +73,11 @@ void local_update(const Graph& graph, MomentMap& moment,
 
   // a local update consists of on averaqe one update per site
   for (int steps=0; steps<boost::num_vertices(graph);++steps) {
+    // Free Ising spins accept every flip, so N flips per sweep never change the
+    // parity of the number of down spins. Skip the first one half of the time.
+    if (steps == 0 && std::is_same<moment_type, IsingMoment>::value && rng() < 0.5)
+      continue;
+
     // step i)
     vertex_descriptor vertex=*(boost::vertices(graph).first 
                               + int (rng()*boost::num_vertices(graph)));
@@ -116,6 +122,11 @@ void local_update_self(const Graph& graph, MomentMap& moment,
 
   // a local update consists of on averaqe one update per site
   for (int steps=0; steps<boost::num_vertices(graph);++steps) {
+    // Free Ising spins accept every flip, so N flips per sweep never change the
+    // parity of the number of down spins. Skip the first one half of the time.
+    if (steps == 0 && std::is_same<moment_type, IsingMoment>::value && rng() < 0.5)
+      continue;
+
     // step i)
     vertex_descriptor vertex=*(boost::vertices(graph).first + 
                                  int(rng()*boost::num_vertices(graph)));
