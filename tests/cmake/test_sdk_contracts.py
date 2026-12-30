@@ -240,6 +240,17 @@ def test_tutorials_build_against_exported_sdk(tmp_path, tutorial, target):
         assert result.stdout.strip() == "hello, world"
 
 
+def test_ietl_tutorials_against_exported_sdk(tmp_path):
+    """Each IETL tutorial stops with an error if a solver does not converge or
+    misses a known result."""
+    subprocess.run([
+        "cmake", "-S", str(SOURCE / "tutorials/ietl"), "-B", str(tmp_path),
+        "-DCMAKE_BUILD_TYPE=Release", "-DALPS_DIR=" + os.environ["ALPS_DIR"],
+        *json.loads(os.environ.get("ALPS_TEST_CMAKE_ARGS", "[]")),
+    ], check=True)
+    build_and_run(tmp_path)
+
+
 def test_legacy_use_file(tmp_path):
     # ALPS 2.x projects: find_package by prefix, include(${ALPS_USE_FILE}), ${ALPS_LIBRARIES}.
     prefix = Path(os.environ["ALPS_DIR"]).resolve().parents[1]

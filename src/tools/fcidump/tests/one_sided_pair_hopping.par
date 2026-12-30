@@ -1,0 +1,5 @@
+LATTICE="open chain lattice"
+L=2
+MODEL_LIBRARY="spin_orbit_models.xml"
+MODEL="one-sided pair hopping"
+N_total=2

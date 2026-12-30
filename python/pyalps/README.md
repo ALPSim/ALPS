@@ -1,14 +1,20 @@
 # pyalps
 
-Python applications and libraries for the [ALPS project](https://alps.comp-phys.org/). Install from PyPI in a virtual environment:
+Python applications and libraries for the [ALPS project](https://alps.comp-phys.org/). Install from PyPI:
 
 ```sh
-python -m venv .venv
-. .venv/bin/activate
 python -m pip install pyalps
 ```
 
-Use a separate environment to avoid overwriting commands from a source-installed ALPS SDK, or use the bindings-only installation described below.
+If pip refuses to install into the system Python, use a [venv](https://packaging.python.org/en/latest/guides/installing-using-pip-and-virtual-environments/) or [conda environment](https://docs.conda.io/projects/conda/en/stable/user-guide/tasks/manage-environments.html). For example:
+
+```sh
+python3 -m venv alps-env
+source alps-env/bin/activate
+python -m pip install pyalps
+```
+
+Use a separate Python environment from a source-installed ALPS SDK, so that the wheel's commands do not shadow the SDK's, or use the bindings-only installation described below.
 
 Install `pyalps[mpi]` for the mpi4py-backed `pyalps.mpi` interface. Bundled applications are serial even with this extra installed.
 
@@ -22,7 +28,7 @@ spinmc --write-xml simulation.in.in.xml
 alps-xml convert text simulation.in.task1.out.xml > results.txt
 ```
 
-The wheel's `alps-xml` accepts the same commands as the SDK's (see [XML tools](../../CONTRIBUTING.md#xml-resources-and-tools)), but uses lxml instead of an external `xsltproc`. The older names `convert2text`, `plot2text`, `plot2gp`, and `plot2xmgr` remain as aliases of `alps-xml convert text`, `alps-xml plot text`, `alps-xml plot gnuplot`, and `alps-xml plot grace`.
+The wheel's `alps-xml` accepts the same commands as the SDK's (see [XML tools](https://github.com/ALPSim/ALPS/blob/master/src/tools/README.md#xml-resources-and-tools)), but uses lxml instead of an external `xsltproc`. The older names `convert2text`, `plot2text`, `plot2gp`, and `plot2xmgr` remain as aliases of `alps-xml convert text`, `alps-xml plot text`, `alps-xml plot gnuplot`, and `alps-xml plot grace`.
 
 Download inputs from the [ALPS tutorials](https://alps.comp-phys.org/tutorials/); they are not included in wheels. Set `ALPS_XML_PATH` only to override the bundled XML resources.
 
@@ -30,7 +36,7 @@ For older tutorials, use `python` instead of the removed `alpspython` wrapper, a
 
 ## Building from source
 
-Requires GIL-enabled CPython 3.10+, CMake 3.27+, Ninja, a C++17 compiler, external Boost 1.76+, LP64 BLAS/LAPACK, and HDF5 1.10.5+. Building the SDK with applications also requires Eigen >= 3.3 for MaxEnt; Eigen is not needed to link bindings against an installed SDK. Reuse an installed ALPS C++ SDK, or build one with the `distribution` preset. From the repository root, build the SDK and Python wheel with:
+Install the dependencies as in [Build from source](https://alps.comp-phys.org/start/source/#install-the-dependencies) on the ALPS website. Reuse an installed ALPS C++ SDK, or build one with the `distribution` preset. From the repository root, build the SDK and Python wheel with:
 
 ```sh
 cmake --preset distribution
@@ -67,7 +73,14 @@ The package version comes from `cmake/ALPS_VERSION.txt`. For local prereleases, 
 
 ## Editable development
 
-After installing the matching SDK and build dependencies, use `python -m pip install --no-build-isolation -e python/pyalps`. Python edits take effect in a new interpreter; rebuild after native changes. Installed runtime resources are located through `runtime.json`, separately from editable Python sources. See [contributor setup](../../CONTRIBUTING.md#build).
+With the matching SDK installed, `python -m pip install -e python/pyalps` builds the bindings from scratch each time. For faster rebuilds, install the `[build-system] requires` from [pyproject.toml](https://github.com/ALPSim/ALPS/blob/master/python/pyalps/pyproject.toml) into your environment and reuse a build directory:
+
+```sh
+python -m pip install --no-build-isolation -e python/pyalps \
+  --config-setting "build-dir=$PWD/_build/python"
+```
+
+After a compiler, SDK or dependency change, add `--config-setting cmake.args=--fresh` once to clear stale binding discovery. Python edits take effect in a new interpreter; rebuild after native changes. Installed runtime resources are located through `runtime.json`, separately from editable Python sources. See [contributor setup](https://github.com/ALPSim/ALPS/blob/master/CONTRIBUTING.md#build).
 
 `PYALPS_BUILD_SOLVERS=OFF` disables MaxEnt, CT-HYB and CT-INT bindings independently of bundling executables. Pass it as `--config-setting cmake.define.PYALPS_BUILD_SOLVERS=OFF`; use the `PYALPS_BUNDLE_APPLICATIONS=OFF` environment setting when building against an SDK without applications. Solver bindings otherwise link the installed SDK libraries without recompiling their implementations.
 
@@ -102,4 +115,4 @@ Wheel installation writes `pyalps/runtime.json`. After auditwheel or delocate re
 
 CMake derives build-time search paths from the imported targets. If you install or redistribute your extension, set its `INSTALL_RPATH` for the destination layout using normal CMake installation rules. The target does not hard-code the build environment's Python installation into installed extensions. For an extension installed for the same environment, CMake's `INSTALL_RPATH_USE_LINK_PATH` target property can retain the runtime search paths.
 
-The historical Boost.Python comparison harness has been retired. See [the coverage assessment](../../tests/python-migration.md) for its replacement regressions and the remaining limits of historical compatibility.
+The historical Boost.Python comparison harness has been retired. See [the coverage assessment](https://github.com/ALPSim/ALPS/blob/master/tests/python-migration.md) for its replacement regressions and the remaining limits of historical compatibility.
