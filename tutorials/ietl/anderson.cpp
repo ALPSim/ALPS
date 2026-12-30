@@ -9,7 +9,6 @@
 
 #include <cmath>
 #include <cstdio>
-#include <random>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -20,10 +19,9 @@ using Vector = Eigen::VectorXd;
 struct AndersonChain {
     AndersonChain(int L, double W, unsigned seed) : e(L)
     {
-        std::mt19937 engine(seed);
-        std::uniform_real_distribution<double> uniform(-W / 2, W / 2);
+        Random random(seed);
         for (double& x : e)
-            x = uniform(engine);
+            x = W * (random() - 0.5);
     }
     std::vector<double> e;
 };
@@ -116,7 +114,7 @@ struct StartFrom {
 // its neighborhood, then Rayleigh quotient iteration to converge fast.
 Vector state_near(AndersonChain const& h, double E, ietl::vectorspace<Vector> const& space)
 {
-    Random gen;
+    Random gen(0); // the chains use the seeds 1, 2, ...
     ietl::basic_iteration<double> few(5);
     const Vector v = ietl::inverse(h, gen, TridiagonalSolver(), few, E, space).second;
 
@@ -133,7 +131,7 @@ int main()
 {
     const int L = 1000;
     ietl::vectorspace<Vector> space(L);
-    Random gen;
+    Random gen(0); // the chains use the seeds 1, 2, ...
 
     std::printf("# L = %d, W = 2\n# method               target    energy          residual  steps\n", L);
     const AndersonChain h(L, 2., 1);
