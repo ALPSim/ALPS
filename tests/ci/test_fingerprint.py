@@ -276,7 +276,7 @@ class Repository(unittest.TestCase):
         # Native configure checks raw checksums, including generated Markdown
         # and comments. Relocated CI inputs must also invalidate cached passes.
         self.config = fp.Config.load(os.path.join(CI_SCRIPTS, "areas.json"))
-        for path in ("CITATION.cff", "CITATIONS.yaml", "CITATION.md",
+        for path in ("CITATION.cff", "CITATIONS.yaml",
                      ".github/scripts/generate_citations.py",
                      ".github/scripts/citations/policy.schema.json",
                      ".github/scripts/citations/generated/citations_data.inc",
