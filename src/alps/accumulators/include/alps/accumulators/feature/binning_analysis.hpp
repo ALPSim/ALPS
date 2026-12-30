@@ -83,9 +83,8 @@ namespace alps {
 
             // ALPS: whether the errors have stopped growing with the bin length.
             // Takes the errors at bin lengths 1, 2, 4, ..., the last being the one reported,
-            // and returns an alps::error_convergence, for vectors one for each element. That
-            // enum is in <alps/accumulators/convergence.hpp>, which cannot be included
-            // together with <alps/alea.h>, which has the same one.
+            // and returns an alps::error_convergence of
+            // <alps/accumulators/convergence.hpp>, for vectors one for each element.
             int error_convergence(std::vector<long double> const & errors);
 
             // The same for an error from a jackknife over bins, which has no shorter bins to
