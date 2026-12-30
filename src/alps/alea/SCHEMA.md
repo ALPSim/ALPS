@@ -97,6 +97,12 @@ e sets the flag to converged, one below 0.824 e sets it to not converged, and
 one below 0.9 e sets it to maybe converged unless it is already not converged.
 With fewer than four bin lengths the flag is maybe converged.
 
+A function of results is not better converged than any of its operands. Its
+error comes from a jackknife over bins, which has no shorter bins to compare
+with, so its flag also depends on the correlation r of neighbouring bins: with
+n bins it is not converged for r above 0.2 and above 2.5 / sqrt(n), and maybe
+converged for r above 0.1 and above 1.65 / sqrt(n), or with fewer than 32 bins.
+
 ## Checkpoints
 
 Restart state is stored beside the results, not inside them: scheduler and
