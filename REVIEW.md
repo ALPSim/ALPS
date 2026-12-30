@@ -83,5 +83,5 @@ right. Look first for:
 
 ## What to skip
 
-`third_party/` and the generated `CITATION.md` unless the pull request
-changes them.
+`third_party/` and the generated `.github/scripts/citations/generated/` unless the pull
+request changes them.
