@@ -299,8 +299,9 @@ namespace solver {
 //
 // It can converge to levels inside the spectrum and miss the wanted ones without an
 // error, if the start vector hardly overlaps with them or m_min is small. Keep m_min
-// near its default of 10: with 1 or 2, random start vectors often missed levels. An
-// approximation to the ground state is a safer start vector than a random one.
+// near its default of 10: with 1 to 3, random start vectors often missed levels, and
+// with 4 they still did occasionally. An approximation to the ground state is a safer
+// start vector than a random one.
     template <class MATRIX, class VS>
     class jd {
     public:
