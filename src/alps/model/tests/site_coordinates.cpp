@@ -85,3 +85,44 @@ TEST(SiteCoordinates, ParameterCannotReplaceTheCoordinateOfABond) {
   p["x"] = 2;
   EXPECT_THROW(ground_state(p), std::runtime_error);
 }
+
+TEST(SiteCoordinates, AnisotropicCubicLatticeHasCoordinates) {
+  alps::Parameters p;
+  p["LATTICE"] = "inhomogeneous anisotropic simple cubic lattice";
+  p["L"] = 2;
+  p["t"] = 0;
+  p["mu"] = "x";
+  // Four of the eight sites have x = 1, the others x = 0.
+  EXPECT_NEAR(ground_state(p), -4, 1e-12);
+  p["x"] = 2;
+  EXPECT_THROW(ground_state(p), std::runtime_error);
+}
+
+// A default of the model is put into its terms like a parameter of the input.
+TEST(SiteCoordinates, ModelDefaultCannotReplaceTheCoordinate) {
+  alps::testing::TemporaryDirectory const directory;
+  std::string const path = (directory.path() / "models.xml").string();
+  for (std::string const name : {"w", "x"}) {
+    std::ofstream(path) << R"(<MODELS>
+<SITEBASIS name="particle">
+  <QUANTUMNUMBER name="N" min="0" max="1"/>
+  <OPERATOR name="n" matrixelement="N"/>
+</SITEBASIS>
+<BASIS name="particle"><SITEBASIS ref="particle"/></BASIS>
+<HAMILTONIAN name="slope">
+  <PARAMETER name=")" << name << R"(" default="2"/>
+  <BASIS ref="particle"/>
+  <SITETERM site="i">-x*n(i)</SITETERM>
+</HAMILTONIAN>
+</MODELS>)";
+    alps::Parameters p;
+    p["MODEL_LIBRARY"] = path;
+    p["MODEL"] = "slope";
+    p["LATTICE"] = "inhomogeneous chain lattice";
+    p["L"] = 4;
+    if (name == "x")
+      EXPECT_THROW(alps::hamiltonian_matrix<Eigen::MatrixXd>(p).matrix(), std::runtime_error);
+    else  // -(0 + 1 + 2 + 3)
+      EXPECT_NEAR(Eigen::MatrixXd(alps::hamiltonian_matrix<Eigen::MatrixXd>(p).matrix()).diagonal().minCoeff(), -6, 1e-12);
+  }
+}
