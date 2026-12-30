@@ -25,7 +25,7 @@ Magnetization Density X^4: 0.00770791 +/- 0.000439269 (tau = 0.338825)
 Magnetization Density^2: 0.105701 +/- 0.00206179 (tau = 0.405285)
 Magnetization Density^4: 0.0207872 +/- 0.000802513 (tau = 0.362723)
 Number of Sites: 16 +/- 0
-Specific Heat: 0.116464 +/- 0.00309176
+Specific Heat: 0.116464 +/- 0.00309176 WARNING: check error convergence
 [input parameters]
 LATTICE_LIBRARY = lattices.xml;
 LATTICE = "chain lattice";
