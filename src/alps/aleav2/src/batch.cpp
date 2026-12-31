@@ -155,20 +155,17 @@ private:
 };
 
 /**
- * Move the non-empty batches to the front. The batch size becomes that of the
- * shortest one, as the whole run of an instance may be shorter than a batch.
+ * Move the non-empty batches to the front. The whole run of an instance may be
+ * shorter than a batch: it is then a partial one, as after any other merge.
  */
 template <typename T>
 void close_gaps(batch_data<T> &data)
 {
     size_t used = 0;
-    uint64_t batch_size = data.batch_size();
     for (size_t i = 0; i != data.num_batches(); ++i) {
         const uint64_t count = data.count()(i);
         if (count == 0)
             continue;
-        while (batch_size > count && batch_size % 2 == 0)
-            batch_size /= 2;
         if (used != i) {
             data.batch().col(used) = data.batch().col(i);
             data.count()(used) = count;
@@ -177,7 +174,6 @@ void close_gaps(batch_data<T> &data)
         }
         ++used;
     }
-    data.set_batch_size(batch_size);
 }
 
 }
