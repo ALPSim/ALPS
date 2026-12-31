@@ -131,10 +131,11 @@ std::vector<error_convergence> observable_result::converged_vector() const
         for (size_t i = 0; i != conv.size(); ++i)
             conv[i] = std::max(conv[i], own[i]);
     }
-    if (impl_->is_function()) {
+    if (impl_->by_jackknife()) {
         // The operands can look converged when their function is not, as for
-        // a variance whose fluctuations are slower than those of the mean.
-        const std::vector<error_convergence> own = jackknife_convergence(*impl_->jackknife);
+        // a variance whose fluctuations are slower than those of the mean, or
+        // for a signed observable when the noise of the sign hides them.
+        const std::vector<error_convergence> own = jackknife_convergence(*impl_->jackknife_operand());
         for (size_t i = 0; i != conv.size(); ++i)
             conv[i] = std::max(conv[i], own[i]);
     }

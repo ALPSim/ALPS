@@ -385,7 +385,8 @@ TEST(ObservableFiles, WritingAgainLeavesNothingBehind)
 
 // Functions of results have no samples to send or merge.
 // The runs of a signed observable and its sign differ: no ratio can be formed.
-// The message says so, and nothing is written.
+// The message says so. A program learns of it only at the end of its run, so
+// all else is saved, with the samples of that observable.
 TEST(ObservableFiles, BinsThatDoNotLineUp)
 {
     observable_set set, other;
@@ -404,8 +405,12 @@ TEST(ObservableFiles, BinsThatDoNotLineUp)
     EXPECT_NE(out.str().find("Sign: 1 +/- 0"), std::string::npos) << out.str();
     alps::testing::TemporaryDirectory temporary;
     alps::hdf5::archive archive((temporary.path() / "r.h5").string(), "w");
-    EXPECT_THROW(save_results(archive, "/r", set.results()), std::invalid_argument);
-    EXPECT_FALSE(archive.is_group("/r"));
+    EXPECT_THROW(save_results(archive, "/r", set.results()), std::runtime_error);
+    EXPECT_FALSE(archive.is_group("/r/O"));
+    const result_set saved = load_results(archive, "/r");
+    EXPECT_EQ(saved["A"].count(), 100u);
+    EXPECT_EQ(saved["Sign"].count(), 200u);
+    EXPECT_EQ(saved["Sign * O"].mean(), 49.5);
 }
 
 TEST(ObservableFiles, FunctionsOfResultsAreNotSentOrMerged)
