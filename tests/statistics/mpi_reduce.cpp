@@ -121,6 +121,44 @@ TEST(MpiReduce, AleaV2DisagreeingRanks)
     }
 }
 
+// One rank has only just started when the job stops. Merged into another run,
+// the result must keep its batches.
+TEST(MpiReduce, AleaV2ShortRankThenMerge)
+{
+    using namespace alps::alea;
+    const slices s;
+    if (s.size == 1)
+        return;
+    const bool last = s.comm.rank() + 1 == int(s.size);
+    batch_acc<double> run(1);
+    for (std::size_t t = 0; t < (last ? 3 : s.length); ++t)
+        run << s.begin(s.comm.rank())[t];
+    batch_result<double> reduced = run.finalize();
+    reduced.reduce(mpi_reducer(s.comm, 0));
+    if (s.comm.rank() != 0)
+        return;
+    batch_acc<double> pooled = fill<batch_acc<double> >(s, int(s.size) - 1);
+    pooled << reduced;
+    const batch_result<double> merged = pooled.finalize();
+    const double exact = statistics_test::ar1_exact_error(phi, merged.count());
+    EXPECT_NEAR(1.0, merged.stderror()[0] / exact, 0.3);
+}
+
+// As a merge does, the reduction refuses runs with different batch sizes, and
+// every rank learns of it.
+TEST(MpiReduce, AleaV2DifferentBatchSizes)
+{
+    using namespace alps::alea;
+    const slices s;
+    if (s.size == 1)
+        return;
+    autocorr_acc<double> run(1, s.comm.rank() == 0 ? 1 : 8);
+    for (std::size_t t = 0; t < s.length; ++t)
+        run << s.begin(s.comm.rank())[t];
+    autocorr_result<double> result = run.finalize();
+    EXPECT_THROW(result.reduce(mpi_reducer(s.comm, 0)), std::invalid_argument);
+}
+
 // Ranks with runs of different lengths, as after a time limit: rank r holds
 // 2^(15 - 2r) samples, so the ranks differ in their number of levels and in
 // their batch sizes. No sample may be lost, at any level.
