@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <set>
 
 namespace alps { namespace alea {
@@ -526,12 +527,24 @@ observable unpack_declaration(byte_stream &in)
 void save_results(hdf5::archive &ar, const std::string &path, const result_set &results)
 {
     // Look at everything first: what cannot be saved leaves the file as it is.
+    // The exception is a signed observable whose bins do not line up with
+    // those of its sign, as when it was measured less often. A program learns
+    // of that only now, at the end of its run, so all else is written, with
+    // the samples of that observable, before this is reported.
+    std::map<std::string, std::string> no_ratio;
     for (const auto &named : access::results(results)) {
         const observable_result::impl &self = access::get(named.second);
         if (!self.unreadable.empty())
             throw std::runtime_error(self.unreadable);
-        if (self.count != 0 && !access::is_histogram(self.declaration))
+        if (self.count == 0 || access::is_histogram(self.declaration))
+            continue;
+        try {
             named.second.mean_vector();
+        } catch (const std::invalid_argument &error) {
+            if (access::sign(self.declaration).empty() || self.raw || self.stored)
+                throw;
+            no_ratio[named.first] = error.what();
+        }
     }
     for (const auto &named : access::results(results)) {
         const observable_result::impl &self = access::get(named.second);
@@ -568,6 +581,12 @@ void save_results(hdf5::archive &ar, const std::string &path, const result_set &
                         access::make_result(raw));
         }
 
+        if (no_ratio.count(named.first)) {
+            if (ar.is_group(group))
+                ar.delete_group(group);     // not an older ratio next to these samples
+            continue;
+        }
+
         write_header(ar, group, named.second.is_scalar() ? "scalar" : "vector", named.second);
         ar[group + "/@sign"] << access::sign(self.declaration);
         ar[group + "/count"] << self.count;
@@ -575,6 +594,12 @@ void save_results(hdf5::archive &ar, const std::string &path, const result_set &
             write_statistics(ar, group, named.second);
         if (!named.second.labels().empty())
             ar[group + "/labels"] << named.second.labels();
+    }
+    if (!no_ratio.empty()) {
+        std::string message;
+        for (const auto &named : no_ratio)
+            message += quoted(named.first) + " was not saved, only its samples: " + named.second + ". ";
+        throw std::runtime_error(message + "All other results were saved.");
     }
 }
 

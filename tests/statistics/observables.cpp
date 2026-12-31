@@ -237,6 +237,45 @@ TEST(Observables, ConvergenceOfAFunction)
     }
 }
 
+// The noise of the sign hides slow fluctuations in the samples and in the
+// sign, and cancels in their ratio. The flag must look at the ratio.
+TEST(Observables, ConvergenceOfASignedObservable)
+{
+    for (const double phi : {0., 0.998}) {
+        observable_set set;
+        set << observable("Sign") << observable("O").signed_by("Sign") << observable("SO");
+        statistics_test::normal xi(29);
+        double slow = xi();
+        for (int t = 0; t < 65536; ++t) {
+            const double sign = xi.uniform() < 0.8 ? 1. : -1.;
+            set["Sign"] << sign;
+            set["O"] << sign * (10 + 0.1 * slow);
+            set["SO"] << sign * (10 + 0.1 * slow);
+            slow = phi * slow + std::sqrt(1 - phi * phi) * xi();
+        }
+        const result_set results = set.results();
+        EXPECT_EQ(results["O"].converged(), phi == 0 ? alps::alea::CONVERGED : alps::alea::NOT_CONVERGED) << phi;
+        EXPECT_EQ(results["O"].converged(), (results["SO"] / results["Sign"]).converged()) << phi;
+    }
+}
+
+// After one sample the values are known and their errors are not.
+TEST(Observables, OneSample)
+{
+    observable_set set;
+    set << observable("Sign") << observable("O").signed_by("Sign") << observable("x");
+    set["Sign"] << 1.;
+    set["O"] << 3.;
+    set["x"] << 2.;
+    const result_set results = set.results();
+    const observable_result square = results["x"] * results["x"];
+    EXPECT_EQ(results["x"].mean(), 2);
+    EXPECT_EQ(square.mean(), 4);
+    EXPECT_EQ(results["O"].mean(), 3);
+    EXPECT_FALSE(std::isfinite(square.error()));
+    EXPECT_FALSE(std::isfinite(results["O"].error()));
+}
+
 TEST(Observables, SignedObservableIsARatioByJackknife)
 {
     const double exact_error = std::sqrt((1.64 / 0.36 + 0.81 * 0.64 / 0.1296 - 2 * 0.9 * 0.64 / 0.216) / n);

@@ -23,7 +23,11 @@ namespace alps { namespace hdf5 { class archive; } }
 
 namespace alps { namespace alea {
 
-/** Write results below `path`, one group per observable */
+/**
+ * Write results below `path`, one group per observable. If a signed observable
+ * was not measured as often as its sign, all other results and its samples are
+ * written before this throws.
+ */
 void save_results(hdf5::archive &ar, const std::string &path, const result_set &results);
 
 /**

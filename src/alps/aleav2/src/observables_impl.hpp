@@ -289,8 +289,14 @@ struct observable_result::impl
         batch_data<double> pseudo(values->full.size(), values->count.size());
         pseudo.count() = values->count;
         pseudo.set_batch_size(values->batch_size);
-        for (size_t i = 0; i != pseudo.num_batches(); ++i)
-            pseudo.batch().col(i) = values->full * total - values->left_out.col(i) * (total - double(values->count(i)));
+        for (size_t i = 0; i != pseudo.num_batches(); ++i) {
+            // A single bin leaves nothing when it is left out: the result is
+            // then the value from all samples, without an error.
+            const double others = total - double(values->count(i));
+            pseudo.batch().col(i) = values->full * total;
+            if (others != 0)
+                pseudo.batch().col(i) -= values->left_out.col(i) * others;
+        }
         evaluated.reset(new batch_result<double>(pseudo));
         return *evaluated;
     }
