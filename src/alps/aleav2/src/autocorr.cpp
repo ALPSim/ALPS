@@ -363,6 +363,12 @@ void autocorr_result<T>::reduce(const reducer &r, bool pre_commit, bool post_com
     internal::check_valid(*this);
 
     if (pre_commit) {
+        // As for a merge, and found by all instances so that all of them stop.
+        const int64_t batch_size = batch_size_, granularity = granularity_;
+        if (r.get_max(batch_size) != -r.get_max(-batch_size)
+                || r.get_max(granularity) != -r.get_max(-granularity))
+            throw std::invalid_argument("Reduced runs must have the same batch size and granularity");
+
         // Bring all instances to the same number of levels. A shorter run has
         // no full batches in the levels it lacks.
         const size_t needs_levels = r.get_max(nlevel());
