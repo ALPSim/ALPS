@@ -33,6 +33,7 @@ namespace alps { namespace input {
         // two-particle measurement
         std::string fourpoint_meas_type;   // ctaux.FOURPOINT_MEAS_TYPE: NONE (default) or MEAS_SPIN_CHANNEL_VERTEX
         std::string fourpoint_channels;    // ctaux.FOURPOINT_CHANNELS: PH, PP or BOTH (default)
+        bool fourpoint_binning;            // ctaux.FOURPOINT_BINNING: binning analysis for the errors of G4 (default true)
         int n_omega4;                      // ctaux.NOMEGA4 (default 0)
         int n_omega4_bose;                 // ctaux.NOMEGA4_BOSE (default 0)
         // the files exchanged with dca

@@ -99,6 +99,7 @@ Besides the `dca` parameters, the main parameters are:
 | `SEED` | Random number seed |
 | `ctaux.FOURPOINT_MEAS_TYPE` | `MEAS_SPIN_CHANNEL_VERTEX` measures the two-particle Green's function G4 (normal state only); `NONE` (default) does not |
 | `ctaux.FOURPOINT_CHANNELS` | Channels of G4: `PH` (particle-hole), `PP` (particle-particle) or `BOTH` (default) |
+| `ctaux.FOURPOINT_BINNING` | Binning analysis for the errors of G4 (default true). Without it G4 is faster to measure and its values are the same, but its errors ignore the autocorrelation and are too small if successive samples are correlated |
 | `ctaux.NOMEGA4` | G4 at the fermionic frequencies −`NOMEGA4`, …, `NOMEGA4`−1 |
 | `ctaux.NOMEGA4_BOSE` | G4 at the bosonic frequencies −`NOMEGA4_BOSE`, …, `NOMEGA4_BOSE` |
 

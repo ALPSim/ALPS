@@ -159,7 +159,7 @@ private:
   /// g(K1 w1, K2 w2) at [K1][K2][(w1+w4_range)*2*w4_range+(w2+w4_range)]
   typedef std::vector<std::vector<std::vector<std::complex<double> > > > twofreq_gf_type;
   void set_k_vectors_to_sample();
-  void define_fourpoint_observables();
+  void define_fourpoint_observables(bool binning);
   void recompute_green_matsubara_kspace_4point();
   void compute_spin_channel_vertex(const twofreq_gf_type &g_twofreq_up, const twofreq_gf_type &g_twofreq_dn);
 
