@@ -23,6 +23,22 @@ namespace alps {
     namespace accumulators {
         namespace detail {
 
+            /// Adds a full bin to the sums of its level and to the bin above, if there is one
+            template<typename T> void add_full_bin(T const & bin, T & sum, T & sum2, T * above) {
+                sum2 += bin * bin;
+                sum += bin;
+                if (above)
+                    *above += bin;
+            }
+            // element by element, without temporary vectors
+            template<typename T> void add_full_bin(std::vector<T> const & bin, std::vector<T> & sum, std::vector<T> & sum2, std::vector<T> * above) {
+                for (std::size_t k = 0; k < bin.size(); ++k)
+                    add_full_bin(bin[k], sum[k], sum2[k], above ? &(*above)[k] : nullptr);
+            }
+
+            template<typename T> void set_zero(T & bin) { bin = T(); }
+            template<typename T> void set_zero(std::vector<T> & bin) { std::fill(bin.begin(), bin.end(), T()); }
+
             // The rule of ALEA. Of the errors at the three bin lengths before
             // the last, shortest first, one that is at least the last error
             // sets the answer to converged, one below 0.824 of it to not
@@ -208,8 +224,6 @@ namespace alps {
 
             template<typename T, typename B>
             void Accumulator<T, binning_analysis_tag, B>::operator()(T const & val) {
-                using alps::numeric::operator+=;
-                using alps::numeric::operator*;
                 using alps::numeric::check_size;
 
                 B::operator()(val);
@@ -229,40 +243,46 @@ namespace alps {
                     check_size(m_ac_sum2.back(), val);
                     m_ac_sum.push_back(T());
                     check_size(m_ac_sum.back(), val);
-                    m_ac_partial.push_back(first ? m_ac_sum[0] : T());
+                    // the lower half of that bin; the upper half is carried up below
+                    m_ac_partial.push_back(first && m_ac_sum.size() > 1 ? m_ac_sum[m_ac_sum.size() - 2] : T());
                     check_size(m_ac_partial.back(), val);
                     m_ac_count.push_back(typename count_type<B>::type());
                 }
                 if (!(m_ac_partial.size() >= m_ac_sum2.size())) throw std::logic_error("m_ac_partial is as large as m_ac_sum2");
                 if (!(m_ac_count.size() >= m_ac_sum2.size())) throw std::logic_error("m_ac_count is as large as m_ac_sum2");
                 if (!(m_ac_sum.size() >= m_ac_sum2.size())) throw std::logic_error("m_ac_sum is as large as m_ac_sum2");
-                for (unsigned i = 0; i < m_ac_sum2.size(); ++i) {
-                    m_ac_partial[i] += val;
-
-                    // in other words: (since % (1L << i) == 0)
-                    if (!(since & ((1ll << i) - 1))) {
-                        m_ac_sum2[i] += m_ac_partial[i] * m_ac_partial[i];
-                        m_ac_sum[i] += m_ac_partial[i];
-                        m_ac_count[i]++;
-                        m_ac_partial[i] = T();
-                        check_size(m_ac_partial[i], val);
-                    }
+                // A full bin is carried up as one half of a bin of the next level, so that a
+                // sample costs two levels on average, however many there are.
+                // The bins of level 0 are the samples: m_ac_partial[0] stays zero.
+                for (std::size_t i = 0; i < m_ac_sum2.size() && !(since & ((1ll << i) - 1)); ++i) {
+                    detail::add_full_bin(i ? m_ac_partial[i] : val, m_ac_sum[i], m_ac_sum2[i],
+                                         i + 1 < m_ac_sum2.size() ? &m_ac_partial[i + 1] : nullptr);
+                    if (i)
+                        detail::set_zero(m_ac_partial[i]);
+                    m_ac_count[i]++;
                 }
             }
 
             template<typename T, typename B>
             void Accumulator<T, binning_analysis_tag, B>::save(hdf5::archive & ar) const {
+                using alps::numeric::operator+=;
                 B::save(ar);
                 if (B::count())
                     ar["tau/partialbin"] = m_ac_sum;
                 ar["tau/data"] = m_ac_sum2;
                 ar["tau/ac_count"] = m_ac_count; // FIXME: proper dataset name? to be saved always?
-                ar["tau/ac_partial"] = m_ac_partial;  // FIXME: proper dataset name? to be saved always?
+                // The file has the sum of all samples in the unfinished bin of each level,
+                // m_ac_partial only the part that is not in the unfinished bins below.
+                std::vector<T> partial(m_ac_partial);
+                for (std::size_t i = 1; i < partial.size(); ++i)
+                    partial[i] += partial[i - 1];
+                ar["tau/ac_partial"] = partial;  // FIXME: proper dataset name? to be saved always?
                 ar["tau/ac_offset"] = m_ac_offset;
             }
 
             template<typename T, typename B>
             void Accumulator<T, binning_analysis_tag, B>::load(hdf5::archive & ar) { // TODO: make archive const
+                using alps::numeric::operator-=;
                 B::load(ar);
                 if (ar.is_data("tau/partialbin"))
                     ar["tau/partialbin"] >> m_ac_sum;
@@ -271,6 +291,8 @@ namespace alps {
                     ar["tau/ac_count"] >> m_ac_count; // FIXME: proper dataset name?
                 if (ar.is_data("tau/ac_partial"))
                     ar["tau/ac_partial"] >> m_ac_partial;  // FIXME: proper dataset name?
+                for (std::size_t i = m_ac_partial.size(); i-- > 1; ) // see save()
+                    m_ac_partial[i] -= m_ac_partial[i - 1];
                 m_ac_offset = 0;
                 if (ar.is_data("tau/ac_offset"))
                     ar["tau/ac_offset"] >> m_ac_offset;
