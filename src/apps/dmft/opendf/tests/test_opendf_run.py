@@ -180,12 +180,15 @@ def test_stage_by_stage_is_the_same_and_nothing_is_repeated(tmp_path):
     ({"N_MEAS": "3"}, "Did you mean ctaux.N_MEAS?"),
     ({"df_sc_itr": "3"}, "Did you mean df_sc_iter?"),
     ({"xyz": "3"}, "unknown parameter xyz"),
-    ({"ctaux.SWEEPS": "3"}, "use dmft_sweeps and vertex_sweeps"),
+    ({"ctaux.SWEEPS": "3"}, "use dmft_sweeps and vertex_factor"),
     ({"mu": "1"}, "use MU"),
     ({"dca.H": "1"}, "paramagnetic phase only"),
     ({"processes": "2", "launcher": "no_such_launcher -x"}, "no such program"),
     ({"input": "x.h5"}, "chooses the files itself"),
     ({"dmft_time": "3", "dmft_sweeps": "3"}, "not both"),
+    ({"vertex_factor": "3", "vertex_time": "3"}, "either vertex_factor or vertex_time, not both"),
+    ({"vertex_factor": "3", "vertex_sweeps": "3"}, "either vertex_factor or vertex_sweeps, not both"),
+    ({"vertex_factor": "0"}, "must be positive"),
     ({"tp": "0.3"}, "only for lattice = square_nnn"),
     ({"lattice": "square_nnn"}, "needs tp"),
     ({"lattice": "triangular"}, "not possible with dca and ctaux"),
@@ -209,6 +212,26 @@ def test_dry_run_writes_nothing(alps):
     assert "ctaux.SWEEPS = 88\n" in output and "MAX_TIME = 77" not in output
     assert "dmft/iteration_1/dca.ini" in output and "vertex/dca.ini" in output and "df/opendf.ini" in output
     assert [path.name for path in alps.work.iterdir()] == ["params.ini"] and not alps.calls()
+
+
+def test_length_of_the_four_point_run(alps):
+    def vertex(*arguments):
+        output = alps.ok("--dry-run", *arguments)
+        return output[output.index("--- Four-point"):]
+
+    assert "3600 s (12 x dmft_time)" in vertex() and "MAX_TIME = 3600\n" in vertex()
+    assert "MAX_TIME = 15\n" in vertex("--dmft_time=10", "--vertex_factor=1.5")
+    assert "ctaux.SWEEPS = 1200\n" in vertex("--dmft_sweeps=100")
+    alps.write(dmft_sweeps="100", vertex_factor="3")
+    assert "300 sweeps (3 x dmft_sweeps)" in vertex() and "ctaux.SWEEPS = 300\n" in vertex()
+    assert "MAX_TIME = 50\n" in vertex("--vertex_time=50")  # replaces the factor in the file
+    # DMFT stays valid with another factor, the four-point run does not; the same length is the same
+    alps.ok("--stage=dmft")
+    alps.ok("--stage=vertex", "--vertex_factor=5")
+    assert "vertex/ was computed with vertex_sweeps = 500, now it is 300" in alps.fails()
+    calls = len(alps.calls())
+    alps.ok("--vertex_sweeps=500")
+    assert alps.calls()[calls:] == ["opendf df.partial"]
 
 
 def test_changed_parameters_never_mix(alps):

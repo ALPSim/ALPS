@@ -49,9 +49,10 @@ OPTIONS = {
     "kpts": (int, "32", "k-points along each axis, even"),
     "dmft_iterations": (int, "10", "DMFT iterations; a larger number continues a finished loop"),
     "dmft_time": (int, "300", "seconds per DMFT iteration"),
-    "vertex_time": (int, "3600", "seconds of the four-point measurement"),
+    "vertex_factor": (float, "12", "length of the four-point run, in units of one DMFT iteration (dmft_time or dmft_sweeps)"),
     "dmft_sweeps": (int, None, "instead of dmft_time, for reproducible results: sweeps per iteration, all processes together"),
-    "vertex_sweeps": (int, None, "the same instead of vertex_time"),
+    "vertex_time": (int, None, "instead of vertex_factor: seconds of the four-point run"),
+    "vertex_sweeps": (int, None, "instead of vertex_factor: sweeps of the four-point run, all processes together"),
     "NOMEGA4": (int, "64", "positive fermionic frequencies of the vertex"),
     "NOMEGA4_BOSE": (int, "3", "positive bosonic frequencies of the vertex"),
     "SEED": (int, "1", "random seed; the vertex stage uses SEED + 1"),
@@ -61,6 +62,8 @@ OPTIONS = {
 # With the default of ctaux, N_MEAS = 50, the errors after the same time are about three times larger
 # (U/t = 2, T/t = 1/3, with and without the four-point measurement).
 SOLVER_DEFAULTS = {"ctaux.N_MEAS": "4", "ctaux.THERMALIZATION": "1000"}
+# Each of these groups sets one length: only one of its parameters can be given.
+LENGTHS = [("dmft_time", "dmft_sweeps"), ("vertex_factor", "vertex_time", "vertex_sweeps")]
 # These say how to run, not what to compute: they may change between the stages.
 MACHINE = ["processes", "launcher", "dca.LATTICE_LIBRARY"]
 
@@ -79,7 +82,7 @@ MANAGED = {
     "dca.LATTICE": "use lattice", "dca.SITES": "use lattice",
     "sc.MAX_IT": "use dmft_iterations", "sc.SELFCONSISTENCY_CONVERGENCE": "use dmft_iterations",
     "sc.WRITE_ITERATIONS": "the iterations are always written",
-    "MAX_TIME": "use dmft_time and vertex_time", "ctaux.SWEEPS": "use dmft_sweeps and vertex_sweeps",
+    "MAX_TIME": "use dmft_time and vertex_factor", "ctaux.SWEEPS": "use dmft_sweeps and vertex_factor",
     "ctaux.NOMEGA4": "use NOMEGA4", "ctaux.NOMEGA4_BOSE": "use NOMEGA4_BOSE",
     "ctaux.FOURPOINT_MEAS_TYPE": "the measurement is on in the vertex stage only",
     "ctaux.FOURPOINT_CHANNELS": "opendf needs PH",
@@ -232,11 +235,23 @@ class Settings:
             raise Stop("BETA = %s is not valid: it must be positive" % v["BETA"])
         if int(v["kpts"]) % 2:
             raise Stop("kpts = %s is not valid: it must be even" % v["kpts"])
-        for stage in ("dmft", "vertex"):
-            if stage + "_sweeps" in v:
-                if stage + "_time" in given:
-                    raise Stop("give either %s_sweeps or %s_time, not both" % (stage, stage))
-                del v[stage + "_time"]
+        if float(v["vertex_factor"]) <= 0:
+            raise Stop("vertex_factor = %s is not valid: it must be positive" % v["vertex_factor"])
+        for group in LENGTHS:
+            chosen = [name for name in group if name in given]
+            if len(chosen) > 1:
+                raise Stop("give either %s or %s, not both" % (chosen[0], chosen[1]))
+            if chosen:  # without the default of the group
+                for name in group:
+                    if name != chosen[0]:
+                        v.pop(name, None)
+        # From here on, and in parameters.ini, the length of the four-point run is a time or a number of sweeps.
+        self.vertex_origin = ""
+        factor = v.pop("vertex_factor", None)
+        if factor:
+            unit = "sweeps" if "dmft_sweeps" in v else "time"
+            v["vertex_" + unit] = str(math.ceil(round(float(factor) * int(v["dmft_" + unit]), 6)))
+            self.vertex_origin = " (%s x dmft_%s)" % (factor, unit)
         if "sc.TARGET_DENSITY" in self.solver and "sc.ADJUST_MU" not in self.solver:
             raise Stop("sc.TARGET_DENSITY needs sc.ADJUST_MU = true")
         if int(self.opendf.get("nbosonic", 1)) > int(v["NOMEGA4_BOSE"]) + 1:
@@ -530,9 +545,14 @@ def write_records(stage, settings):
 def amount(settings, stage):
     """How much a dca iteration does, for the user."""
     on = " on %s processes" % settings["processes"] if int(settings["processes"]) > 1 else ""
+    origin = settings.vertex_origin if stage == "vertex" else ""
     if stage + "_sweeps" in settings.values:
-        return "%s sweeps%s" % (settings[stage + "_sweeps"], on)
-    return "%s s%s" % (settings[stage + "_time"], on)
+        return "%s sweeps%s%s" % (settings[stage + "_sweeps"], origin, on)
+    return "%s s%s%s" % (settings[stage + "_time"], origin, on)
+
+
+def vertex_title(settings):
+    return "Four-point measurement: one iteration of %s from the last bath" % amount(settings, "vertex")
 
 
 def read_function(path):
@@ -583,8 +603,7 @@ def run_dmft(settings, make_step, lock):
 def run_single(stage, settings, make_step, lock):
     """The stages vertex and df, which are one call each."""
     step = make_step(stage, 1)
-    title = "Four-point measurement: one iteration of %s from the last bath" % amount(settings, "vertex") \
-        if stage == "vertex" else "OpenDF"
+    title = vertex_title(settings) if stage == "vertex" else "OpenDF"
     if is_finished(stage, settings):
         say("%s: finished already, in %s/" % (title.split(":")[0], stage))
         with open(os.path.join(stage, step.log), errors="replace") as f:
@@ -649,10 +668,10 @@ def main(arguments):
     if len(files) > 1:
         raise Stop("give one parameter file, not %s. Options are written --NAME=value" % " and ".join(files))
     given = read_parameters(files[0]) if files else {}
-    for prefix in ("dmft", "vertex"):  # a time on the command line also replaces the sweeps of the file
-        for name, other in [("_time", "_sweeps"), ("_sweeps", "_time")]:
-            if prefix + name in overrides:
-                given.pop(prefix + other, None)
+    for group in LENGTHS:  # a time on the command line also replaces the sweeps of the file, and so on
+        if any(name in overrides for name in group):
+            for name in group:
+                given.pop(name, None)
     given.update(overrides)
 
     programs = find_programs()
@@ -686,6 +705,8 @@ def main(arguments):
                 if first < total:
                     say("--- and so on until %s, each from the G0_next.h5 of the iteration before\n" % iteration(total))
             else:
+                if stage == "vertex":
+                    say("--- %s\n" % vertex_title(settings))
                 make_step(stage, 1).show(stage)
         return
     lock = take_lock()
