@@ -427,7 +427,7 @@ multi_array<typename hamiltonian_matrix<M,G>::value_type,2> hamiltonian_matrix<M
 {
   Parameters p(parms);
   if (graph_.inhomogeneous_sites()) {
-    throw_if_xyz_defined(parms,s); // check whether x, y, or z is set
+    graph_.throw_if_xyz_defined(parms,s); // check whether x, y, or z is set
     p << graph_.coordinate_as_parameter(s); // set x, y and z
   }
   return get_matrix(typename hamiltonian_matrix<M,G>::value_type(),op,model_.model().basis().site_basis(graph_.site_type(s)),p);
@@ -440,7 +440,7 @@ multi_array<std::pair<typename hamiltonian_matrix<M,G>::value_type,bool>,4> hami
   unsigned int stype2 = graph_.site_type(graph_.target(b));
   Parameters p(parms);
   if (graph_.inhomogeneous_bonds()) {
-    throw_if_xyz_defined(parms,b); // check whether x, y, or z is set
+    graph_.throw_if_xyz_defined(parms,b); // check whether x, y, or z is set
     p << graph_.coordinate_as_parameter(b); // set x, y and z
   }
   return get_fermionic_matrix(typename hamiltonian_matrix<M,G>::value_type(),op,model_.model().basis().site_basis(stype1),
