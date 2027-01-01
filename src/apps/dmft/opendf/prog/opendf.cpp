@@ -95,8 +95,9 @@ void define_parameters(alps::params& p)
                      "number of non-negative bosonic frequencies that enter the self-energy, at most as many as the "
                      "vertex has; 1 keeps only W = 0. By default (shown as 0) all that the vertex has")
         .define<bool>("eval_bs_sc", false, "solve the Bethe-Salpeter equation by iteration instead of inversion")
-        .define<int>("n_bs_iter", 100, "maximum number of Bethe-Salpeter iterations with eval_bs_sc. Without it, number of "
-                     "terms of the ladder series that the dual fermion iterations use where it diverges")
+        .define<int>("n_bs_iter", 100, "maximum number of Bethe-Salpeter iterations with eval_bs_sc. Without it, the dual fermion "
+                     "iterations use the ladder series cut off after this number of steps where the determinant "
+                     "shows that it diverges")
         .define<double>("bs_mix", 1.0, "mixing between Bethe-Salpeter iterations (used as n_bs_iter)")
         .define<bool>("allow_bs_divergence", false,
                       "save the results (flagged in /df/status) even if the ladder series diverges, was cut off at "
@@ -369,6 +370,7 @@ struct job {
     alps::params p;
     df_input in;
     gk_type gd; ///< to start from, with resume; otherwise empty
+    int gd_cut_off = 0; ///< the bs_unsummed of the run that it is from
     input_sources sources;
 };
 
@@ -504,6 +506,7 @@ void prepare(job& j, int processes)
         }
         std::cout << "Resuming from /df/gd of " << output_file << std::endl;
         j.gd = io::read_gk(ar, "/df/gd", in.fgrid, kmesh(lat.dim(), p["kpts"]));
+        if (ar.is_data("/df/status/bs_unsummed")) ar["/df/status/bs_unsummed"] >> j.gd_cut_off;
     }
 }
 
@@ -516,6 +519,9 @@ int judge(ladder_df const& df, alps::params const& p, input_sources const& sourc
         std::cerr << "Warning: the dual fermion iterations did NOT converge: after " << st.iterations
                   << " iteration(s) the residual of the dual Green's function is " << st.diff << " (df_sc_cutoff = "
                   << p["df_sc_cutoff"].as<double>() << "). See /df/status/converged." << std::endl;
+    if (st.acausal_points > 0)
+        std::cerr << "Warning: the lattice Green's function is not causal: Im G(k, iw) > 0 at " << st.acausal_points
+                  << " of the (k, w > 0) points." << std::endl;
     if (!st.ladder_valid() || !susc.valid()) {
         if (!st.finite)
             std::cerr << "Error: the result contains NaN or infinite values." << std::endl;
@@ -523,7 +529,8 @@ int judge(ladder_df const& df, alps::params const& p, input_sources const& sourc
             std::cerr << "Error: the ladder series diverges or was not summed: " << st.divergent_points
                       << " (W, q, channel) point(s) have a leading eigenvalue >= 1 (largest: " << st.max_eigenvalue
                       << "), and at " << st.bs_unsummed
-                      << " point(s) of the last iteration the series could not be summed.\n"
+                      << " point(s) the series could not be summed"
+                      << (st.converged ? ".\n" : " in iterations that the unfinished result still depends on.\n") <<
                          "This happens close to or beyond an instability of the DMFT solution, or with eval_bs_sc "
                          "and too few n_bs_iter."
                       << std::endl;
@@ -573,6 +580,7 @@ int run(job& j, process_group const& procs, double reading)
     procs.broadcast(p);
     j.in.broadcast(procs);
     procs.broadcast(j.gd);
+    procs.broadcast(j.gd_cut_off);
 
     df_parameters dp;
     dp.df_sc_mix = p["df_sc_mix"];
@@ -587,7 +595,7 @@ int run(job& j, process_group const& procs, double reading)
     dp.diff_file = p["diff_file"].as<std::string>();
 
     ladder_df df(std::move(j.in), lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]), p["kpts"], procs);
-    if (j.gd.size() > 0) df.set_gd(std::move(j.gd));
+    if (j.gd.size() > 0) df.set_gd(std::move(j.gd), j.gd_cut_off);
 
     const double starting = lap();
     const gw_type delta_update = df.run(dp);

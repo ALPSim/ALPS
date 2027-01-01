@@ -74,7 +74,9 @@ struct df_status {
     double diff = 0.0;          ///< the last residual: mean |G_dual from Dyson's equation - G_dual|
     double mixing = 1.0;        ///< the last mixing used
     double dmft_mismatch = 0.0; ///< max over w of |1/N sum_k G_dmft(w, k) - g(w)|
-    /// Number of (W, q, channel) points of the last iteration where the ladder series could not
+    /// Of the last iteration if converged; otherwise of the latest one that had any, since the start
+    /// or the last restart, because G still contains a part of their cut-off series:
+    /// number of (W, q, channel) points where the ladder series could not
     /// be summed: det(1 - V chi) was not positive, or, with eval_bs_sc, the iteration did not
     /// converge within n_bs_iter steps.
     int bs_unsummed = 0;
@@ -88,6 +90,10 @@ struct df_status {
     /// whether the ladder diverges. (The determinant does not tell: it is positive for an even
     /// number of eigenvalues above 1.)
     int unchecked_points = 0;
+
+    /// Number of (k, w > 0) points with Im G > 0 of the lattice Green's function, which no causal
+    /// solution has. It does not enter ladder_valid().
+    int acausal_points = 0;
 
     /// False if the Green's functions or self-energies contain NaN or infinity.
     bool finite = false;
@@ -123,7 +129,8 @@ public:
     ladder_df(df_input in, lattice lat, int kpts, process_group procs = {});
 
     /// Sets the dual Green's function, for example to resume a calculation.
-    void set_gd(gk_type gd);
+    /// cut_off_points: the bs_unsummed of the run that gd is from, which a continued run must not forget.
+    void set_gd(gk_type gd, int cut_off_points = 0);
 
     /// Iterates the dual Green's function and self-energy to self-consistency and returns
     /// the updated hybridization function. status() tells whether the iterations converged
@@ -223,6 +230,7 @@ private:
     std::vector<std::vector<int>> classes_;
     Eigen::ArrayXd disp_;
     gk_type gd0_, gd_, sigma_d_, glat_;
+    int gd_cut_off_ = 0; ///< bs_unsummed of gd_
     std::vector<gk_type> full_diag_vertex_;
     df_status status_;
     int eigenvalue_max_iter_ = 0;

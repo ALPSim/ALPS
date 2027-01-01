@@ -187,6 +187,49 @@ TEST(cli, susceptibility_beyond_nbosonic)
     EXPECT_TRUE(alps::hdf5::archive(file, "r").is_group("/df/glat"));
 }
 
+// An unfinished result that still contains a part of a cut-off series is refused. It can be saved and
+// resumed on request, and the resumed run does not forget it.
+TEST(cli, unfinished_after_a_cut_off_series)
+{
+    const std::string file = atomic_file("cli_unfinished.h5", 3.0, 2.0);
+    const std::string command = opendf_exe + " --lattice=square --kpts=4 --df_sc_mix=0.05 --inp_section=atomic --input=" +
+                                file + " --output=" + file;
+    EXPECT_EQ(run(command + " --df_sc_iter=10"), 2);
+    EXPECT_FALSE(alps::hdf5::archive(file, "r").is_group("/df/gd"));
+    ASSERT_EQ(run(command + " --df_sc_iter=10 --allow_bs_divergence=1"), 0);
+    ASSERT_EQ(run(command + " --df_sc_iter=1 --allow_bs_divergence=1 --resume=1"), 0);
+    EXPECT_FALSE(read<bool>(file, "/df/status/ladder_valid"));
+    EXPECT_EQ(run(command + " --df_sc_iter=2000 --resume=1"), 0);
+    EXPECT_TRUE(read<bool>(file, "/df/status/converged"));
+    EXPECT_TRUE(read<bool>(file, "/df/status/ladder_valid"));
+}
+
+// A converged solution with a convergent ladder need not be causal. That is a warning, not an error.
+TEST(cli, causality_warning)
+{
+    const std::string log = opendf_test::temp_file("cli_causality.log");
+    for (bool causal : {true, false}) {
+        const std::string file = causal ? atomic_file("cli_causal.h5", 4.0, 1.0) : atomic_file("cli_acausal.h5", 2.0, 2.5);
+        const int status = std::system((opendf_exe + " --lattice=square --kpts=4 --df_sc_iter=1000 --inp_section=atomic --input=" + file +
+                                        " --output=" + file + " > /dev/null 2> " + log).c_str());
+        EXPECT_EQ(WIFEXITED(status) ? WEXITSTATUS(status) : -1, 0);
+        // The number in the warning is that of the Green's function in the file.
+        int points = 0;
+        {
+            const df_input in = io::read_input(file, "atomic");
+            alps::hdf5::archive ar(file, "r");
+            const gk_type glat = io::read_gk(ar, "/df/glat", in.fgrid, kmesh(2, 4));
+            for (int w = 0; w < in.fgrid.size; ++w)
+                for (int k = 0; k < glat.rows(); ++k) points += in.fgrid.value(w).imag() > 0 && glat(k, w).imag() > 0;
+        }
+        EXPECT_EQ(points == 0, causal);
+        std::ifstream f(log);
+        const std::string text(std::istreambuf_iterator<char>(f), {});
+        EXPECT_EQ(text.find("Im G(k, iw) > 0 at " + std::to_string(points) + " of") != std::string::npos, !causal) << text;
+        EXPECT_EQ(text.find("not causal") != std::string::npos, !causal) << text;
+    }
+}
+
 // Not converged is reported, but is not an error.
 TEST(cli, not_converged)
 {

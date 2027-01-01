@@ -98,11 +98,12 @@ ladder_df::ladder_df(df_input in, lattice lat, int kpts, process_group procs)
     sigma_d_ = gk_type::Zero(nk(), nw());
 }
 
-void ladder_df::set_gd(gk_type gd)
+void ladder_df::set_gd(gk_type gd, int cut_off_points)
 {
     if (gd.rows() != nk() || gd.cols() != nw())
         throw std::invalid_argument("set_gd: the dual Green's function does not fit the k-mesh and frequency grid");
     gd_ = std::move(gd);
+    gd_cut_off_ = cut_off_points;
     update_sigma_d();
     eigenvalue_cache_.clear();
     full_diag_vertex_.clear();
@@ -217,10 +218,11 @@ gk_type ladder_df::dual_self_energy(df_parameters const& p, std::vector<gk_type>
                     full = bs.solve_inversion(&det);
                     min_det = std::min(min_det, det.real());
                     // A non-positive determinant means an eigenvalue of V chi beyond 1: the
-                    // ladder series diverges. Its first terms are used instead: they are large, and
-                    // lead the iterations back below the instability, while with the inverse they
-                    // can converge to a solution beyond it. The point is counted, and a result
-                    // whose last iteration has such points is not valid.
+                    // ladder series diverges. (It is positive for an even number of them: then the
+                    // inverse is used, and only check_ladder sees the divergence of the result.)
+                    // The series cut off after n_bs_iter steps is used instead: it is large, and
+                    // leads the iterations back below the instability, while with the inverse they
+                    // can converge to a solution beyond it. The point is counted, see bs_unsummed.
                     if (!(det.real() >= std::numeric_limits<double>::epsilon())) {
                         ++unsummed;
                         full = bs.solve_iterations(p.n_bs_iter, p.bs_mix);
@@ -292,8 +294,12 @@ gw_type ladder_df::run(df_parameters const& p)
     const gk_type gd_initial = gd_;
     double mix = p.df_sc_mix;
     const double mix_floor = 0.05; // the automatic reduction stops here
-    double diff = 1.0, diff_min = diff, min_det = 1.0;
+    double diff = 1.0, diff_min = std::numeric_limits<double>::infinity(), min_det = 1.0;
     int diff_min_count = 0, unsummed = 0, iter = 0;
+    // Points not summed in the latest iteration that had any, since the start or the last restart:
+    // gd_ still contains a part of their cut-off series until the iterations converge.
+    const int cut_off_initial = gd_cut_off_;
+    int cut_off = cut_off_initial;
     bool warned = false;
 
     const bool history = !p.diff_file.empty() && procs_.root();
@@ -304,10 +310,12 @@ gw_type ladder_df::run(df_parameters const& p)
         if (unsummed > 0 && !warned && procs_.root()) {
             warned = true;
             std::cerr << "Warning: in DF iteration " << iter << " the ladder series diverges or was not summed at " << unsummed
-                      << " (W, q, channel) point(s). The iterations continue with the first " << p.n_bs_iter
-                      << " terms of the series there, but the result is not valid unless they return below the instability."
+                      << " (W, q, channel) point(s). The iterations continue with a series cut off after " << p.n_bs_iter
+                      << " steps there, but the result is not valid unless they return below the instability."
                       << std::endl;
         }
+
+        if (unsummed > 0) cut_off = unsummed;
 
         // Dyson equation, in a form that is safe where the bare dual Green's function vanishes
         const gk_type gd_dyson = gd0_ / (1.0 - gd0_ * sigma_d_);
@@ -323,12 +331,14 @@ gw_type ladder_df::run(df_parameters const& p)
             diff_min_count++;
         }
         if (verbose) std::cout << "DF iteration " << iter << ": Dual gd diff = " << diff << std::endl;
-        // Not in the iteration that converges: the restart would replace its solution by the initial G.
-        if (diff_min_count > 12 && diff > p.df_sc_cutoff && mix > mix_floor && p.update_df_mixing) {
+        // Not in the iteration that converges, nor in the last one: the restart would replace the
+        // result by the initial G.
+        if (diff_min_count > 12 && diff > p.df_sc_cutoff && iter + 1 < p.df_sc_iter && mix > mix_floor && p.update_df_mixing) {
             mix = std::max(mix / 1.5, mix_floor);
             if (procs_.root())
                 std::cerr << "The iterations cycle. Reducing the DF mixing to " << mix << " and restarting." << std::endl;
             gd_new = gd_initial;
+            cut_off = cut_off_initial;
             // The residuals start again, from a larger value than those of the abandoned iterations.
             // Compared with these, the mixing would be reduced again although nothing cycles.
             diff_min = std::numeric_limits<double>::infinity();
@@ -345,10 +355,15 @@ gw_type ladder_df::run(df_parameters const& p)
     status_.diff = diff;
     status_.mixing = mix;
     status_.converged = diff <= p.df_sc_cutoff;
-    status_.bs_unsummed = unsummed;
+    // At convergence G solves the equation of the last iteration, however it was reached.
+    status_.bs_unsummed = status_.converged ? unsummed : cut_off;
+    gd_cut_off_ = status_.bs_unsummed;
+    status_.acausal_points = 0;
 
     update_sigma_d();
     update_lattice_gf();
+    for (int w = 0; w < nw(); ++w)
+        if (in_.fgrid.value(w).imag() > 0) status_.acausal_points += (glat_.col(w).imag() > 0).count();
 
     // Updated hybridization function
     gw_type delta_out(nw());
