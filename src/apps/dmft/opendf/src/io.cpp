@@ -133,7 +133,7 @@ df_input read_input(std::string const& file, std::string const& section)
         for (std::string const& name : ar.list_children("/"))
             if (ar.is_group("/" + name + "/gw0")) groups += " inp_section=" + name;
         throw std::runtime_error("No group " + top + " in " + file +
-                                 (groups.empty() ? ", and no other opendf input" : ". The file has input for" + groups));
+                                 (groups.empty() ? ", and no other opendf input. Of a ctaux run, give the sim.h5" : ". The file has input for" + groups));
     }
     df_input in;
     matsubara_grid f1, f2, f3;

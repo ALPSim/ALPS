@@ -152,12 +152,13 @@ matrix_type const& ladder_df::vertex(channel c, int m) const
 int ladder_df::nbosonic_used(df_parameters const& p) const
 {
     if (p.nbosonic < 1) throw std::invalid_argument("nbosonic must be at least 1");
-    const int nb = std::min(p.nbosonic, in_.bgrid.n_max() + 1);
-    if (nb < 1 || !in_.bgrid.contains(-(nb - 1)) || !in_.bgrid.contains(nb - 1))
-        throw std::invalid_argument("The vertex is needed at the bosonic frequencies W_m, |m| < " + std::to_string(nb)
-                                    + ", but is given for m = " + std::to_string(in_.bgrid.n_min) + " ... "
+    const int m = p.nbosonic - 1;
+    if (!in_.bgrid.contains(-m) || !in_.bgrid.contains(m))
+        throw std::invalid_argument("nbosonic = " + std::to_string(p.nbosonic) + " needs the vertex at the bosonic "
+                                    "frequencies m = " + std::to_string(-m) + " ... " + std::to_string(m)
+                                    + ", but it is given for m = " + std::to_string(in_.bgrid.n_min) + " ... "
                                     + std::to_string(in_.bgrid.n_max()));
-    return nb;
+    return p.nbosonic;
 }
 
 gk_type ladder_df::dual_self_energy(df_parameters const& p, std::vector<gk_type>* store_vertex, int& unsummed,

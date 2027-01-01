@@ -423,9 +423,6 @@ int run(alps::params& p)
     dp.diff_file = p["diff_file"].as<std::string>();
 
     const int measured = in.bgrid.n_max() + 1;
-    if (dp.nbosonic > measured)
-        throw std::invalid_argument("nbosonic = " + std::to_string(dp.nbosonic) + ", but the vertex only has " +
-                                    std::to_string(measured) + " non-negative bosonic frequencies");
     if (dp.nbosonic < measured && !p.supplied("nbosonic"))
         std::cerr << "Warning: the vertex has " << measured << " non-negative bosonic frequencies, but by default only "
                   << "W = 0 enters the self-energy. Set nbosonic=" << measured << " to use all of them." << std::endl;
