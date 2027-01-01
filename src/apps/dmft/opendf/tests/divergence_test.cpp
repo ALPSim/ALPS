@@ -204,6 +204,61 @@ TEST(convergence, reported)
     EXPECT_LT(many.status().iterations, 100);
 }
 
+// With mixing 1 the iterations cycle around the solution. The automatic reduction of the mixing
+// must find it, and it must be that of a small fixed mixing.
+TEST(convergence, mixing_reduced_when_cycling)
+{
+    const lattice lat = lattice::from_name("square", 1.0);
+    const df_input in = atomic_limit_input(4.0, 1.5, 8, 1);
+    df_parameters p = opendf_test::quiet();
+    p.df_sc_iter = 300;
+    p.df_sc_cutoff = 1e-10;
+
+    p.update_df_mixing = false;
+    ladder_df cycling(in, lat, 4);
+    cycling.run(p);
+    EXPECT_FALSE(cycling.status().converged);
+
+    p.df_sc_mix = 0.2;
+    ladder_df small(in, lat, 4);
+    small.run(p);
+    ASSERT_TRUE(small.status().converged);
+    EXPECT_TRUE(small.status().ladder_valid());
+
+    p.df_sc_mix = 1.0;
+    p.update_df_mixing = true;
+    ladder_df automatic(in, lat, 4);
+    automatic.run(p);
+    EXPECT_TRUE(automatic.status().converged);
+    EXPECT_TRUE(automatic.status().ladder_valid());
+    EXPECT_LT(automatic.status().mixing, 1.0);
+    const double change = (small.gd() - small.gd0()).abs().maxCoeff();
+    EXPECT_LT((automatic.gd() - small.gd()).abs().maxCoeff(), 1e-6 * change);
+}
+
+// With this cutoff the iteration that converges is also the 13th without a clearly smaller
+// residual. Restarting then would return the bare dual Green's function as the solution.
+TEST(convergence, no_restart_after_convergence)
+{
+    df_parameters p = opendf_test::quiet();
+    p.df_sc_cutoff = 0.0664881;
+    ladder_df df(atomic_limit_input(2.5, 3.3, 8, 1), lattice::from_name("square", 1.0), 4);
+    df.run(p);
+    ASSERT_TRUE(df.status().converged);
+    EXPECT_GT((df.gd() - df.gd0()).abs().maxCoeff(), p.df_sc_cutoff);
+}
+
+// A mixing below the smallest automatic one, 0.05, must not be raised to it.
+TEST(convergence, small_mixing_is_kept)
+{
+    df_parameters p = opendf_test::quiet();
+    p.df_sc_mix = 0.02;
+    p.df_sc_iter = 60; // the residual grows at first, which counts as cycling
+    ladder_df df(atomic_limit_input(3.0, 3.0, 8, 1), lattice::from_name("square", 1.0), 4);
+    df.run(p);
+    EXPECT_EQ(df.status().mixing, 0.02);
+}
+
 // The vertex must contain every bosonic frequency that is used.
 TEST(input, missing_bosonic_frequency)
 {

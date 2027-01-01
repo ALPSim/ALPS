@@ -287,6 +287,7 @@ gw_type ladder_df::run(df_parameters const& p)
     status_.evaluated = false;
     const gk_type gd_initial = gd_;
     double mix = p.df_sc_mix;
+    const double mix_floor = 0.05; // the automatic reduction stops here
     double diff = 1.0, diff_min = diff, min_det = 1.0;
     int diff_min_count = 0, unsummed = 0, iter = 0;
     bool warned = false;
@@ -318,8 +319,9 @@ gw_type ladder_df::run(df_parameters const& p)
             diff_min_count++;
         }
         if (verbose) std::cout << "DF iteration " << iter << ": Dual gd diff = " << diff << std::endl;
-        if (diff_min_count > 12 && std::abs(mix - 0.05) > 1e-3 && p.update_df_mixing) {
-            mix = std::max(mix / 1.5, 0.05);
+        // Not in the iteration that converges: the restart would replace its solution by the initial G.
+        if (diff_min_count > 12 && diff > p.df_sc_cutoff && mix > mix_floor && p.update_df_mixing) {
+            mix = std::max(mix / 1.5, mix_floor);
             if (procs_.root())
                 std::cerr << "The iterations cycle. Reducing the DF mixing to " << mix << " and restarting." << std::endl;
             gd_new = gd_initial;
