@@ -247,7 +247,7 @@ TEST(cli, mistakes_in_the_input)
     expect_refused(opendf_exe + " --lattice=square --input=missing.h5", file, "Error: No file missing.h5\n");
     const std::string text = opendf_test::temp_file("cli_mistakes.txt");
     std::ofstream(text) << "text\n";
-    expect_refused(opendf_exe + " --lattice=square --input=" + text, file, "not an HDF5 file, or no permission\n");
+    expect_refused(opendf_exe + " --lattice=square --input=" + text, file, "not an HDF5 file, no permission, or still being written\n");
 
     const std::string log = opendf_test::temp_file("cli_mistakes.log"), dir = opendf_test::temp_file("no_such_directory");
     EXPECT_NE(std::system((atomic + " --output=" + dir + "/x.h5 > " + log + " 2>&1").c_str()), 0);

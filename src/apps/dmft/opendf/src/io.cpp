@@ -120,7 +120,7 @@ alps::hdf5::archive open_input(std::string const& file)
     try {
         return alps::hdf5::archive(file, "r");
     } catch (std::exception const&) { // its message is a stack trace
-        throw std::runtime_error("Cannot read " + file + ": not an HDF5 file, or no permission");
+        throw std::runtime_error("Cannot read " + file + ": not an HDF5 file, no permission, or still being written");
     }
 }
 
