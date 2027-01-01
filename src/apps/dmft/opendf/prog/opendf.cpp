@@ -162,6 +162,45 @@ std::vector<std::string> split(std::string const& list)
     return out;
 }
 
+/// The main results in a few lines. spin and charge: the static susceptibilities, empty if not saved.
+void print_summary(ladder_df const& df, gk_type const& sigma_lat, Eigen::ArrayXcd const& spin,
+                   Eigen::ArrayXcd const& charge, bool susc_valid, alps::params const& p)
+{
+    df_status const& st = df.status();
+    kmesh const& mesh = df.mesh();
+    const auto point = [&](int flat) {
+        std::string s;
+        for (int i : mesh.indices(flat)) s += (s.empty() ? "(" : ", ") + std::to_string(2.0 * i / mesh.n).substr(0, 5) + " pi";
+        return s + ")";
+    };
+    print_section("summary");
+    std::cout << "Dual fermion iterations: " << (st.converged ? "converged" : "NOT CONVERGED") << " after " << st.iterations
+              << ", residual " << st.diff << "\nLadder: " << (st.ladder_valid() ? "converges" : "NOT VALID, see /df/status")
+              << ", largest leading eigenvalue " << st.max_eigenvalue
+              << "\nBosonic frequencies in the self-energy: " << st.nbosonic << " of the " << df.bgrid().n_max() + 1
+              << " non-negative ones of the vertex\n";
+    const int w0 = df.fgrid().index(0);
+    std::cout << "Self-energy at the lowest Matsubara frequency, mu = " << p["mu"].as<double>() << ":\n";
+    std::vector<int> k(mesh.dim, mesh.nearest(pi / 2)), antinode(mesh.dim, 0);
+    antinode[0] = mesh.nearest(pi);
+    for (int flat : {mesh.flat(k), mesh.flat(antinode)})
+        std::cout << "  k = " << point(flat) << ": Re " << sigma_lat(flat, w0).real() << ", Im " << sigma_lat(flat, w0).imag()
+                  << "\n";
+    if (spin.size() > 0 && susc_valid) {
+        std::cout << "Largest static susceptibility, "
+                  << (p["add_lattice_bubble"].as<bool>() ? "with the lattice bubble" : "vertex part without the lattice bubble")
+                  << ":\n";
+        for (auto const& s : {std::make_pair("spin", &spin), std::make_pair("charge", &charge)}) {
+            Eigen::Index q;
+            const double largest = s.second->real().maxCoeff(&q);
+            std::cout << "  " << s.first << "_susc " << largest << " at q = " << point(int(q)) << "\n";
+        }
+    }
+    std::cout << "Saved in " << p["output"].as<std::string>() << ": /df/sigma_lat and /df/glat (frequency, k)"
+              << (spin.size() > 0 ? ", /df/spin_susc_W..._k and /df/charge_susc_W..._k (q)" : "")
+              << ", and what is valid in /df/status" << std::endl;
+}
+
 /// Which file supplied which part of the input, saved in /df/input_sources.
 typedef std::map<std::string, std::string> input_sources;
 
@@ -206,7 +245,6 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
     kmesh const& mesh = df.mesh();
     const int w0 = fgrid.index(std::min(std::max(0, fgrid.n_min), fgrid.n_max()));
 
-    std::cout << "Saving data to " << output_file << top << std::endl;
     alps::hdf5::archive ar(output_file, "w");
     write_status(ar, df, p, sources, susc);
 
@@ -237,6 +275,7 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
     io::write(ar, top + "/sigma_dmft", fgrid, df.sigma_dmft(mu));
 
     // susceptibilities and leading eigenvalues of the ladder
+    Eigen::ArrayXcd static_spin, static_charge;
     if (p["save_susc"].as<bool>()) {
         const bool add_bubble = p["add_lattice_bubble"];
         mesh_fft fft(mesh.dim, mesh.n);
@@ -245,6 +284,10 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
             const Eigen::ArrayXcd spin = df.susceptibility(channel::magnetic, m, add_bubble);
             if (spin.abs().mean() < 1e-12) continue; // nothing at this frequency (false for NaN)
             const Eigen::ArrayXcd charge = df.susceptibility(channel::density, m, add_bubble);
+            if (m == 0) {
+                static_spin = spin;
+                static_charge = charge;
+            }
             const std::string w = susc_name(bgrid, ib);
             io::write(ar, top + "/spin_susc" + w + "_k", mesh, spin);
             io::write(ar, top + "/charge_susc" + w + "_k", mesh, charge);
@@ -266,6 +309,7 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
             io::write(ar, top + "/fluct_diag/sigma_lat_" + postfix, bgrid, fgrid, mesh, data.second[ik]);
         }
     }
+    print_summary(df, sigma_lat, static_spin, static_charge, susc.valid(), p);
 }
 
 /// Parameters that make no sense, before any work is done.
@@ -293,7 +337,6 @@ int run(alps::params& p)
     const std::string input_name = p["input"];
     const std::string section = p["inp_section"];
     const std::string output_file = p["output"];
-    if (!p.exists("lattice")) throw std::invalid_argument("Parameter 'lattice' is required: " + lattice_list());
     lattice lat = lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]);
     if (!p.supplied("input_format") && !split(input_name).empty()) {
         alps::hdf5::archive ar = io::open_input(split(input_name)[0]);
@@ -358,7 +401,7 @@ int run(alps::params& p)
     }
     p["beta"] = in.fgrid.beta;
     print_section("parameters");
-    std::cout << p << std::flush;
+    for (auto const& parameter : p) print(std::cout << parameter.first << " = ", parameter.second, true) << "\n";
     std::cout << "temperature = " << 1.0 / in.fgrid.beta << "\n" << std::endl;
 
     df_parameters dp;
@@ -418,7 +461,6 @@ int run(alps::params& p)
         std::cerr << "Warning: the dual fermion iterations did NOT converge: after " << st.iterations
                   << " iteration(s) the residual of the dual Green's function is " << st.diff << " (df_sc_cutoff = "
                   << dp.df_sc_cutoff << "). See /df/status/converged." << std::endl;
-    std::cout << "Largest leading eigenvalue of the ladder: " << st.max_eigenvalue << std::endl;
     ladder_check susc;
     if (p["save_susc"].as<bool>()) susc = df.check_ladder(df.bgrid().n_min, df.bgrid().n_max());
     if (!st.ladder_valid() || !susc.valid()) {
@@ -483,10 +525,11 @@ int main(int argc, char* argv[])
         define_parameters(known);
         // run() adds beta, from the input, and run_time to the saved parameters.
         const bool unknown = has_unknown_parameters(p, known, {"beta", "run_time"}, std::cerr);
-        if (p.has_missing(std::cerr) || unknown) {
-            if (unknown) std::cerr << "Error: opendf does not have these parameters. See opendf --help." << std::endl;
-            return 1;
-        }
+        if (unknown) std::cerr << "Error: opendf does not have these parameters. See opendf --help." << std::endl;
+        const bool missing = p.has_missing(std::cerr);
+        if (!p.exists("lattice"))
+            std::cerr << "Error: give lattice, one of " << lattice_list() << ". See opendf --help." << std::endl;
+        if (unknown || missing) return 1;
         return run(p);
     } catch (std::exception const& e) {
         std::cerr << "Error: " << e.what() << std::endl;

@@ -173,7 +173,6 @@ gk_type ladder_df::dual_self_energy(df_parameters const& p, std::vector<gk_type>
     if (store_vertex) store_vertex->assign(in_.bgrid.size, gk_type());
 
     for (int m = -nb + 1; m < nb; ++m) {
-        if (p.verbose) std::cout << "W (bosonic) = " << in_.bgrid.value(in_.bgrid.index(m)) << std::endl;
         const gk_type dual_bubbles = bubbles(gd_, m);
         const gk_type gd_shift = shift(gd_, m);
         const matrix_type& density_v = vertex(channel::density, m);
@@ -224,15 +223,14 @@ gw_type ladder_df::run(df_parameters const& p)
     eigenvalue_max_iter_ = p.eigenvalue_max_iter;
     const int nb = nbosonic_used(p);
     if (p.verbose) {
-        std::cout << "Starting ladder dual fermion calculations" << std::endl;
         std::cout << "Bosonic frequencies used: |m| < " << nb << "; " << classes_.size() << " of " << nk()
                   << " k-points are inequivalent" << std::endl;
     }
     if (status_.dmft_mismatch > 1e-3)
         std::cerr << "Warning: the local part of the DMFT lattice Green's function differs from the impurity "
                      "Green's function by up to "
-                  << status_.dmft_mismatch << ". Is the input a converged DMFT solution for this lattice?"
-                  << std::endl;
+                  << status_.dmft_mismatch << ". Is the input a converged DMFT solution for this lattice, and is kpts = " << mesh_.n
+                  << " the k-mesh of the DMFT calculation (dca.L in dca)?" << std::endl;
 
     eigenvalue_cache_.clear();
     full_diag_vertex_.clear();
@@ -245,7 +243,6 @@ gw_type ladder_df::run(df_parameters const& p)
     if (!p.diff_stream.empty()) std::ofstream(p.diff_stream, std::ios::out).close();
 
     for (; iter < p.df_sc_iter && diff > p.df_sc_cutoff; ++iter) {
-        if (p.verbose) std::cout << "\nDF iteration " << iter << std::endl;
         sigma_d_ = dual_self_energy(p, nullptr, unsummed, min_det);
 
         // Dyson equation, in a form that is safe where the bare dual Green's function vanishes
@@ -260,7 +257,7 @@ gw_type ladder_df::run(df_parameters const& p)
         } else {
             diff_min_count++;
         }
-        if (p.verbose) std::cout << "Dual gd diff = " << diff << std::endl;
+        if (p.verbose) std::cout << "DF iteration " << iter << ": Dual gd diff = " << diff << std::endl;
         if (diff_min_count > 12 && std::abs(mix - 0.05) > 1e-3 && p.update_df_mixing) {
             mix = std::max(mix / 1.5, 0.05);
             std::cerr << "\n\tThe iterations cycle. Reducing the DF mixing to " << mix << " and restarting.\n"
@@ -275,7 +272,6 @@ gw_type ladder_df::run(df_parameters const& p)
         }
         gd_ = gd_new;
     }
-    if (p.verbose) std::cout << "Finished DF iterations" << std::endl;
 
     status_.iterations = iter;
     status_.diff = diff;
