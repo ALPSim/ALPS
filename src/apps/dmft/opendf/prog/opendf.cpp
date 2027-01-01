@@ -22,6 +22,7 @@
 #include <alps/hdf5/archive.hpp>
 #include <alps/params.hpp>
 
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -29,6 +30,9 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <system_error>
+
+#include <unistd.h>
 
 using namespace opendf;
 
@@ -263,6 +267,26 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
     }
 }
 
+/// Parameters that make no sense, before any work is done.
+void check_values(alps::params const& p)
+{
+    for (auto const& at_least : std::map<std::string, int>{
+             {"kpts", 1}, {"nbosonic", 1}, {"df_sc_iter", 0}, {"n_bs_iter", 1}, {"eigenvalue_max_iter", 0}})
+        if (p[at_least.first].as<int>() < at_least.second)
+            throw std::invalid_argument(at_least.first + " must be at least " + std::to_string(at_least.second));
+    for (std::string name : {"df_sc_mix", "bs_mix"})
+        if (!(p[name].as<double>() > 0)) throw std::invalid_argument(name + " must be positive");
+}
+
+/// Otherwise a mistake in `output` shows only after the calculation.
+void check_writable(std::string const& file)
+{
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::path(file).has_parent_path() ? fs::path(file).parent_path() : fs::path(".");
+    if (::access(fs::exists(file) ? file.c_str() : dir.c_str(), W_OK) != 0)
+        throw std::runtime_error("Cannot write output=" + file + ": " + std::generic_category().message(errno));
+}
+
 int run(alps::params& p)
 {
     const std::string input_name = p["input"];
@@ -279,6 +303,8 @@ int run(alps::params& p)
     if (format != "opendf" && format != "ctaux") throw std::invalid_argument("input_format is opendf or ctaux");
     if (format != "ctaux" && !one_particle.empty())
         throw std::invalid_argument("ctaux_one_particle needs input_format=ctaux");
+    check_values(p);
+    check_writable(output_file);
     alps::print_citations(std::cout, "opendf");
     print_section("Ladder dual fermions on the " + p["lattice"].as<std::string>() + " lattice");
 

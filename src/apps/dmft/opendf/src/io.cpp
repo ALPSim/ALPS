@@ -15,6 +15,7 @@
 #include <alps/hdf5/vector.hpp>
 
 #include <cmath>
+#include <filesystem>
 #include <stdexcept>
 
 namespace opendf {
@@ -113,11 +114,27 @@ double relative_difference(gw_type const& a, gw_type const& b)
 
 } // namespace
 
+alps::hdf5::archive open_input(std::string const& file)
+{
+    if (!std::filesystem::exists(file)) throw std::runtime_error("No file " + file);
+    try {
+        return alps::hdf5::archive(file, "r");
+    } catch (std::exception const&) { // its message is a stack trace
+        throw std::runtime_error("Cannot read " + file + ": not an HDF5 file, or no permission");
+    }
+}
+
 df_input read_input(std::string const& file, std::string const& section)
 {
-    alps::hdf5::archive ar(file, "r");
+    alps::hdf5::archive ar = open_input(file);
     const std::string top = "/" + section;
-    if (!ar.is_group(top)) throw std::runtime_error("No group " + top + " in " + file);
+    if (!ar.is_group(top)) {
+        std::string groups;
+        for (std::string const& name : ar.list_children("/"))
+            if (ar.is_group("/" + name + "/gw0")) groups += " inp_section=" + name;
+        throw std::runtime_error("No group " + top + " in " + file +
+                                 (groups.empty() ? ", and no other opendf input" : ". The file has input for" + groups));
+    }
     df_input in;
     matsubara_grid f1, f2, f3;
     in.gw = read_gw(ar, top + "/gw0", in.fgrid);

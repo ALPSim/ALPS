@@ -235,6 +235,26 @@ TEST(cli, unknown_parameter)
     expect_refused(common + " " + ini, file, "df_sc_itr = 5");
 }
 
+// What cannot work stops before the calculation, with one line that names the parameter or file.
+TEST(cli, mistakes_in_the_input)
+{
+    const std::string file = atomic_file("cli_mistakes.h5", 4.0, 1.0);
+    const std::string common = opendf_exe + " --lattice=square --kpts=4 --input=" + file;
+    expect_refused(common, file, "No group /dmft in " + file + ". The file has input for inp_section=atomic\n");
+    const std::string atomic = common + " --inp_section=atomic";
+    expect_refused(atomic + " --df_sc_mix=0", file, "df_sc_mix must be positive\n");
+    expect_refused(atomic + " --df_sc_iter=-1", file, "df_sc_iter must be at least 0\n");
+    expect_refused(opendf_exe + " --lattice=square --input=missing.h5", file, "Error: No file missing.h5\n");
+    const std::string text = opendf_test::temp_file("cli_mistakes.txt");
+    std::ofstream(text) << "text\n";
+    expect_refused(opendf_exe + " --lattice=square --input=" + text, file, "not an HDF5 file, or no permission\n");
+
+    const std::string log = opendf_test::temp_file("cli_mistakes.log"), dir = opendf_test::temp_file("no_such_directory");
+    EXPECT_NE(std::system((atomic + " --output=" + dir + "/x.h5 > " + log + " 2>&1").c_str()), 0);
+    EXPECT_NE(content(log).find("Cannot write output="), std::string::npos) << content(log);
+    EXPECT_EQ(content(log).find("DF iteration"), std::string::npos) << content(log);
+}
+
 // The parameters of an earlier run, which include the beta and run_time that it added, can be
 // used again: as alps::params saves them, and as plain values.
 TEST(cli, archived_parameters)

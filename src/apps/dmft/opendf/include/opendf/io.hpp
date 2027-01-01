@@ -26,6 +26,9 @@
 namespace opendf {
 namespace io {
 
+/// Opens a file for reading. Throws with a short message if it is missing or not an HDF5 file.
+alps::hdf5::archive open_input(std::string const& file);
+
 /// Reads the impurity solution: <section>/gw0, gw1, delta0, delta1 as functions of the
 /// fermionic frequency and the vertices <section>/F00 (up-up) and F01 (up-down) as functions
 /// of (W, nu1, nu2). Throws if the two spin components differ or the grids do not match.

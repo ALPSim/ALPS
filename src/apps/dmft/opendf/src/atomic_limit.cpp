@@ -19,6 +19,8 @@ namespace opendf {
 
 df_input atomic_limit_input(double U, double beta, int nfermionic, int nbosonic, int dim, double t)
 {
+    if (!(beta > 0)) throw std::invalid_argument("beta must be positive");
+    if (dim < 1) throw std::invalid_argument("dim must be at least 1");
     if (nfermionic < 1 || nbosonic < 1) throw std::invalid_argument("atomic_limit_input: empty frequency grid");
     using cd = std::complex<double>;
     df_input in;

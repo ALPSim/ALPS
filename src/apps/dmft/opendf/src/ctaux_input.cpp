@@ -11,6 +11,8 @@
 
 #include "opendf/ctaux_input.hpp"
 
+#include "opendf/io.hpp"
+
 #include <alps/gf/gf.hpp>
 #include <alps/gf/tail.hpp>
 #include <alps/hdf5/archive.hpp>
@@ -229,7 +231,7 @@ double tail(dca_gf const& x, int order) { return 0.5 * (tail(x, order, 0) + tail
 
 ctaux_one_particle read_ctaux_one_particle(std::string const& greens_file)
 {
-    alps::hdf5::archive ar(greens_file, "r");
+    alps::hdf5::archive ar = open_input(greens_file);
     const loaded_gf g0 = load_dca_gf(ar, "/G0_komega"), g = load_dca_gf(ar, "/G_komega"),
                     sigma = load_dca_gf(ar, "/Sigma_komega");
     if (!g0.symmetric) throw std::runtime_error(greens_file + ": the bath Green's function depends on the spin");
@@ -279,7 +281,7 @@ T parameter(alps::hdf5::archive& ar, std::string const& name)
 
 ctaux_run read_run(std::string const& file)
 {
-    alps::hdf5::archive ar(file, "r");
+    alps::hdf5::archive ar = open_input(file);
     if (parameter<int>(ar, "dca.SITES") != 1 || parameter<bool>(ar, "dca.AFM_SELFCONSISTENCY") ||
         parameter<bool>(ar, "dca.CO_SELFCONSISTENCY") || parameter<bool>(ar, "sc.NAMBU"))
         throw std::runtime_error(file + ": the dual fermion input is a paramagnetic single-site calculation "
