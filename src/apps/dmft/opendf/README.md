@@ -324,7 +324,7 @@ Wall time in s on an 8-core AMD Ryzen 7 5800X, for a vertex with five bosonic fr
 |---|---|---|---|---|---|
 | 32×32, 10 | 0.84 | 0.79 | 0.63 | 0.55 | 36 MB |
 | 128×128, 10 | 11 | 6.2 | 3.6 | 2.4 | 87 MB |
-| 64×64, 32 | 62 | 32 | 17 | 9.2 | 71 MB |
+| 64×64, 32 | 63 | 32 | 17 | 9.2 | 71 MB |
 
 - **Worth it** when the serial run takes more than about ten seconds: fine k-meshes, many fermionic frequencies, large `nbosonic`.
 - **Not worth it** for small runs. Starting MPI takes about 0.3 s, and reading and writing the files is not divided.
