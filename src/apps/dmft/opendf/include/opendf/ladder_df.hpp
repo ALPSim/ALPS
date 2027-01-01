@@ -164,10 +164,10 @@ public:
 
     /// Fluctuation diagnostics: the contributions of each (W, q) to the dual self-energy (first)
     /// and to the lattice self-energy (second) at the given mesh points k. Result[k][W position]
-    /// is a function of (q, w). With self_check, the sum over (W, q) is compared with the
-    /// self-energy from the Fourier transform, and a mismatch throws.
+    /// is a function of (q, w). Throws if their sum over (W, q) is not the self-energy from the
+    /// Fourier transform.
     std::pair<std::vector<std::vector<gk_type>>, std::vector<std::vector<gk_type>>>
-    fluctuation_diagnostics(std::vector<int> const& kpoints, bool self_check = false) const;
+    fluctuation_diagnostics(std::vector<int> const& kpoints) const;
 
 private:
     int nw() const { return in_.fgrid.size; }

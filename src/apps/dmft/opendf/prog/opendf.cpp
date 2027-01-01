@@ -301,7 +301,7 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
     if (p["fluct_diag"].as<bool>()) {
         const std::vector<int> pts = fluctuation_points(df.lat(), mesh, mu);
         io::write(ar, top + "/fluct_diag/full_diag_dual_vertex", bgrid, fgrid, mesh, df.full_diag_vertex());
-        const auto data = df.fluctuation_diagnostics(pts, true);
+        const auto data = df.fluctuation_diagnostics(pts);
         for (size_t ik = 0; ik < pts.size(); ++ik) {
             const std::string postfix = point_name(mesh, pts[ik]);
             std::cout << "--> fluctuation diagnostics at k = " << postfix << std::endl;

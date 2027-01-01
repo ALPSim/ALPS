@@ -406,7 +406,7 @@ std::vector<gk_type> const& ladder_df::full_diag_vertex() const
 }
 
 std::pair<std::vector<std::vector<gk_type>>, std::vector<std::vector<gk_type>>>
-ladder_df::fluctuation_diagnostics(std::vector<int> const& kpoints, bool self_check) const
+ladder_df::fluctuation_diagnostics(std::vector<int> const& kpoints) const
 {
     std::vector<gk_type> const& fv = full_diag_vertex();
     const gk_type zero = gk_type::Zero(nk(), nw());
@@ -418,7 +418,7 @@ ladder_df::fluctuation_diagnostics(std::vector<int> const& kpoints, bool self_ch
 
     const double knorm = nk();
     const double T = 1.0 / in_.fgrid.beta;
-    gk_type sigma_check = zero, sigma_fft = zero;
+    gk_type sigma_sum = gk_type::Zero(kpoints.size(), nw()), sigma_fft = zero;
 
     for (int ib = 0; ib < in_.bgrid.size; ++ib) {
         if (fv[ib].size() == 0) continue; // frequency not used in the ladder
@@ -439,29 +439,19 @@ ladder_df::fluctuation_diagnostics(std::vector<int> const& kpoints, bool self_ch
                     // so the contribution of one q is assigned as Sigma_q / (1 + g Sigma_d).
                     out_sigma_lat[ik][ib](q, w) = contrib / (sigma_d_(kpoints[ik], w) * in_.gw[w] + 1.0);
                 }
-                if (self_check) {
-                    for (int k = 0; k < nk(); ++k) {
-                        std::vector<int> kq = mesh_.indices(k);
-                        for (int d = 0; d < mesh_.dim; ++d) kq[d] = (kq[d] + qi[d]) % mesh_.n;
-                        sigma_check(k, w) += T * vert_val * gd_w(mesh_.flat(kq), w) / knorm;
-                    }
-                }
             }
         }
-        if (self_check) {
-            for (int w = 0; w < nw(); ++w) {
-                const Eigen::ArrayXcd v4r = fft_.forward(fv[ib].col(w)) / knorm;
-                const Eigen::ArrayXcd gdr = fft_.backward(gd_w.col(w));
-                sigma_fft.col(w) += T * fft_.forward(v4r * gdr);
-            }
+        for (size_t ik = 0; ik < kpoints.size(); ++ik) sigma_sum.row(ik) += out_sigma_d[ik][ib].colwise().sum();
+        for (int w = 0; w < nw(); ++w) {
+            const Eigen::ArrayXcd v4r = fft_.forward(fv[ib].col(w)) / knorm;
+            sigma_fft.col(w) += T * fft_.forward(v4r * fft_.backward(gd_w.col(w)));
         }
     }
-    if (self_check) {
-        const double check_diff = mean_abs(sigma_check - sigma_fft);
-        if (!(check_diff < 1e-8 * (1.0 + mean_abs(sigma_fft))))
-            throw std::logic_error("Fluctuation diagnostics: the summed contributions do not match the self-energy "
-                                   "(difference " + std::to_string(check_diff) + ")");
-    }
+    for (size_t ik = 0; ik < kpoints.size(); ++ik) sigma_sum.row(ik) -= sigma_fft.row(kpoints[ik]);
+    const double check_diff = mean_abs(sigma_sum);
+    if (!(check_diff < 1e-8 * (1.0 + mean_abs(sigma_fft))))
+        throw std::logic_error("Fluctuation diagnostics: the summed contributions do not match the self-energy "
+                               "(difference " + std::to_string(check_diff) + ")");
     return {out_sigma_d, out_sigma_lat};
 }
 
