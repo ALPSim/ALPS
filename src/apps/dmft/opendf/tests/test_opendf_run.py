@@ -6,6 +6,7 @@ The stand-ins know the parameters, files and messages of the real programs that
 opendf_run relies on. They compute numbers that depend on all their input, so a
 wrong or old input file changes the result.
 """
+import fcntl
 import os
 import shutil
 import signal
@@ -302,10 +303,17 @@ def test_stopping_opendf_run_stops_the_programs(alps):
     process.send_signal(signal.SIGTERM)
     _, error = process.communicate(timeout=30)
     assert process.returncode == 1 and "Start the same command again" in error
-    with pytest.raises(OSError):
-        for _ in range(100):  # the signal may take a moment
-            os.kill(int(pid_file.read_text()), 0)
-            time.sleep(0.05)
+    # The programs inherit the lock. Their process numbers say less: in a container without an
+    # init process a stopped program keeps its number.
+    with open(alps.work / ".opendf_run.lock") as lock:
+        deadline = time.time() + 10  # the signal may take a moment
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                assert time.time() < deadline, "a program is still running"
+                time.sleep(0.05)
     assert not (alps.work / "dmft/iteration_2").exists()
     alps.ok()
 
