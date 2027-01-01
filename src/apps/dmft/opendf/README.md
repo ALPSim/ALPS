@@ -7,8 +7,8 @@ an impurity problem, usually a converged DMFT solution, and returns momentum-dep
 susceptibilities.
 
 Read the [reference page](https://alps.comp-phys.org/documentation/methods/dmft/opendf/) and the tutorial
-[DMFT-10](https://alps.comp-phys.org/tutorials/dmft/dmft10/), which also give the normalization of the susceptibilities and the
-known accuracy. This file is for developers, and for running `opendf` on its own.
+[DMFT-10](https://alps.comp-phys.org/tutorials/dmft/dmft10/), which also give the normalization of the susceptibilities.
+This file is for developers, and for running `opendf` on its own.
 
 Please cite A. E. Antipov, J. P. F. LeBlanc and E. Gull, Physics Procedia **68**, 43 (2015),
 [doi:10.1016/j.phpro.2015.07.107](https://doi.org/10.1016/j.phpro.2015.07.107).
@@ -131,6 +131,17 @@ part). k runs from 0 to 2π without the end point, and ω₀ is at half the leng
 Exit codes: 0, results saved; 1, wrong options or input; 2, `ladder_valid` or `susc_valid` is 0, and only `/df/status` is saved.
 `--save_susc=0` saves the rest if only the susceptibilities are affected. `--allow_bs_divergence=1` saves everything, flagged, with
 NaN for the susceptibilities where the ladder diverges or was not checked.
+
+## Comparison with other methods
+
+Only one point was compared: the square lattice at U/t = 2, T/t = 1/3 and half filling.
+
+- **Self-energy:** Σ at (π, π) agrees with DCA on 50 sites within about 3 %.
+- **Static susceptibilities:** spin and charge at (0, 0) and (π, π), extrapolated in 1/`NOMEGA4`, agree within 1 % with exact values from
+  [determinant quantum Monte Carlo](https://github.com/jpfleblanc/ALPS/issues/4#issuecomment-8272094462).
+- **Without the extrapolation**, at `NOMEGA4` = 10, the spin susceptibility at (π, π) is 6 % too small and the charge susceptibility 6 % too large.
+
+The comparison of the susceptibilities tests the approximation together with the code, not the code alone.
 
 ## Provenance
 
