@@ -29,7 +29,8 @@ if(TARGET dmrg AND TARGET parameter2xml)
   # Runs of the dmrg program: scratch files, checkpoints, n-site terms,
   # measurements and terms that change a quantum number.
   add_executable(dmrg_runs dmrg_scratch_cleanup.cpp dmrg_checkpoint_cache.cpp
-    dmrg_nsite_terms.cpp dmrg_measure_local.cpp dmrg_quantum_number_changes.cpp)
+    dmrg_nsite_terms.cpp dmrg_measure_local.cpp dmrg_quantum_number_changes.cpp
+    dmrg_site_coordinates.cpp)
   target_compile_definitions(dmrg_runs PRIVATE
     DMRG_EXECUTABLE="$<TARGET_FILE:dmrg>"
     PARAMETER2XML_EXECUTABLE="$<TARGET_FILE:parameter2xml>")
