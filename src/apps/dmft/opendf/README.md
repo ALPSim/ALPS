@@ -27,9 +27,9 @@ only with `ALPS_ENABLE_NFFT=ON`. Tests: [tests/README.md](tests/README.md).
 opendf_run params.ini
 ```
 
-It converges DMFT with `dca` and `ctaux` (`dmft/`), measures the four-point function in one iteration from the converged bath
-(`vertex/`), and runs `opendf` on the result (`df/`). `opendf_run --help` lists the parameters. Each directory keeps its
-parameter file, log and command (`command.sh`), from which you can go on by hand. It is not installed on Windows.
+It is a script without physics of its own: it runs `dca` with `ctaux` to converge DMFT (`dmft/`), the same programs measure the two-particle Green's function in one longer iteration (`vertex/`), and `opendf_run` then runs `opendf` on
+that result (`df/`). `opendf_run --help` lists the parameters. Each directory keeps its
+parameter file, log and command (`command.sh`), to go on by hand. Not installed on Windows.
 
 ## `opendf` on its own
 
