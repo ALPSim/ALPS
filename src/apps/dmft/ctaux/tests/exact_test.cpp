@@ -550,6 +550,45 @@ TEST(CtauxNoninteracting, TwoParticleOnTheEightSiteCluster) {
   expect_G4_is_wick_product({"ctaux_u0_g4_8a", "Betts2D-8A", 8, 0., 0.3, free_G0, u0_sweeps});
 }
 
+// ctaux.FOURPOINT_BINNING = false changes how the error of G4 is computed and nothing else. The
+// reference is the run with the binning analysis, which has the same Markov chain: its error at
+// bin length 1 (error_bins[0]) is the error of independent samples. U > 0, so that G4 fluctuates.
+TEST(CtauxTwoParticleError, WithoutBinningAnalysis) {
+  const int sweeps = 2000;
+  const fs::path runs[] = {"ctaux_g4_binning", "ctaux_g4_no_binning"};
+  for (int i = 0; i < 2; ++i) {
+    const dca_case c{runs[i].string(), "Betts2D-1A", 1, 4., 0.,
+                     "dca.G0_OMEGA_INPUT = G0_in.h5\nctaux.FOURPOINT_MEAS_TYPE = MEAS_SPIN_CHANNEL_VERTEX\n"
+                     "ctaux.NOMEGA4 = 2\nctaux.NOMEGA4_BOSE = 1\n" +
+                         std::string(i ? "ctaux.FOURPOINT_BINNING = false\n" : ""),
+                     sweeps};
+    const fs::path dir = case_directory(c);
+    write_bath_G0(dir / "G0_in.h5", c, -0.3, {-1.2, 0.1, 0.9}, {0.6, 0.8, 0.5});
+    ASSERT_NO_FATAL_FAILURE(run_dca(dir, c));
+  }
+  alps::hdf5::archive with((runs[0] / "sim.h5").string(), "r"), without((runs[1] / "sim.h5").string(), "r");
+  const std::string results = "/simulation/results/";
+  for (const char* channel : ctaux_names::G4_channels)
+    for (const char* part : {"re", "im"}) {
+      const std::string name = ctaux_names::G4(channel, part, 0, 0, 0);
+      const measured a = result(with, name), b = result(without, name);
+      std::vector<std::vector<double> > bins;
+      with[results + name + "/error_bins"] >> bins;
+      EXPECT_FALSE(without.is_data(results + name + "/error_bins")) << name;
+      ASSERT_EQ(a.mean.size(), 48u);
+      ASSERT_EQ(b.mean.size(), 48u);
+      // Largest over the frequencies: some elements of G4 vanish by symmetry. 1e-12 is rounding.
+      EXPECT_GT(*std::max_element(b.error.begin(), b.error.end()), 1e-4) << name;
+      for (std::size_t w = 0; w < 48; ++w) {
+        EXPECT_NEAR(b.mean[w], a.mean[w], 1e-12) << name << "[" << w << "]";
+        EXPECT_NEAR(b.error[w], bins[0][w], 1e-8) << name << "[" << w << "]";
+      }
+    }
+  // G keeps its binning analysis.
+  EXPECT_TRUE(without.is_data(results + "G_omega_up_re0/error_bins"));
+  EXPECT_EQ(result(without, "G_omega_up_re0").error, result(with, "G_omega_up_re0").error);
+}
+
 TEST(CtauxNoninteracting, ChargeOrderedDoubleCell) {
   expect_G_is_G0<double_cell_matsubara_kspace_gf>(
       {"ctaux_u0_co", "Betts2D-4A", 4, 0., 0.3,
