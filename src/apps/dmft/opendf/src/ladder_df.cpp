@@ -55,8 +55,27 @@ void df_input::check() const
             throw std::invalid_argument("df_input: the vertex is not finite");
 }
 
-ladder_df::ladder_df(df_input in, lattice lat, int kpts)
-    : in_(std::move(in)), lattice_(std::move(lat)), mesh_(lattice_.dim(), kpts), fft_(lattice_.dim(), kpts)
+void df_input::broadcast(process_group const& procs)
+{
+    for (matsubara_grid* grid : {&fgrid, &bgrid}) {
+        int fermionic = grid->fermionic;
+        procs.broadcast(fermionic);
+        grid->fermionic = fermionic != 0;
+        procs.broadcast(grid->beta);
+        procs.broadcast(grid->n_min);
+        procs.broadcast(grid->size);
+    }
+    procs.broadcast(gw);
+    procs.broadcast(delta);
+    for (auto* vertex : {&density_vertex, &magnetic_vertex}) {
+        vertex->resize(bgrid.size);
+        for (matrix_type& v : *vertex) procs.broadcast(v);
+    }
+}
+
+ladder_df::ladder_df(df_input in, lattice lat, int kpts, process_group procs)
+    : procs_(procs), in_(std::move(in)), lattice_(std::move(lat)), mesh_(lattice_.dim(), kpts),
+      fft_(lattice_.dim(), kpts)
 {
     in_.check();
     classes_ = symmetry_classes(lattice_, mesh_);
@@ -153,45 +172,41 @@ matrix_type const& ladder_df::vertex(channel c, int m) const
     return c == channel::density ? in_.density_vertex[ib] : in_.magnetic_vertex[ib];
 }
 
-int ladder_df::nbosonic_used(df_parameters const& p) const
+void ladder_df::check_nbosonic(matsubara_grid const& bgrid, int nbosonic)
 {
-    if (p.nbosonic < 1) throw std::invalid_argument("nbosonic must be at least 1");
-    const int m = p.nbosonic - 1;
-    if (!in_.bgrid.contains(-m) || !in_.bgrid.contains(m))
-        throw std::invalid_argument("nbosonic = " + std::to_string(p.nbosonic) + " needs the vertex at the bosonic "
+    if (nbosonic < 1) throw std::invalid_argument("nbosonic must be at least 1");
+    const int m = nbosonic - 1;
+    if (!bgrid.contains(-m) || !bgrid.contains(m))
+        throw std::invalid_argument("nbosonic = " + std::to_string(nbosonic) + " needs the vertex at the bosonic "
                                     "frequencies m = " + std::to_string(-m) + " ... " + std::to_string(m)
-                                    + ", but it is given for m = " + std::to_string(in_.bgrid.n_min) + " ... "
-                                    + std::to_string(in_.bgrid.n_max()));
-    return p.nbosonic;
+                                    + ", but it is given for m = " + std::to_string(bgrid.n_min) + " ... "
+                                    + std::to_string(bgrid.n_max()));
 }
 
 gk_type ladder_df::dual_self_energy(df_parameters const& p, std::vector<gk_type>* store_vertex, int& unsummed,
                                     double& min_det) const
 {
-    const int nb = nbosonic_used(p);
+    const int nb = p.nbosonic, nm = 2 * nb - 1, nclasses = static_cast<int>(classes_.size());
     const double T = 1.0 / in_.fgrid.beta;
     const double knorm = nk();
-    gk_type sigma = gk_type::Zero(nk(), nw());
-    gk_type full_vertex(nk(), nw());
     unsummed = 0;
     min_det = 1.0;
-    if (store_vertex) store_vertex->assign(in_.bgrid.size, gk_type());
-    const gk_type gd_r = real_space(gd_);
 
-    for (int m = -nb + 1; m < nb; ++m) {
-        const gk_type dual_bubbles = real_space_bubbles(gd_r, m);
-        const gk_type gd_shift = shift(gd_, m);
-        const matrix_type& density_v = vertex(channel::density, m);
-        const matrix_type& magnetic_v = vertex(channel::magnetic, m);
-
-        // Loop over the irreducible part of the Brillouin zone.
-        for (auto const& members : classes_) {
-            const int q = members.front();
-            const Eigen::VectorXcd chi = dual_bubbles.row(q).transpose().matrix();
+    // The ladder vertex F(W, q; w, w) at the columns (W, symmetry class of q). They are independent
+    // and take the same time, so each process computes a part of them.
+    gk_type ladder(nw(), nm * nclasses);
+    {
+        const gk_type gd_r = real_space(gd_);
+        gk_type dual_bubbles;
+        const std::pair<int, int> mine = procs_.block(nm * nclasses);
+        for (int i = mine.first; i < mine.second; ++i) {
+            const int m = i / nclasses - nb + 1;
+            if (i == mine.first || i % nclasses == 0) dual_bubbles = real_space_bubbles(gd_r, m);
+            const Eigen::VectorXcd chi = dual_bubbles.row(classes_[i % nclasses].front()).transpose().matrix();
             Eigen::ArrayXcd diag[2];
             int ic = 0;
-            for (matrix_type const* v : {&magnetic_v, &density_v}) {
-                bethe_salpeter bs(chi, *v);
+            for (channel c : {channel::magnetic, channel::density}) {
+                bethe_salpeter bs(chi, vertex(c, m));
                 matrix_type full;
                 if (p.eval_bs_sc) {
                     full = bs.solve_iterations(p.n_bs_iter, p.bs_mix);
@@ -209,16 +224,40 @@ gk_type ladder_df::dual_self_energy(df_parameters const& p, std::vector<gk_type>
                 // The second-order diagram is contained in both channels: subtract half of it.
                 diag[ic++] = (full.diagonal() - 0.5 * bs.second_order().diagonal()).array();
             }
-            const Eigen::ArrayXcd value = 0.5 * (3.0 * diag[0] + diag[1]);
-            for (int q1 : members) full_vertex.row(q1) = value.transpose();
+            ladder.col(i) = 0.5 * (3.0 * diag[0] + diag[1]);
         }
-        if (store_vertex) (*store_vertex)[in_.bgrid.index(m)] = full_vertex;
+    }
+    procs_.share_columns(ladder);
+    unsummed = procs_.sum(unsummed);
+    min_det = procs_.min(min_det);
 
-        for (int w = 0; w < nw(); ++w) {
-            const Eigen::ArrayXcd v4r = fft_.forward(full_vertex.col(w)) / knorm;
-            const Eigen::ArrayXcd gdr = fft_.backward(gd_shift.col(w));
+    // Its value at w and all q
+    const auto full_vertex = [&](int m, int w) {
+        Eigen::ArrayXcd out(nk());
+        for (int ic = 0; ic < nclasses; ++ic)
+            for (int q : classes_[ic]) out[q] = ladder(w, (m + nb - 1) * nclasses + ic);
+        return out;
+    };
+    // The sum over W at each w, in the same order for any number of processes: these divide w.
+    gk_type sigma = gk_type::Zero(nk(), nw());
+    const std::pair<int, int> mine = procs_.block(nw());
+    for (int w = mine.first; w < mine.second; ++w)
+        for (int m = -nb + 1; m < nb; ++m) {
+            const bool on_grid = w + m >= 0 && w + m < nw(); // otherwise G is taken as 0
+            const Eigen::ArrayXcd gd_shift = on_grid ? gd_.col(w + m).eval() : Eigen::ArrayXcd::Zero(nk()).eval();
+            const Eigen::ArrayXcd v4r = fft_.forward(full_vertex(m, w)) / knorm;
+            const Eigen::ArrayXcd gdr = fft_.backward(gd_shift);
             // In the chosen notation (the interaction is -1/4 gamma f^+ f f^+ f) the sign is +.
             sigma.col(w) += T * fft_.forward(v4r * gdr);
+        }
+    procs_.share_columns(sigma);
+
+    if (store_vertex) {
+        store_vertex->assign(in_.bgrid.size, gk_type());
+        for (int m = -nb + 1; m < nb && procs_.root(); ++m) {
+            gk_type& v = (*store_vertex)[in_.bgrid.index(m)];
+            v.resize(nk(), nw());
+            for (int w = 0; w < nw(); ++w) v.col(w) = full_vertex(m, w);
         }
     }
     return sigma;
@@ -227,12 +266,14 @@ gk_type ladder_df::dual_self_energy(df_parameters const& p, std::vector<gk_type>
 gw_type ladder_df::run(df_parameters const& p)
 {
     eigenvalue_max_iter_ = p.eigenvalue_max_iter;
-    const int nb = nbosonic_used(p);
-    if (p.verbose) {
+    const int nb = p.nbosonic;
+    check_nbosonic(in_.bgrid, nb);
+    const bool verbose = p.verbose && procs_.root();
+    if (verbose) {
         std::cout << "Bosonic frequencies used: |m| < " << nb << "; " << classes_.size() << " of " << nk()
                   << " k-points are inequivalent" << std::endl;
     }
-    if (status_.dmft_mismatch > 1e-3)
+    if (status_.dmft_mismatch > 1e-3 && procs_.root())
         std::cerr << "Warning: the local part of the DMFT lattice Green's function differs from the impurity "
                      "Green's function by up to "
                   << status_.dmft_mismatch << ". Is the input a converged DMFT solution for this lattice, and is kpts = " << mesh_.n
@@ -246,7 +287,8 @@ gw_type ladder_df::run(df_parameters const& p)
     double diff = 1.0, diff_min = diff, min_det = 1.0;
     int diff_min_count = 0, unsummed = 0, iter = 0;
 
-    if (!p.diff_file.empty()) std::ofstream(p.diff_file, std::ios::out).close();
+    const bool history = !p.diff_file.empty() && procs_.root();
+    if (history) std::ofstream(p.diff_file, std::ios::out).close();
 
     for (; iter < p.df_sc_iter && diff > p.df_sc_cutoff; ++iter) {
         sigma_d_ = dual_self_energy(p, nullptr, unsummed, min_det);
@@ -256,6 +298,7 @@ gw_type ladder_df::run(df_parameters const& p)
         // The residual of the self-consistency equation. (The original code measured the change
         // of the mixed Green's function, which shrinks with the mixing.)
         diff = mean_abs(gd_dyson - gd_);
+        procs_.broadcast(diff); // on processors of different types it can differ by rounding; all must stop together
         gk_type gd_new = mix * gd_dyson + gd_ * (1.0 - mix);
         if (diff < diff_min - p.df_sc_cutoff / 10.) {
             diff_min = diff;
@@ -263,15 +306,16 @@ gw_type ladder_df::run(df_parameters const& p)
         } else {
             diff_min_count++;
         }
-        if (p.verbose) std::cout << "DF iteration " << iter << ": Dual gd diff = " << diff << std::endl;
+        if (verbose) std::cout << "DF iteration " << iter << ": Dual gd diff = " << diff << std::endl;
         if (diff_min_count > 12 && std::abs(mix - 0.05) > 1e-3 && p.update_df_mixing) {
             mix = std::max(mix / 1.5, 0.05);
-            std::cerr << "The iterations cycle. Reducing the DF mixing to " << mix << " and restarting." << std::endl;
+            if (procs_.root())
+                std::cerr << "The iterations cycle. Reducing the DF mixing to " << mix << " and restarting." << std::endl;
             gd_new = gd_initial;
             diff_min = diff;
             diff_min_count = 0;
         }
-        if (!p.diff_file.empty()) {
+        if (history) {
             std::ofstream s(p.diff_file, std::ios::app);
             s << diff << "  " << mix << " " << min_det << std::endl;
         }
@@ -364,27 +408,43 @@ void ladder_df::compute_eigenvalues(std::vector<ladder_point> points) const
     if (points.empty()) return;
     const gk_type gd_r = real_space(gd_);
     gk_type dual_bubbles;
-    for (std::size_t i = 0; i < points.size(); ++i) {
-        const int m = points[i].first;
-        if (i == 0 || m != points[i - 1].first) dual_bubbles = real_space_bubbles(gd_r, m);
-        const matrix_type& v = vertex(points[i].second, m);
-        Eigen::ArrayXcd out(nk());
-        for (auto const& members : classes_) {
-            const Eigen::VectorXcd chi = dual_bubbles.row(members.front()).transpose().matrix();
-            const std::complex<double> ev = bethe_salpeter(chi, v).leading_eigenvalue(eigenvalue_max_iter_);
-            for (int q : members) out[q] = ev;
-        }
-        eigenvalue_cache_[points[i]] = out;
+    const std::vector<Eigen::ArrayXcd> values = for_all_classes(
+        points, [&](int m) { dual_bubbles = real_space_bubbles(gd_r, m); },
+        [&](ladder_point const& p, int q) {
+            const Eigen::VectorXcd chi = dual_bubbles.row(q).transpose().matrix();
+            return bethe_salpeter(chi, vertex(p.second, p.first)).leading_eigenvalue(eigenvalue_max_iter_);
+        });
+    for (std::size_t i = 0; i < points.size(); ++i) eigenvalue_cache_[points[i]] = values[i];
+}
+
+std::vector<Eigen::ArrayXcd>
+ladder_df::for_all_classes(std::vector<ladder_point> const& points, std::function<void(int)> const& prepare,
+                           std::function<std::complex<double>(ladder_point const&, int)> const& value) const
+{
+    const int nclasses = static_cast<int>(classes_.size());
+    gk_type columns(1, points.size() * nclasses); // (point, class)
+    const std::pair<int, int> mine = procs_.block(static_cast<int>(columns.cols()));
+    for (int i = mine.first; i < mine.second; ++i) {
+        ladder_point const& p = points[i / nclasses];
+        if (i == mine.first || (i % nclasses == 0 && p.first != points[i / nclasses - 1].first)) prepare(p.first);
+        columns(0, i) = value(p, classes_[i % nclasses].front());
     }
+    procs_.share_columns(columns);
+
+    std::vector<Eigen::ArrayXcd> out(points.size(), Eigen::ArrayXcd(nk()));
+    for (std::size_t i = 0; i < points.size(); ++i)
+        for (int ic = 0; ic < nclasses; ++ic)
+            for (int q : classes_[ic]) out[i][q] = columns(0, i * nclasses + ic);
+    return out;
 }
 
 Eigen::ArrayXcd ladder_df::susceptibility(channel c, int m, bool add_lattice_bubble) const
 {
-    return susceptibilities({{m, c}}, add_lattice_bubble).front();
+    const Eigen::ArrayXcd vertex_part = vertex_susceptibilities({{m, c}}).front();
+    return add_lattice_bubble ? with_bubble(c, vertex_part, lattice_bubble(m)) : vertex_part;
 }
 
-std::vector<Eigen::ArrayXcd> ladder_df::susceptibilities(std::vector<ladder_point> const& points,
-                                                         bool add_lattice_bubble) const
+std::vector<Eigen::ArrayXcd> ladder_df::vertex_susceptibilities(std::vector<ladder_point> const& points) const
 {
     compute_eigenvalues(points);
     const gk_type gd_r = real_space(gd_);
@@ -393,40 +453,44 @@ std::vector<Eigen::ArrayXcd> ladder_df::susceptibilities(std::vector<ladder_poin
         const gk_type g_dmft = glat_dmft();
         gdl_r = real_space(gd_ * (-g_dmft / gd0_));
     }
-    gk_type glat_r;
-    if (add_lattice_bubble) glat_r = real_space(glat_);
-
-    std::vector<Eigen::ArrayXcd> out(points.size(), Eigen::ArrayXcd(nk()));
-    gk_type dual_bubbles, gdl_bubbles, lattice_bubbles;
-    for (std::size_t i = 0; i < points.size(); ++i) {
-        const int m = points[i].first;
-        const double norm = channel_norm(points[i].second);
-        const matrix_type& v = vertex(points[i].second, m);
-        const Eigen::ArrayXcd& eigenvalues = eigenvalue_cache_.at(points[i]);
-        if (i == 0 || m != points[i - 1].first) {
+    gk_type dual_bubbles, gdl_bubbles;
+    return for_all_classes(
+        points,
+        [&](int m) {
             dual_bubbles = real_space_bubbles(gd_r, m);
             gdl_bubbles = real_space_bubbles(gdl_r, m);
-            if (add_lattice_bubble) lattice_bubbles = real_space_bubbles(glat_r, m);
-        }
-        for (auto const& members : classes_) {
-            const int q = members.front();
+        },
+        [&](ladder_point const& p, int q) -> std::complex<double> {
+            // No number where the ladder diverges or where that is unknown (NaN).
+            if (!(eigenvalue_cache_.at(p)[q].real() < 1.0)) return std::numeric_limits<double>::quiet_NaN();
             const Eigen::VectorXcd chi = dual_bubbles.row(q).transpose().matrix();
             const Eigen::VectorXcd gdl_bubble = gdl_bubbles.row(q).transpose().matrix();
-            // No number where the ladder diverges or where that is unknown (NaN).
-            std::complex<double> susc = std::numeric_limits<double>::quiet_NaN();
-            if (eigenvalues[q].real() < 1.0) {
-                const matrix_type full = bethe_salpeter(chi, v).solve_inversion();
-                susc = (gdl_bubble.transpose() * full * gdl_bubble)(0, 0) * norm;
-                if (add_lattice_bubble) susc += lattice_bubbles.row(q).sum() * norm;
-            }
-            for (int q1 : members) out[i][q1] = susc;
-        }
+            const matrix_type full = bethe_salpeter(chi, vertex(p.second, p.first)).solve_inversion();
+            return (gdl_bubble.transpose() * full * gdl_bubble)(0, 0) * channel_norm(p.second);
+        });
+}
+
+Eigen::ArrayXcd ladder_df::with_bubble(channel c, Eigen::ArrayXcd vertex_part, Eigen::ArrayXcd const& bubble)
+{
+    for (Eigen::Index q = 0; q < vertex_part.size(); ++q)
+        if (!std::isnan(vertex_part[q].real())) vertex_part[q] += bubble[q] * channel_norm(c);
+    return vertex_part;
+}
+
+Eigen::ArrayXcd ladder_df::lattice_bubble(int m) const
+{
+    const gk_type b = bubbles(glat_, m);
+    Eigen::ArrayXcd out(nk());
+    for (auto const& members : classes_) {
+        const std::complex<double> sum = b.row(members.front()).sum();
+        for (int q : members) out[q] = sum;
     }
     return out;
 }
 
 void ladder_df::compute_full_diag_vertex(df_parameters const& p)
 {
+    check_nbosonic(in_.bgrid, p.nbosonic);
     int unsummed;
     double min_det;
     dual_self_energy(p, &full_diag_vertex_, unsummed, min_det);

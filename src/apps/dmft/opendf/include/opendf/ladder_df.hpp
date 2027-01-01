@@ -16,9 +16,11 @@
 #include "opendf/fft.hpp"
 #include "opendf/grids.hpp"
 #include "opendf/lattice.hpp"
+#include "opendf/process_group.hpp"
 
 #include <Eigen/Core>
 
+#include <functional>
 #include <limits>
 #include <map>
 #include <string>
@@ -45,6 +47,8 @@ struct df_input {
 
     /// Throws std::invalid_argument if the sizes do not fit together.
     void check() const;
+    /// Gives the input of the root process to all.
+    void broadcast(process_group const& procs);
 };
 
 struct df_parameters {
@@ -110,9 +114,12 @@ enum class channel { density, magnetic };
 using ladder_point = std::pair<int, channel>;
 
 /// Ladder dual fermion approximation for the paramagnetic single-band Hubbard model.
+/// With several processes, run, check_ladder, leading_eigenvalues, susceptibility,
+/// vertex_susceptibilities and compute_full_diag_vertex divide their work and are collective: all
+/// processes call them in the same order, with the same arguments, and have the same results.
 class ladder_df {
 public:
-    ladder_df(df_input in, lattice lat, int kpts);
+    ladder_df(df_input in, lattice lat, int kpts, process_group procs = {});
 
     /// Sets the dual Green's function, for example to resume a calculation.
     void set_gd(gk_type gd);
@@ -122,6 +129,8 @@ public:
     /// and whether the ladder could be summed everywhere.
     gw_type run(df_parameters const& p);
     df_status const& status() const { return status_; }
+    /// Throws if a vertex on bgrid does not have the frequencies |m| < nbosonic that run needs.
+    static void check_nbosonic(matsubara_grid const& bgrid, int nbosonic);
 
     lattice const& lat() const { return lattice_; }
     kmesh const& mesh() const { return mesh_; }
@@ -147,10 +156,13 @@ public:
     /// Spin (magnetic) or charge (density) susceptibility at bosonic frequency W_m on the mesh.
     /// NaN where the ladder diverges or its leading eigenvalue is unknown.
     Eigen::ArrayXcd susceptibility(channel c, int m, bool add_lattice_bubble = false) const;
-    /// The same for several points. Faster if those with the same m follow each other.
-    std::vector<Eigen::ArrayXcd> susceptibilities(std::vector<ladder_point> const& points,
-                                                  bool add_lattice_bubble = false) const;
-
+    /// The same at several points, without the lattice bubble. Faster if points with the same m
+    /// follow each other.
+    std::vector<Eigen::ArrayXcd> vertex_susceptibilities(std::vector<ladder_point> const& points) const;
+    /// Adds a lattice bubble, with the weight that it has in this channel. NaN stays NaN.
+    static Eigen::ArrayXcd with_bubble(channel c, Eigen::ArrayXcd vertex_part, Eigen::ArrayXcd const& bubble);
+    /// The bubble of the lattice Green's function, summed over the frequencies of the grid only.
+    Eigen::ArrayXcd lattice_bubble(int m) const;
     /// Leading eigenvalue (largest real part) of V chi at bosonic frequency W_m for every mesh
     /// point q. An eigenvalue that reaches 1 marks an instability in that channel. NaN where
     /// the eigenvalue solver failed.
@@ -160,7 +172,7 @@ public:
     ladder_check check_ladder(int m_min, int m_max) const;
 
     /// Computes the frequency-diagonal part of the ladder vertex, F(W, q; w, w), for all
-    /// |m| < nbosonic (needed by fluctuation_diagnostics).
+    /// |m| < nbosonic (needed by fluctuation_diagnostics). Only the root process keeps it.
     void compute_full_diag_vertex(df_parameters const& p);
     /// Indexed by the position of W on bgrid(); entries of unused frequencies are empty.
     std::vector<gk_type> const& full_diag_vertex() const;
@@ -175,7 +187,6 @@ public:
 private:
     int nw() const { return in_.fgrid.size; }
     int nk() const { return mesh_.size(); }
-    int nbosonic_used(df_parameters const& p) const;
     matrix_type const& vertex(channel c, int m) const;
     gk_type shift(gk_type const& g, int m) const;
     gk_type real_space(gk_type const& g) const;
@@ -183,11 +194,17 @@ private:
     gk_type real_space_bubbles(gk_type const& gr, int m) const;
     /// Puts the leading eigenvalues at these points into eigenvalue_cache_.
     void compute_eigenvalues(std::vector<ladder_point> points) const;
+    /// value(p, q) at all points p and mesh points q, computed for one q of each symmetry class and
+    /// divided over the processes. prepare(m) is called before the first value at W_m.
+    std::vector<Eigen::ArrayXcd>
+    for_all_classes(std::vector<ladder_point> const& points, std::function<void(int)> const& prepare,
+                    std::function<std::complex<double>(ladder_point const&, int)> const& value) const;
     /// One evaluation of the dual self-energy from the current dual Green's function.
     gk_type dual_self_energy(df_parameters const& p, std::vector<gk_type>* store_vertex, int& unsummed,
                              double& min_det) const;
     void update_lattice_gf();
 
+    process_group procs_;
     df_input in_;
     lattice lattice_;
     kmesh mesh_;

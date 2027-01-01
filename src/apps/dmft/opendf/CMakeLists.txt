@@ -29,6 +29,7 @@ add_library(alps_opendf STATIC
     src/grids.cpp
     src/lattice.cpp
     src/fft.cpp
+    src/process_group.cpp
     src/bethe_salpeter.cpp
     src/ladder_df.cpp
     src/io.cpp

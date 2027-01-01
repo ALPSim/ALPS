@@ -17,10 +17,14 @@
 #include <opendf/ladder_df.hpp>
 #include <opendf/parameters.hpp>
 
+#include <alps/config.hpp>
 #include <alps/cli.hpp>
 #include <alps/utilities/citations.hpp>
 #include <alps/hdf5/archive.hpp>
 #include <alps/params.hpp>
+#ifdef ALPS_HAVE_MPI
+#include <alps/utilities/mpi.hpp>
+#endif
 
 #include <cerrno>
 #include <chrono>
@@ -238,7 +242,8 @@ void write_status(alps::hdf5::archive& ar, ladder_df const& df, alps::params con
     }
 }
 
-void save(ladder_df const& df, gw_type const& delta_update, alps::params const& p, input_sources const& sources,
+/// susceptibilities: the vertex parts for spin and charge at each bosonic frequency, if they are to be saved.
+void save(ladder_df const& df, gw_type const& delta_update, std::vector<Eigen::ArrayXcd> const& susceptibilities, alps::params const& p, input_sources const& sources,
           ladder_check const& susc)
 {
     const std::string output_file = p["output"];
@@ -281,21 +286,22 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
     // susceptibilities and leading eigenvalues of the ladder
     Eigen::ArrayXcd static_spin, static_charge;
     if (p["save_susc"].as<bool>()) {
-        std::vector<ladder_point> points;
-        for (int m = bgrid.n_min; m <= bgrid.n_max(); ++m)
-            for (channel c : {channel::magnetic, channel::density}) points.emplace_back(m, c);
-        const std::vector<Eigen::ArrayXcd> values = df.susceptibilities(points, p["add_lattice_bubble"]);
+        const bool add_bubble = p["add_lattice_bubble"];
         mesh_fft fft(mesh.dim, mesh.n);
         for (int ib = 0; ib < bgrid.size; ++ib) {
             const int m = bgrid.n(ib);
-            const Eigen::ArrayXcd& spin = values[2 * ib];
+            const std::string w = susc_name(bgrid, ib);
+            Eigen::ArrayXcd spin = susceptibilities[2 * ib], charge = susceptibilities[2 * ib + 1];
+            if (add_bubble) {
+                const Eigen::ArrayXcd bubble = df.lattice_bubble(m);
+                spin = df.with_bubble(channel::magnetic, spin, bubble);
+                charge = df.with_bubble(channel::density, charge, bubble);
+            }
             if (spin.abs().mean() < 1e-12) continue; // nothing at this frequency (false for NaN)
-            const Eigen::ArrayXcd& charge = values[2 * ib + 1];
             if (m == 0) {
                 static_spin = spin;
                 static_charge = charge;
             }
-            const std::string w = susc_name(bgrid, ib);
             io::write(ar, top + "/spin_susc" + w + "_k", mesh, spin);
             io::write(ar, top + "/charge_susc" + w + "_k", mesh, charge);
             io::write(ar, top + "/spin_susc" + w + "_r", mesh, fft.backward(spin), true);
@@ -339,8 +345,33 @@ void check_writable(std::string const& file)
         throw std::runtime_error("Cannot write output=" + file + ": " + std::generic_category().message(errno));
 }
 
-int run(alps::params& p)
+/// What the calculation needs, from the files and parameters.
+struct job {
+    alps::params p;
+    df_input in;
+    gk_type gd; ///< to start from, with resume; otherwise empty
+    input_sources sources;
+};
+
+/// Runs f on the root process and returns what it returns, or 1 after an error, on all processes.
+template <class F>
+int on_root(process_group const& procs, F const& f)
 {
+    int code = 0;
+    if (procs.root()) try {
+            code = f();
+        } catch (std::exception const& e) {
+            std::cerr << "Error: " << e.what() << std::endl;
+            code = 1;
+        }
+    procs.broadcast(code);
+    return code;
+}
+
+/// Checks the parameters and reads the input.
+void prepare(job& j, int processes)
+{
+    alps::params& p = j.p;
     const std::string input_name = p["input"];
     const std::string section = p["inp_section"];
     const std::string output_file = p["output"];
@@ -364,8 +395,8 @@ int run(alps::params& p)
     alps::print_citations(std::cout, "opendf");
     print_section("Ladder dual fermions on the " + p["lattice"].as<std::string>() + " lattice");
 
-    df_input in;
-    input_sources sources;
+    df_input& in = j.in;
+    input_sources& sources = j.sources;
     if (format == "opendf") {
         std::cout << "Reading data from " << input_name << " /" << section << std::endl;
         in = io::read_input(input_name, section);
@@ -414,25 +445,13 @@ int run(alps::params& p)
     print_section("parameters");
     for (auto const& parameter : p) print(std::cout << parameter.first << " = ", parameter.second, true) << "\n";
     std::cout << "temperature = " << 1.0 / in.fgrid.beta << "\n" << std::endl;
+    if (processes > 1) std::cout << "Running on " << processes << " MPI processes" << std::endl;
 
-    df_parameters dp;
-    dp.df_sc_mix = p["df_sc_mix"];
-    dp.df_sc_cutoff = p["df_sc_cutoff"];
-    dp.df_sc_iter = p["df_sc_iter"];
-    dp.update_df_mixing = p["update_df_mixing"];
-    dp.nbosonic = p["nbosonic"];
-    dp.eval_bs_sc = p["eval_bs_sc"];
-    dp.n_bs_iter = p["n_bs_iter"];
-    dp.bs_mix = p["bs_mix"];
-    dp.eigenvalue_max_iter = p["eigenvalue_max_iter"];
-    dp.diff_file = p["diff_file"].as<std::string>();
-
+    ladder_df::check_nbosonic(in.bgrid, p["nbosonic"]);
     const int measured = in.bgrid.n_max() + 1;
-    if (dp.nbosonic < measured && !p.supplied("nbosonic"))
+    if (p["nbosonic"].as<int>() < measured && !p.supplied("nbosonic"))
         std::cerr << "Warning: the vertex has " << measured << " non-negative bosonic frequencies, but by default only "
                   << "W = 0 enters the self-energy. Set nbosonic=" << measured << " to use all of them." << std::endl;
-
-    ladder_df df(std::move(in), lat, p["kpts"]);
 
     if (p["resume"].as<bool>()) {
         if (!std::filesystem::exists(output_file))
@@ -454,23 +473,19 @@ int run(alps::params& p)
                                          std::to_string(old_tp));
         }
         std::cout << "Resuming from /df/gd of " << output_file << std::endl;
-        df.set_gd(io::read_gk(ar, "/df/gd", df.fgrid(), df.mesh()));
+        j.gd = io::read_gk(ar, "/df/gd", in.fgrid, kmesh(lat.dim(), p["kpts"]));
     }
+}
 
-    const auto start = std::chrono::steady_clock::now();
-    const gw_type delta_update = df.run(dp);
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-    std::cout << "Calculation lasted : " << ms / 3600000 << "h " << (ms / 60000) % 60 << "m " << (ms / 1000) % 60
-              << "s " << ms % 1000 << "ms " << std::endl;
-    p["run_time"] = int(ms);
-
+/// Reports what is not converged or not valid. Returns the exit code 2, with only the status saved,
+/// if the results are refused, otherwise 0.
+int judge(ladder_df const& df, alps::params const& p, input_sources const& sources, ladder_check const& susc)
+{
     df_status const& st = df.status();
     if (!st.converged)
         std::cerr << "Warning: the dual fermion iterations did NOT converge: after " << st.iterations
                   << " iteration(s) the residual of the dual Green's function is " << st.diff << " (df_sc_cutoff = "
-                  << dp.df_sc_cutoff << "). See /df/status/converged." << std::endl;
-    ladder_check susc;
-    if (p["save_susc"].as<bool>()) susc = df.check_ladder(df.bgrid().n_min, df.bgrid().n_max());
+                  << p["df_sc_cutoff"].as<double>() << "). See /df/status/converged." << std::endl;
     if (!st.ladder_valid() || !susc.valid()) {
         if (!st.finite)
             std::cerr << "Error: the result contains NaN or infinite values." << std::endl;
@@ -496,7 +511,7 @@ int run(alps::params& p)
             std::cerr << "The result was not verified to be a ladder dual fermion solution." << std::endl;
         if (!p["allow_bs_divergence"].as<bool>()) {
             // Leave no result behind, old or new: only the status.
-            alps::hdf5::archive ar(output_file, "w");
+            alps::hdf5::archive ar(p["output"].as<std::string>(), "w");
             write_status(ar, df, p, sources, susc);
             std::cerr << "No results were saved, only /df/status. Set allow_bs_divergence=1 to save the flagged "
                          "result anyway." << std::endl;
@@ -505,43 +520,124 @@ int run(alps::params& p)
         std::cerr << "allow_bs_divergence is set: saving. /df/status says what is not valid; the susceptibilities are NaN "
                      "where the ladder diverges or was not checked." << std::endl;
     }
-
-    if (p["fluct_diag"].as<bool>()) {
-        std::cout << "Extracting the full equal-fermionic-frequency vertex" << std::endl;
-        df.compute_full_diag_vertex(dp);
-    }
-    save(df, delta_update, p, sources, susc);
     return 0;
+}
+
+/// Seconds since the last call.
+double lap()
+{
+    static auto last = std::chrono::steady_clock::now();
+    const auto now = std::chrono::steady_clock::now();
+    const std::chrono::duration<double> out = now - last;
+    last = now;
+    return out.count();
+}
+
+/// The calculation, on all processes. Only the root process prints and writes.
+int run(job& j, process_group const& procs, double reading)
+{
+    alps::params& p = j.p;
+    procs.broadcast(p);
+    j.in.broadcast(procs);
+    procs.broadcast(j.gd);
+
+    df_parameters dp;
+    dp.df_sc_mix = p["df_sc_mix"];
+    dp.df_sc_cutoff = p["df_sc_cutoff"];
+    dp.df_sc_iter = p["df_sc_iter"];
+    dp.update_df_mixing = p["update_df_mixing"];
+    dp.nbosonic = p["nbosonic"];
+    dp.eval_bs_sc = p["eval_bs_sc"];
+    dp.n_bs_iter = p["n_bs_iter"];
+    dp.bs_mix = p["bs_mix"];
+    dp.eigenvalue_max_iter = p["eigenvalue_max_iter"];
+    dp.diff_file = p["diff_file"].as<std::string>();
+
+    ladder_df df(std::move(j.in), lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]), p["kpts"], procs);
+    if (j.gd.size() > 0) df.set_gd(std::move(j.gd));
+
+    const double starting = lap();
+    const gw_type delta_update = df.run(dp);
+    const double iterating = lap();
+    p["run_time"] = int(1000 * iterating);
+
+    const bool save_susc = p["save_susc"];
+    ladder_check susc;
+    if (save_susc) susc = df.check_ladder(df.bgrid().n_min, df.bgrid().n_max());
+    if (const int code = on_root(procs, [&] { return judge(df, p, j.sources, susc); })) return code;
+
+    std::vector<ladder_point> points; // all bosonic frequencies, spin and charge
+    std::vector<Eigen::ArrayXcd> susceptibilities;
+    if (save_susc) {
+        for (int m = df.bgrid().n_min; m <= df.bgrid().n_max(); ++m)
+            for (channel c : {channel::magnetic, channel::density}) points.emplace_back(m, c);
+        susceptibilities = df.vertex_susceptibilities(points);
+    }
+    if (p["fluct_diag"].as<bool>()) df.compute_full_diag_vertex(dp);
+    const double checking = lap();
+    return on_root(procs, [&] {
+        save(df, delta_update, susceptibilities, p, j.sources, susc);
+        std::cout << "Time in s: input " << reading + starting << ", dual fermion iterations and ladder check " << iterating
+                  << ", susceptibilities " << checking << ", output " << lap() << std::endl;
+        return 0;
+    });
 }
 
 } // namespace
 
 int main(int argc, char* argv[])
 {
+    // --help, --license, --citations and --bibtex need no parameters.
     try {
-        // --help, --license, --citations and --bibtex need no parameters.
         if (alps::handle_cli_information(argc, argv, "opendf", [] {
                 alps::params p;
                 define_parameters(p);
                 p.print_help(std::cout);
             }))
             return 0;
-        alps::params known;
-        define_parameters(known);
-        check_arguments(argc, argv, known);
-        alps::params p(argc, argv);
-        define_parameters(p);
-        if (p.help_requested(std::cout)) return 0;
-        // run() adds beta, from the input, and run_time to the saved parameters.
-        const bool unknown = has_unknown_parameters(p, known, {"beta", "run_time"}, std::cerr);
-        if (unknown) std::cerr << "Error: opendf does not have these parameters. See opendf --help." << std::endl;
-        const bool missing = p.has_missing(std::cerr);
-        if (!p.exists("lattice"))
-            std::cerr << "Error: give lattice, one of " << lattice_list() << ". See opendf --help." << std::endl;
-        if (unknown || missing) return 1;
-        return run(p);
     } catch (std::exception const& e) {
         std::cerr << "Error: " << e.what() << std::endl;
+        return 1;
+    }
+#ifdef ALPS_HAVE_MPI
+    alps::mpi::environment environment(argc, argv);
+#endif
+    const process_group procs = process_group::world();
+    try {
+        // A mistake in the input is found by the root process, and all stop with the same exit code.
+        job j;
+        bool help = false;
+        lap();
+        const int code = on_root(procs, [&] {
+            alps::params known;
+            define_parameters(known);
+            check_arguments(argc, argv, known);
+            j.p = alps::params(argc, argv);
+            define_parameters(j.p);
+            help = j.p.help_requested(std::cout);
+            if (help) return 0;
+            // prepare() adds beta, from the input, and run() run_time to the saved parameters.
+            const bool unknown = has_unknown_parameters(j.p, known, {"beta", "run_time"}, std::cerr);
+            if (unknown) std::cerr << "Error: opendf does not have these parameters. See opendf --help." << std::endl;
+            const bool missing = j.p.has_missing(std::cerr);
+            if (!j.p.exists("lattice"))
+                std::cerr << "Error: give lattice, one of " << lattice_list() << ". See opendf --help." << std::endl;
+            if (unknown || missing) return 1;
+            prepare(j, procs.size());
+            return 0;
+        });
+        int stop = code != 0 || help;
+        procs.broadcast(stop);
+        if (stop) return code;
+        return run(j, procs, lap());
+    } catch (std::exception const& e) {
+        std::cerr << "Error";
+        if (procs.size() > 1) std::cerr << " on rank " << procs.rank();
+        std::cerr << ": " << e.what() << std::endl;
+#ifdef ALPS_HAVE_MPI
+        // The other processes may wait for this one.
+        if (procs.size() > 1) alps::mpi::environment::abort(1);
+#endif
         return 1;
     }
 }
