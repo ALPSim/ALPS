@@ -93,7 +93,7 @@ t, t′ and μ are taken from the run.
   better for Σ of the impurity, and for the dual fermion Σ above the lowest frequency.
 - **Start all runs from the same bath.** `opendf` refuses baths that differ by more than `ctaux_bath_tolerance`. If
   `dca.G0_OMEGA_INPUT` does not exist, `dca` only warns, starts from the noninteracting bath and writes it to that path.
-  `opendf_run` checks this; by hand, [`scripts/frozen_run.sh`](scripts/frozen_run.sh) does.
+  `opendf_run` checks this.
 
 `opendf` stops if the files do not belong together. It cannot see whether DMFT was converged.
 
