@@ -1,0 +1,25 @@
+# Tests of opendf
+
+All tests are deterministic and take a few seconds together (`ctest -R opendf_tests`). There are
+no Monte Carlo runs among them: the `ctaux` files are written by the tests, from the exact
+two-particle Green's function of the Hubbard atom.
+
+## Why the tolerances are what they are
+
+"Deviation" is the largest one found with GCC 11 on x86-64, Release. It shows how much room a
+tolerance leaves for other compilers, and below what size an error would go unnoticed.
+
+| Compared with | Tolerance | Deviation | What sets it |
+|---|---|---|---|
+| U = 0: exact G(k, iω) on all lattices | 1e-12 | 7e-14 | Rounding. The quantities are of order 1. |
+| First and second order in U: explicit sums | relative 1e-3 | 3e-7 and 1e-6 | The next order of the same parity, U² = 1e-4 relative. A missing factor ½ or a missing frequency is 50 % or several percent. |
+| Hartree term of the lattice, without Matsubara sums | relative 1e-3 | 4e-4 | The finite frequency box. It is the only error here; the weight ½ of the original program gives 0.5. |
+| Ladder of a constant vertex, closed form | relative 1e-10 | 2e-11 | Rounding, enlarged because Σ_d is computed as 1/G_d0 − 1/G_d, the difference of nearly equal numbers. |
+| Bethe–Salpeter equation by iteration | 1e-7, 1e-6 | 4e-9, 3e-9 | The iteration stops at a change of 1e-8. |
+| Crossing symmetry of the atomic vertex | relative 1e-12 | 1e-15 | Rounding. |
+| Vertex from the exact G4 of the atom | relative 1e-8 | 1e-14 | Rounding of the subtraction of the disconnected parts, divided by four small legs. |
+| Reference values of the original program (2015) | 1e-4 for G, 1e-3 for the susceptibility | 8e-5 and 3e-4 | The tolerances of the original test. The values are not exact, so this only shows continuity; the exact checks are the ones above. |
+| Files written and read back | 1e-12 to 1e-14 | 2e-14 | Rounding. |
+
+The acceptance limits of the program itself, such as 1e-10 between the G of a `sim.h5` and its
+Greens file, are explained where they are used in `src/ctaux_input.cpp`.
