@@ -20,6 +20,7 @@
 #include <complex>
 #include <cstddef>
 #include <iostream>
+#include <limits>
 #include <vector>
  
 // Some parts of this code are based on IML++, http://math.nist.gov/iml++/
@@ -119,6 +120,7 @@ namespace ietl
             for (std::size_t i = 0; i < max_iter; ++i)
             {
                 mult(A, v[i], w);
+                R const norm_av = two_norm(w);
                 for (std::size_t k = 0; k <= i; ++k) {
                     H(k,i) = dot(v[k], w);
                     w -= H(k,i) * v[k];
@@ -133,6 +135,11 @@ namespace ietl
                 detail::GeneratePlaneRotation(H(i,i), H(i+1,i), cs[i], sn[i]);
                 detail::ApplyPlaneRotation(H(i,i), H(i+1,i), cs[i], sn[i]);
                 detail::ApplyPlaneRotation(s[i], s[i+1], cs[i], sn[i]);
+                // A singular A maps v[i] into the space of the previous vectors:
+                // v[i] cannot reduce the residual, and the space does not grow.
+                // Rounding leaves H(i,i) at about epsilon * |A v[i]| instead of 0.
+                if (std::abs(H(i,i)) <= 100 * std::numeric_limits<R>::epsilon() * norm_av)
+                    break;
                 used = i+1;
                 
                 if (verbose)

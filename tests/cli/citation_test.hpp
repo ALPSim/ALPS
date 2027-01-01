@@ -24,6 +24,7 @@ struct citation_entry {
     const char* component;
     const char* text;     // the startup notice
     const char* details;  // the notice of --citations
+    const char* bibtex;   // the output of --bibtex
 };
 
 #include "citations_data.inc"
