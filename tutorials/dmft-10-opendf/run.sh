@@ -44,7 +44,7 @@ run_dca() {
 # run_opendf OUTPUT [--NAME=value ...]
 run_opendf() {
   out=$1; shift
-  opendf --lattice=square --kpts=32 --nbosonic=5 --input=vertex/sim.h5 --output="$out" "$@" \
+  opendf --lattice=square --kpts=32 --input=vertex/sim.h5 --output="$out" "$@" \
       > "${out%.h5}.log" 2>&1 || stop "opendf failed, see ${out%.h5}.log"
   echo "$out: finished"
 }

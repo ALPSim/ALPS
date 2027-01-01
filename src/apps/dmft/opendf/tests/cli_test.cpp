@@ -158,7 +158,8 @@ TEST(cli, unchecked_ladder)
     EXPECT_TRUE(std::isnan(read<double>(file, status + "max_eigenvalue")));
 }
 
-// nbosonic = 1, but the ladder diverges at W != 0, where susceptibilities are saved as well.
+// The ladder diverges at W != 0 only. With nbosonic = 1 that concerns the susceptibilities, by default also the
+// self-energy, unless the iterations return below the instability (none are made here).
 TEST(cli, susceptibility_beyond_nbosonic)
 {
     const std::string file = opendf_test::temp_file("cli_susc.h5");
@@ -170,12 +171,14 @@ TEST(cli, susceptibility_beyond_nbosonic)
     }
     const std::string command =
         opendf_exe + " --lattice=square --kpts=4 --inp_section=atomic --input=" + file + " --output=" + file;
-    EXPECT_EQ(run(command), 2);
+    EXPECT_EQ(run(command + " --df_sc_iter=0 --save_susc=0"), 2);
+    EXPECT_FALSE(read<bool>(file, "/df/status/ladder_valid"));
+    EXPECT_EQ(run(command + " --nbosonic=1"), 2);
     EXPECT_TRUE(read<bool>(file, "/df/status/ladder_valid"));
     EXPECT_FALSE(read<bool>(file, "/df/status/susc_valid"));
     EXPECT_GT(read<int>(file, "/df/status/susc_divergent_points"), 0);
     EXPECT_FALSE(alps::hdf5::archive(file, "r").is_group("/df/glat"));
-    EXPECT_EQ(run(command + " --save_susc=0"), 0);
+    EXPECT_EQ(run(command + " --nbosonic=1 --save_susc=0"), 0);
     EXPECT_TRUE(alps::hdf5::archive(file, "r").is_group("/df/glat"));
 }
 
@@ -213,20 +216,24 @@ void expect_refused(std::string const& command, std::string const& output, std::
 
 } // namespace
 
-// More bosonic frequencies than the vertex has are an error. Fewer are reported if nobody asked for it.
+// More bosonic frequencies than the vertex has are an error. By default all of them are used.
 TEST(cli, nbosonic_and_the_vertex)
 {
     const std::string file = opendf_test::temp_file("cli_nbosonic.h5"), log = opendf_test::temp_file("cli_nbosonic.log");
     ASSERT_EQ(run(std::string(OPENDF_ATOMIC_EXECUTABLE) + " --U=4 --nfermionic=8 --nbosonic=3 --output=" + file), 0);
     const std::string common = opendf_exe + " --lattice=square --kpts=4 --inp_section=atomic --input=" + file;
     expect_refused(common + " --nbosonic=4", file, "it is given for m = -2 ... 2");
-    const auto warns = [&](std::string const& options) {
-        EXPECT_EQ(std::system((common + " --output=" + file + options + " > /dev/null 2> " + log).c_str()), 0);
-        return content(log).find("Set nbosonic=3") != std::string::npos;
+    expect_refused(common + " --nbosonic=0", file, "nbosonic must be at least 1");
+    const auto sigma = [&](std::string const& options) {
+        EXPECT_EQ(std::system((common + " --output=" + file + options + " > " + log + " 2>&1").c_str()), 0);
+        EXPECT_EQ(content(log).find("nbosonic is not given: using 3,") != std::string::npos, options.empty());
+        return read<std::vector<std::complex<double>>>(file, "/df/sigma_local/data");
     };
-    EXPECT_TRUE(warns(""));
-    EXPECT_FALSE(warns(" --nbosonic=1"));
-    EXPECT_FALSE(warns(" --nbosonic=3"));
+    const auto all = sigma("");
+    EXPECT_EQ(read<int>(file, "/df/status/nbosonic"), 3);
+    EXPECT_TRUE(all == sigma(" --nbosonic=3"));
+    EXPECT_FALSE(all == sigma(" --nbosonic=1"));
+    EXPECT_EQ(read<int>(file, "/df/status/nbosonic"), 1);
 }
 
 // U = 0: there is no vertex part, and the full susceptibilities are the exact ones of free

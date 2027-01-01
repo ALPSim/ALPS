@@ -26,6 +26,7 @@
 #include <alps/utilities/mpi.hpp>
 #endif
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -90,9 +91,9 @@ void define_parameters(alps::params& p)
         .define<double>("df_sc_cutoff", 1e-7, "convergence threshold for the dual Green's function")
         .define<int>("df_sc_iter", 1000, "maximum number of dual fermion iterations")
         .define<bool>("update_df_mixing", true, "reduce the mixing when the iterations cycle")
-        .define<int>("nbosonic", 1,
+        .define<int>("nbosonic", 0,
                      "number of non-negative bosonic frequencies that enter the self-energy, at most as many as the "
-                     "vertex has; 1 keeps only W = 0")
+                     "vertex has; 1 keeps only W = 0. By default (shown as 0) all that the vertex has")
         .define<bool>("eval_bs_sc", false, "solve the Bethe-Salpeter equation by iteration instead of inversion")
         .define<int>("n_bs_iter", 100, "maximum number of Bethe-Salpeter iterations (with eval_bs_sc)")
         .define<double>("bs_mix", 1.0, "mixing between Bethe-Salpeter iterations (with eval_bs_sc)")
@@ -331,7 +332,7 @@ void check_values(alps::params const& p)
 {
     for (auto const& at_least : std::map<std::string, int>{
              {"kpts", 1}, {"nbosonic", 1}, {"df_sc_iter", 0}, {"n_bs_iter", 1}, {"eigenvalue_max_iter", 0}})
-        if (p[at_least.first].as<int>() < at_least.second)
+        if (p[at_least.first].as<int>() < at_least.second && (at_least.first != "nbosonic" || p.supplied("nbosonic")))
             throw std::invalid_argument(at_least.first + " must be at least " + std::to_string(at_least.second));
     for (std::string name : {"t", "tp", "mu", "df_sc_mix", "df_sc_cutoff", "bs_mix", "ctaux_bath_tolerance"})
         if (!std::isfinite(p[name].as<double>())) throw std::invalid_argument(name + " must be a finite number");
@@ -468,16 +469,18 @@ void prepare(job& j, int processes)
         }
     }
     p["beta"] = in.fgrid.beta;
+    if (!p.supplied("nbosonic")) {
+        // all m for which the vertex has both m and -m, see check_nbosonic
+        p["nbosonic"] = std::max(1, std::min(-in.bgrid.n_min, in.bgrid.n_max()) + 1);
+        std::cout << "nbosonic is not given: using " << p["nbosonic"].as<int>()
+                  << ", the largest number that the vertex in the input allows" << std::endl;
+    }
     print_section("parameters");
     for (auto const& parameter : p) print(std::cout << parameter.first << " = ", parameter.second, true) << "\n";
     std::cout << "temperature = " << 1.0 / in.fgrid.beta << "\n" << std::endl;
     if (processes > 1) std::cout << "Running on " << processes << " MPI processes" << std::endl;
 
     ladder_df::check_nbosonic(in.bgrid, p["nbosonic"]);
-    const int measured = in.bgrid.n_max() + 1;
-    if (p["nbosonic"].as<int>() < measured && !p.supplied("nbosonic"))
-        std::cerr << "Warning: the vertex has " << measured << " non-negative bosonic frequencies, but by default only "
-                  << "W = 0 enters the self-energy. Set nbosonic=" << measured << " to use all of them." << std::endl;
 
     if (p["resume"].as<bool>()) {
         if (!std::filesystem::exists(output_file))

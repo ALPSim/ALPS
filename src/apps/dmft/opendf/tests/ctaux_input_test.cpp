@@ -441,8 +441,8 @@ TEST(ctaux_input, lattice_of_the_run)
     EXPECT_THROW(check_lattice(d, lattice::from_name("square", 0.1, 0.0)), std::invalid_argument);
 }
 
-// With only the sim.h5 given, opendf finds out that it is from ctaux, takes t and t' from the run and
-// the Greens file of the last iteration from its directory.
+// With only the sim.h5 given, opendf finds out that it is from ctaux, takes t and t' from the run, the
+// Greens file of the last iteration from its directory and all bosonic frequencies of the vertex.
 TEST(ctaux_input, defaults_from_the_run)
 {
     ctaux_data d = lattice_run(0.2);
@@ -463,14 +463,14 @@ TEST(ctaux_input, defaults_from_the_run)
         return std::system((std::string(OPENDF_EXECUTABLE) + " --kpts=4 " + options + " > /dev/null 2>&1").c_str());
     };
     ASSERT_EQ(run("--lattice=square_nnn --input_format=ctaux --t=0.1 --tp=-0.03 --input=" + sim + " --ctaux_greens=" +
-                  (dir / "Greens_10.h5").string() + " --output=" + explicit_out),
+                  (dir / "Greens_10.h5").string() + " --nbosonic=" + std::to_string(nb + 1) + " --output=" + explicit_out),
               0);
     ASSERT_EQ(run("--lattice=square_nnn --input=" + sim + " --output=" + out), 0);
     EXPECT_TRUE((read_column(out, "/df/sigma_local") == read_column(explicit_out, "/df/sigma_local")).all());
     EXPECT_NE(run("--lattice=square --input=" + sim + " --output=" + out), 0); // t' of the run is not 0
 
     // The parameters that this run saved, used again with other input: what opendf found by itself it
-    // finds again, here another Greens file and t', or the opendf layout.
+    // finds again, here another Greens file and t', or the opendf layout with a single bosonic frequency.
     const std::string saved = file("saved.h5"), atomic = file("atomic.h5");
     {
         alps::params found;

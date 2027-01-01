@@ -19,4 +19,4 @@ for dir in four_point_*[0-9]; do
   sims=$sims,$dir/sim.h5
 done
 echo "four-point runs: ${sims#,}"
-$mpi opendf --lattice=square --kpts=32 --nbosonic=5 --input="${sims#,}" --output="$out" "$@"
+$mpi opendf --lattice=square --kpts=32 --input="${sims#,}" --output="$out" "$@"

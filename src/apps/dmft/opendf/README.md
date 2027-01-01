@@ -24,7 +24,7 @@ To try it out, without a DMFT calculation, for the Hubbard atom:
 
 ```sh
 opendf_atomic --U=4 --beta=1 --nbosonic=3 --output=atomic.h5
-opendf --lattice=square --nbosonic=3 --input=atomic.h5 --inp_section=atomic --output=df.h5
+opendf --lattice=square --input=atomic.h5 --inp_section=atomic --output=df.h5
 ```
 
 `opendf` warns that this input is not a converged DMFT solution. That is expected here. For another lattice, give `opendf_atomic`
@@ -34,7 +34,7 @@ does not match, the susceptibilities can even be negative.
 With the results of `dca` and `ctaux` ([how to get them](#input-from-dca-and-ctaux)):
 
 ```sh
-opendf --lattice=square --kpts=32 --nbosonic=5 --input=vertex/sim.h5 --output=df.h5
+opendf --lattice=square --kpts=32 --input=vertex/sim.h5 --output=df.h5
 ```
 
 Both end with a summary: convergence, the self-energy at two k-points and the largest static susceptibilities.
@@ -47,7 +47,7 @@ Both end with a summary: convergence, the self-energy at two k-points and the la
 | `output` | the result file |
 | `kpts` | the k-mesh of the DMFT calculation (`dca.L`), default 16 |
 | `mu` | the chemical potential, if it is not 0 and the input is in the opendf layout, which does not contain it. Without it, the saved self-energies are shifted by a constant. With `ctaux` input it is taken from the run, and another value is an error |
-| `nbosonic` | all non-negative bosonic frequencies of the vertex, `NOMEGA4_BOSE` + 1 with `ctaux`. The default of 1 keeps only Ω = 0 |
+| `nbosonic` | nothing, normally: all non-negative bosonic frequencies of the vertex then enter the self-energy, `NOMEGA4_BOSE` + 1 with `ctaux`. A smaller number shows their effect; 1 keeps only Ω = 0 |
 
 `opendf --help` lists all parameters. `--help`, `--license`, `--citations` and `--bibtex` also work in `opendf_atomic`.
 
@@ -71,7 +71,7 @@ One HDF5 group (`inp_section`) with, for the paramagnetic solution at inverse te
 Each object is stored as `<name>/data` (complex numbers as a trailing dimension of 2 with
 the attribute `__complex__`) and `<name>/grids/<i>/values` (the Matsubara frequencies).
 The fermionic grid has to be symmetric (n = -N … N-1); the bosonic grid of the vertex has to
-contain all |m| < `nbosonic`. The sign convention is such that to lowest order F↑↓ = -U; the
+contain all |m| < `nbosonic`; by default `nbosonic` is the largest number for which it does. The sign convention is such that to lowest order F↑↓ = -U; the
 legs carry (ν, ν+Ω, ν′+Ω, ν′).
 
 ### Input from `dca` and `ctaux`
@@ -167,7 +167,7 @@ single change of G that such a run prints is not a measure of convergence.
 **4. Run `opendf`:**
 
 ```sh
-opendf --lattice=square --kpts=32 --nbosonic=5 --input=vertex/sim.h5 --output=df.h5
+opendf --lattice=square --kpts=32 --input=vertex/sim.h5 --output=df.h5
 ```
 
 `opendf` recognizes the `sim.h5`, takes t and t′ from it, and reads the bath from the last `Greens_<iteration>.h5` in the
@@ -178,8 +178,8 @@ Then look at `/df/status` ([below](#output)), first at `dmft_mismatch`.
 *Several runs* of step 3 with different `SEED` are averaged if given as a list: `--input=a/sim.h5,b/sim.h5`. Without
 `SEED` all runs use 42, and `opendf` refuses them.
 
-Set `nbosonic` (up to `NOMEGA4_BOSE` + 1): the default of 1 keeps only Ω = 0 (at U = 2, T = 1/3 that changed
-Im Σ at the antinode by 1 %). `opendf` warns if it uses this default although the vertex has more frequencies.
+By default all `NOMEGA4_BOSE` + 1 non-negative bosonic frequencies enter the self-energy. With `--nbosonic=1`, which keeps
+only Ω = 0, Im Σ at the antinode changed by 1 % at U = 2, T = 1/3.
 
 #### Second option: G and Σ from another run
 
@@ -193,7 +193,7 @@ MAX_TIME = 10800
 
 ```sh
 sh frozen_run.sh bath g         # independent of the run `vertex`
-opendf --lattice=square --kpts=32 --nbosonic=5 --input=vertex/sim.h5 \
+opendf --lattice=square --kpts=32 --input=vertex/sim.h5 \
   --ctaux_one_particle=g/Greens_0.h5 --output=df.h5 | tee df.log
 grep "same bath" df.log         # both runs used the same bath
 ```
@@ -322,7 +322,7 @@ Wall time in s on an 8-core AMD Ryzen 7 5800X, for a vertex with five bosonic fr
 - The frequency sums run over the given grids only, without tail corrections. Converge the
   results in the number of fermionic frequencies and in `nbosonic`. In particular the
   first-order (Hartree-like) dual diagram is only complete when `nbosonic` covers the
-  fermionic box; the default `nbosonic=1` keeps the Ω = 0 term only.
+  fermionic box. By default `nbosonic` is all that the vertex has, which can be fewer.
 - `df_sc_iter=0` makes no dual fermion iteration: Σ and the susceptibilities are then those of DMFT, for comparison.
   `opendf` reports such a run as not converged.
 - `resume` continues a run that ended without convergence. A run that was killed has saved nothing to continue from.
@@ -352,6 +352,7 @@ output, and the corrections below. The following changes were made:
   program for all lattices (`--lattice=...`) instead of one per lattice. The file formats and
   the parameter names are unchanged.
 - The first-order dual diagram enters with its full weight (it had weight ½).
+- `nbosonic` is by default all that the vertex has (it was 1).
 - The bubble at Ω ≠ 0 includes the last frequency of the grid.
 - A divergent ladder is reported and refused (exit code 2) instead of being replaced by a
   truncated series; convergence and validity are written to `/df/status`.

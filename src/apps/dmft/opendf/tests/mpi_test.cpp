@@ -111,7 +111,7 @@ TEST(mpi, results_do_not_depend_on_the_number_of_processes)
         int processes;
         std::string arguments;
     } const cases[] = {{2, "--kpts=6 --nbosonic=2 --fluct_diag=1 --add_lattice_bubble=1"},
-                       {3, "--kpts=6 --nbosonic=2 --fluct_diag=1 --add_lattice_bubble=1"},
+                       {3, "--kpts=6 --fluct_diag=1 --add_lattice_bubble=1"},
                        {5, "--kpts=2 --nbosonic=1"}};
     for (auto const& c : cases) {
         const std::string arguments = c.arguments + " --input=" + input + " --output=" + output;
