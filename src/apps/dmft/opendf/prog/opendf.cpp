@@ -414,7 +414,7 @@ int run(alps::params& p)
     dp.n_bs_iter = p["n_bs_iter"];
     dp.bs_mix = p["bs_mix"];
     dp.eigenvalue_max_iter = p["eigenvalue_max_iter"];
-    dp.diff_stream = p["diff_file"].as<std::string>();
+    dp.diff_file = p["diff_file"].as<std::string>();
 
     const int measured = in.bgrid.n_max() + 1;
     if (dp.nbosonic > measured)

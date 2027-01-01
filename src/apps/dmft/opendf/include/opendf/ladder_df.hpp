@@ -57,7 +57,7 @@ struct df_parameters {
     int n_bs_iter = 100;          ///< maximum iterations of the ladder equation (with eval_bs_sc)
     double bs_mix = 1.0;          ///< mixing of the ladder-equation iterations (with eval_bs_sc)
     int eigenvalue_max_iter = 0;  ///< iteration limit of the eigenvalue solver behind the ladder check (0: its default)
-    std::string diff_stream; ///< convergence history file; empty for none
+    std::string diff_file;        ///< convergence history file; empty for none
     bool verbose = true;
 };
 
@@ -121,13 +121,11 @@ public:
     gw_type run(df_parameters const& p);
     df_status const& status() const { return status_; }
 
-    df_input const& input() const { return in_; }
     lattice const& lat() const { return lattice_; }
     kmesh const& mesh() const { return mesh_; }
     matsubara_grid const& fgrid() const { return in_.fgrid; }
     matsubara_grid const& bgrid() const { return in_.bgrid; }
 
-    Eigen::ArrayXd const& dispersion() const { return disp_; }
     gk_type const& gd0() const { return gd0_; }         ///< bare dual Green's function
     gk_type const& gd() const { return gd_; }           ///< dual Green's function
     gk_type const& sigma_d() const { return sigma_d_; } ///< dual self-energy

@@ -61,7 +61,7 @@ ladder_df::ladder_df(df_input in, lattice lat, int kpts)
     for (int q = 0; q < nk(); ++q) {
         const std::vector<int> idx = mesh_.indices(q);
         for (int d = 0; d < mesh_.dim; ++d) k[d] = mesh_.value(idx[d]);
-        disp_[q] = lattice_.dispersion(k.data());
+        disp_[q] = lattice_.dispersion(k);
     }
     glat_ = glat_dmft();
     gd0_.resize(nk(), nw());
@@ -240,7 +240,7 @@ gw_type ladder_df::run(df_parameters const& p)
     double diff = 1.0, diff_min = diff, min_det = 1.0;
     int diff_min_count = 0, unsummed = 0, iter = 0;
 
-    if (!p.diff_stream.empty()) std::ofstream(p.diff_stream, std::ios::out).close();
+    if (!p.diff_file.empty()) std::ofstream(p.diff_file, std::ios::out).close();
 
     for (; iter < p.df_sc_iter && diff > p.df_sc_cutoff; ++iter) {
         sigma_d_ = dual_self_energy(p, nullptr, unsummed, min_det);
@@ -266,8 +266,8 @@ gw_type ladder_df::run(df_parameters const& p)
             diff_min = diff;
             diff_min_count = 0;
         }
-        if (!p.diff_stream.empty()) {
-            std::ofstream s(p.diff_stream, std::ios::app);
+        if (!p.diff_file.empty()) {
+            std::ofstream s(p.diff_file, std::ios::app);
             s << diff << "  " << mix << " " << min_det << std::endl;
         }
         gd_ = gd_new;
