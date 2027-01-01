@@ -222,6 +222,19 @@ namespace detail {
     };
 } // end namespace detail
 
+// A term of the Hamiltonian changes a quantum number that the basis fixes.
+// what() advises a user who fixed it; change() is only the finding, e.g.
+// "<SITETERM> on site 0 changes Nup and Ndown", for a caller that fixed it.
+class leaves_sector : public std::runtime_error
+{
+public:
+  leaves_sector(const std::string& change, const std::string& advice)
+    : std::runtime_error(change + advice), change_(change) {}
+  const std::string& change() const { return change_; }
+private:
+  std::string change_;
+};
+
 template <class M, class G = typename graph_helper<>::graph_type>
 class hamiltonian_matrix
 {
@@ -519,18 +532,19 @@ void hamiltonian_matrix<M,G>::check_sector(const state_type& state, const state_
   if (qns.empty())
     return;
   const std::string them = (qns.size()>1 ? "them" : "it");
-  std::ostringstream msg;
-  msg << term << " on site" << (sites.size()>1 ? "s" : "");
+  std::ostringstream change, msg;
+  change << term << " on site" << (sites.size()>1 ? "s" : "");
   for (std::size_t r=0;r<sites.size();++r)
-    msg << " " << sites[r];
-  msg << " changes " << join_names(qns,"and") << ", which the basis fixes in this sector ("
+    change << " " << sites[r];
+  change << " changes " << join_names(qns,"and");
+  msg << ", which the basis fixes in this sector ("
       << fixed.str() << "). To diagonalize the full space, do not fix " << join_names(qns,"or")
       << ": leave " << them << " out of CONSERVED_QUANTUMNUMBERS";
   if (!values.empty())
     msg << " and do not set " << join_names(values,"or");
   msg << ". If the term should conserve " << join_names(qns,"and") << ", find the parts that change "
       << them << ".";
-  throw std::runtime_error(msg.str());
+  throw leaves_sector(change.str(),msg.str());
 }
 
 // Fill one n-site term on n-site group p. The local table (see nsiteoperator.h)

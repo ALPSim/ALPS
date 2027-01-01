@@ -1,0 +1,6 @@
+LATTICE="open chain lattice"
+L=2
+MODEL_LIBRARY="spin_orbit_models.xml"
+MODEL="spin-conserving transverse field"
+Nup_total=1
+Ndown_total=1
