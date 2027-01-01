@@ -40,7 +40,6 @@ public:
     double tp() const { return tp_; }
 
     /// Dispersion at a point k (dim() components).
-    double dispersion(const double* k) const;
     double dispersion(std::vector<double> const& k) const;
     /// The exact average of e(k)^2 over the Brillouin zone.
     double dispersion_square_average() const;

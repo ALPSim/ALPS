@@ -51,8 +51,9 @@ lattice lattice::from_name(std::string const& name, double t, double tp)
     throw std::invalid_argument("Unknown lattice '" + name + "'. Known lattices: " + known);
 }
 
-double lattice::dispersion(const double* k) const
+double lattice::dispersion(std::vector<double> const& k) const
 {
+    if (static_cast<int>(k.size()) != dim_) throw std::invalid_argument("Wrong number of momentum components");
     switch (kind_) {
     case kind::hypercubic: {
         double e = 0;
@@ -65,12 +66,6 @@ double lattice::dispersion(const double* k) const
         return -2.0 * t_ * (std::cos(k[0]) + std::cos(k[1])) - 4.0 * tp_ * std::cos(k[0]) * std::cos(k[1]);
     }
     return 0.0;
-}
-
-double lattice::dispersion(std::vector<double> const& k) const
-{
-    if (static_cast<int>(k.size()) != dim_) throw std::invalid_argument("Wrong number of momentum components");
-    return dispersion(k.data());
 }
 
 double lattice::dispersion_square_average() const
