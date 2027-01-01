@@ -21,6 +21,7 @@
 #include <alps/params.hpp>
 
 #include <iostream>
+#include <stdexcept>
 
 namespace {
 
@@ -32,8 +33,9 @@ void define_parameters(alps::params& p)
         .define<double>("beta", 1, "inverse temperature")
         .define<int>("nfermionic", 40, "number of positive fermionic frequencies")
         .define<int>("nbosonic", 1, "number of non-negative bosonic frequencies")
-        .define<int>("dim", 2, "dimension of the hypercubic lattice (sets the hybridization function)")
-        .define<double>("t", 1.0, "hopping (sets the hybridization function)")
+        .define<int>("dim", 2, "dimension of the hypercubic lattice, for the hybridization function: that of the lattice in opendf, 1 for "
+                     "cubic1d, 2 for square, and so on")
+        .define<double>("t", 1.0, "hopping, for the hybridization function: that in opendf")
         .define<std::string>("output", "output.h5", "output file")
         .define<std::string>("section", "atomic", "group of the output file to write");
 }
@@ -60,9 +62,11 @@ int main(int argc, char* argv[])
             std::cerr << "Error: opendf_atomic does not have these parameters. See opendf_atomic --help." << std::endl;
             return 1;
         }
+        const std::string output_file = p["output"], section = p["section"];
+        if (section.empty()) throw std::invalid_argument("section must have a name");
+        opendf::check_writable(output_file);
         const opendf::df_input in =
             opendf::atomic_limit_input(p["U"], p["beta"], p["nfermionic"], p["nbosonic"], p["dim"], p["t"]);
-        const std::string output_file = p["output"], section = p["section"];
         std::cout << "Saving data to " << output_file << " /" << section << std::endl;
         alps::hdf5::archive ar(output_file, "w");
         opendf::io::write_input(ar, section, in);

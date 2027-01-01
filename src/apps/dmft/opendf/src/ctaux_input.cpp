@@ -301,8 +301,10 @@ ctaux_run read_run(std::string const& file)
     r.seed = parameter<int>(ar, "SEED");
 
     std::uint64_t count = 0;
-    ar[results + "Sign/count"] >> count;
     double sign = 0;
+    if (!ar.is_data(results + "Sign/count") || !ar.is_data(results + "Sign/mean/value"))
+        throw std::runtime_error(file + ": no average Sign. Is the run complete?");
+    ar[results + "Sign/count"] >> count;
     ar[results + "Sign/mean/value"] >> sign;
     if (count == 0 || !(sign > 0)) throw std::runtime_error(file + ": no measurements");
     r.weight = double(count);

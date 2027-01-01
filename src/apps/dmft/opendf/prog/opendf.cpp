@@ -26,7 +26,6 @@
 #include <alps/utilities/mpi.hpp>
 #endif
 
-#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -34,9 +33,6 @@
 #include <map>
 #include <set>
 #include <sstream>
-#include <system_error>
-
-#include <unistd.h>
 
 using namespace opendf;
 
@@ -64,7 +60,8 @@ void define_parameters(alps::params& p)
                         "tp = t gives the isotropic triangular lattice). Required for these two lattices, except "
                         "with ctaux input, where the default is that of the run; the others do not have it")
         .define<int>("kpts", 16, "number of k-points along each axis of the Brillouin zone")
-        .define<double>("mu", 0.0, "chemical potential; only shifts the self-energies that are saved")
+        .define<double>("mu", 0.0, "chemical potential of the DMFT calculation; only shifts the self-energies that are saved. The opendf layout "
+                        "does not contain it. With ctaux input it is that of the run")
         .define<std::string>("input", "output.h5",
                              "file with the impurity Green's function and vertex: the sim.h5 of ctaux, or several separated "
                              "by commas, or a file in the opendf layout")
@@ -161,8 +158,10 @@ std::vector<std::string> split(std::string const& list)
 {
     std::vector<std::string> out;
     std::istringstream s(list);
-    for (std::string item; std::getline(s, item, ',');)
-        if (!item.empty()) out.push_back(item);
+    for (std::string item; std::getline(s, item, ',');) {
+        const auto first = item.find_first_not_of(" \t"), last = item.find_last_not_of(" \t");
+        if (first != std::string::npos) out.push_back(item.substr(first, last - first + 1));
+    }
     return out;
 }
 
@@ -334,17 +333,33 @@ void check_values(alps::params const& p)
              {"kpts", 1}, {"nbosonic", 1}, {"df_sc_iter", 0}, {"n_bs_iter", 1}, {"eigenvalue_max_iter", 0}})
         if (p[at_least.first].as<int>() < at_least.second)
             throw std::invalid_argument(at_least.first + " must be at least " + std::to_string(at_least.second));
+    for (std::string name : {"t", "tp", "mu", "df_sc_mix", "df_sc_cutoff", "bs_mix", "ctaux_bath_tolerance"})
+        if (!std::isfinite(p[name].as<double>())) throw std::invalid_argument(name + " must be a finite number");
+    if (p["ctaux_bath_tolerance"].as<double>() < 0) throw std::invalid_argument("ctaux_bath_tolerance must not be negative");
     for (std::string name : {"df_sc_mix", "bs_mix"})
         if (!(p[name].as<double>() > 0)) throw std::invalid_argument(name + " must be positive");
 }
 
-/// Otherwise a mistake in `output` shows only after the calculation.
-void check_writable(std::string const& file)
+/// Parameters that would have no effect with this input format.
+void check_format(alps::params const& p, std::string const& format)
 {
-    namespace fs = std::filesystem;
-    const fs::path dir = fs::path(file).has_parent_path() ? fs::path(file).parent_path() : fs::path(".");
-    if (::access(fs::exists(file) ? file.c_str() : dir.c_str(), W_OK) != 0)
-        throw std::runtime_error("Cannot write output=" + file + ": " + std::generic_category().message(errno));
+    if (format != "opendf" && format != "ctaux") throw std::invalid_argument("input_format is opendf or ctaux");
+    alps::params defaults;
+    define_parameters(defaults);
+    const auto changed = [&](std::string const& name) {
+        return name == "ctaux_bath_tolerance" ? p[name].as<double>() != defaults[name].as<double>()
+                                              : p[name].as<std::string>() != defaults[name].as<std::string>();
+    };
+    if (format == "opendf") {
+        for (std::string name : {"ctaux_greens", "ctaux_one_particle", "ctaux_bath_tolerance"})
+            if (changed(name))
+                throw std::invalid_argument(name + " needs input_format=ctaux, but the input is read in the opendf layout");
+    } else {
+        if (changed("inp_section"))
+            throw std::invalid_argument("inp_section is for the opendf layout, but the input is from ctaux");
+        if (changed("ctaux_bath_tolerance") && p["ctaux_one_particle"].as<std::string>().empty())
+            throw std::invalid_argument("ctaux_bath_tolerance needs ctaux_one_particle");
+    }
 }
 
 /// What the calculation needs, from the files and parameters.
@@ -377,6 +392,7 @@ void prepare(job& j, int processes)
     const std::string input_name = p["input"];
     const std::string section = p["inp_section"];
     const std::string output_file = p["output"];
+    check_values(p);
     lattice lat = lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]);
     if (!p.supplied("input_format") && !split(input_name).empty()) {
         alps::hdf5::archive ar = io::open_input(split(input_name)[0]);
@@ -389,10 +405,7 @@ void prepare(job& j, int processes)
                                     "--tp=0.3. Without it, this is the square lattice: lattice=square");
     const std::string format = p["input_format"];
     const std::string one_particle = p["ctaux_one_particle"];
-    if (format != "opendf" && format != "ctaux") throw std::invalid_argument("input_format is opendf or ctaux");
-    if (format != "ctaux" && !one_particle.empty())
-        throw std::invalid_argument("ctaux_one_particle needs input_format=ctaux");
-    check_values(p);
+    check_format(p, format);
     check_writable(output_file);
     alps::print_citations(std::cout, "opendf");
     print_section("Ladder dual fermions on the " + p["lattice"].as<std::string>() + " lattice");
@@ -441,7 +454,11 @@ void prepare(job& j, int processes)
         std::cout << "Vertex at " << 2 * data.nfermionic << " fermionic and " << 2 * data.nbosonic + 1
                   << " bosonic frequencies, beta = " << data.beta << std::endl;
         // dca's self-energy is 1/g0 - 1/g; with this mu the saved self-energies follow it.
-        if (!p.supplied("mu")) p["mu"] = mu;
+        if (!p.supplied("mu"))
+            p["mu"] = mu;
+        else if (std::abs(p["mu"].as<double>() - mu) > 1e-9 * (1 + std::abs(mu)))
+            throw std::invalid_argument("mu = " + std::to_string(p["mu"].as<double>()) + " is not the chemical potential of the ctaux "
+                                        "run, " + std::to_string(mu) + ". Leave it out: it is taken from the run");
     }
     p["beta"] = in.fgrid.beta;
     print_section("parameters");
@@ -504,7 +521,10 @@ int judge(ladder_df const& df, alps::params const& p, input_sources const& sourc
                       << " (W, q, channel) point(s) the eigenvalue solver failed, so it is unknown whether the ladder "
                          "series converges there. A larger eigenvalue_max_iter may help."
                       << std::endl;
-        if (st.ladder_valid())
+        if (!susc.finite)
+            std::cerr << "Error: the susceptibilities contain NaN or infinite values although the ladder converges. Set "
+                         "save_susc=0 to save the results without them." << std::endl;
+        else if (st.ladder_valid())
             std::cerr << "Error: the self-energy is valid, but the susceptibilities, which are for all bosonic "
                          "frequencies of the vertex, are not: beyond nbosonic the ladder diverges at "
                       << susc.divergent_points << " (W, q, channel) point(s) and could not be checked at "
@@ -566,15 +586,21 @@ int run(job& j, process_group const& procs, double reading)
     const bool save_susc = p["save_susc"];
     ladder_check susc;
     if (save_susc) susc = df.check_ladder(df.bgrid().n_min, df.bgrid().n_max());
-    if (const int code = on_root(procs, [&] { return judge(df, p, j.sources, susc); })) return code;
 
     std::vector<ladder_point> points; // all bosonic frequencies, spin and charge
     std::vector<Eigen::ArrayXcd> susceptibilities;
-    if (save_susc) {
+    if (save_susc && ((df.status().ladder_valid() && susc.valid()) || p["allow_bs_divergence"].as<bool>())) {
         for (int m = df.bgrid().n_min; m <= df.bgrid().n_max(); ++m)
             for (channel c : {channel::magnetic, channel::density}) points.emplace_back(m, c);
         susceptibilities = df.vertex_susceptibilities(points);
+        // They are NaN where the ladder diverges or was not checked, which susc counts. Nowhere else.
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            const Eigen::ArrayXcd eigenvalues = df.leading_eigenvalues(points[i].second, points[i].first);
+            for (Eigen::Index q = 0; q < eigenvalues.size(); ++q)
+                if (eigenvalues[q].real() < 1 && !std::isfinite(std::abs(susceptibilities[i][q]))) susc.finite = false;
+        }
     }
+    if (const int code = on_root(procs, [&] { return judge(df, p, j.sources, susc); })) return code;
     if (p["fluct_diag"].as<bool>()) df.compute_full_diag_vertex(dp);
     const double checking = lap();
     return on_root(procs, [&] {

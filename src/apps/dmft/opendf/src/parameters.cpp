@@ -10,12 +10,17 @@
  *****************************************************************************/
 
 #include "opendf/parameters.hpp"
+#include "opendf/io.hpp"
 
 #include <alps/hdf5/archive.hpp>
 
+#include <cerrno>
 #include <filesystem>
 #include <sstream>
 #include <stdexcept>
+#include <system_error>
+
+#include <unistd.h>
 
 namespace opendf {
 
@@ -67,6 +72,21 @@ void check_arguments(int argc, char const* const* argv, alps::params const& know
             if (data) throw std::invalid_argument(arg + " has no parameters. If it is the data, write --input=" + arg);
         }
     }
+}
+
+void check_writable(std::string const& file)
+{
+    namespace fs = std::filesystem;
+    const std::string cannot = "Cannot write output=" + file + ": ";
+    if (fs::is_directory(file)) throw std::runtime_error(cannot + "it is a directory");
+    const fs::path dir = fs::path(file).has_parent_path() ? fs::path(file).parent_path() : fs::path(".");
+    if (::access(fs::exists(file) ? file.c_str() : dir.c_str(), W_OK) != 0)
+        throw std::runtime_error(cannot + std::generic_category().message(errno));
+    if (fs::is_regular_file(file) && fs::file_size(file) > 0) try {
+            io::open_input(file);
+        } catch (std::exception const&) {
+            throw std::runtime_error(cannot + "the file exists and is not HDF5, or is still being written");
+        }
 }
 
 } // namespace opendf

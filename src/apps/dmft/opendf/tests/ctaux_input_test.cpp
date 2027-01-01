@@ -237,8 +237,9 @@ TEST(ctaux_input, staged_bath_of_an_insulator)
 
 namespace {
 
-/// The datasets of a sim.h5 that opendf reads.
-void write_sim(std::string const& file, ctaux_data const& d, int seed = 1, std::uint64_t count = 10, double V = 0)
+/// The datasets of a sim.h5 that opendf reads. ctaux saves all means multiplied by the average sign.
+void write_sim(std::string const& file, ctaux_data const& d, int seed = 1, std::uint64_t count = 10, double V = 0,
+               double sign = 1)
 {
     alps::hdf5::archive ar(file, "w");
     ar["/parameters/BETA"] << d.beta;
@@ -255,10 +256,10 @@ void write_sim(std::string const& file, ctaux_data const& d, int seed = 1, std::
         ar[std::string("/parameters/") + flag] << false;
     const std::string results = "/simulation/results/";
     ar[results + "Sign/count"] << count;
-    ar[results + "Sign/mean/value"] << 1.0;
+    ar[results + "Sign/mean/value"] << sign;
     auto write = [&](std::string const& name, std::string const& tail, std::vector<std::complex<double>> const& x) {
         std::vector<double> re, im;
-        for (auto const& v : x) re.push_back(v.real()), im.push_back(v.imag());
+        for (auto const& v : x) re.push_back(sign * v.real()), im.push_back(sign * v.imag());
         ar[results + name + "re" + tail + "/mean/value"] << re;
         ar[results + name + "im" + tail + "/mean/value"] << im;
     };
@@ -363,13 +364,15 @@ TEST(ctaux_input, files_of_different_runs)
     ctaux_data b = a; // another seed
     b.g *= 1.0 + 1e-6;
     b.g4_ud[0] *= 1.01;
+    b.g4_ud[0](0, 1) *= 1.1; // the order of the two frequencies, in which the exact G4 is symmetric
     write_sim(sim_a, a, 1, 10);
     write_greens(greens_a, same_run(a));
-    write_sim(sim_b, b, 2, 30);
+    write_sim(sim_b, b, 2, 30, 0, 0.6);
     write_greens(greens_b, same_run(b));
 
     const ctaux_data mean = io::read_ctaux({sim_a, sim_b}, {greens_a, greens_b});
     EXPECT_LT((mean.g - (0.25 * a.g + 0.75 * b.g)).abs().maxCoeff(), 1e-14);
+    EXPECT_LT((io::read_ctaux({sim_b}, {greens_b}).g4_uu[0] - b.g4_uu[0]).norm(), 1e-12 * b.g4_uu[0].norm());
     EXPECT_LT((mean.g4_ud[0] - (0.25 * a.g4_ud[0] + 0.75 * b.g4_ud[0])).norm(), 1e-12 * a.g4_ud[0].norm());
 
     const auto read = [](std::vector<std::string> sims, std::vector<std::string> greens) {
@@ -417,6 +420,9 @@ TEST(ctaux_input, files_of_different_runs)
     expect_error(read({sim_x}, {greens_a}), "U^2");
     write_sim(sim_x, a, 1, 10, 0.5);
     expect_error(read({sim_x}, {greens_a}), "V is not 0");
+    write_sim(sim_x, a);
+    alps::hdf5::archive(sim_x, "w").delete_group("/simulation/results/Sign");
+    expect_error(read({sim_x}, {greens_a}), sim_x + ": no average Sign");
 }
 
 TEST(ctaux_input, lattice_of_the_run)
@@ -500,4 +506,17 @@ TEST(ctaux_input, staged_files)
     EXPECT_NE(run_opendf(direct + " --t=0.11"), 0);
     EXPECT_NE(run_opendf(direct + " --ctaux_bath_tolerance=1e-3 --ctaux_one_particle=" + one), 0);
     EXPECT_NE(run_opendf(direct + " --ctaux_one_particle=" + sim), 0);
+    // mu is that of the run, and may be given if it agrees
+    EXPECT_EQ(run_opendf(direct + " --mu=0.2"), 0);
+    EXPECT_NE(run_opendf(direct + " --mu=0.3"), 0);
+    // parameters that would have no effect
+    EXPECT_NE(run_opendf(direct + " --inp_section=atomic"), 0);
+    EXPECT_NE(run_opendf(direct + " --ctaux_bath_tolerance=0.1"), 0);
+    // a list of files with a space after the comma
+    const std::string sim_2 = file("sim_2.h5"), greens_2 = file("greens_2.h5");
+    ctaux_data second = d;
+    second.g *= 1.0 + 1e-6;
+    write_sim(sim_2, second, 2);
+    write_greens(greens_2, same_run(second));
+    EXPECT_EQ(run_opendf("--output=" + out + " '--input=" + sim + ", " + sim_2 + "' '--ctaux_greens=" + greens + ", " + greens_2 + "'"), 0);
 }

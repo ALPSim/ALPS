@@ -29,4 +29,8 @@ bool has_unknown_parameters(alps::params const& p, alps::params const& known, st
 /// separated from its name (--name value), and an HDF5 file without parameters, such as the input data.
 void check_arguments(int argc, char const* const* argv, alps::params const& known);
 
+/// Throws if results cannot be written to this file: no permission, a directory, or a file with other
+/// content than HDF5, which would be replaced.
+void check_writable(std::string const& file);
+
 } // namespace opendf

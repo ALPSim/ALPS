@@ -96,7 +96,14 @@ TEST(cli, divergent_ladder)
     const std::string lattice = " --lattice=square --kpts=4 --inp_section=atomic";
     ASSERT_EQ(run(opendf_exe + lattice + " --input=" + output + " --output=" + output), 0);
 
-    EXPECT_EQ(run(opendf_exe + lattice + " --input=" + input + " --output=" + output), 2);
+    // The log says it when it happens, once.
+    const std::string log = opendf_test::temp_file("cli_divergent.log");
+    const int status = std::system((opendf_exe + lattice + " --input=" + input + " --output=" + output + " > " + log + " 2>&1").c_str());
+    EXPECT_EQ(WIFEXITED(status) ? WEXITSTATUS(status) : -1, 2);
+    std::ifstream in(log);
+    const std::string text(std::istreambuf_iterator<char>(in), {}), warning = "Warning: in DF iteration 0 the ladder series diverges";
+    EXPECT_LT(text.find(warning), text.find("DF iteration 1:")) << text;
+    EXPECT_EQ(text.find("the ladder series diverges", text.find(warning) + warning.size()), text.find("the ladder series diverges or was not summed: ")) << text;
     {
         alps::hdf5::archive ar(output, "r");
         bool valid = true;
@@ -282,6 +289,12 @@ TEST(cli, mistakes_in_the_input)
     const std::string atomic = common + " --inp_section=atomic";
     expect_refused(atomic + " --df_sc_mix=0", file, "df_sc_mix must be positive\n");
     expect_refused(atomic + " --df_sc_iter=-1", file, "df_sc_iter must be at least 0\n");
+    expect_refused(atomic + " --t=nan", file, "t must be a finite number\n");
+    expect_refused(atomic + " --df_sc_cutoff=nan", file, "df_sc_cutoff must be a finite number\n");
+    expect_refused(atomic + " --ctaux_bath_tolerance=-1", file, "ctaux_bath_tolerance must not be negative\n");
+    for (std::string option : {"ctaux_greens=x.h5", "ctaux_one_particle=x.h5", "ctaux_bath_tolerance=0.1"})
+        expect_refused(atomic + " --" + option, file, option.substr(0, option.find('=')) + " needs input_format=ctaux");
+    expect_refused(std::string(OPENDF_ATOMIC_EXECUTABLE) + " --section=", file, "section must have a name\n");
     expect_refused(opendf_exe + " --lattice=square --input=missing.h5", file, "Error: No file missing.h5\n");
     const std::string text = opendf_test::temp_file("cli_mistakes.txt");
     std::ofstream(text) << "text\n";
@@ -292,10 +305,16 @@ TEST(cli, mistakes_in_the_input)
     expect_refused(std::string(OPENDF_ATOMIC_EXECUTABLE) + " --U 4", file, "Write --U=4,");
     expect_refused(opendf_exe + " " + file, file, "write --input=" + file + "\n");
 
+    // An output file with other content, which would be replaced
+    expect_refused(atomic, text, "the file exists and is not HDF5");
+    expect_refused(std::string(OPENDF_ATOMIC_EXECUTABLE), text, "the file exists and is not HDF5");
+
     const std::string log = opendf_test::temp_file("cli_mistakes.log"), dir = opendf_test::temp_file("no_such_directory");
     EXPECT_NE(std::system((atomic + " --output=" + dir + "/x.h5 > " + log + " 2>&1").c_str()), 0);
     EXPECT_NE(content(log).find("Cannot write output="), std::string::npos) << content(log);
     EXPECT_EQ(content(log).find("DF iteration"), std::string::npos) << content(log);
+    EXPECT_NE(std::system((atomic + " --output=" + std::filesystem::temp_directory_path().string() + " > " + log + " 2>&1").c_str()), 0);
+    EXPECT_NE(content(log).find("it is a directory"), std::string::npos) << content(log);
 }
 
 // The parameters of an earlier run, which include the beta and run_time that it added, can be
