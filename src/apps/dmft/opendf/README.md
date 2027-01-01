@@ -27,9 +27,9 @@ only with `ALPS_ENABLE_NFFT=ON`. Tests: [tests/README.md](tests/README.md).
 opendf_run params.ini
 ```
 
-It is a script without physics of its own: it runs `dca` with `ctaux` to converge DMFT (`dmft/`), the same programs measure the two-particle Green's function in one longer iteration (`vertex/`), and `opendf_run` then runs `opendf` on
-that result (`df/`). `opendf_run --help` lists the parameters. Each directory keeps its
-parameter file, log and command (`command.sh`), to go on by hand. Not installed on Windows.
+It is a script without physics of its own: it runs `dca` with `ctaux` to converge DMFT (`dmft/`), then one longer iteration that
+measures the two-particle Green's function (`vertex/`), and then the ALPS `opendf` code on that result (`df/`). `opendf_run --help`
+lists the parameters. Each directory keeps its parameter file, log and command (`command.sh`). Not installed on Windows.
 
 ## `opendf` on its own
 
@@ -53,8 +53,9 @@ For another lattice, give `opendf_atomic` its dimension and hopping (`--dim`, `-
 
 `mpirun -n 8 opendf params.ini` gives the results of the serial run bit for bit, and pays when that takes more than about ten
 seconds. The work is divided over pairs of a bosonic frequency and a symmetry class of q (153 classes for 32×32 on the square
-lattice), so the processes can outnumber the bosonic frequencies. Start-up and file access are not divided. 64×64 k-points with 32 positive fermionic and 5 bosonic frequencies took 63 s on one core and 9.2 s on eight (AMD Ryzen 7
-5800X), with 71 MB per process. Without `ALPS_ENABLE_MPI`, `mpirun` starts independent copies that all write the same file.
+lattice), so the processes can outnumber the bosonic frequencies. Start-up and file access are not divided. 64×64 k-points with 32
+positive fermionic and 5 bosonic frequencies took 63 s on one core and 9.2 s on eight (AMD Ryzen 7 5800X), with 71 MB per process.
+Without `ALPS_ENABLE_MPI`, `mpirun` starts independent copies that all write the same file.
 
 ## Input from another solver
 
