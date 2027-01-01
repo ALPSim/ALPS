@@ -108,8 +108,8 @@ void define_parameters(alps::params& p)
         .define<std::string>("diff_file", "", "text file for the convergence history (none if empty)")
         .define<bool>("save_susc", true, "save susceptibilities")
         .define<bool>("add_lattice_bubble", false,
-                      "add the lattice bubble to the susceptibility. It is summed over the frequencies of the grid "
-                      "only, which converges slowly: consider adding it yourself")
+                      "add the lattice bubble, summed over the frequencies of the grid only, to spin_susc and "
+                      "charge_susc. spin_susc_full and charge_susc_full always have it, over all frequencies")
         .define<bool>("fluct_diag", false, "perform fluctuation diagnostics");
 }
 
@@ -193,19 +193,16 @@ void print_summary(ladder_df const& df, gk_type const& sigma_lat, Eigen::ArrayXc
         std::cout << "  k = " << point(flat) << ": Re " << rounded(sigma_lat(flat, w0).real()) << ", Im "
                   << rounded(sigma_lat(flat, w0).imag()) << "\n";
     if (spin.size() > 0 && susc_valid) {
-        std::cout << "Largest static susceptibility as saved, "
-                  << (p["add_lattice_bubble"].as<bool>() ? "with the lattice bubble"
-                                                         : "without the lattice bubble, so it can be negative (add_lattice_bubble=1 adds it)")
-                  << ":\n";
+        std::cout << "Largest static susceptibility, with the lattice bubble:\n";
         for (auto const& s : {std::make_pair("spin", &spin), std::make_pair("charge", &charge)}) {
             Eigen::Index q;
             const double largest = s.second->real().maxCoeff(&q);
-            std::cout << "  " << s.first << "_susc " << largest << " at q = " << point(int(q)) << "\n";
+            std::cout << "  " << s.first << "_susc_full " << largest << " at q = " << point(int(q)) << "\n";
         }
-        std::cout << "  (with the bubble, the susceptibility of n_up - n_dn is 4 spin_susc)\n";
+        std::cout << "  (the susceptibility of n_up - n_dn is 4 times that of spin)\n";
     }
     std::cout << "Saved in " << p["output"].as<std::string>() << ": /df/sigma_lat and /df/glat (frequency, k)"
-              << (spin.size() > 0 ? ", /df/spin_susc_W..._k and /df/charge_susc_W..._k (q)" : "")
+              << (spin.size() > 0 ? ", /df/spin_susc_full_W..._k and /df/charge_susc_full_W..._k (q)" : "")
               << ", and what is valid in /df/status" << std::endl;
 }
 
@@ -287,21 +284,26 @@ void save(ladder_df const& df, gw_type const& delta_update, std::vector<Eigen::A
     Eigen::ArrayXcd static_spin, static_charge;
     if (p["save_susc"].as<bool>()) {
         const bool add_bubble = p["add_lattice_bubble"];
+        const std::vector<Eigen::ArrayXcd> full_bubble = df.full_lattice_bubble();
         mesh_fft fft(mesh.dim, mesh.n);
         for (int ib = 0; ib < bgrid.size; ++ib) {
             const int m = bgrid.n(ib);
             const std::string w = susc_name(bgrid, ib);
             Eigen::ArrayXcd spin = susceptibilities[2 * ib], charge = susceptibilities[2 * ib + 1];
+            const Eigen::ArrayXcd spin_full = df.with_bubble(channel::magnetic, spin, full_bubble[std::abs(m)]);
+            const Eigen::ArrayXcd charge_full = df.with_bubble(channel::density, charge, full_bubble[std::abs(m)]);
+            io::write(ar, top + "/spin_susc_full" + w + "_k", mesh, spin_full);
+            io::write(ar, top + "/charge_susc_full" + w + "_k", mesh, charge_full);
+            if (m == 0) {
+                static_spin = spin_full;
+                static_charge = charge_full;
+            }
             if (add_bubble) {
                 const Eigen::ArrayXcd bubble = df.lattice_bubble(m);
                 spin = df.with_bubble(channel::magnetic, spin, bubble);
                 charge = df.with_bubble(channel::density, charge, bubble);
             }
             if (spin.abs().mean() < 1e-12) continue; // nothing at this frequency (false for NaN)
-            if (m == 0) {
-                static_spin = spin;
-                static_charge = charge;
-            }
             io::write(ar, top + "/spin_susc" + w + "_k", mesh, spin);
             io::write(ar, top + "/charge_susc" + w + "_k", mesh, charge);
             io::write(ar, top + "/spin_susc" + w + "_r", mesh, fft.backward(spin), true);

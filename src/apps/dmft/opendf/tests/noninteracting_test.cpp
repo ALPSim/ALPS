@@ -13,6 +13,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
+
 using namespace opendf;
 
 // U = 0: the vertex vanishes. With the local non-interacting Green's function as "impurity"
@@ -56,5 +59,27 @@ TEST(noninteracting, exact_lattice_green_function)
             EXPECT_LT(std::abs(df.sigma_dmft(mu)[w]), 1e-12);
         }
         EXPECT_LT(df.sigma_lat(mu).abs().maxCoeff(), 1e-10);
+
+        // The bubble over all frequencies: 1/N sum_k [f(e_k) - f(e_k+q)] / (iW + e_k+q - e_k).
+        const auto fermi = [&](double e) { return 1 / (std::exp(beta * (e - mu)) + 1); };
+        const std::vector<Eigen::ArrayXcd> bubble = df.full_lattice_bubble();
+        ASSERT_EQ(bubble.size(), 2u);
+        double deviation = 0;
+        for (int m = 0; m < 2; ++m)
+            for (int q = 0; q < mesh.size(); q += 1 + mesh.size() / 50) {
+                const std::complex<double> W(0, 2 * m * pi / beta);
+                std::complex<double> exact = 0;
+                for (int k = 0; k < mesh.size(); ++k) {
+                    std::vector<int> kq = mesh.indices(k);
+                    for (int d = 0; d < mesh.dim; ++d) kq[d] = (kq[d] + mesh.indices(q)[d]) % mesh.n;
+                    const double e1 = eps[k], e2 = eps[mesh.flat(kq)];
+                    if (m == 0 && std::abs(e1 - e2) < 1e-9)
+                        exact += beta * fermi(e1) * (1 - fermi(e1));
+                    else
+                        exact += (fermi(e1) - fermi(e2)) / (W + e2 - e1);
+                }
+                deviation = std::max(deviation, std::abs(bubble[m][q] - exact / double(mesh.size())));
+            }
+        EXPECT_LT(deviation, 1e-9) << name;
     }
 }

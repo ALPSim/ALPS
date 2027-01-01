@@ -163,6 +163,12 @@ public:
     static Eigen::ArrayXcd with_bubble(channel c, Eigen::ArrayXcd vertex_part, Eigen::ArrayXcd const& bubble);
     /// The bubble of the lattice Green's function, summed over the frequencies of the grid only.
     Eigen::ArrayXcd lattice_bubble(int m) const;
+    /// The bubble -T/N sum_{w, k} G(w, k) G(w + W_m, k + q) of the lattice Green's function, summed over
+    /// all Matsubara frequencies, for m = 0, 1, ... up to the largest |m| of the vertex; it is the same
+    /// at -m. Beyond the fermionic grid G is that of DMFT, with the high-frequency form of its
+    /// self-energy from the ends of the grid. Exact at U = 0.
+    std::vector<Eigen::ArrayXcd> full_lattice_bubble() const;
+
     /// Leading eigenvalue (largest real part) of V chi at bosonic frequency W_m for every mesh
     /// point q. An eigenvalue that reaches 1 marks an instability in that channel. NaN where
     /// the eigenvalue solver failed.

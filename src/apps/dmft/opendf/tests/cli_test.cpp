@@ -33,6 +33,8 @@
 
 #include "test_utils.hpp"
 
+using namespace opendf;
+
 namespace {
 
 int run(std::string const& command)
@@ -218,6 +220,42 @@ TEST(cli, nbosonic_and_the_vertex)
     EXPECT_TRUE(warns(""));
     EXPECT_FALSE(warns(" --nbosonic=1"));
     EXPECT_FALSE(warns(" --nbosonic=3"));
+}
+
+// U = 0: there is no vertex part, and the full susceptibilities are the exact ones of free
+// electrons, for S_z = (n_up - n_dn) / 2 and for (n_up + n_dn) / sqrt(2).
+TEST(cli, full_susceptibility_of_free_electrons)
+{
+    const double beta = 2.0;
+    const int n = 4;
+    const lattice lat = lattice::from_name("square", 1.0);
+    const kmesh mesh(2, n);
+    std::vector<double> eps;
+    for (int k = 0; k < mesh.size(); ++k)
+        eps.push_back(lat.dispersion({mesh.value(mesh.indices(k)[0]), mesh.value(mesh.indices(k)[1])}));
+    df_input in = opendf_test::empty_input(beta, 5, 1);
+    for (int w = 0; w < in.fgrid.size; ++w) {
+        for (double e : eps) in.gw[w] += 1.0 / (in.fgrid.value(w) - e) / double(mesh.size());
+        in.delta[w] = in.fgrid.value(w) - 1.0 / in.gw[w];
+    }
+    const std::string file = opendf_test::temp_file("cli_free.h5");
+    {
+        alps::hdf5::archive ar(file, "w");
+        io::write_input(ar, "free", in);
+    }
+    ASSERT_EQ(run(opendf_exe + " --lattice=square --kpts=4 --inp_section=free --input=" + file + " --output=" + file), 0);
+
+    // At q = (pi, pi), where e(k + q) = -e(k)
+    double exact = 0;
+    for (double e : eps) exact += (std::abs(e) < 1e-9 ? beta / 4 : std::tanh(beta * e / 2) / (2 * e)) / mesh.size();
+    const auto at_pi_pi = [&](std::string const& name) {
+        alps::hdf5::archive ar(file, "r");
+        std::vector<double> v(2 * mesh.size());
+        ar.read("/df/" + name + "_W0.000000_k/data", v.data(), {std::size_t(n), std::size_t(n), 2});
+        return v[2 * mesh.flat({n / 2, n / 2})];
+    };
+    EXPECT_NEAR(at_pi_pi("spin_susc_full"), 0.5 * exact, 1e-9);
+    EXPECT_NEAR(at_pi_pi("charge_susc_full"), exact, 1e-9);
 }
 
 // A misspelled parameter would otherwise leave the default in place.

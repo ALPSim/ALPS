@@ -488,6 +488,55 @@ Eigen::ArrayXcd ladder_df::lattice_bubble(int m) const
     return out;
 }
 
+std::vector<Eigen::ArrayXcd> ladder_df::full_lattice_bubble() const
+{
+    const double beta = in_.fgrid.beta;
+    const int box = nw() / 2; // n = -box ... box - 1
+
+    // Beyond the box the lattice Green's function is that of DMFT, 1 / (iw + mu - Sigma(iw) - e(k)), where
+    // iw + mu - Sigma = 1/g + Delta. Its high-frequency form iw + a + i b / w, the constant and the 1/(iw)
+    // term of Sigma, is taken from the ends of the box.
+    double a = 0, b = 0;
+    for (int w : {0, nw() - 1}) {
+        const double freq = in_.fgrid.value(w).imag();
+        const std::complex<double> rest = 1.0 / in_.gw[w] + in_.delta[w] - I * freq;
+        a += 0.5 * rest.real();
+        b += 0.5 * rest.imag() * freq;
+    }
+    b = std::max(b, 0.0); // a negative value is noise
+    const auto green = [&](int n) { // in real space
+        if (in_.fgrid.contains(n)) return fft_.forward(glat_.col(in_.fgrid.index(n)));
+        const double freq = (2 * n + 1) * pi / beta;
+        return fft_.forward(1.0 / (std::complex<double>(a, freq + b / freq) - disp_.cast<std::complex<double>>()));
+    };
+
+    // Explicit sum for n = -L - m ... L - 1. With v = w + W_m / 2 the terms at v and -v together are an even
+    // function, 2 / (beta v^2) + c(q) / v^4 + ...; c(q) is taken from the last pair, and the rest summed
+    // with these two terms (midpoint rule). L is chosen such that v is 20 times any other energy.
+    const int mmax = std::max(std::abs(in_.bgrid.n_min), std::abs(in_.bgrid.n_max()));
+    const double h = 2 * pi / beta;
+    const double energy = (disp_ - a).abs().maxCoeff() + std::sqrt(b) + mmax * h;
+    const int L = std::max(box + mmax, static_cast<int>(std::ceil(20 * energy / h))) + 1;
+    std::vector<Eigen::ArrayXcd> sum(mmax + 1, Eigen::ArrayXcd::Zero(nk())), last(sum), g(mmax + 1);
+    for (int n = -L - mmax; n < L + mmax; ++n) {
+        g[(n + L + mmax) % (mmax + 1)] = green(n);
+        for (int m = 0; m <= mmax; ++m) {
+            const int lower = n - m; // the product of G at `lower` and lower + m = n
+            if (lower < -L - m || lower >= L) continue;
+            const Eigen::ArrayXcd term = g[(lower + L + mmax) % (mmax + 1)] * g[(n + L + mmax) % (mmax + 1)];
+            sum[m] += term;
+            if (lower == -L - m || lower == L - 1) last[m] += term;
+        }
+    }
+    for (int m = 0; m <= mmax; ++m) {
+        const double norm = -beta * nk(), v = (L - 0.5 + 0.5 * m) * h, v1 = v + 0.5 * h;
+        const Eigen::ArrayXcd c = (fft_.backward(last[m]) / norm - 2 / (beta * v * v)) * std::pow(v, 4);
+        sum[m] = fft_.backward(sum[m]) / norm + 2 / beta * (1 / (h * v1) - h / (12 * std::pow(v1, 3)))
+                 + c / (3 * h * std::pow(v1, 3));
+    }
+    return sum;
+}
+
 void ladder_df::compute_full_diag_vertex(df_parameters const& p)
 {
     check_nbosonic(in_.bgrid, p.nbosonic);
