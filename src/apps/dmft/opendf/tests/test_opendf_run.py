@@ -196,8 +196,8 @@ def test_stage_by_stage_is_the_same_and_nothing_is_repeated(tmp_path):
     ({"BETA": "three"}, "must be a number"),
     ({"df_sc_iter": "1.5"}, "must be an integer"),
     ({"sc.ADJUST_MU": "maybe"}, "must be true or false"),
-    ({"nbosonic": "5"}, "NOMEGA4_BOSE + 1 = 4"),
-    ({"NMATSUBARA": "66"}, "at least NOMEGA4 + NOMEGA4_BOSE = 67"),
+    ({"nbosonic": "10"}, "NOMEGA4_BOSE + 1 = 9"),
+    ({"NMATSUBARA": "71"}, "at least NOMEGA4 + NOMEGA4_BOSE = 72"),
     ({"U": "2\nU = 3"}, "given twice"),
 ])
 def test_wrong_parameters(alps, change, message):

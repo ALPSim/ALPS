@@ -54,7 +54,7 @@ OPTIONS = {
     "vertex_time": (int, None, "instead of vertex_factor: seconds of the four-point run"),
     "vertex_sweeps": (int, None, "instead of vertex_factor: sweeps of the four-point run, all processes together"),
     "NOMEGA4": (int, "64", "positive fermionic frequencies of the vertex"),
-    "NOMEGA4_BOSE": (int, "3", "positive bosonic frequencies of the vertex"),
+    "NOMEGA4_BOSE": (int, "8", "positive bosonic frequencies of the vertex"),
     "SEED": (int, "1", "random seed; the vertex stage uses SEED + 1"),
     "processes": (int, "1", "MPI processes of ctaux, and of opendf if it was built with MPI"),
     "launcher": (str, "mpirun", "how to start them: mpirun, srun, ... (followed by -n processes)"),
