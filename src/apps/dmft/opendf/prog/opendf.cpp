@@ -54,26 +54,27 @@ void define_parameters(alps::params& p)
 {
     p.description("Ladder dual fermion approximation for the Hubbard model.");
     p.define<std::string>("lattice", "lattice: " + lattice_list())
-        .define<double>("t", 1.0, "nearest-neighbor hopping")
+        .define<double>("t", 1.0, "nearest-neighbor hopping; by default that of the run with ctaux input")
         .define<double>("tp", 0.0,
                         "next-nearest-neighbor hopping (square_nnn), or hopping along one diagonal (triangular; "
-                        "tp = t gives the isotropic triangular lattice). Required for these two lattices; the "
-                        "others do not have it")
+                        "tp = t gives the isotropic triangular lattice). Required for these two lattices, except "
+                        "with ctaux input, where the default is that of the run; the others do not have it")
         .define<int>("kpts", 16, "number of k-points along each axis of the Brillouin zone")
         .define<double>("mu", 0.0, "chemical potential; only shifts the self-energies that are saved")
         .define<std::string>("input", "output.h5",
-                             "input file with the impurity Green's function and vertices; with "
-                             "input_format=ctaux the sim.h5 of ctaux, or several separated by commas")
-        .define<std::string>("inp_section", "dmft", "group of the input file to read")
+                             "file with the impurity Green's function and vertex: the sim.h5 of ctaux, or several separated "
+                             "by commas, or a file in the opendf layout")
+        .define<std::string>("inp_section", "dmft", "opendf layout: group of the input file to read")
         .define<std::string>("input_format", "opendf",
                              "opendf: g, delta and the vertex F in the opendf layout; ctaux: the output of a "
-                             "single-site dca iteration with ctaux and its two-particle measurement")
-        .define<std::string>("ctaux_greens", "Greens_0.h5",
-                             "with input_format=ctaux: the Greens_<iteration>.h5 that dca wrote in the iteration with "
+                             "single-site dca iteration with ctaux and its two-particle measurement. A sim.h5 is "
+                             "recognized if this is not given")
+        .define<std::string>("ctaux_greens", "",
+                             "ctaux input: the Greens_<iteration>.h5 that dca wrote in the iteration with "
                              "the two-particle measurement, one for each sim.h5 in `input`, in the same order. It "
-                             "supplies the bath G0")
+                             "supplies the bath G0. By default the last one in the directory of each sim.h5")
         .define<std::string>("ctaux_one_particle", "",
-                             "with input_format=ctaux, optional: the Greens_<iteration>.h5 of the converged "
+                             "ctaux input, optional: the Greens_<iteration>.h5 of the converged "
                              "one-particle run, with better statistics than the run with the vertex (opendf cannot check "
                              "that). It then supplies G, G0, Sigma and mu of the impurity; the vertex, "
                              "with its disconnected part and legs, still comes from `input` alone, and ctaux_greens "
@@ -293,9 +294,14 @@ int run(alps::params& p)
     const std::string section = p["inp_section"];
     const std::string output_file = p["output"];
     if (!p.exists("lattice")) throw std::invalid_argument("Parameter 'lattice' is required: " + lattice_list());
-    const lattice lat = lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]);
+    lattice lat = lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]);
+    if (!p.supplied("input_format") && !split(input_name).empty()) {
+        alps::hdf5::archive ar = io::open_input(split(input_name)[0]);
+        if (ar.is_group("/simulation/results") && !ar.is_group("/" + section)) p["input_format"] = std::string("ctaux");
+    }
     // The default tp = 0 would silently turn these lattices into the square lattice.
-    if (lat.type() != lattice::kind::hypercubic && lat.tp() == 0 && !p.supplied("tp"))
+    const bool no_tp = lat.type() != lattice::kind::hypercubic && lat.tp() == 0 && !p.supplied("tp");
+    if (no_tp && !(lat.type() == lattice::kind::square_nnn && p["input_format"].as<std::string>() == "ctaux"))
         throw std::invalid_argument("lattice=" + p["lattice"].as<std::string>() + " needs the hopping tp, for example "
                                     "--tp=0.3. Without it, this is the square lattice: lattice=square");
     const std::string format = p["input_format"];
@@ -315,9 +321,17 @@ int run(alps::params& p)
         in = io::read_input(input_name, section);
         sources["impurity"] = sources["vertex"] = input_name;
     } else {
+        if (p["ctaux_greens"].as<std::string>().empty()) {
+            std::string files;
+            for (std::string const& sim : split(input_name)) files += (files.empty() ? "" : ",") + io::last_greens_file(sim);
+            p["ctaux_greens"] = files;
+        }
         const std::string greens = p["ctaux_greens"];
         std::cout << "Reading the ctaux results from " << input_name << " and " << greens << std::endl;
         const ctaux_data data = io::read_ctaux(split(input_name), split(greens));
+        if (!p.supplied("t")) p["t"] = data.t;
+        if (no_tp) p["tp"] = data.tprime;
+        lat = lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]);
         check_lattice(data, lat);
         double mu = -data.g0_tail2;
         if (std::abs(mu - data.mu_parameter) > 1e-9 * (1 + std::abs(mu)))

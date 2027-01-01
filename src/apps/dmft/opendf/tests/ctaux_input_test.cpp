@@ -433,6 +433,36 @@ TEST(ctaux_input, lattice_of_the_run)
     EXPECT_THROW(check_lattice(d, lattice::from_name("square", 0.1, 0.0)), std::invalid_argument);
 }
 
+// With only the sim.h5 given, opendf finds out that it is from ctaux, takes t and t' from the run and
+// the Greens file of the last iteration from its directory.
+TEST(ctaux_input, defaults_from_the_run)
+{
+    ctaux_data d = lattice_run(0.2);
+    d.tprime = -0.03;
+    d.g0_tail3 += 4 * d.tprime * d.tprime;
+    temp_files file;
+    const std::filesystem::path dir = opendf_test::temp_file("ctaux_defaults");
+    std::filesystem::create_directory(dir);
+    const std::string sim = (dir / "sim.h5").string(), explicit_out = file("explicit.h5"), out = file("found.h5");
+    write_sim(sim, d);
+    write_greens((dir / "Greens_10.h5").string(), same_run(d));
+    ctaux_one_particle earlier = same_run(d);
+    earlier.g *= 1.01; // G of another iteration: opendf would refuse this file
+    earlier.sigma = 1.0 / earlier.g0 - 1.0 / earlier.g;
+    write_greens((dir / "Greens_9.h5").string(), earlier);
+
+    const auto run = [](std::string const& options) {
+        return std::system((std::string(OPENDF_EXECUTABLE) + " --kpts=4 " + options + " > /dev/null 2>&1").c_str());
+    };
+    ASSERT_EQ(run("--lattice=square_nnn --input_format=ctaux --t=0.1 --tp=-0.03 --input=" + sim + " --ctaux_greens=" +
+                  (dir / "Greens_10.h5").string() + " --output=" + explicit_out),
+              0);
+    ASSERT_EQ(run("--lattice=square_nnn --input=" + sim + " --output=" + out), 0);
+    EXPECT_TRUE((read_column(out, "/df/sigma_lat") == read_column(explicit_out, "/df/sigma_lat")).all());
+    EXPECT_NE(run("--lattice=square --input=" + sim + " --output=" + out), 0); // t' of the run is not 0
+    std::filesystem::remove_all(dir);
+}
+
 // From the files of separate runs through the program, at mu != 0: the DMFT self-energy it
 // reports is Sigma of the file that supplies the one-particle functions.
 TEST(ctaux_input, staged_files)

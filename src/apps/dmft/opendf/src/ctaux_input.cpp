@@ -21,7 +21,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <limits>
+#include <regex>
 #include <sstream>
 #include <stdexcept>
 
@@ -345,6 +347,22 @@ void check_companion(ctaux_run const& r, std::string const& sim_file, ctaux_one_
 }
 
 } // namespace
+
+std::string last_greens_file(std::string const& sim_file)
+{
+    namespace fs = std::filesystem;
+    const fs::path parent = fs::path(sim_file).parent_path();
+    const std::regex pattern("Greens_([0-9]{1,9})\\.h5");
+    int last = -1;
+    for (auto const& entry : fs::directory_iterator(parent.empty() ? fs::path(".") : parent)) {
+        const std::string name = entry.path().filename().string();
+        std::smatch match;
+        if (std::regex_match(name, match, pattern)) last = std::max(last, std::stoi(match[1]));
+    }
+    if (last < 0)
+        throw std::runtime_error("No Greens_<iteration>.h5 of dca next to " + sim_file + ". Name it with ctaux_greens");
+    return (parent / ("Greens_" + std::to_string(last) + ".h5")).string();
+}
 
 ctaux_data read_ctaux(std::vector<std::string> const& sim_files, std::vector<std::string> const& greens_files)
 {

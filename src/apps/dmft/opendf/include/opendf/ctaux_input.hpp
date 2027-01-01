@@ -73,6 +73,9 @@ df_input input_from_ctaux(ctaux_data const& data, ctaux_one_particle const& refe
 
 namespace io {
 
+/// The Greens_<iteration>.h5 of the last iteration in the directory of a sim.h5. Throws if there is none.
+std::string last_greens_file(std::string const& sim_file);
+
 /// Reads the results of `dca` iterations with `ctaux` and the two-particle measurement: G and G4
 /// from sim_files[i], a sim.h5, and the bath from greens_files[i], the Greens_<iteration>.h5 of the
 /// same iteration. Several pairs are runs from the same bath with different seeds; they are
