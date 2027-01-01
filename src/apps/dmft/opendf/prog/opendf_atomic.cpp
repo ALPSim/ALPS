@@ -50,11 +50,12 @@ int main(int argc, char* argv[])
                 p.print_help(std::cout);
             }))
             return 0;
+        alps::params known;
+        define_parameters(known);
+        opendf::check_arguments(argc, argv, known);
         alps::params p(argc, argv);
         define_parameters(p);
         if (p.help_requested(std::cout)) return 0;
-        alps::params known;
-        define_parameters(known);
         if (opendf::has_unknown_parameters(p, known, {}, std::cerr)) {
             std::cerr << "Error: opendf_atomic does not have these parameters. See opendf_atomic --help." << std::endl;
             return 1;

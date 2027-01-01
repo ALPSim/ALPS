@@ -249,6 +249,11 @@ TEST(cli, mistakes_in_the_input)
     std::ofstream(text) << "text\n";
     expect_refused(opendf_exe + " --lattice=square --input=" + text, file, "not an HDF5 file, no permission, or still being written\n");
 
+    // A separated value, which would be read as a parameter file, and the data in place of one.
+    expect_refused(opendf_exe + " --lattice square --input " + file, file, "Write --lattice=square,");
+    expect_refused(std::string(OPENDF_ATOMIC_EXECUTABLE) + " --U 4", file, "Write --U=4,");
+    expect_refused(opendf_exe + " " + file, file, "write --input=" + file + "\n");
+
     const std::string log = opendf_test::temp_file("cli_mistakes.log"), dir = opendf_test::temp_file("no_such_directory");
     EXPECT_NE(std::system((atomic + " --output=" + dir + "/x.h5 > " + log + " 2>&1").c_str()), 0);
     EXPECT_NE(content(log).find("Cannot write output="), std::string::npos) << content(log);

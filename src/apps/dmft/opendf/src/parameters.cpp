@@ -13,7 +13,9 @@
 
 #include <alps/hdf5/archive.hpp>
 
+#include <filesystem>
 #include <sstream>
+#include <stdexcept>
 
 namespace opendf {
 
@@ -40,6 +42,31 @@ bool has_unknown_parameters(alps::params const& p, alps::params const& known, st
         unknown.supply(v.first, text.str());
     }
     return unknown.has_unused(out);
+}
+
+void check_arguments(int argc, char const* const* argv, alps::params const& known)
+{
+    std::set<std::string> flags{"help"};
+    for (auto const& v : known)
+        if (v.second.isType<bool>()) flags.insert(v.first);
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--") return; // only parameter files follow
+        if (arg.find('=') != std::string::npos) continue;
+        if (arg.substr(0, 1) == "-") {
+            const std::string name = arg.substr(arg.substr(0, 2) == "--" ? 2 : 1);
+            if (known.defined(name) && !flags.count(name))
+                throw std::invalid_argument("Write --" + name + "=" + (i + 1 < argc ? argv[i + 1] : "value") +
+                                            ", with = between the name and the value");
+        } else if (std::filesystem::is_regular_file(arg)) {
+            bool data = false;
+            try {
+                data = !alps::hdf5::archive(arg, "r").is_group("/parameters");
+            } catch (std::exception const&) { // not HDF5: a parameter file
+            }
+            if (data) throw std::invalid_argument(arg + " has no parameters. If it is the data, write --input=" + arg);
+        }
+    }
 }
 
 } // namespace opendf

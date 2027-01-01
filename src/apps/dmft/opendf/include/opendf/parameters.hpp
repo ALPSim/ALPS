@@ -25,4 +25,8 @@ namespace opendf {
 bool has_unknown_parameters(alps::params const& p, alps::params const& known, std::set<std::string> const& records,
                             std::ostream& out);
 
+/// Throws for what alps::params would take for a parameter file or fail on with a stack trace: a value
+/// separated from its name (--name value), and an HDF5 file without parameters, such as the input data.
+void check_arguments(int argc, char const* const* argv, alps::params const& known);
+
 } // namespace opendf

@@ -181,22 +181,24 @@ void print_summary(ladder_df const& df, gk_type const& sigma_lat, Eigen::ArrayXc
               << "\nBosonic frequencies in the self-energy: " << st.nbosonic << " of the " << df.bgrid().n_max() + 1
               << " non-negative ones of the vertex\n";
     const int w0 = df.fgrid().index(0);
-    std::cout << "Self-energy at the lowest Matsubara frequency, mu = " << p["mu"].as<double>() << ":\n";
+    const auto rounded = [](double x) { return std::abs(x) < 1e-12 ? 0.0 : x; };
+    std::cout << "Self-energy at the lowest Matsubara frequency, mu = " << rounded(p["mu"]) << ":\n";
     std::vector<int> k(mesh.dim, mesh.nearest(pi / 2)), antinode(mesh.dim, 0);
     antinode[0] = mesh.nearest(pi);
     for (int flat : {mesh.flat(k), mesh.flat(antinode)})
-        std::cout << "  k = " << point(flat) << ": Re " << sigma_lat(flat, w0).real() << ", Im " << sigma_lat(flat, w0).imag()
-                  << "\n";
+        std::cout << "  k = " << point(flat) << ": Re " << rounded(sigma_lat(flat, w0).real()) << ", Im "
+                  << rounded(sigma_lat(flat, w0).imag()) << "\n";
     if (spin.size() > 0 && susc_valid) {
         std::cout << "Largest static susceptibility as saved, "
                   << (p["add_lattice_bubble"].as<bool>() ? "with the lattice bubble"
-                                                         : "the vertex part only (add_lattice_bubble=1 adds the bubble)")
+                                                         : "without the lattice bubble, so it can be negative (add_lattice_bubble=1 adds it)")
                   << ":\n";
         for (auto const& s : {std::make_pair("spin", &spin), std::make_pair("charge", &charge)}) {
             Eigen::Index q;
             const double largest = s.second->real().maxCoeff(&q);
             std::cout << "  " << s.first << "_susc " << largest << " at q = " << point(int(q)) << "\n";
         }
+        std::cout << "  (with the bubble, the susceptibility of n_up - n_dn is 4 spin_susc)\n";
     }
     std::cout << "Saved in " << p["output"].as<std::string>() << ": /df/sigma_lat and /df/glat (frequency, k)"
               << (spin.size() > 0 ? ", /df/spin_susc_W..._k and /df/charge_susc_W..._k (q)" : "")
@@ -521,11 +523,12 @@ int main(int argc, char* argv[])
                 p.print_help(std::cout);
             }))
             return 0;
+        alps::params known;
+        define_parameters(known);
+        check_arguments(argc, argv, known);
         alps::params p(argc, argv);
         define_parameters(p);
         if (p.help_requested(std::cout)) return 0;
-        alps::params known;
-        define_parameters(known);
         // run() adds beta, from the input, and run_time to the saved parameters.
         const bool unknown = has_unknown_parameters(p, known, {"beta", "run_time"}, std::cerr);
         if (unknown) std::cerr << "Error: opendf does not have these parameters. See opendf --help." << std::endl;
