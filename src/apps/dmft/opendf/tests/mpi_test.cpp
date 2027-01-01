@@ -147,7 +147,17 @@ TEST(mpi, errors_and_divergence_stop_all_processes)
     const result divergent = opendf_run(3, "--kpts=4 --input=" + input + " --output=" + output);
     EXPECT_EQ(divergent.code, 2) << divergent.log;
     EXPECT_EQ(count(divergent.log, "No results were saved"), 1) << divergent.log;
-    alps::hdf5::archive ar(output, "r");
-    EXPECT_TRUE(ar.is_data("/df/status/ladder_valid"));
-    EXPECT_FALSE(ar.is_group("/df/glat"));
+    {
+        alps::hdf5::archive ar(output, "r");
+        EXPECT_TRUE(ar.is_data("/df/status/ladder_valid"));
+        EXPECT_FALSE(ar.is_group("/df/glat"));
+    }
+    // One iteration, in which the ladder diverges at points of a process that does not write
+    const auto status = [&](int processes) {
+        opendf_run(processes, "--kpts=4 --df_sc_iter=1 --input=" + input + " --output=" + output);
+        return numbers(output);
+    };
+    const auto serial = status(0);
+    EXPECT_GT(serial.at("/df/status/bs_unsummed").at(0), 0);
+    EXPECT_TRUE(status(3) == serial);
 }

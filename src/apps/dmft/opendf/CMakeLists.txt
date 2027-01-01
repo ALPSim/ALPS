@@ -54,7 +54,8 @@ alps_install_applications(opendf opendf_atomic)
 if(ALPS_BUILD_TESTING)
   # Exact limits: U = 0 on all lattices, first and second order in U against
   # explicit sums, the Hubbard atom as impurity (reference values and crossing
-  # symmetry of its vertex), a divergent ladder, the programs' exit codes and
+  # symmetry of its vertex), the saved susceptibilities and self-energy against
+  # explicit sums, a divergent ladder, the programs' exit codes and
   # status output, and the vertex from the exact two-particle Green's function
   # of the atom in the convention of ctaux, also with the one-particle functions
   # of a separate run.
@@ -65,6 +66,7 @@ if(ALPS_BUILD_TESTING)
       tests/weak_coupling_test.cpp
       tests/atomic_limit_test.cpp
       tests/divergence_test.cpp
+      tests/saved_results_test.cpp
       tests/io_test.cpp
       tests/ctaux_input_test.cpp
       tests/cli_test.cpp)
