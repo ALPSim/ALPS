@@ -7,6 +7,9 @@ two-particle Green's function of the Hubbard atom.
 In builds with MPI, `opendf_mpi_tests` runs `opendf` with 2, 3 and 5 processes. Its results must be those of the
 serial program bit for bit, so there is no tolerance.
 
+`test_opendf_run.py` tests the script `opendf_run` with stand-ins for the programs (`python -m pytest
+src/apps/dmft/opendf/tests`, 10 s, no build needed).
+
 ## Why the tolerances are what they are
 
 "Deviation" is the largest one found with GCC 11 on x86-64, Release. It shows how much room a

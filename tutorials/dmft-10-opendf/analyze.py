@@ -1,17 +1,16 @@
 # SPDX-License-Identifier: MIT
 """DMFT-10: analysis of the opendf results at U/t = 2, T/t = 1/3, half filling.
 
-Reads the results of run.sh in the current directory, df.h5 and, if it is there,
-df_two_runs.h5. Checks the status of opendf, prints the self-energy and the spin
-susceptibility at a few momenta, and plots both along (0,0) - (pi,0) - (pi,pi) -
-(0,0) to opendf.png.
+Reads df/df.h5, the result of opendf_run in the current directory. Checks the
+status of opendf, prints the self-energy and the spin susceptibility at a few
+momenta, and plots both along (0,0) - (pi,0) - (pi,pi) - (0,0) to opendf.png.
+To compare several results, give their files: analyze.py df/df.h5 other/df/df.h5
 """
-import os
 import sys
 import numpy as np
 import h5py
 
-RESULTS = [('one run', 'df.h5'), ('G from a second run', 'df_two_runs.h5')]
+PATHS = sys.argv[1:] or ['df/df.h5']
 
 
 def read(f, name):
@@ -21,12 +20,10 @@ def read(f, name):
 
 
 results = {}
-for name, path in RESULTS:
-    if not os.path.exists(path):
-        continue
+for path in PATHS:
     with h5py.File(path, 'r') as f:
         status = {key: value[()] for key, value in f['df/status'].items()}
-        print(f'Status of opendf, {name} ({path})')
+        print(f'Status of opendf, {path}')
         print('  ' + '  '.join(f'{key} = {status[key]:.3g}' for key in
               ('converged', 'ladder_valid', 'susc_valid', 'max_eigenvalue', 'dmft_mismatch')))
         if not (status['converged'] and status['ladder_valid'] and status['susc_valid']):
@@ -35,9 +32,7 @@ for name, path in RESULTS:
         w0 = len(sigma) // 2  # the first positive frequency
         # opendf saves the response of Sz; n_up - n_dn = 2 Sz gives the factor 4
         chi = 4 * read(f, 'df/spin_susc_full_W0.000000_k').real
-    results[name] = sigma[w0], sigma_dmft[w0], chi
-if not results:
-    sys.exit('analyze.py: no df.h5 found. Start it in the directory of run.sh.')
+    results[path] = sigma[w0], sigma_dmft[w0], chi
 
 nk = len(next(iter(results.values()))[0])
 h = nk // 2  # index of pi
@@ -58,13 +53,12 @@ steps = [0] + [np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(cut[1:], cut)]
 x = np.cumsum(steps)
 at = tuple(np.array(cut).T)
 fig, ax = plt.subplots(1, 3, figsize=(13, 3.9))
-style = {'one run': dict(color='#257de0', marker='o'),
-         'G from a second run': dict(color='#f47230', marker='s', mfc='none')}
-for name, (sigma, sigma_dmft, chi) in results.items():
+for i, (name, (sigma, sigma_dmft, chi)) in enumerate(results.items()):
+    color, marker = ['#257de0', '#f47230', '#2a9d5c'][i % 3], 'osv'[i % 3]
     for a, y, y0 in [(ax[0], sigma.real, sigma_dmft.real), (ax[1], sigma.imag, sigma_dmft.imag), (ax[2], chi, None)]:
-        a.plot(x, y[at], lw=1.5, ms=4, markevery=2, label='dual fermions, ' + name, **style[name])
+        a.plot(x, y[at], lw=1.5, ms=4, markevery=2, color=color, marker=marker, label='dual fermions, ' + name)
         if y0 is not None:
-            a.axhline(y0, color=style[name]['color'], lw=1, ls=':', label='DMFT, ' + name)
+            a.axhline(y0, color=color, lw=1, ls=':', label='DMFT, ' + name)
 ax[0].set_ylabel(r'Re $\Sigma(k, i\omega_0)\,/\,t$')
 ax[1].set_ylabel(r'Im $\Sigma(k, i\omega_0)\,/\,t$')
 ax[2].set_ylabel(r'$\chi_{\rm spin}(q, \Omega=0)\,t$')

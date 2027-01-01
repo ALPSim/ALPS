@@ -50,6 +50,10 @@ target_link_libraries(opendf PRIVATE alps_opendf)
 add_executable(opendf_atomic prog/opendf_atomic.cpp)
 target_link_libraries(opendf_atomic PRIVATE alps_opendf)
 alps_install_applications(opendf opendf_atomic)
+# Runs dca, ctaux and opendf one after the other. It uses POSIX process groups and file locks.
+if(UNIX)
+  install(PROGRAMS scripts/opendf_run DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT applications)
+endif()
 
 if(ALPS_BUILD_TESTING)
   # Exact limits: U = 0 on all lattices, first and second order in U against
