@@ -159,6 +159,8 @@ Differences from the original program:
 - Where the ladder diverges during the iterations, the first `n_bs_iter` terms of its series are used, as in the original. But
   such points are reported, and a result whose ladder diverges, or whose last iteration used a cut-off series, is refused.
   Convergence and validity are written to `/df/status`.
+- After the mixing was reduced, the iterations are judged by their own residuals, not by those before the restart. The original
+  often reduced the mixing further than needed.
 - The residual that is compared with `df_sc_cutoff` does not depend on the mixing; the original multiplied it by the mixing.
 - The atomic-limit vertex (`opendf_atomic`, formerly `generate_atomic`) is corrected at Ω ≠ 0.
 - Susceptibilities are NaN instead of -1 where the ladder diverges. `spin_susc_full` and `charge_susc_full` are new. As upstream

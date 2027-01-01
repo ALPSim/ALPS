@@ -329,7 +329,9 @@ gw_type ladder_df::run(df_parameters const& p)
             if (procs_.root())
                 std::cerr << "The iterations cycle. Reducing the DF mixing to " << mix << " and restarting." << std::endl;
             gd_new = gd_initial;
-            diff_min = diff;
+            // The residuals start again, from a larger value than those of the abandoned iterations.
+            // Compared with these, the mixing would be reduced again although nothing cycles.
+            diff_min = std::numeric_limits<double>::infinity();
             diff_min_count = 0;
         }
         if (history) {

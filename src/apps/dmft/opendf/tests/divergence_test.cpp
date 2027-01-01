@@ -294,6 +294,22 @@ TEST(convergence, mixing_reduced_from_one_half)
     EXPECT_LT((automatic.gd() - small.gd()).abs().maxCoeff(), 1e-6 * change);
 }
 
+// After a restart the residuals are first larger than the smallest of the abandoned iterations.
+// That is not cycling: the mixing stays above its floor of 0.05, which needs 950 iterations.
+TEST(convergence, mixing_not_reduced_further_than_needed)
+{
+    df_parameters p = opendf_test::quiet();
+    p.df_sc_mix = 0.5;
+    p.df_sc_iter = 700;
+    p.df_sc_cutoff = 1e-8;
+    ladder_df df(atomic_limit_input(2.0, 2.0, 8, 1), lattice::from_name("square", 1.0), 4);
+    df.run(p);
+    EXPECT_TRUE(df.status().converged);
+    EXPECT_TRUE(df.status().ladder_valid());
+    EXPECT_LT(df.status().mixing, 0.5);
+    EXPECT_GT(df.status().mixing, 0.05);
+}
+
 // With this cutoff the iteration that converges is also the 13th without a clearly smaller
 // residual. Restarting then would return the bare dual Green's function as the solution.
 TEST(convergence, no_restart_after_convergence)
