@@ -260,8 +260,7 @@ gw_type ladder_df::run(df_parameters const& p)
         if (p.verbose) std::cout << "DF iteration " << iter << ": Dual gd diff = " << diff << std::endl;
         if (diff_min_count > 12 && std::abs(mix - 0.05) > 1e-3 && p.update_df_mixing) {
             mix = std::max(mix / 1.5, 0.05);
-            std::cerr << "\n\tThe iterations cycle. Reducing the DF mixing to " << mix << " and restarting.\n"
-                      << std::endl;
+            std::cerr << "The iterations cycle. Reducing the DF mixing to " << mix << " and restarting." << std::endl;
             gd_new = gd_initial;
             diff_min = diff;
             diff_min_count = 0;

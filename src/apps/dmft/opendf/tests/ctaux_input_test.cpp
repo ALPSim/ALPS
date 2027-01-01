@@ -458,7 +458,7 @@ TEST(ctaux_input, defaults_from_the_run)
                   (dir / "Greens_10.h5").string() + " --output=" + explicit_out),
               0);
     ASSERT_EQ(run("--lattice=square_nnn --input=" + sim + " --output=" + out), 0);
-    EXPECT_TRUE((read_column(out, "/df/sigma_lat") == read_column(explicit_out, "/df/sigma_lat")).all());
+    EXPECT_TRUE((read_column(out, "/df/sigma_local") == read_column(explicit_out, "/df/sigma_local")).all());
     EXPECT_NE(run("--lattice=square --input=" + sim + " --output=" + out), 0); // t' of the run is not 0
     std::filesystem::remove_all(dir);
 }
