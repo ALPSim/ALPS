@@ -8,7 +8,7 @@ usage: opendf_run params.ini [--stage=dmft|vertex|df] [--dry-run] [--NAME=value 
 Works in the current directory and runs, one after the other,
   dmft     the DMFT loop (dca with ctaux), without the four-point measurement  -> dmft/
   vertex   one iteration from the converged bath, with the measurement         -> vertex/
-  df       opendf, with everything from the run in vertex/                     -> df/df.h5
+  df       runs the ALPS code opendf, with everything from vertex/             -> df/df.h5
 or only one of them with --stage. A finished stage is not repeated, and an interrupted
 DMFT loop continues after its last complete iteration: start the same command again.
 Each directory holds the parameter files, the commands (command.sh) and the logs.
@@ -62,6 +62,7 @@ OPTIONS = {
 # With the default of ctaux, N_MEAS = 50, the errors after the same time are about three times larger
 # (U/t = 2, T/t = 1/3, with and without the four-point measurement).
 SOLVER_DEFAULTS = {"ctaux.N_MEAS": "4", "ctaux.THERMALIZATION": "1000"}
+BINNING = "ctaux.FOURPOINT_BINNING"
 # Each of these groups sets one length: only one of its parameters can be given.
 LENGTHS = [("dmft_time", "dmft_sweeps"), ("vertex_factor", "vertex_time", "vertex_sweeps")]
 # These say how to run, not what to compute: they may change between the stages.
@@ -216,6 +217,8 @@ class Settings:
                        % (self.solver["NMATSUBARA"], needed))
         for name, value in SOLVER_DEFAULTS.items():
             self.solver.setdefault(name, value)
+        # opendf does not use the errors of G4, and ctaux measures faster without their binning analysis.
+        values[BINNING] = self.solver.pop(BINNING, "false")
         self.library = self.solver.pop("dca.LATTICE_LIBRARY", None)
 
     def __getitem__(self, name):
@@ -266,7 +269,7 @@ class Settings:
         """The parameters that the results in the directory of this stage depend on."""
         names = ["lattice", "U", "BETA", "MU", "t", "tp", "kpts", "SEED", "dmft_time", "dmft_sweeps"]
         if stage != "dmft":  # a DMFT loop may be continued: the later stages depend on where it ended
-            names += ["dmft_iterations", "vertex_time", "vertex_sweeps", "NOMEGA4", "NOMEGA4_BOSE"]
+            names += ["dmft_iterations", "vertex_time", "vertex_sweeps", "NOMEGA4", "NOMEGA4_BOSE", BINNING]
         result = {name: self.values[name] for name in names if name in self.values}
         result.update(self.solver)
         if stage == "df":
@@ -350,7 +353,8 @@ def dca_step(settings, programs, library, stage, bath):
         dca += [("MAX_TIME", settings[stage + "_time"])]
     if stage == "vertex":
         dca += [("ctaux.FOURPOINT_MEAS_TYPE", "MEAS_SPIN_CHANNEL_VERTEX"), ("ctaux.FOURPOINT_CHANNELS", "PH"),
-                ("ctaux.NOMEGA4", settings["NOMEGA4"]), ("ctaux.NOMEGA4_BOSE", settings["NOMEGA4_BOSE"])]
+                ("ctaux.NOMEGA4", settings["NOMEGA4"]), ("ctaux.NOMEGA4_BOSE", settings["NOMEGA4_BOSE"]),
+                (BINNING, settings[BINNING])]
     return Step([programs["dca"], "dca.ini"], "dca", dca + sorted(settings.solver.items()))
 
 
@@ -610,7 +614,7 @@ def run_dmft(settings, make_step, lock):
 def run_single(stage, settings, make_step, lock):
     """The stages vertex and df, which are one call each."""
     step = make_step(stage, 1)
-    title = vertex_title(settings) if stage == "vertex" else "OpenDF"
+    title = vertex_title(settings) if stage == "vertex" else "OpenDF: runs the ALPS code opendf"
     if is_finished(stage, settings):
         say("%s: finished already, in %s/" % (title.split(":")[0], stage))
         with open(os.path.join(stage, step.log), errors="replace") as f:
@@ -649,7 +653,9 @@ def show_help():
         say("  %-16s %-8s %s" % (name, default or "", text))
     say("\nEvery other parameter of dca, ctaux and opendf can be given too, with the name it has in\n"
         "dca --help, ctaux --help or opendf --help, for example df_sc_iter. opendf_run sets\n"
-        "%s, and N and NMATSUBARA according to BETA, U and t."
+        "%s, N and NMATSUBARA according to BETA, U and t,\n"
+        "and ctaux.FOURPOINT_BINNING = false: faster, but the errors of G4 in sim.h5,\n"
+        "which opendf does not use, are then not reliable."
         % ", ".join("%s = %s" % item for item in SOLVER_DEFAULTS.items()))
 
 

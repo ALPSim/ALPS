@@ -24,7 +24,7 @@ name = os.path.basename(sys.argv[0])
 HELP = {
     "dca": "BETA (double): |U (double): |MU (double): |t (double): |N (int): |NMATSUBARA (int): |sc.MAX_IT (int): |"
            "sc.ADJUST_MU (bool): |dca.LATTICE_LIBRARY (std::string): ",
-    "ctaux": "SEED (int): |ctaux.N_MEAS (int): |ctaux.SWEEPS (unsigned long int): |ctaux.THERMALIZATION (int): ",
+    "ctaux": "SEED (int): |ctaux.FOURPOINT_BINNING (bool): |ctaux.N_MEAS (int): |ctaux.SWEEPS (unsigned long int): |ctaux.THERMALIZATION (int): ",
     "opendf": "lattice (std::string): |mu (double): |df_sc_iter (int): |nbosonic (int): "}
 if name == "mpirun":
     os.environ["RANKS"] = sys.argv[sys.argv.index("-n") + 1]
@@ -154,6 +154,7 @@ def test_all_stages_and_where_the_parameters_go(alps):
         assert dca["SEED"] == ("6" if name == "vertex" else "5")
         assert dca.get("ctaux.FOURPOINT_CHANNELS") == ("PH" if name == "vertex" else None)
         assert dca.get("ctaux.NOMEGA4") == ("64" if name == "vertex" else None)
+        assert dca.get("ctaux.FOURPOINT_BINNING") == ("false" if name == "vertex" else None)
     assert alps.ini("vertex/dca.ini")["dca.G0_OMEGA_INPUT"] == "../dmft/iteration_4/G0_next.h5"
     opendf = alps.ini("df/opendf.ini")
     assert opendf["df_sc_iter"] == "5" and opendf["kpts"] == "32" and "ctaux.N_MEAS" not in opendf
@@ -234,6 +235,13 @@ def test_length_of_the_four_point_run(alps):
     calls = len(alps.calls())
     alps.ok("--vertex_sweeps=500")
     assert alps.calls()[calls:] == ["opendf df.partial"]
+
+
+def test_binning_of_the_four_point_run_can_be_switched_on(alps):
+    alps.ok("--stage=dmft")
+    alps.ok("--stage=vertex", "--ctaux.FOURPOINT_BINNING=true")  # the DMFT stage does not depend on it
+    assert alps.ini("vertex/dca.ini")["ctaux.FOURPOINT_BINNING"] == "true"
+    assert "vertex/ was computed with ctaux.FOURPOINT_BINNING = true, now it is false" in alps.fails()
 
 
 def test_changed_parameters_never_mix(alps):
