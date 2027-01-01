@@ -41,7 +41,8 @@ for T in $TLIST; do
   while [ $it -lt "$NITER" ]; do
     (cd T$T && dca parm --dca.LATTICE_LIBRARY="$library" --BETA=$beta \
         --SEED=$((it + 1)) > dca.log 2>&1 \
-        && cp sim.h5 sim_$it.h5)
+        && cp sim.h5 sim_$it.h5) \
+        || { echo "run.sh: dca failed at T = $T W, iteration $it; see $PWD/T$T/dca.log" >&2; exit 1; }
     it=$((it + 1))
   done
   echo "T = $T W (beta t = $beta): $NITER iterations in $(( $(date +%s) - start )) s"
