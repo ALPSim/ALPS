@@ -21,7 +21,7 @@ TEST(noninteracting, exact_lattice_green_function)
 {
     const double beta = 3.0, mu = 0.4;
     const int nf = 6, kpts = 6;
-    for (std::string name : {"cubic1d", "square", "cubic3d", "triangular", "square_nnn"}) {
+    for (std::string name : {"cubic1d", "square", "cubic3d", "cubic4d", "triangular", "square_nnn"}) {
         const bool has_tp = name == "triangular" || name == "square_nnn";
         const lattice lat = lattice::from_name(name, 1.0, has_tp ? 0.3 : 0.0);
         kmesh mesh(lat.dim(), kpts);
