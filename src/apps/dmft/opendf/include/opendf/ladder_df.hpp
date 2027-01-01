@@ -106,6 +106,8 @@ struct ladder_check {
 };
 
 enum class channel { density, magnetic };
+/// The ladder at one bosonic frequency W_m, for all q.
+using ladder_point = std::pair<int, channel>;
 
 /// Ladder dual fermion approximation for the paramagnetic single-band Hubbard model.
 class ladder_df {
@@ -145,6 +147,9 @@ public:
     /// Spin (magnetic) or charge (density) susceptibility at bosonic frequency W_m on the mesh.
     /// NaN where the ladder diverges or its leading eigenvalue is unknown.
     Eigen::ArrayXcd susceptibility(channel c, int m, bool add_lattice_bubble = false) const;
+    /// The same for several points. Faster if those with the same m follow each other.
+    std::vector<Eigen::ArrayXcd> susceptibilities(std::vector<ladder_point> const& points,
+                                                  bool add_lattice_bubble = false) const;
 
     /// Leading eigenvalue (largest real part) of V chi at bosonic frequency W_m for every mesh
     /// point q. An eigenvalue that reaches 1 marks an instability in that channel. NaN where
@@ -173,6 +178,11 @@ private:
     int nbosonic_used(df_parameters const& p) const;
     matrix_type const& vertex(channel c, int m) const;
     gk_type shift(gk_type const& g, int m) const;
+    gk_type real_space(gk_type const& g) const;
+    /// bubbles(g, m), from real_space(g).
+    gk_type real_space_bubbles(gk_type const& gr, int m) const;
+    /// Puts the leading eigenvalues at these points into eigenvalue_cache_.
+    void compute_eigenvalues(std::vector<ladder_point> points) const;
     /// One evaluation of the dual self-energy from the current dual Green's function.
     gk_type dual_self_energy(df_parameters const& p, std::vector<gk_type>* store_vertex, int& unsummed,
                              double& min_det) const;
@@ -188,7 +198,7 @@ private:
     std::vector<gk_type> full_diag_vertex_;
     df_status status_;
     int eigenvalue_max_iter_ = 0;
-    mutable std::map<std::pair<int, int>, Eigen::ArrayXcd> eigenvalue_cache_;
+    mutable std::map<ladder_point, Eigen::ArrayXcd> eigenvalue_cache_;
 };
 
 } // namespace opendf

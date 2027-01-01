@@ -12,6 +12,7 @@
 
 #include "opendf/ladder_df.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -24,6 +25,9 @@ const std::complex<double> I(0.0, 1.0);
 
 /// Mean absolute value: the measure of change used for convergence.
 double mean_abs(gk_type const& a) { return a.abs().sum() / double(a.size()); }
+
+/// Of a susceptibility: with S_z = (n_up - n_dn) / 2 for spin, and half that of n_up + n_dn for charge.
+double channel_norm(channel c) { return c == channel::magnetic ? 0.5 : 1.0; }
 } // namespace
 
 void df_input::check() const
@@ -125,21 +129,21 @@ gk_type ladder_df::shift(gk_type const& g, int m) const
     return out;
 }
 
-gk_type ladder_df::bubbles(gk_type const& g, int m) const
+gk_type ladder_df::real_space(gk_type const& g) const
 {
-    gk_type out(nk(), nw());
+    gk_type out(g.rows(), g.cols());
+    for (Eigen::Index w = 0; w < g.cols(); ++w) out.col(w) = fft_.forward(g.col(w));
+    return out;
+}
+
+gk_type ladder_df::bubbles(gk_type const& g, int m) const { return real_space_bubbles(real_space(g), m); }
+
+gk_type ladder_df::real_space_bubbles(gk_type const& gr, int m) const
+{
+    gk_type out = gk_type::Zero(nk(), nw());
     const double norm = -in_.fgrid.beta * nk();
-    for (int w = 0; w < nw(); ++w) {
-        const Eigen::ArrayXcd g1 = fft_.forward(g.col(w));
-        if (m == 0) {
-            out.col(w) = fft_.backward(g1 * g1) / norm;
-        } else if (w + m >= 0 && w + m < nw()) {
-            const Eigen::ArrayXcd g2 = fft_.forward(g.col(w + m));
-            out.col(w) = fft_.backward(g1 * g2) / norm;
-        } else {
-            out.col(w).setZero();
-        }
-    }
+    for (int w = std::max(0, -m); w < std::min(nw(), nw() - m); ++w)
+        out.col(w) = fft_.backward(gr.col(w) * gr.col(w + m)) / norm;
     return out;
 }
 
@@ -172,9 +176,10 @@ gk_type ladder_df::dual_self_energy(df_parameters const& p, std::vector<gk_type>
     unsummed = 0;
     min_det = 1.0;
     if (store_vertex) store_vertex->assign(in_.bgrid.size, gk_type());
+    const gk_type gd_r = real_space(gd_);
 
     for (int m = -nb + 1; m < nb; ++m) {
-        const gk_type dual_bubbles = bubbles(gd_, m);
+        const gk_type dual_bubbles = real_space_bubbles(gd_r, m);
         const gk_type gd_shift = shift(gd_, m);
         const matrix_type& density_v = vertex(channel::density, m);
         const matrix_type& magnetic_v = vertex(channel::magnetic, m);
@@ -323,70 +328,99 @@ void ladder_df::update_lattice_gf()
 
 ladder_check ladder_df::check_ladder(int m_min, int m_max) const
 {
+    std::vector<ladder_point> points;
+    for (int m = m_min; m <= m_max; ++m)
+        for (channel c : {channel::magnetic, channel::density}) points.emplace_back(m, c);
+    compute_eigenvalues(points);
+
     ladder_check out;
     double max_ev = -std::numeric_limits<double>::infinity();
-    for (int m = m_min; m <= m_max; ++m)
-        for (channel c : {channel::magnetic, channel::density}) {
-            const Eigen::ArrayXcd ev = leading_eigenvalues(c, m);
-            for (auto const& members : classes_) {
-                const double e = ev[members.front()].real();
-                max_ev = std::max(max_ev, e);
-                if (std::isnan(e))
-                    ++out.unchecked_points;
-                else if (!(e < 1.0))
-                    ++out.divergent_points;
-            }
+    for (ladder_point const& p : points) {
+        const Eigen::ArrayXcd& ev = eigenvalue_cache_.at(p);
+        for (auto const& members : classes_) {
+            const double e = ev[members.front()].real();
+            max_ev = std::max(max_ev, e);
+            if (std::isnan(e))
+                ++out.unchecked_points;
+            else if (!(e < 1.0))
+                ++out.divergent_points;
         }
+    }
     if (out.unchecked_points == 0 && std::isfinite(max_ev)) out.max_eigenvalue = max_ev;
     return out;
 }
 
 Eigen::ArrayXcd ladder_df::leading_eigenvalues(channel c, int m) const
 {
-    const auto key = std::make_pair(c == channel::density ? 0 : 1, m);
-    auto it = eigenvalue_cache_.find(key);
-    if (it != eigenvalue_cache_.end()) return it->second;
-    const gk_type dual_bubbles = bubbles(gd_, m);
-    const matrix_type& v = vertex(c, m);
-    Eigen::ArrayXcd out(nk());
-    for (auto const& members : classes_) {
-        const Eigen::VectorXcd chi = dual_bubbles.row(members.front()).transpose().matrix();
-        const std::complex<double> ev = bethe_salpeter(chi, v).leading_eigenvalue(eigenvalue_max_iter_);
-        for (int q1 : members) out[q1] = ev;
+    compute_eigenvalues({{m, c}});
+    return eigenvalue_cache_.at({m, c});
+}
+
+void ladder_df::compute_eigenvalues(std::vector<ladder_point> points) const
+{
+    points.erase(std::remove_if(points.begin(), points.end(),
+                                [&](ladder_point const& p) { return eigenvalue_cache_.count(p) > 0; }),
+                 points.end());
+    if (points.empty()) return;
+    const gk_type gd_r = real_space(gd_);
+    gk_type dual_bubbles;
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        const int m = points[i].first;
+        if (i == 0 || m != points[i - 1].first) dual_bubbles = real_space_bubbles(gd_r, m);
+        const matrix_type& v = vertex(points[i].second, m);
+        Eigen::ArrayXcd out(nk());
+        for (auto const& members : classes_) {
+            const Eigen::VectorXcd chi = dual_bubbles.row(members.front()).transpose().matrix();
+            const std::complex<double> ev = bethe_salpeter(chi, v).leading_eigenvalue(eigenvalue_max_iter_);
+            for (int q : members) out[q] = ev;
+        }
+        eigenvalue_cache_[points[i]] = out;
     }
-    eigenvalue_cache_[key] = out;
-    return out;
 }
 
 Eigen::ArrayXcd ladder_df::susceptibility(channel c, int m, bool add_lattice_bubble) const
 {
-    const double norm = c == channel::magnetic ? 0.5 : 1.0;
-    const matrix_type& v = vertex(c, m);
+    return susceptibilities({{m, c}}, add_lattice_bubble).front();
+}
 
-    gk_type gdl(nk(), nw()); // G_dual * L, with L = -G_dmft / G_dual0
+std::vector<Eigen::ArrayXcd> ladder_df::susceptibilities(std::vector<ladder_point> const& points,
+                                                         bool add_lattice_bubble) const
+{
+    compute_eigenvalues(points);
+    const gk_type gd_r = real_space(gd_);
+    gk_type gdl_r; // G_dual * L, with L = -G_dmft / G_dual0
     {
         const gk_type g_dmft = glat_dmft();
-        gdl = gd_ * (-g_dmft / gd0_);
+        gdl_r = real_space(gd_ * (-g_dmft / gd0_));
     }
-    const gk_type dual_bubbles = bubbles(gd_, m);
-    const gk_type gdl_bubbles = bubbles(gdl, m);
-    gk_type lattice_bubbles;
-    if (add_lattice_bubble) lattice_bubbles = bubbles(glat_, m);
-    const Eigen::ArrayXcd eigenvalues = leading_eigenvalues(c, m);
+    gk_type glat_r;
+    if (add_lattice_bubble) glat_r = real_space(glat_);
 
-    Eigen::ArrayXcd out(nk());
-    for (auto const& members : classes_) {
-        const int q = members.front();
-        const Eigen::VectorXcd chi = dual_bubbles.row(q).transpose().matrix();
-        const Eigen::VectorXcd gdl_bubble = gdl_bubbles.row(q).transpose().matrix();
-        // No number where the ladder diverges or where that is unknown (NaN).
-        std::complex<double> susc = std::numeric_limits<double>::quiet_NaN();
-        if (eigenvalues[q].real() < 1.0) {
-            const matrix_type full = bethe_salpeter(chi, v).solve_inversion();
-            susc = (gdl_bubble.transpose() * full * gdl_bubble)(0, 0) * norm;
-            if (add_lattice_bubble) susc += lattice_bubbles.row(q).sum() * norm;
+    std::vector<Eigen::ArrayXcd> out(points.size(), Eigen::ArrayXcd(nk()));
+    gk_type dual_bubbles, gdl_bubbles, lattice_bubbles;
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        const int m = points[i].first;
+        const double norm = channel_norm(points[i].second);
+        const matrix_type& v = vertex(points[i].second, m);
+        const Eigen::ArrayXcd& eigenvalues = eigenvalue_cache_.at(points[i]);
+        if (i == 0 || m != points[i - 1].first) {
+            dual_bubbles = real_space_bubbles(gd_r, m);
+            gdl_bubbles = real_space_bubbles(gdl_r, m);
+            if (add_lattice_bubble) lattice_bubbles = real_space_bubbles(glat_r, m);
         }
-        for (int q1 : members) out[q1] = susc;
+        for (auto const& members : classes_) {
+            const int q = members.front();
+            const Eigen::VectorXcd chi = dual_bubbles.row(q).transpose().matrix();
+            const Eigen::VectorXcd gdl_bubble = gdl_bubbles.row(q).transpose().matrix();
+            // No number where the ladder diverges or where that is unknown (NaN).
+            std::complex<double> susc = std::numeric_limits<double>::quiet_NaN();
+            if (eigenvalues[q].real() < 1.0) {
+                const matrix_type full = bethe_salpeter(chi, v).solve_inversion();
+                susc = (gdl_bubble.transpose() * full * gdl_bubble)(0, 0) * norm;
+                if (add_lattice_bubble) susc += lattice_bubbles.row(q).sum() * norm;
+            }
+            for (int q1 : members) out[i][q1] = susc;
+        }
     }
     return out;
 }

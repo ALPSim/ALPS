@@ -281,13 +281,16 @@ void save(ladder_df const& df, gw_type const& delta_update, alps::params const& 
     // susceptibilities and leading eigenvalues of the ladder
     Eigen::ArrayXcd static_spin, static_charge;
     if (p["save_susc"].as<bool>()) {
-        const bool add_bubble = p["add_lattice_bubble"];
+        std::vector<ladder_point> points;
+        for (int m = bgrid.n_min; m <= bgrid.n_max(); ++m)
+            for (channel c : {channel::magnetic, channel::density}) points.emplace_back(m, c);
+        const std::vector<Eigen::ArrayXcd> values = df.susceptibilities(points, p["add_lattice_bubble"]);
         mesh_fft fft(mesh.dim, mesh.n);
         for (int ib = 0; ib < bgrid.size; ++ib) {
             const int m = bgrid.n(ib);
-            const Eigen::ArrayXcd spin = df.susceptibility(channel::magnetic, m, add_bubble);
+            const Eigen::ArrayXcd& spin = values[2 * ib];
             if (spin.abs().mean() < 1e-12) continue; // nothing at this frequency (false for NaN)
-            const Eigen::ArrayXcd charge = df.susceptibility(channel::density, m, add_bubble);
+            const Eigen::ArrayXcd& charge = values[2 * ib + 1];
             if (m == 0) {
                 static_spin = spin;
                 static_charge = charge;
