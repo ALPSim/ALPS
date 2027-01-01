@@ -16,6 +16,8 @@ Please cite A. E. Antipov, J. P. F. LeBlanc and E. Gull, Physics Procedia **68**
 and FFTW 3; without one of them they are skipped. `opendf` can use [MPI](#running-with-mpi) in
 builds with `ALPS_ENABLE_MPI`; `opendf_atomic` runs on one core.
 
+The input usually comes from `dca` and [`ctaux`](../ctaux/README.md). `ctaux` is built only with `-DALPS_ENABLE_NFFT=ON`.
+
 ## Usage
 
 To try it out, without a DMFT calculation, for the Hubbard atom:
@@ -24,6 +26,10 @@ To try it out, without a DMFT calculation, for the Hubbard atom:
 opendf_atomic --U=4 --beta=1 --nbosonic=3 --output=atomic.h5
 opendf --lattice=square --nbosonic=3 --input=atomic.h5 --inp_section=atomic --output=df.h5
 ```
+
+`opendf` warns that this input is not a converged DMFT solution. That is expected here. For another lattice, give `opendf_atomic`
+its dimension and hopping: `--dim=1` for `cubic1d`, `--t` as in `opendf`. The default, `--dim=2`, is for `square`. With a `dim` that
+does not match, the susceptibilities can even be negative.
 
 With the results of `dca` and `ctaux` ([how to get them](#input-from-dca-and-ctaux)):
 
@@ -40,6 +46,7 @@ Both end with a summary: convergence, the self-energy at two k-points and the la
 | `input` | the `sim.h5` of `ctaux`, or a file in the [opendf layout](#input) |
 | `output` | the result file |
 | `kpts` | the k-mesh of the DMFT calculation (`dca.L`), default 16 |
+| `mu` | the chemical potential, if it is not 0 and the input is in the opendf layout, which does not contain it. Without it, the saved self-energies are shifted by a constant. With `ctaux` input it is taken from the run, and another value is an error |
 | `nbosonic` | all non-negative bosonic frequencies of the vertex, `NOMEGA4_BOSE` + 1 with `ctaux`. The default of 1 keeps only Ω = 0 |
 
 `opendf --help` lists all parameters. `--help`, `--license`, `--citations` and `--bibtex` also work in `opendf_atomic`.
@@ -238,13 +245,10 @@ differs from the frozen one by the noise of an iteration, so `opendf` may refuse
 
 These checks tell whether the files are compatible, not whether they are good:
 
-- The bath difference is one number for all frequencies of the vertex. It does not bound the error at each
-  frequency: where Δ(iω₀) is small compared with max \|Δ\|, its relative difference can be much larger.
-- A difference of 0 only says that both runs used the same bath, not that the bath is converged.
-- A refused pair is incompatible at the chosen tolerance, because of noise or of an unconverged bath. The
-  way out is the frozen bath of step 2. Consecutive iterations always differ by their noise: with U = 2,
-  T = 1/3 and iterations of 30 s by 0.003 to 0.005, with U = 16, T = 0.2 and 40 s by 0.008 to 0.015. Raise the
-  tolerance only after checking that the result does not depend on the bath.
+- The bath difference is one number for all frequencies, and can hide a larger relative error where Δ is small. A difference of 0
+  only says that both runs used the same bath, not that the bath is converged.
+- If a pair is refused, use the frozen bath of step 2. Consecutive iterations always differ by their noise (0.003 to 0.015 in tests
+  with iterations of 30 to 40 s). Raise the tolerance only after checking that the result does not depend on the bath.
 - `opendf` does not see how long the runs were. Repeat them with other seeds.
 
 The chemical potential is that of G0. `MU` of the run may differ from it, since `ctaux` does not use
@@ -256,28 +260,10 @@ bath need not be that μ.
 its legs. The statistical error is not propagated: repeat step 3 with other
 seeds to see its effect.
 
-At U = 2, T = 1/3 and half filling, with 10 positive fermionic frequencies and `nbosonic = 5`, Im Σ(k, iω₀)
-is larger in magnitude than the dual fermion (DF) values in the data archive of Schäfer et al.,
-[Phys. Rev. X 11, 011058](https://doi.org/10.1103/PhysRevX.11.011058), by 0.6 % at the antinode and 0.5 % at the
-node, with a statistical error of 0.1 %. The numerical corrections with respect to the original code, listed
-[below](#provenance), account for 0.4 %. Other parameters were not compared.
-
-At the same point, the static susceptibility of n↑ − n↓ at (π, π) is:
-
-| | `opendf`, extrapolated | independent | archive |
-|---|---|---|---|
-| DMFT | 1.869 to 1.874 | 1.871 | 1.853 |
-| DF | 1.833 to 1.839 | 1.846(3) | 1.821 |
-
-The independent value for DMFT is the response to a small staggered field, from exact diagonalization; `opendf` agrees with it
-within about 0.2 %. The one for DF is the exact result for the lattice, from
-[determinant quantum Monte Carlo](https://github.com/jpfleblanc/ALPS/issues/4#issuecomment-8272094462). DF is 0.4 to 0.7 % below
-it. This is a difference between the approximation and the exact result, not a test of the code at that level. The archive
-values are about 1 % below those of `opendf`, and the cause is not known.
-
-These numbers are 4 times `spin_susc_full` ([below](#output)), extrapolated in the number of fermionic frequencies of the
-vertex, which `opendf` does not do. With 10 positive frequencies and no extrapolation, the DMFT value is 6 % too small. The
-range comes from linear and quadratic extrapolations; the statistical error is 0.001.
+Tested against other calculations at one point, U/t = 2, T/t = 1/3 and half filling: Im Σ(k, iω₀) agrees with published dual
+fermion values ([Schäfer et al.](https://doi.org/10.1103/PhysRevX.11.011058)) to 0.6 %, and the spin susceptibility at (π, π) is less
+than 1 % below the exact one of the lattice, after extrapolation in the number of fermionic frequencies. `opendf` does not
+extrapolate: with 10 positive frequencies, the DMFT value is 6 % too small. Repeat such runs with a larger `NOMEGA4`.
 
 ### Output
 
@@ -340,13 +326,15 @@ Wall time in s on an 8-core AMD Ryzen 7 5800X, for a vertex with five bosonic fr
 - `df_sc_iter=0` makes no dual fermion iteration: Σ and the susceptibilities are then those of DMFT, for comparison.
   `opendf` reports such a run as not converged.
 - `resume` continues a run that ended without convergence. A run that was killed has saved nothing to continue from.
+- A ladder that diverges during the iterations is reported when it happens. A later iteration may return below the
+  instability; if not, the result is refused at the end. Close to an instability this can take many iterations: limit them
+  with `df_sc_iter`.
 - **Susceptibilities:** use `spin_susc_full` and `charge_susc_full`. They are the vertex part plus the bubble of the lattice
   Green's function, summed over all Matsubara frequencies. Beyond the grid, G is that of DMFT, with the
   high-frequency form of its self-energy taken from the ends of the grid. Only the vertex part still has to be converged
   in the number of fermionic frequencies. At U = 0 they are exact.
 - `spin_susc_full` is ∫dτ ⟨S_z S_z⟩ = ¼ ∫dτ ⟨m m⟩ with m = n↑ − n↓, and `charge_susc_full`
-  is ½ ∫dτ ⟨δn δn⟩ with n = n↑ + n↓. Schäfer et al. (above) plot the susceptibility of m, that is,
-  4 `spin_susc_full`.
+  is ½ ∫dτ ⟨δn δn⟩ with n = n↑ + n↓. The susceptibility of m, which is often plotted, is 4 `spin_susc_full`.
 - `spin_susc` and `charge_susc` are the vertex parts only, in the same units, and can be negative. `add_lattice_bubble`
   adds the bubble to them, but summed over the frequencies of the grid only, which converges slowly.
 - Convergence is measured by the mean absolute residual of the dual Dyson equation.
@@ -357,7 +345,8 @@ This code was developed by Andrey E. Antipov, with contributions from James P. F
 Yang Yu and others. It comes from [CQMP/opendf](https://github.com/CQMP/opendf), imported with
 its history at commit `df9499e`. The upstream code built against ALPSCore, Boost and
 [gftools](https://github.com/aeantipov/gftools); within ALPS it builds against the ALPS
-libraries, Eigen and FFTW. The following changes were made:
+libraries, Eigen and FFTW. Tobias Wolf ported it to ALPS: the rewrite on Eigen and FFTW, the reader for `dca` and `ctaux`
+output, and the corrections below. The following changes were made:
 
 - The code was rewritten on Eigen arrays and FFTW, without Boost and gftools. There is one
   program for all lattices (`--lattice=...`) instead of one per lattice. The file formats and
