@@ -394,6 +394,9 @@ void prepare(job& j, int processes)
     const std::string output_file = p["output"];
     check_values(p);
     lattice lat = lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]);
+    // What the program found for an earlier run may come back with saved parameters: find it again.
+    if (!p.supplied("input_format")) p["input_format"] = std::string("opendf");
+    if (!p.supplied("ctaux_greens")) p["ctaux_greens"] = std::string();
     if (!p.supplied("input_format") && !split(input_name).empty()) {
         alps::hdf5::archive ar = io::open_input(split(input_name)[0]);
         if (ar.is_group("/simulation/results") && !ar.is_group("/" + section)) p["input_format"] = std::string("ctaux");
@@ -426,7 +429,7 @@ void prepare(job& j, int processes)
         std::cout << "Reading the ctaux results from " << input_name << " and " << greens << std::endl;
         const ctaux_data data = io::read_ctaux(split(input_name), split(greens));
         if (!p.supplied("t")) p["t"] = data.t;
-        if (no_tp) p["tp"] = data.tprime;
+        if (lat.type() == lattice::kind::square_nnn && !p.supplied("tp")) p["tp"] = data.tprime;
         lat = lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]);
         check_lattice(data, lat);
         double mu = -data.g0_tail2;
@@ -456,9 +459,13 @@ void prepare(job& j, int processes)
         // dca's self-energy is 1/g0 - 1/g; with this mu the saved self-energies follow it.
         if (!p.supplied("mu"))
             p["mu"] = mu;
-        else if (std::abs(p["mu"].as<double>() - mu) > 1e-9 * (1 + std::abs(mu)))
-            throw std::invalid_argument("mu = " + std::to_string(p["mu"].as<double>()) + " is not the chemical potential of the ctaux "
-                                        "run, " + std::to_string(mu) + ". Leave it out: it is taken from the run");
+        else if (std::abs(p["mu"].as<double>() - mu) > 1e-9 * (1 + std::abs(mu))) {
+            std::ostringstream s;
+            s.precision(10);
+            s << "mu = " << p["mu"].as<double>() << " is not the chemical potential of the ctaux run, " << mu
+              << ". Leave it out: it is taken from the run";
+            throw std::invalid_argument(s.str());
+        }
     }
     p["beta"] = in.fgrid.beta;
     print_section("parameters");

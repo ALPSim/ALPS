@@ -17,9 +17,11 @@
 #include <alps/gf/tail.hpp>
 #include <alps/hdf5/archive.hpp>
 #include <alps/hdf5/vector.hpp>
+#include <alps/params.hpp>
 
 #include <opendf/atomic_limit.hpp>
 #include <opendf/ctaux_input.hpp>
+#include <opendf/io.hpp>
 
 #include "exact_two_particle.hpp" // of the ctaux tests
 #include "test_utils.hpp"
@@ -466,6 +468,35 @@ TEST(ctaux_input, defaults_from_the_run)
     ASSERT_EQ(run("--lattice=square_nnn --input=" + sim + " --output=" + out), 0);
     EXPECT_TRUE((read_column(out, "/df/sigma_local") == read_column(explicit_out, "/df/sigma_local")).all());
     EXPECT_NE(run("--lattice=square --input=" + sim + " --output=" + out), 0); // t' of the run is not 0
+
+    // The parameters that this run saved, used again with other input: what opendf found by itself it
+    // finds again, here another Greens file and t', or the opendf layout.
+    const std::string saved = file("saved.h5"), atomic = file("atomic.h5");
+    {
+        alps::params found;
+        alps::hdf5::archive(out, "r")["/df/parameters"] >> found;
+        alps::hdf5::archive(saved, "w")["/parameters"] << found;
+        alps::hdf5::archive ar(atomic, "w");
+        io::write_input(ar, "atomic", atomic_limit_input(U, beta, nf, 1));
+    }
+    const std::filesystem::path other = opendf_test::temp_file("ctaux_other");
+    std::filesystem::create_directory(other);
+    ctaux_data d2 = lattice_run(0.2);
+    d2.tprime = -0.02;
+    d2.g0_tail3 += 4 * d2.tprime * d2.tprime;
+    write_sim((other / "sim.h5").string(), d2);
+    write_greens((other / "Greens_3.h5").string(), same_run(d2));
+    EXPECT_EQ(run(saved + " --input=" + (other / "sim.h5").string() + " --output=" + out), 0);
+    {
+        alps::params p;
+        alps::hdf5::archive(out, "r")["/df/parameters"] >> p;
+        EXPECT_EQ(p["ctaux_greens"].as<std::string>(), (other / "Greens_3.h5").string());
+        EXPECT_EQ(p["tp"].as<double>(), -0.02);
+    }
+    for (std::string format : {"", " --input_format=opendf"})
+        EXPECT_EQ(run(saved + format + " --input=" + atomic + " --inp_section=atomic --output=" + out), 0);
+    EXPECT_NE(run(saved + " --ctaux_greens=x.h5 --input=" + atomic + " --inp_section=atomic --output=" + out), 0);
+    std::filesystem::remove_all(other);
     std::filesystem::remove_all(dir);
 }
 

@@ -299,7 +299,7 @@ gw_type ladder_df::run(df_parameters const& p)
         if (unsummed > 0 && !warned && procs_.root()) {
             warned = true;
             std::cerr << "Warning: in DF iteration " << iter << " the ladder series diverges or was not summed at " << unsummed
-                      << " (W, q, channel) point(s). The iterations continue, but the result will be refused unless they "
+                      << " (W, q, channel) point(s). The iterations continue, but the result is not valid unless they "
                          "return below the instability."
                       << std::endl;
         }
