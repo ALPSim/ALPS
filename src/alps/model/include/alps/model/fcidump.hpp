@@ -32,7 +32,8 @@
 // couplings, three-body n-site terms, ...). export_fcidump then rebuilds every
 // sector with up to `check` electrons from the integrals and compares it with
 // ALPS's matrix, element by element; any difference is an error and no file
-// is written.
+// is written. An n-site term that acts on more than `check` electrons at once,
+// which those sectors do not show, is an error too.
 //
 // export_general_fcidump writes models that mix or split the two spins
 // (spin-orbit coupling, Zeeman and transverse fields), with real or complex
@@ -133,6 +134,122 @@ det state_det(const alps::basis_states_descriptor<short>& basis, const STATE& st
   return d;
 }
 
+// ALPS's matrix h. The sectors are fixed by this file, not by the user, so the
+// advice of ALPS's error for a term that leaves one does not apply. by_n: the
+// sectors fix N alone, not Nup and Ndown.
+template <class H>
+const typename H::matrix_type& sector_matrix(const H& h, bool by_n)
+{
+  try {
+    return h.matrix();
+  } catch (const alps::leaves_sector& e) {
+    if (by_n)
+      throw std::runtime_error(e.change() + "; an FCIDUMP holds only terms that conserve N");
+    throw std::runtime_error(
+        e.change() + ", but the model's BASIS fixes Nup and Ndown. A term that conserves N "
+        "can be written with alps2fcidump --general and a BASIS that fixes N alone "
+        "(<CONSTRAINT quantumnumber=\"N\" value=\"N_total\"/>), such as \"alternative fermion\"; "
+        "a term that changes N has no FCIDUMP");
+  }
+}
+
+// The most creation and annihilation operators in one normal-ordered term of
+// a single-site operator, given as op[in] = {(out, value)}. up and down are
+// the occupations of the local states. ALPS applies c_down on a site with an
+// up electron with the sign of up before down.
+template <class T>
+std::pair<int, int> site_operator_degree(
+    const std::vector<std::vector<std::pair<std::size_t, T> > >& op,
+    const std::vector<int>& up, const std::vector<int>& down, double tol)
+{
+  T m[2][2][2][2] = {};   // m[up out][down out][up in][down in]
+  for (std::size_t in = 0; in < op.size(); ++in)
+    for (std::size_t e = 0; e < op[in].size(); ++e) {
+      const std::size_t out = op[in][e].first;
+      const bool sign = up[in] && up[out] && down[in] != down[out];
+      m[up[out]][down[out]][up[in]][down[in]] = sign ? -op[in][e].second : op[in][e].second;
+    }
+  std::pair<int, int> degree(0, 0);
+  // m of c+... c... n_up^u n_down^d follows by inclusion and exclusion over the
+  // occupied orbitals (spectators) that the operator leaves alone.
+  for (int uo = 0; uo < 2; ++uo)
+    for (int dn_o = 0; dn_o < 2; ++dn_o)
+      for (int ui = 0; ui < 2; ++ui)
+        for (int di = 0; di < 2; ++di) {
+          const int u = uo && ui, d = dn_o && di;
+          T c = T();
+          for (int a = 0; a <= u; ++a)
+            for (int b = 0; b <= d; ++b)
+              c += ((a + b) % 2 ? -1. : 1.) * m[uo - a][dn_o - b][ui - a][di - b];
+          if (std::abs(c) > tol) {
+            degree.first = std::max(degree.first, uo + dn_o);
+            degree.second = std::max(degree.second, ui + di);
+          }
+        }
+  return degree;
+}
+
+// Refuse a model with an n-site term that acts on more electrons at once than
+// the sectors compared by verify hold: it would be left out of the file
+// unnoticed. Site and bond terms act on at most four electrons, the default
+// check, and are not looked at here. p are the parameters of a sector of H.
+template <class H>
+void check_nsite_terms(const alps::Parameters& p, int checked, double tol)
+{
+  typedef typename H::value_type value_type;
+  alps::graph_helper<> g(p);
+  alps::model_helper<> m(g, p, false, true);
+  if (g.nsite_groups().empty() || !m.model().has_nsite_terms())
+    return;
+  const H h(p);
+  std::set<std::pair<unsigned int, std::vector<unsigned int> > > done;
+  for (std::size_t k = 0; k < g.nsite_groups().size(); ++k) {
+    const alps::nsite_group& group = g.nsite_groups()[k];
+    std::vector<unsigned int> types;
+    for (std::size_t r = 0; r < group.sites.size(); ++r)
+      types.push_back(g.site_type(group.sites[r]));
+    if (!done.insert(std::make_pair(group.type, types)).second)
+      continue;
+    const alps::NSiteOperator term = m.model().nsite_term(group.type);
+    if (term.term().empty())
+      continue;
+    std::vector<std::vector<int> > up(types.size()), down(types.size());
+    for (std::size_t r = 0; r < types.size(); ++r) {
+      const alps::SiteBasisDescriptor<short>& sb = m.model().basis().site_basis(types[r]);
+      const alps::site_basis<short> states(sb);
+      const std::size_t iu = alps::get_quantumnumber_index("Nup", sb);
+      const std::size_t id = alps::get_quantumnumber_index("Ndown", sb);
+      for (std::size_t s = 0; s < states.size(); ++s) {
+        up[r].push_back(int(alps::to_double(alps::get_quantumnumber(states[s], iu))));
+        down[r].push_back(int(alps::to_double(alps::get_quantumnumber(states[s], id))));
+      }
+    }
+    const alps::nsite_matrix<value_type> mat = h.local_matrix(term, group);
+    for (std::size_t q = 0; q < mat.products.size(); ++q) {
+      const typename alps::nsite_matrix<value_type>::product_type& product = mat.products[q];
+      if (std::abs(product.coef) <= tol)
+        continue;
+      int created = 0, annihilated = 0;
+      for (std::size_t r = 0; r < product.ops.size(); ++r)
+        if (product.ops[r] >= 0) {
+          const std::pair<int, int> d =
+              site_operator_degree(mat.locals[product.ops[r]], up[r], down[r], tol);
+          created += d.first;
+          annihilated += d.second;
+        }
+      const int electrons = std::max(created, annihilated);
+      if (electrons > checked) {
+        std::ostringstream o;
+        o << "the <NSITETERM> of type " << group.type << " has a product that acts on " << electrons
+          << " electrons at once; an FCIDUMP holds only two-body terms, and the check with up to "
+          << checked << " electrons cannot see this one. If such products cancel, "
+          << "alps2fcidump --check " << electrons << " confirms it";
+        throw std::runtime_error(o.str());
+      }
+    }
+  }
+}
+
 struct sector {
   std::vector<det> dets;               // ALPS basis state i as a determinant
   std::map<det, std::size_t> index;
@@ -216,6 +333,9 @@ public:
 
   std::size_t sites() const { return n_; }
 
+  void check_nsite(int checked, double tol) const
+  { check_nsite_terms<hamiltonian>(sector_parameters(0, 0), checked, tol); }
+
   // Values the parameters gave N and Sz before check_constraints unset them.
   const std::map<std::string, double>& totals() const { return totals_; }
 
@@ -247,7 +367,7 @@ private:
       throw std::runtime_error(o.str());
     }
 
-    const sparse_matrix& m = h.matrix();
+    const sparse_matrix& m = sector_matrix(h, false);
     out.rows.resize(out.dets.size());
     for (Eigen::Index r = 0; r < m.outerSize(); ++r)
       for (sparse_matrix::InnerIterator c(m, r); c; ++c)
@@ -613,6 +733,7 @@ inline summary export_fcidump(const alps::Parameters& parms, const std::string& 
 
   summary s;
   s.checked = std::min(check, 2 * n);
+  x.check_nsite(s.checked, tol);
   s.worst = verify(x, I, s.checked, tol);
 
   write(I, file, nup + ndown, nup - ndown, cutoff);
@@ -752,6 +873,9 @@ public:
 
   std::size_t sites() const { return n_; }
 
+  void check_nsite(int checked, double tol) const
+  { check_nsite_terms<complex_hamiltonian>(sector_parameters(0, 0, by_n_), checked, tol); }
+
 private:
   static std::set<std::string> constrained(alps::model_helper<>::basis_descriptor_type b,
                                            const alps::Parameters& p)
@@ -792,7 +916,7 @@ private:
         out.index[d] = out.dets.size();
         out.dets.push_back(d);
       }
-      const complex_sparse_matrix& m = h.matrix();
+      const complex_sparse_matrix& m = sector_matrix(h, by_n_);
       out.column.resize(out.dets.size());
       for (Eigen::Index r = 0; r < m.outerSize(); ++r)
         for (complex_sparse_matrix::InnerIterator c(m, r); c; ++c)
@@ -1239,6 +1363,7 @@ inline summary export_general_fcidump(const alps::Parameters& parms, const std::
       unrestricted ? unrestricted_lines(I, cutoff, tol) : general_lines(I, cutoff);
   summary s;
   s.checked = std::min(check, n);
+  x.check_nsite(s.checked, tol);
   s.worst = verify(x, general_terms(lines, n, unrestricted), s.checked, tol);
   s.complex_values = false;
   for (std::size_t k = 0; k < lines.size(); ++k)
