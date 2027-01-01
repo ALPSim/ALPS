@@ -27,7 +27,7 @@ def parameters(path):
         return {}
     with open(path) as f:
         values = dict(line.strip().split(' = ', 1) for line in f if ' = ' in line)
-    return {name: values[name] for name in ('lattice', 'U', 't', 'tp', 'BETA', 'MU') if name in values}
+    return {name: values[name] for name in ('lattice', 'U', 't', 'tprime', 'BETA', 'MU') if name in values}
 
 
 results = {}

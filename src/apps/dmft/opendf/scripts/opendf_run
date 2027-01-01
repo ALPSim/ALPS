@@ -40,31 +40,35 @@ STAGES = ["dmft", "vertex", "df"]
 
 # name: (type, default or None, description). Everything else goes to dca, ctaux or opendf.
 OPTIONS = {
-    "lattice": (str, None, "square, square_nnn (with tp) or cubic1d; required"),
+    "lattice": (str, None, "square, square_nnn (with tprime) or cubic1d; required"),
     "U": (float, None, "interaction; required"),
     "BETA": (float, None, "inverse temperature; required"),
-    "MU": (float, "0", "chemical potential; 0 is half filling without tp"),
+    "MU": (float, "0", "chemical potential; 0 is half filling without tprime"),
     "t": (float, "1", "nearest-neighbor hopping"),
-    "tp": (float, None, "next-nearest-neighbor hopping, for square_nnn"),
+    "tprime": (float, None, "next-nearest-neighbor hopping, for square_nnn"),
     "kpts": (int, "32", "k-points along each axis, even, at least 6"),
-    "dmft_iterations": (int, "10", "DMFT iterations; a larger number continues a finished loop"),
-    "dmft_time": (int, "300", "seconds per DMFT iteration"),
-    "vertex_factor": (float, "12", "length of the four-point run, in units of one DMFT iteration (dmft_time or dmft_sweeps)"),
-    "dmft_sweeps": (int, None, "instead of dmft_time, for reproducible results: sweeps per iteration, all processes together"),
+    "MAX_IT": (int, "10", "DMFT iterations; a larger number continues a finished loop"),
+    "MAX_TIME": (int, "300", "seconds per DMFT iteration; no limit if only SWEEPS is given, then the results are reproducible"),
+    "SWEEPS": (int, None, "sweeps of each MPI process per DMFT iteration, which ends at MAX_TIME or SWEEPS, whichever is first"),
+    "vertex_factor": (float, "12", "length of the four-point run: this factor times MAX_TIME and SWEEPS"),
     "vertex_time": (int, None, "instead of vertex_factor: seconds of the four-point run"),
-    "vertex_sweeps": (int, None, "instead of vertex_factor: sweeps of the four-point run, all processes together"),
+    "vertex_sweeps": (int, None, "instead of vertex_factor: sweeps of each MPI process in the four-point run"),
     "NOMEGA4": (int, "64", "positive fermionic frequencies of the vertex"),
     "NOMEGA4_BOSE": (int, "8", "positive bosonic frequencies of the vertex"),
     "SEED": (int, "1", "random seed; the vertex stage uses SEED + 1"),
-    "processes": (int, "1", "MPI processes of ctaux, and of opendf if it was built with MPI"),
+    "processes": (int, "1", "MPI processes: passed to mpirun -n for ctaux, and for the DF loop of opendf; needs ALPS built with MPI"),
     "launcher": (str, "mpirun", "how to start them: mpirun, srun, ... (followed by -n processes)"),
 }
 # With the default of ctaux, N_MEAS = 50, the errors after the same time are about three times larger
 # (U/t = 2, T/t = 1/3, with and without the four-point measurement).
 SOLVER_DEFAULTS = {"ctaux.N_MEAS": "4", "ctaux.THERMALIZATION": "1000"}
 BINNING = "ctaux.FOURPOINT_BINNING"
-# Each of these groups sets one length: only one of its parameters can be given.
-LENGTHS = [("dmft_time", "dmft_sweeps"), ("vertex_factor", "vertex_time", "vertex_sweeps")]
+# Names of dca and ctaux that mean the same.
+ALIASES = {"sc.MAX_IT": "MAX_IT", "ctaux.SWEEPS": "SWEEPS", "ctaux.NOMEGA4": "NOMEGA4",
+           "ctaux.NOMEGA4_BOSE": "NOMEGA4_BOSE", "dca.L": "kpts"}
+# ctaux stops after this time or these sweeps of each process, whichever comes first.
+LIMITS = {"dmft": ("MAX_TIME", "SWEEPS"), "vertex": ("vertex_time", "vertex_sweeps")}
+VERTEX_LENGTH = ["vertex_factor", "vertex_time", "vertex_sweeps"]
 # These say how to run, not what to compute: they may change between the stages.
 MACHINE = ["processes", "launcher", "dca.LATTICE_LIBRARY"]
 
@@ -82,10 +86,8 @@ LATTICES = {
 # Parameters of the programs that opendf_run sets itself, or that opendf has no use for (it is for one
 # paramagnetic site with a local U), and what to use instead.
 MANAGED = {
-    "tprime": "tp", "mu": "MU", "dca.L": "kpts", "dca.LATTICE": "lattice", "dca.SITES": "lattice",
-    "sc.MAX_IT": "dmft_iterations", "sc.SELFCONSISTENCY_CONVERGENCE": "dmft_iterations",
-    "MAX_TIME": "dmft_time and vertex_factor", "ctaux.SWEEPS": "dmft_sweeps and vertex_factor",
-    "ctaux.NOMEGA4": "NOMEGA4", "ctaux.NOMEGA4_BOSE": "NOMEGA4_BOSE", "solver.SOLVER": "processes and launcher",
+    "tp": "tprime", "mu": "MU", "dca.LATTICE": "lattice", "dca.SITES": "lattice",
+    "sc.SELFCONSISTENCY_CONVERGENCE": "MAX_IT", "solver.SOLVER": "processes and launcher",
     "stage": "--stage=... on the command line"}
 MANAGED.update(dict.fromkeys(
     """sc.WRITE_ITERATIONS ctaux.FOURPOINT_MEAS_TYPE ctaux.FOURPOINT_CHANNELS FLAVORS V
@@ -137,6 +139,18 @@ def read_parameters(path):
     return parameters
 
 
+def with_short_names(given):
+    """The same parameters, with MAX_IT for sc.MAX_IT and so on."""
+    result = {}
+    for name, value in given.items():
+        short = ALIASES.get(name, name)
+        if short in result:
+            raise Stop("%s and %s are the same parameter: give only one of them"
+                       % (short, next(a for a in ALIASES if ALIASES[a] == short)))
+        result[short] = value
+    return result
+
+
 def program_parameters(program):
     """The names and types of the parameters that a program knows, from its --help."""
     text = subprocess.run([program, "--help"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -174,7 +188,7 @@ def suggestion(name, known):
     close = close or difflib.get_close_matches(name, known, 1, 0.7)
     if not close:
         return "See opendf_run --help, and dca, ctaux and opendf --help"
-    return "Did you mean %s?" % close[0] + (" (use %s)" % MANAGED[close[0]] if MANAGED.get(close[0]) else "")
+    return "Did you mean %s?" % ALIASES.get(close[0], close[0]) + (" (use %s)" % MANAGED[close[0]] if MANAGED.get(close[0]) else "")
 
 
 class Settings:
@@ -230,10 +244,10 @@ class Settings:
                 raise Stop("%s is missing: add %s = ... to the parameter file" % (name, name))
         if v["lattice"] not in LATTICES:
             raise Stop("lattice = %s is not possible with dca and ctaux: use square, square_nnn or cubic1d" % v["lattice"])
-        if (v["lattice"] == "square_nnn") != ("tp" in v):
-            raise Stop("lattice = square_nnn needs tp" if "tp" not in v else
-                       "tp is only for lattice = square_nnn, not for lattice = %s" % v["lattice"])
-        for name, least in [("kpts", 6), ("dmft_iterations", 1), ("dmft_time", 1), ("vertex_time", 1), ("dmft_sweeps", 1),
+        if (v["lattice"] == "square_nnn") != ("tprime" in v):
+            raise Stop("lattice = square_nnn needs tprime" if "tprime" not in v else
+                       "tprime is only for lattice = square_nnn, not for lattice = %s" % v["lattice"])
+        for name, least in [("kpts", 6), ("MAX_IT", 1), ("MAX_TIME", 1), ("SWEEPS", 1), ("vertex_time", 1),
                             ("vertex_sweeps", 1), ("NOMEGA4", 1), ("NOMEGA4_BOSE", 0), ("processes", 1), ("U", 0)]:
             if name in v and float(v[name]) < least:
                 raise Stop("%s = %s is not valid: it must be at least %d" % (name, v[name], least))
@@ -243,20 +257,18 @@ class Settings:
             raise Stop("kpts = %s is not valid: it must be even" % v["kpts"])
         if float(v["vertex_factor"]) <= 0:
             raise Stop("vertex_factor = %s is not valid: it must be positive" % v["vertex_factor"])
-        for group in LENGTHS:
-            chosen = [name for name in group if name in given]
-            if len(chosen) > 1:
-                raise Stop("give either %s or %s, not both" % (chosen[0], chosen[1]))
-            if chosen:  # without the default of the group
-                for name in group:
-                    if name != chosen[0]:
-                        v.pop(name, None)
-        # From here on, and in parameters.ini, the length of the four-point run is a time or a number of sweeps.
-        factor = v.pop("vertex_factor", None)
-        if factor:
-            unit = "sweeps" if "dmft_sweeps" in v else "time"
-            v["vertex_" + unit] = str(math.ceil(round(float(factor) * int(v["dmft_" + unit]), 6)))
-            self.origin["vertex_" + unit] = " (%s x dmft_%s)" % (factor, unit)
+        if "SWEEPS" in given and "MAX_TIME" not in given:
+            del v["MAX_TIME"]
+        # From here on, and in parameters.ini, the length of the four-point run is a time, a number of sweeps, or both.
+        factor = v.pop("vertex_factor")
+        if "vertex_time" in v or "vertex_sweeps" in v:
+            if "vertex_factor" in given:
+                raise Stop("give either vertex_factor, or vertex_time and vertex_sweeps, not both")
+        else:
+            for name, unit in zip(LIMITS["dmft"], LIMITS["vertex"]):
+                if name in v:
+                    v[unit] = str(math.ceil(round(float(factor) * int(v[name]), 6)))
+                    self.origin[unit] = " (%s x %s)" % (factor, name)
         if "sc.TARGET_DENSITY" in self.solver and "sc.ADJUST_MU" not in self.solver:
             raise Stop("sc.TARGET_DENSITY needs sc.ADJUST_MU = true")
         if not 1 <= int(self.opendf.get("nbosonic", 1)) <= int(v["NOMEGA4_BOSE"]) + 1:
@@ -265,9 +277,9 @@ class Settings:
 
     def of_stage(self, stage):
         """The parameters that the results in the directory of this stage depend on."""
-        names = ["lattice", "U", "BETA", "MU", "t", "tp", "kpts", "SEED", "dmft_time", "dmft_sweeps"]
+        names = ["lattice", "U", "BETA", "MU", "t", "tprime", "kpts", "SEED", "MAX_TIME", "SWEEPS"]
         if stage != "dmft":  # a DMFT loop may be continued: the later stages depend on where it ended
-            names += ["dmft_iterations", "vertex_time", "vertex_sweeps", "NOMEGA4", "NOMEGA4_BOSE", BINNING]
+            names += ["MAX_IT", "vertex_time", "vertex_sweeps", "NOMEGA4", "NOMEGA4_BOSE", BINNING]
         result = {name: self.values[name] for name in names if name in self.values}
         result.update(self.solver)
         if stage == "df":
@@ -345,7 +357,7 @@ def make_step(settings, programs, library, stage, number=1):
             "../iteration_%d/G0_next.h5" % (number - 1) if number > 1 else None)
     solver = quote(launch(settings, programs["ctaux"]))
     dca = [("BETA", settings["BETA"]), ("MU", settings["MU"]), ("U", settings["U"]), ("t", settings["t"]),
-           ("tprime", settings.values.get("tp", "0")),
+           ("tprime", settings.values.get("tprime", "0")),
            ("dca.LATTICE", LATTICES[settings["lattice"]][1]), ("dca.LATTICE_LIBRARY", library), ("dca.SITES", "1"),
            ("dca.L", settings["kpts"]),
            ("dca.G0_OMEGA_INPUT", bath or "G0_start.h5"), ("dca.G0_OMEGA_OUTPUT", "G0_next.h5"),
@@ -353,11 +365,8 @@ def make_step(settings, programs, library, stage, number=1):
            ("solver.SOLVER", '"%s"' % solver if "'" in solver else solver),
            ("solver.INFILE_H5GF", "solver_in.h5"), ("solver.OUTFILE_H5GF", "solver_out.h5"),
            ("SEED", str(int(settings["SEED"]) + (stage == "vertex")))]
-    if stage + "_sweeps" in settings.values:  # ctaux counts the sweeps of each process
-        dca += [("ctaux.SWEEPS", str(-(-int(settings[stage + "_sweeps"]) // int(settings["processes"])))),
-                ("MAX_TIME", "1000000000")]
-    else:
-        dca += [("MAX_TIME", settings[stage + "_time"])]
+    seconds, sweeps = (settings.values.get(name) for name in LIMITS[stage])
+    dca += [("MAX_TIME", seconds or "1000000000")] + ([("ctaux.SWEEPS", sweeps)] if sweeps else [])
     if stage == "vertex":
         dca += [("ctaux.FOURPOINT_MEAS_TYPE", "MEAS_SPIN_CHANNEL_VERTEX"), ("ctaux.FOURPOINT_CHANNELS", "PH"),
                 ("ctaux.NOMEGA4", settings["NOMEGA4"]), ("ctaux.NOMEGA4_BOSE", settings["NOMEGA4_BOSE"]),
@@ -461,7 +470,7 @@ def complete_iterations():
 
 def is_finished(stage, settings):
     if stage == "dmft":
-        return complete_iterations() >= int(settings["dmft_iterations"])
+        return complete_iterations() >= int(settings["MAX_IT"])
     return os.path.isdir(stage)
 
 
@@ -476,7 +485,7 @@ def sha256(path):
 def inputs(stage, settings):
     """The files that a stage takes from the one before it, relative to its directory."""
     if stage == "vertex":
-        return ["../%s/G0_next.h5" % iteration(int(settings["dmft_iterations"]))]
+        return ["../%s/G0_next.h5" % iteration(int(settings["MAX_IT"]))]
     return ["../vertex/sim.h5", "../vertex/Greens_0.h5"] if stage == "df" else []
 
 
@@ -532,7 +541,7 @@ def check_plan(stages, settings):
     if first > 0 and not is_finished(STAGES[first - 1], settings):
         before = STAGES[first - 1]
         raise Stop("the stage before is not complete (%s). Run --stage=%s first" % (
-            "%d of %s iterations in dmft/" % (complete_iterations(), settings["dmft_iterations"])
+            "%d of %s iterations in dmft/" % (complete_iterations(), settings["MAX_IT"])
             if before == "dmft" else "no %s/" % before, before))
     for stage, following in zip(stages, stages[1:]):
         if not is_finished(stage, settings) and is_finished(following, settings):
@@ -554,13 +563,26 @@ def title(stage, settings):
     """What a stage does, for the user."""
     if stage == "df":
         return "OpenDF: runs the ALPS code opendf"
-    length = stage + ("_sweeps" if stage + "_sweeps" in settings.values else "_time")
-    amount = settings[length] + (" sweeps" if "sweeps" in length else " s") + settings.origin.get(length, "")
+    length = " or ".join(settings[name] + unit + settings.origin.get(name, "")
+                         for name, unit in zip(LIMITS[stage], (" s", " sweeps")) if name in settings.values)
     if int(settings["processes"]) > 1:
-        amount += " on %s processes" % settings["processes"]
+        length += " on each of %s processes" % settings["processes"]
     if stage == "dmft":
-        return "DMFT: %s iterations of %s" % (settings["dmft_iterations"], amount)
-    return "Four-point measurement: one iteration of %s from the last bath" % amount
+        return "DMFT: %s iterations of %s" % (settings["MAX_IT"], length)
+    return "Four-point measurement: one iteration of %s from the last bath" % length
+
+
+def sweeps_done(directory, settings):
+    """The measurement sweeps of all processes, from the log: ctaux reports those of rank 0, with the
+    thermalization. ~ if the other ranks stopped by the time and have done somewhat more or fewer."""
+    with open(directory + "/dca.log", errors="replace") as f:
+        log = f.read()
+    found = re.search(r"^rank 0 stopped after (\d+) sweeps(.*)", log, re.M)
+    if not found:
+        return "?"
+    ranks = int((re.search(r"^running on (\d+) MPI ranks", log, re.M) or [0, 1])[1])
+    done = max(0, int(found[1]) - int(settings.solver["ctaux.THERMALIZATION"])) * ranks
+    return ("~" if ranks > 1 and found[2] else "") + str(done)
 
 
 def read_function(path):
@@ -573,7 +595,7 @@ def read_function(path):
 
 
 def run_dmft(settings, step, lock):
-    total, done = int(settings["dmft_iterations"]), complete_iterations()
+    total, done = int(settings["MAX_IT"]), complete_iterations()
     if done >= total:
         say("DMFT: finished already, in dmft/")
     else:
@@ -582,7 +604,7 @@ def run_dmft(settings, step, lock):
         if not done:
             with open("dmft/parameters.ini", "w") as f:
                 f.write(record("dmft", settings))
-    say("  iteration   Im Sigma(iw0)   change of the bath")
+    say("  iteration   Im Sigma(iw0)   change of the bath        sweeps")
     last, settled = None, []
     t = abs(float(settings["t"])) or 1
     for number in range(1, total + 1):
@@ -595,8 +617,8 @@ def run_dmft(settings, step, lock):
             bath_change = max(abs(a - b) for a, b in zip(bath, last[0])) / t
             settled.append(bath_change < SETTLED
                            and abs(sigma - last[1]) < max(SIGMA_SETTLED * abs(sigma), SIGMA_SMALL * t))
-            change = "%18.5f" % bath_change
-        say("  %9d   %13.5f   %s" % (number, sigma.imag, change))
+            change = "%.5f" % bath_change
+        say("  %9d   %13.5f   %18s  %12s" % (number, sigma.imag, change, sweeps_done(iteration(number), settings)))
         last = bath, sigma
     test = ("in each of the last two iterations the bath (1/G0 at the ten lowest frequencies)\n"
             "  changed by less than %g t, and Sigma(iw0) by less than %g %% or %g t" % (SETTLED, 100 * SIGMA_SETTLED, SIGMA_SMALL))
@@ -605,7 +627,7 @@ def run_dmft(settings, step, lock):
     else:
         say("  WARNING: DMFT HAS NOT SETTLED. It would have if\n  %s." % test)
         say("  The next stages use its last bath all the same, but their results are not reliable. Look at the table:\n"
-            "  if it drifts, more dmft_iterations are needed; if it scatters, a longer dmft_time.")
+            "  if it drifts, a larger MAX_IT is needed; if it scatters, a longer MAX_TIME.")
 
 
 def run_single(stage, settings, step, lock):
@@ -620,7 +642,8 @@ def run_single(stage, settings, step, lock):
         step.files["parameters.ini"] = record(stage, settings)
         start = time.time()
         log = step.run(stage, settings, lock)
-        say("  done in %d s" % (time.time() - start))
+        say("  done in %d s" % (time.time() - start)
+            + (", %s sweeps" % sweeps_done(stage, settings) if stage == "vertex" else ""))
     if stage == "df":
         summary = log.rpartition("summary\n")[2].splitlines()
         warnings = [line for line in log.splitlines() if line.startswith("Warning")]
@@ -649,11 +672,13 @@ def show_help():
     for name, (_, default, text) in OPTIONS.items():
         say("  %-16s %-8s %s" % (name, default or "", text))
     say("\nEvery other parameter of dca, ctaux and opendf can be given too, with the name it has in\n"
-        "dca --help, ctaux --help or opendf --help, for example df_sc_iter. opendf_run sets\n"
+        "dca --help, ctaux --help or opendf --help, for example df_sc_iter. For the parameters above,\n"
+        "%s are accepted too. opendf_run sets\n"
         "%s, N and NMATSUBARA according to BETA, U and t,\n"
         "and ctaux.FOURPOINT_BINNING = false: faster, but the errors of G4 in sim.h5,\n"
-        "which opendf does not use, are then not reliable."
-        % ", ".join("%s = %s" % item for item in SOLVER_DEFAULTS.items()))
+        "which opendf does not use, are then not reliable. The output shows the measurement sweeps\n"
+        "of all processes together."
+        % (", ".join(ALIASES), ", ".join("%s = %s" % item for item in SOLVER_DEFAULTS.items())))
 
 
 def main(arguments):
@@ -677,11 +702,9 @@ def main(arguments):
             overrides[name] = value
     if len(files) > 1:
         raise Stop("give one parameter file, not %s. Options are written --NAME=value" % " and ".join(files))
-    given = read_parameters(files[0]) if files else {}
-    for group in LENGTHS:  # a time on the command line also replaces the sweeps of the file, and so on
-        if any(name in overrides for name in group):
-            for name in group:
-                given.pop(name, None)
+    given, overrides = with_short_names(read_parameters(files[0]) if files else {}), with_short_names(overrides)
+    if any(name in overrides for name in VERTEX_LENGTH):  # on the command line it replaces all of the file
+        given = {name: value for name, value in given.items() if name not in VERTEX_LENGTH}
     given.update(overrides)
 
     programs = find_programs()
@@ -698,7 +721,7 @@ def main(arguments):
 
     stages = [stage] if stage else STAGES
     say("%s lattice, %s\n" % (settings["lattice"], ", ".join(
-        "%s = %s" % (name, settings[name]) for name in ("U", "t", "tp", "BETA", "MU") if name in settings.values)))
+        "%s = %s" % (name, settings[name]) for name in ("U", "t", "tprime", "BETA", "MU") if name in settings.values)))
     if not dry_run:
         lock = take_lock()
     check_plan(stages, settings)

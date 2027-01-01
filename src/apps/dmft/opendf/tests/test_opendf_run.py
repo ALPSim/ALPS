@@ -24,7 +24,7 @@ import hashlib, os, sys, time
 name = os.path.basename(sys.argv[0])
 HELP = {
     "dca": "BETA (double): |U (double): |MU (double): |t (double): |N (int): |NMATSUBARA (int): |sc.MAX_IT (int): |"
-           "sc.ADJUST_MU (bool): |dca.LATTICE_LIBRARY (std::string): ",
+           "sc.ADJUST_MU (bool): |dca.L (int): |dca.LATTICE_LIBRARY (std::string): ",
     "ctaux": "SEED (int): |ctaux.FOURPOINT_BINNING (bool): |ctaux.N_MEAS (int): |ctaux.SWEEPS (unsigned long int): |ctaux.THERMALIZATION (int): ",
     "opendf": "lattice (std::string): |mu (double): |df_sc_iter (int): |nbosonic (int): "}
 if name == "mpirun":
@@ -49,7 +49,9 @@ if name == "ctaux":
         write(os.environ["CALLS"] + ".pid", str(os.getpid()))
         time.sleep(60)
     print("running on", ranks, "MPI ranks")
-    print("rank 0 stopped after 10 sweeps" + (" (signal received)" if trouble == "signal" else ""))
+    done = int(p["ctaux.THERMALIZATION"]) + int(p.get("ctaux.SWEEPS", 500))
+    print("rank 0 stopped after", done, "sweeps" + (" (signal received)" if trouble == "signal" else
+                                                    "" if "ctaux.SWEEPS" in p else " (MAX_TIME reached)"))
     run = [p[k] for k in sorted(p) if k not in ("solver.SOLVER", "dca.LATTICE_LIBRARY")]
     write("sim.h5", hashlib.sha256((read("solver_in.h5") + str(run)).encode()).hexdigest())
 elif name == "dca":
@@ -77,7 +79,7 @@ else:
         sys.exit(2)
 ''' % sys.executable
 
-PARAMETERS = {"lattice": "square", "U": "2", "BETA": "3", "dmft_iterations": "4"}
+PARAMETERS = {"lattice": "square", "U": "2", "BETA": "3", "MAX_IT": "4"}
 
 
 class Alps:
@@ -143,9 +145,9 @@ def alps(tmp_path):
 
 
 def test_all_stages_and_where_the_parameters_go(alps):
-    alps.write(**{"lattice": "square_nnn", "U": "3", "BETA": "20", "MU": "-0.5", "t": "0.5", "tp": "0.1", "kpts": "50",
+    alps.write(**{"lattice": "square_nnn", "U": "3", "BETA": "20", "MU": "-0.5", "t": "0.5", "tprime": "0.1", "kpts": "50",
                   "SEED": "5", "NOMEGA4": "90", "NOMEGA4_BOSE": "70", "ctaux.N_MEAS": "7", "df_sc_iter": "5",
-                  "dmft_time": "11", "vertex_time": "22"})
+                  "MAX_TIME": "11", "vertex_time": "22"})
     path = alps.work / "params.ini"
     path.write_text(path.read_text(), encoding="utf-8-sig")  # as editors on Windows do
     output = alps.ok("--U=2.5")
@@ -206,17 +208,18 @@ def test_stage_by_stage_is_the_same_and_nothing_is_repeated(tmp_path):
     ({"N_MEAS": "3"}, "Did you mean ctaux.N_MEAS?"),
     ({"df_sc_itr": "3"}, "Did you mean df_sc_iter?"),
     ({"xyz": "3"}, "unknown parameter xyz"),
-    ({"ctaux.SWEEPS": "3"}, "use dmft_sweeps and vertex_factor"),
+    ({"ctaux.SWEEPS": "3", "SWEEPS": "3"}, "SWEEPS and ctaux.SWEEPS are the same parameter"),
     ({"mu": "1"}, "use MU"),
     ({"dca.H": "1"}, "opendf has no use for it"),
     ({"processes": "2", "launcher": "no_such_launcher -x"}, "no such program"),
     ({"input": "x.h5"}, "sets this itself"),
-    ({"dmft_time": "3", "dmft_sweeps": "3"}, "not both"),
-    ({"vertex_factor": "3", "vertex_time": "3"}, "either vertex_factor or vertex_time, not both"),
-    ({"vertex_factor": "3", "vertex_sweeps": "3"}, "either vertex_factor or vertex_sweeps, not both"),
+    ({"tp": "0.3"}, "use tprime"),
+    ({"dmft_time": "3"}, "unknown parameter dmft_time"),
+    ({"vertex_factor": "3", "vertex_time": "3"}, "give either vertex_factor, or"),
+    ({"vertex_factor": "3", "vertex_sweeps": "3"}, "give either vertex_factor, or"),
     ({"vertex_factor": "0"}, "must be positive"),
-    ({"tp": "0.3"}, "only for lattice = square_nnn"),
-    ({"lattice": "square_nnn"}, "needs tp"),
+    ({"tprime": "0.3"}, "only for lattice = square_nnn"),
+    ({"lattice": "square_nnn"}, "needs tprime"),
     ({"lattice": "triangular"}, "not possible with dca and ctaux"),
     ({"kpts": "31"}, "must be even"),
     ({"kpts": "4"}, "at least 6"),
@@ -235,24 +238,39 @@ def test_wrong_parameters(alps, change, message):
 
 
 def test_dry_run_writes_nothing(alps):
-    alps.write(dmft_time="77")
-    output = alps.ok("--dry-run", "--dmft_sweeps=88")  # which replaces the time in the file
-    assert "ctaux.SWEEPS = 88\n" in output and "MAX_TIME = 77" not in output
+    output = alps.ok("--dry-run")
     assert "dmft/iteration_1/dca.ini" in output and "vertex/dca.ini" in output and "df/opendf.ini" in output
     assert [path.name for path in alps.work.iterdir()] == ["params.ini"] and not alps.calls()
 
 
-def test_length_of_the_four_point_run(alps):
-    def vertex(*arguments):
-        output = alps.ok("--dry-run", *arguments)
-        return output[output.index("--- Four-point"):]
+def test_names_of_dca_and_ctaux(alps):
+    short = alps.ok("--dry-run", "--MAX_IT=3", "--SWEEPS=70", "--NOMEGA4=5", "--NOMEGA4_BOSE=2", "--kpts=48")
+    assert "ctaux.NOMEGA4_BOSE = 2\n" in short and "dca.L = 48\n" in short
+    long = ["--dry-run", "--ctaux.SWEEPS=70", "--ctaux.NOMEGA4=5", "--ctaux.NOMEGA4_BOSE=2", "--dca.L=48"]
+    assert alps.ok(*(long + ["--sc.MAX_IT=3"])) == short  # replaces the MAX_IT of the file
+    alps.write(**{"SWEEPS": "60", "NOMEGA4": "9"})
+    assert alps.ok(*(long + ["--sc.MAX_IT=3"])) == short
 
-    assert "3600 s (12 x dmft_time)" in vertex() and "MAX_TIME = 3600\n" in vertex()
-    assert "MAX_TIME = 15\n" in vertex("--dmft_time=10", "--vertex_factor=1.5")
-    assert "ctaux.SWEEPS = 1200\n" in vertex("--dmft_sweeps=100")
-    alps.write(dmft_sweeps="100", vertex_factor="3")
-    assert "300 sweeps (3 x dmft_sweeps)" in vertex() and "ctaux.SWEEPS = 300\n" in vertex()
-    assert "MAX_TIME = 50\n" in vertex("--vertex_time=50")  # replaces the factor in the file
+
+def test_length_of_the_runs(alps):
+    def lengths(*arguments):
+        """(MAX_TIME, ctaux.SWEEPS) of the DMFT iterations and of the four-point run."""
+        output = alps.ok("--dry-run", *arguments)
+        found = []
+        for part in output.split("/dca.ini\n")[1:]:
+            lines = dict(line.split(" = ", 1) for line in part.split("\n\n")[0].splitlines())
+            found.append((int(lines["MAX_TIME"]), int(lines.get("ctaux.SWEEPS", 0))))
+        return found
+
+    forever = 10**9
+    assert lengths() == [(300, 0), (3600, 0)]
+    assert lengths("--MAX_TIME=10", "--vertex_factor=1.5") == [(10, 0), (15, 0)]
+    assert lengths("--SWEEPS=100") == [(forever, 100), (forever, 1200)]
+    assert lengths("--SWEEPS=100", "--MAX_TIME=7") == [(7, 100), (84, 1200)]  # whichever comes first
+    assert lengths("--SWEEPS=100", "--vertex_time=50") == [(forever, 100), (50, 0)]
+    alps.write(SWEEPS="100", vertex_factor="3")
+    assert "300 sweeps (3 x SWEEPS)" in alps.ok("--dry-run")
+    assert lengths("--vertex_time=50", "--vertex_sweeps=60") == [(forever, 100), (50, 60)]  # instead of the factor
     # DMFT stays valid with another factor, the four-point run does not; the same length is the same
     alps.ok("--stage=dmft")
     alps.ok("--stage=vertex", "--vertex_factor=5")
@@ -271,8 +289,8 @@ def test_binning_of_the_four_point_run_can_be_switched_on(alps):
 
 def test_changed_parameters_never_mix(alps):
     alps.ok()
-    for change, stage in [("--U=3", "dmft"), ("--tp=0.1 --lattice=square_nnn", "dmft"), ("--ctaux.N_MEAS=3", "dmft"),
-                          ("--vertex_time=9", "vertex"), ("--dmft_iterations=5", "vertex"), ("--df_sc_iter=3", "df")]:
+    for change, stage in [("--U=3", "dmft"), ("--tprime=0.1 --lattice=square_nnn", "dmft"), ("--ctaux.N_MEAS=3", "dmft"),
+                          ("--vertex_time=9", "vertex"), ("--MAX_IT=5", "vertex"), ("--df_sc_iter=3", "df")]:
         assert stage + "/ was computed with" in alps.fails(*change.split())
     assert "was computed with U = 2, now it is 3" in alps.fails("--stage=df", "--U=3")
     assert "NMATSUBARA = 128, now it is 158 (from BETA, U, t and NOMEGA4" in alps.fails("--NOMEGA4=150")
@@ -287,7 +305,7 @@ def test_changed_parameters_never_mix(alps):
     (alps.work / "vertex").rename(alps.work / "old_vertex")
     (alps.work / "df").rename(alps.work / "old_df")
     before = len(alps.calls())
-    alps.ok("--dmft_iterations=5")
+    alps.ok("--MAX_IT=5")
     assert alps.calls()[before:][:3] == ["dca dmft/iteration_5.partial", "ctaux dmft/iteration_5.partial", "dca vertex.partial"]
 
 
@@ -373,7 +391,7 @@ def test_warning_if_dmft_has_not_settled(alps):
     output = alps.ok(TROUBLE="drift", WHERE="dmft")
     assert "HAS NOT SETTLED" in output and "converged" in output  # and goes on
     for name, parameters, settled in [  # the bath changes by 0.99, 0.0099 and 0.0001
-            ("2", ["--dmft_iterations=2"], False), ("3", ["--dmft_iterations=3"], False), ("4", [], True),
+            ("2", ["--MAX_IT=2"], False), ("3", ["--MAX_IT=3"], False), ("4", [], True),
             ("small t", ["--t=0.1"], False)]:
         output = Alps(alps.work / name).ok("--stage=dmft", *parameters)
         assert ("Settled" in output, "HAS NOT SETTLED" in output) == (settled, not settled), name
@@ -386,13 +404,22 @@ def test_warning_if_dmft_has_not_settled(alps):
 @pytest.mark.parametrize("mpi", [("ctaux", "opendf"), ("ctaux",)])
 def test_mpi(tmp_path, mpi):
     alps = Alps(tmp_path, mpi)
-    alps.ok("--processes=3", "--dmft_sweeps=10")
+    output = alps.ok("--processes=3", "--SWEEPS=10")
     dca = alps.ini("dmft/iteration_1/dca.ini")
     assert dca["solver.SOLVER"].startswith("mpirun -n 3 ")
-    assert dca["ctaux.SWEEPS"] == "4"  # of each process
+    assert dca["ctaux.SWEEPS"] == "10"  # of each process, as for ctaux itself
+    table = [line.split()[-1] for line in output.splitlines() if "-0.50000" in line]
+    assert table == ["30"] * 4 and ", 360 sweeps\n" in output  # of all processes, without the thermalization
     for name in ("dmft/iteration_1", "vertex"):
         assert "mpirun" not in (alps.work / name / "command.sh").read_text()  # never dca
     assert ("mpirun -n 3" in (alps.work / "df/command.sh").read_text()) == ("opendf" in mpi)
+
+
+def test_sweeps_in_a_fixed_time(alps):
+    output = alps.ok()
+    assert [line.split()[-1] for line in output.splitlines() if "-0.50000" in line] == ["500"] * 4
+    # only rank 0 reports its sweeps
+    assert "s, ~1500 sweeps\n" in Alps(alps.work / "mpi").ok("--processes=3")
 
 
 def test_mpi_that_does_not_work(tmp_path):

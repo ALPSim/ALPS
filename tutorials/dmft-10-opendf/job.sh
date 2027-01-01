@@ -19,6 +19,6 @@
 # module load gcc openmpi hdf5 openblas
 export PATH=/path-to-alps-installation/bin:$PATH
 
-# Six DMFT iterations of 300 s and, with vertex_factor = 6, a four-point run of 1800 s: one hour.
+# Six DMFT iterations of 300 s and, with vertex_factor = 8, a four-point run of 2400 s: 70 minutes.
 # ctaux writes its results only when its time is over, so --time must be longer than all stages together.
-opendf_run params.ini --processes="$SLURM_NTASKS" --launcher=srun --dmft_time=300 "$@"
+opendf_run params.ini --processes="$SLURM_NTASKS" --launcher=srun --MAX_TIME=300 "$@"
