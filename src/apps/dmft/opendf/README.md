@@ -267,11 +267,13 @@ At the same point, the static susceptibility of n↑ − n↓ at (π, π) is:
 | | `opendf`, extrapolated | independent | archive |
 |---|---|---|---|
 | DMFT | 1.869 to 1.874 | 1.871 | 1.853 |
-| DF | 1.833 to 1.839 | none | 1.821 |
+| DF | 1.833 to 1.839 | 1.846(3) | 1.821 |
 
-The independent value is the DMFT response to a small staggered field, from exact diagonalization. `opendf` agrees with it within about
-0.2 %. The archive values are about 1 % below those of `opendf`, and the cause is not known. For DF this is unresolved: do not rely
-on it to better than 1 %.
+The independent value for DMFT is the response to a small staggered field, from exact diagonalization; `opendf` agrees with it
+within about 0.2 %. The one for DF is the exact result for the lattice, from
+[determinant quantum Monte Carlo](https://github.com/jpfleblanc/ALPS/issues/4#issuecomment-8272094462). DF is 0.4 to 0.7 % below
+it. This is a difference between the approximation and the exact result, not a test of the code at that level. The archive
+values are about 1 % below those of `opendf`, and the cause is not known.
 
 These numbers are 4 times `spin_susc_full` ([below](#output)), extrapolated in the number of fermionic frequencies of the
 vertex, which `opendf` does not do. With 10 positive frequencies and no extrapolation, the DMFT value is 6 % too small. The
