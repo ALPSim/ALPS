@@ -58,8 +58,8 @@ struct df_parameters {
     bool update_df_mixing = true; ///< reduce the mixing when the iterations cycle
     int nbosonic = 1;             ///< bosonic frequencies W_m with |m| < nbosonic enter the self-energy
     bool eval_bs_sc = false;      ///< solve the ladder equation by iteration instead of inversion
-    int n_bs_iter = 100;          ///< maximum iterations of the ladder equation (with eval_bs_sc)
-    double bs_mix = 1.0;          ///< mixing of the ladder-equation iterations (with eval_bs_sc)
+    int n_bs_iter = 100;          ///< maximum iterations of the ladder equation (with eval_bs_sc, or where the ladder diverges)
+    double bs_mix = 1.0;          ///< mixing of the ladder-equation iterations (as n_bs_iter)
     int eigenvalue_max_iter = 0;  ///< iteration limit of the eigenvalue solver behind the ladder check (0: its default)
     std::string diff_file;        ///< convergence history file; empty for none
     bool verbose = true;

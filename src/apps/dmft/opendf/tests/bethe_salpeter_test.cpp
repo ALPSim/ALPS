@@ -85,6 +85,8 @@ TEST(bethe_salpeter, divergence_with_positive_determinant)
     EXPECT_NEAR(bs.leading_eigenvalue().real(), 3.0, 1e-13);
     bs.solve_iterations(50, 1.0);
     EXPECT_FALSE(bs.converged());
+    EXPECT_TRUE(bs.solve_iterations(1000, 1.0).allFinite()); // 3^1000 is not a double
+    EXPECT_FALSE(bs.converged());
 }
 
 TEST(bethe_salpeter, size_mismatch)

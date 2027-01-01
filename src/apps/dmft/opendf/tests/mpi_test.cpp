@@ -144,7 +144,7 @@ TEST(mpi, errors_and_divergence_stop_all_processes)
     EXPECT_FALSE(std::filesystem::exists(output));
 
     const std::string input = atomic_file("mpi_divergent.h5", "--U=16 --beta=8");
-    const result divergent = opendf_run(3, "--kpts=4 --input=" + input + " --output=" + output);
+    const result divergent = opendf_run(3, "--kpts=4 --n_bs_iter=2 --input=" + input + " --output=" + output);
     EXPECT_EQ(divergent.code, 2) << divergent.log;
     EXPECT_EQ(count(divergent.log, "No results were saved"), 1) << divergent.log;
     {
@@ -153,11 +153,18 @@ TEST(mpi, errors_and_divergence_stop_all_processes)
         EXPECT_FALSE(ar.is_group("/df/glat"));
     }
     // One iteration, in which the ladder diverges at points of a process that does not write
-    const auto status = [&](int processes) {
-        opendf_run(processes, "--kpts=4 --df_sc_iter=1 --input=" + input + " --output=" + output);
+    const auto results = [&](int processes, std::string const& arguments) {
+        opendf_run(processes, "--kpts=4 --input=" + input + " --output=" + output + arguments);
         return numbers(output);
     };
-    const auto serial = status(0);
+    const auto serial = results(0, " --df_sc_iter=1");
     EXPECT_GT(serial.at("/df/status/bs_unsummed").at(0), 0);
-    EXPECT_TRUE(status(3) == serial);
+    EXPECT_TRUE(results(3, " --df_sc_iter=1") == serial);
+
+    // All iterations: they return below the instability, and the results are saved.
+    const auto returned = results(0, "");
+    EXPECT_EQ(returned.at("/df/status/ladder_valid").at(0), 1);
+    EXPECT_EQ(returned.at("/df/status/converged").at(0), 1);
+    EXPECT_GT(returned.size(), 50u);
+    EXPECT_TRUE(results(3, "") == returned);
 }

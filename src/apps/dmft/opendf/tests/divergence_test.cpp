@@ -184,6 +184,36 @@ TEST(divergence, cut_off_series_is_flagged)
     EXPECT_TRUE(df2.status().ladder_valid());
 }
 
+// The bare ladder diverges, but there is a solution with a convergent one. A start from a smaller
+// dual Green's function finds it from below the instability. The start from the bare one must lead
+// to it as well, and not to the other solution, whose ladder diverges.
+TEST(divergence, iterations_return_below_the_instability)
+{
+    const lattice lat = lattice::from_name("square", 1.0);
+    const df_input in = atomic_limit_input(4.0, 1.7, 8, 1);
+    df_parameters p = opendf_test::quiet();
+    p.df_sc_mix = 0.2;
+    p.df_sc_cutoff = 1e-10;
+
+    ladder_df below(in, lat, 4);
+    EXPECT_GE(below.check_ladder(0, 0).max_eigenvalue, 1.0);
+    below.set_gd(0.5 * below.gd0());
+    EXPECT_LT(below.check_ladder(0, 0).max_eigenvalue, 1.0);
+    below.run(p);
+    ASSERT_TRUE(below.status().converged);
+    ASSERT_TRUE(below.status().ladder_valid());
+
+    for (double mix : {0.2, 1.0}) {
+        p.df_sc_mix = mix;
+        ladder_df bare(in, lat, 4);
+        bare.run(p);
+        EXPECT_TRUE(bare.status().converged) << "mixing " << mix;
+        EXPECT_TRUE(bare.status().ladder_valid()) << "mixing " << mix;
+        const double change = (below.gd() - below.gd0()).abs().maxCoeff();
+        EXPECT_LT((bare.gd() - below.gd()).abs().maxCoeff(), 1e-6 * change) << "mixing " << mix;
+    }
+}
+
 // A run that stops at the iteration limit reports that it did not converge.
 TEST(convergence, reported)
 {
@@ -232,6 +262,34 @@ TEST(convergence, mixing_reduced_when_cycling)
     EXPECT_TRUE(automatic.status().converged);
     EXPECT_TRUE(automatic.status().ladder_valid());
     EXPECT_LT(automatic.status().mixing, 1.0);
+    const double change = (small.gd() - small.gd0()).abs().maxCoeff();
+    EXPECT_LT((automatic.gd() - small.gd()).abs().maxCoeff(), 1e-6 * change);
+}
+
+// The same from a start below 1: with 0.5 this input cycles as well.
+TEST(convergence, mixing_reduced_from_one_half)
+{
+    const lattice lat = lattice::from_name("square", 1.0);
+    const df_input in = atomic_limit_input(1.5, 1.5, 8, 1);
+    df_parameters p = opendf_test::quiet();
+    p.df_sc_iter = 300;
+    p.df_sc_cutoff = 1e-10;
+    p.df_sc_mix = 0.5;
+    ladder_df automatic(in, lat, 4);
+    automatic.run(p);
+    EXPECT_TRUE(automatic.status().converged);
+    EXPECT_TRUE(automatic.status().ladder_valid());
+    EXPECT_LT(automatic.status().mixing, 0.5);
+
+    p.update_df_mixing = false;
+    ladder_df cycling(in, lat, 4);
+    cycling.run(p);
+    EXPECT_FALSE(cycling.status().converged);
+
+    p.df_sc_mix = 0.2;
+    ladder_df small(in, lat, 4);
+    small.run(p);
+    ASSERT_TRUE(small.status().converged);
     const double change = (small.gd() - small.gd0()).abs().maxCoeff();
     EXPECT_LT((automatic.gd() - small.gd()).abs().maxCoeff(), 1e-6 * change);
 }

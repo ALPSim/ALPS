@@ -95,8 +95,9 @@ void define_parameters(alps::params& p)
                      "number of non-negative bosonic frequencies that enter the self-energy, at most as many as the "
                      "vertex has; 1 keeps only W = 0. By default (shown as 0) all that the vertex has")
         .define<bool>("eval_bs_sc", false, "solve the Bethe-Salpeter equation by iteration instead of inversion")
-        .define<int>("n_bs_iter", 100, "maximum number of Bethe-Salpeter iterations (with eval_bs_sc)")
-        .define<double>("bs_mix", 1.0, "mixing between Bethe-Salpeter iterations (with eval_bs_sc)")
+        .define<int>("n_bs_iter", 100, "maximum number of Bethe-Salpeter iterations with eval_bs_sc. Without it, number of "
+                     "terms of the ladder series that the dual fermion iterations use where it diverges")
+        .define<double>("bs_mix", 1.0, "mixing between Bethe-Salpeter iterations (used as n_bs_iter)")
         .define<bool>("allow_bs_divergence", false,
                       "save the results (flagged in /df/status) even if the ladder series diverges, was cut off at "
                       "n_bs_iter or could not be checked, or the result is not finite")

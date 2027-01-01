@@ -43,8 +43,10 @@ matrix_type bethe_salpeter::solve_iterations(int n_iter, double mix, double tol)
     converged_ = false;
     for (int n = 0; n < n_iter && !converged_; ++n) {
         matrix_type f_new = (vertex_ + v_chi * f) * mix + (1.0 - mix) * f;
-        converged_ = (f_new - f).norm() <= tol;
+        const double change = (f_new - f).norm();
+        converged_ = change <= tol;
         f.swap(f_new);
+        if (!(change < 1e100)) break; // diverges: stop before the numbers overflow
     }
     return f;
 }

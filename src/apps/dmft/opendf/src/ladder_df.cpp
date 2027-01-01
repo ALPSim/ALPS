@@ -217,10 +217,14 @@ gk_type ladder_df::dual_self_energy(df_parameters const& p, std::vector<gk_type>
                     full = bs.solve_inversion(&det);
                     min_det = std::min(min_det, det.real());
                     // A non-positive determinant means an eigenvalue of V chi beyond 1: the
-                    // ladder series diverges. The inverse is kept (it is the only finite
-                    // candidate, and later iterations may return below the instability),
-                    // but the point is counted.
-                    if (!(det.real() >= std::numeric_limits<double>::epsilon())) ++unsummed;
+                    // ladder series diverges. Its first terms are used instead: they are large, and
+                    // lead the iterations back below the instability, while with the inverse they
+                    // can converge to a solution beyond it. The point is counted, and a result
+                    // whose last iteration has such points is not valid.
+                    if (!(det.real() >= std::numeric_limits<double>::epsilon())) {
+                        ++unsummed;
+                        full = bs.solve_iterations(p.n_bs_iter, p.bs_mix);
+                    }
                 }
                 // The second-order diagram is contained in both channels: subtract half of it.
                 diag[ic++] = (full.diagonal() - 0.5 * bs.second_order().diagonal()).array();
@@ -300,8 +304,8 @@ gw_type ladder_df::run(df_parameters const& p)
         if (unsummed > 0 && !warned && procs_.root()) {
             warned = true;
             std::cerr << "Warning: in DF iteration " << iter << " the ladder series diverges or was not summed at " << unsummed
-                      << " (W, q, channel) point(s). The iterations continue, but the result is not valid unless they "
-                         "return below the instability."
+                      << " (W, q, channel) point(s). The iterations continue with the first " << p.n_bs_iter
+                      << " terms of the series there, but the result is not valid unless they return below the instability."
                       << std::endl;
         }
 

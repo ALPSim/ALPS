@@ -87,13 +87,14 @@ TEST(cli, run_and_resume)
     EXPECT_NE(run(opendf_exe + common + " --resume=1 --t=2"), 0);
 }
 
-// Beyond the instability of the Hubbard atom "DMFT solution" (U = 16, beta = 8) the ladder
-// diverges: exit code 2, and no results in the file, neither new nor old.
+// The ladder of the Hubbard atom at U = 16, beta = 8 diverges, and with only two terms of its
+// series the iterations converge without returning below the instability. Such a solution is
+// refused: exit code 2, and no results in the file, neither new nor old.
 TEST(cli, divergent_ladder)
 {
     const std::string input = atomic_file("cli_divergent.h5", 16.0, 8.0);
     const std::string output = atomic_file("cli_valid2.h5", 4.0, 1.0);
-    const std::string lattice = " --lattice=square --kpts=4 --inp_section=atomic";
+    const std::string lattice = " --lattice=square --kpts=4 --n_bs_iter=2 --inp_section=atomic";
     ASSERT_EQ(run(opendf_exe + lattice + " --input=" + output + " --output=" + output), 0);
 
     // The log says it when it happens, once.
@@ -106,9 +107,13 @@ TEST(cli, divergent_ladder)
     EXPECT_EQ(text.find("the ladder series diverges", text.find(warning) + warning.size()), text.find("the ladder series diverges or was not summed: ")) << text;
     {
         alps::hdf5::archive ar(output, "r");
-        bool valid = true;
-        int divergent = 0;
+        bool valid = true, converged = false;
+        int divergent = 0, cut_off = 0;
         ar["/df/status/ladder_valid"] >> valid;
+        ar["/df/status/converged"] >> converged;
+        ar["/df/status/bs_unsummed"] >> cut_off;
+        EXPECT_TRUE(converged);
+        EXPECT_GT(cut_off, 0);
         ar["/df/status/divergent_points"] >> divergent;
         EXPECT_FALSE(valid);
         EXPECT_GT(divergent, 0);

@@ -39,7 +39,8 @@ public:
 
     /// F by fixed-point iteration, F <- mix (V + V chi F) + (1 - mix) F, starting from V,
     /// for at most n_iter iterations or until the change (Frobenius norm) is below tol.
-    /// converged() tells afterwards whether tol was reached.
+    /// converged() tells afterwards whether tol was reached. A series that diverges also ends
+    /// when the change exceeds 1e100, so that the result stays finite.
     matrix_type solve_iterations(int n_iter, double mix, double tol = 1e-8);
     bool converged() const { return converged_; }
 

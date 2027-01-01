@@ -156,8 +156,10 @@ Differences from the original program:
 - The first-order dual diagram enters with its full weight (it had weight ½).
 - `nbosonic` is by default all that the vertex has (it was 1).
 - The bubble at Ω ≠ 0 includes the last frequency of the grid.
-- A divergent ladder is reported and refused instead of being replaced by a truncated series; convergence and validity are
-  written to `/df/status`.
+- Where the ladder diverges during the iterations, the first `n_bs_iter` terms of its series are used, as in the original. But
+  such points are reported, and a result whose ladder diverges, or whose last iteration used a cut-off series, is refused.
+  Convergence and validity are written to `/df/status`.
+- The residual that is compared with `df_sc_cutoff` does not depend on the mixing; the original multiplied it by the mixing.
 - The atomic-limit vertex (`opendf_atomic`, formerly `generate_atomic`) is corrected at Ω ≠ 0.
 - Susceptibilities are NaN instead of -1 where the ladder diverges. `spin_susc_full` and `charge_susc_full` are new. As upstream
   since 2016, `spin_susc` and `charge_susc` do not include the lattice bubble unless `add_lattice_bubble` is set, and then only on
