@@ -106,7 +106,11 @@ NEW = "Use another directory for the new calculation"
 
 
 class Stop(Exception):
-    """An error for the user, in one line."""
+    """An error for the user, in one line, and the exit code."""
+
+    def __init__(self, text, code=1):
+        super().__init__(text)
+        self.code = code
 
 
 def say(text=""):
@@ -407,6 +411,9 @@ class Step:
         problem = "exit code %d" % code if code else check(partial, log)
         if problem:
             say("\nThe end of %s:\n%s\n" % (path, relevant_lines(log)))
+            if code == 2 and self.log == "opendf.log" and os.path.isfile(partial + "/df.h5"):
+                raise Stop("opendf refused its result, usually because the ladder diverges. /df/status in %s/df.h5"
+                           " says what is not valid; the whole log is in %s" % (partial, path), code)
             raise Stop("%s did not succeed (%s). The whole log is in %s"
                        % (self.log[:-4], problem, path))
         if os.path.exists(directory):
@@ -621,7 +628,7 @@ def run_single(stage, settings, make_step, lock):
         say("\n" + "\n".join("  " + line for line in warnings + summary
                              if line.strip("=") and not line.startswith(("Saved in", "Time in s"))))
         say("\nResults: %s (what is valid: /df/status). Log: df/opendf.log" % os.path.abspath("df/df.h5"))
-        say("Papers to cite: dca, ctaux and opendf --citations")
+        say("Papers to cite: listed at the start of vertex/dca.log and df/opendf.log")
 
 
 def take_lock():
@@ -731,7 +738,8 @@ if __name__ == "__main__":
         main(sys.argv[1:])
     except Stop as e:
         text = str(e).rstrip(".")
-        sys.exit("opendf_run: " + text + ("" if text.endswith("?") else "."))
+        print("opendf_run: " + text + ("" if text.endswith("?") else "."), file=sys.stderr)
+        sys.exit(e.code)
     except BrokenPipeError:  # the output goes to a program that has ended, such as head
         os._exit(1)
     except OSError as e:

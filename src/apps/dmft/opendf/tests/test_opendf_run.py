@@ -71,6 +71,8 @@ else:
         print("Running on", ranks, "MPI processes")
     print("Warning: a warning of opendf\\n=======\\nsummary\\n=======\\nDual fermion iterations: converged")
     write(p["output"], hashlib.sha256((read(p["input"]) + read(p["ctaux_greens"]) + str(p)).encode()).hexdigest())
+    if trouble == "diverge":
+        sys.exit(2)
 ''' % sys.executable
 
 PARAMETERS = {"lattice": "square", "U": "2", "BETA": "3", "dmft_iterations": "4"}
@@ -274,6 +276,12 @@ def test_failed_stage_is_reported_and_done_again(tmp_path, where, stage, trouble
     assert alps.calls()[done:] == reference.calls()[done - 2:]  # from the failed call of dca on
     assert alps.result() == reference.result()
     assert (alps.work / log.replace(".partial", ".interrupted-1")).is_file()
+
+
+def test_diverging_ladder_has_the_exit_code_of_opendf(alps):
+    result = alps.run(TROUBLE="diverge", WHERE="df.partial")
+    assert result.returncode == 2 and "/df/status in df.partial/df.h5" in result.stderr
+    assert not (alps.work / "df").exists()
 
 
 def test_stopping_opendf_run_stops_the_programs(alps):
