@@ -45,7 +45,8 @@ void usage(std::ostream& os)
         "               conserve Nup and Ndown but need not treat them alike\n"
         "               (spin-dependent phases, fields along z), real or complex\n"
         "  --check N    compare ALPS's matrix with the integrals in every sector\n"
-        "               with at most N electrons (default 4, minimum 2)\n"
+        "               with at most N electrons (default 4, minimum 2). Below 4,\n"
+        "               a bond term on more than N electrons is not noticed.\n"
         "  --tol X      largest allowed difference (default 1e-10)\n"
         "  --cutoff X   omit integrals with |value| <= X (default 1e-14)\n"
         "  --help       show this message\n";
