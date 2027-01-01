@@ -184,6 +184,7 @@ void DiagMatrix<T,M>::dostep()
       momenta.push_back(alps::write_vector(*it));
   }
   unsigned ik=0;
+  bool warned_local = false;
   bool loop_momenta = ! this->settings().supplied("TOTAL_MOMENTUM");    // Loop over momenta ?
   bool done;
   do { 
@@ -205,6 +206,11 @@ void DiagMatrix<T,M>::dostep()
     if (this->save_vectors() && this->uses_translation_invariance())
       throw std::runtime_error("SAVE_EIGENVECTORS does not support momentum sectors: "
         "set TRANSLATION_SYMMETRY=false or use an open lattice");
+    if (!warned_local && !this->local_expressions.empty() && this->uses_translation_invariance()) {
+      std::cerr << "Warning: MEASURE_LOCAL is not evaluated in momentum sectors; "
+                   "set TRANSLATION_SYMMETRY=false to measure it\n";
+      warned_local = true;
+    }
     if (this->dimension()) {
       this->quantumnumbervalues_.push_back(qns);
       // every quantum number fixed in this sector, looped or set by the user

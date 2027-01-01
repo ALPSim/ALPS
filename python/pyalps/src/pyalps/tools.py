@@ -129,7 +129,7 @@ def runApplication(appname, parmfiles, T=None, Tmin=None, Tmax=None, writexml=Fa
       if Tmin:
         cmdline += ['--Tmin',str(Tmin)]
       if Tmax:
-        cmdline += ['--TMax',str(Tmax)]
+        cmdline += ['--Tmax',str(Tmax)]
       if writexml:
         cmdline += ['--write-xml']
       if parmfile.find('.xml') != -1:
