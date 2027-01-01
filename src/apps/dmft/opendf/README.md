@@ -43,7 +43,7 @@ Both end with a summary: convergence, the self-energy at two k-points and the la
 
 `opendf --help` lists all parameters. `--help`, `--license`, `--citations` and `--bibtex` also work in `opendf_atomic`.
 
-Parameters are given as `--name=value` or in a parameter file (`opendf params.ini`). A parameter that the
+Parameters are given as `--name=value` or in a parameter file (`opendf params.ini`), not as `--name value`. A parameter that the
 program does not have, such as a misspelled one, is an error.
 Lattices: `cubic1d`, `cubic2d` (= `square`), `cubic3d`, `cubic4d`, `triangular` (with `tp` on
 one diagonal), `square_nnn` (with next-nearest-neighbor hopping `tp`). The dispersion is
@@ -115,7 +115,8 @@ the noninteracting bath and writes it to that file.
 *Judge convergence from these iterations.* The change of G must have fallen to a plateau, the noise
 of an iteration, and Σ(iω₀) and G0 in the `Greens_<iteration>.h5` must scatter without a drift. A second
 loop with another seed or `dca.INITIAL_G0 = ISOLATED` must agree. More `MAX_TIME` lowers the noise,
-more iterations remove a drift.
+more iterations remove a drift. All iterations of one `dca` call use the same `SEED`, so near convergence they can differ by much
+less than the statistical error: only the loop with another seed shows its size.
 
 **2. Freeze the bath** together with the parameters it belongs to. If a run in a used directory is stopped early,
 `dmft/G0_out.h5` can still be the bath of the run before it; the first line refuses this.
@@ -263,6 +264,10 @@ Group `/df` of the output file (which may be the input file; an existing `/df` i
 the next DMFT step), `spin_susc_W…_k/_r`, `charge_susc_W…_k/_r`, the leading eigenvalues of the
 ladder `spin_eigenvalue_W…_k`, `charge_eigenvalue_W…_k`, the `parameters`, and `status`.
 
+Each object is stored as in the [input](#input). The dimensions are in the order of the names: `glat/data` is (ω, k₁, k₂, real or
+imaginary part) in two dimensions, `spin_susc_W0.000000_k/data` is (q₁, q₂, real or imaginary part). `grids/<i>/values` are the
+points: k runs from 0 to 2π without the end point, and ω is negative in the first half of its grid, so ω₀ is at half its length.
+
 **Always look at `/df/status`.**
 
 | Entry | Meaning |
@@ -286,6 +291,9 @@ ladder diverges or was not checked.
   results in the number of fermionic frequencies and in `nbosonic`. In particular the
   first-order (Hartree-like) dual diagram is only complete when `nbosonic` covers the
   fermionic box; the default `nbosonic=1` keeps the Ω = 0 term only.
+- `df_sc_iter=0` makes no dual fermion iteration: Σ and the susceptibilities are then those of DMFT, for comparison.
+  `opendf` reports such a run as not converged.
+- `resume` continues a run that ended without convergence. A run that was killed has saved nothing to continue from.
 - `add_lattice_bubble` adds the bare lattice bubble to the susceptibility; its frequency sum
   converges slowly. Without it, `spin_susc` and `charge_susc` are the vertex part only.
 - With the bubble, `spin_susc` is ∫dτ ⟨S_z S_z⟩ = ¼ ∫dτ ⟨m m⟩ with m = n↑ − n↓, and `charge_susc`
