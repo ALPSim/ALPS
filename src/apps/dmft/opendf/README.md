@@ -50,6 +50,9 @@ For another lattice, give `opendf_atomic` its dimension and hopping (`--dim`, `-
 - `df_sc_iter=0` makes no dual fermion iteration: Σ and the susceptibilities are those of DMFT, for comparison. It is reported
   as not converged.
 - `resume` continues a run that ended without convergence, not one that was killed.
+- At low temperature the iterations may cycle, or pass through a diverging ladder, before they converge. `df_sc_mix=0.5` then
+  usually needs fewer iterations than the default 1; in both cases the mixing is reduced automatically if they cycle. Repeat the
+  calculation with a finer `kpts`: at U/t = 2, BETA = 14 and half filling, Im Σ(iω₀) at (π/2, π/2) is -0.061 with 32 and -0.052 with 80.
 
 `mpirun -n 8 opendf params.ini` gives the results of the serial run bit for bit, and pays when that takes more than about ten
 seconds. The work is divided over pairs of a bosonic frequency and a symmetry class of q (153 classes for 32×32 on the square
