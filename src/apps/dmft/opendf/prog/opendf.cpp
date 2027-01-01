@@ -52,8 +52,9 @@ void define_parameters(alps::params& p)
     p.define<std::string>("lattice", "lattice: " + lattice_list())
         .define<double>("t", 1.0, "nearest-neighbor hopping")
         .define<double>("tp", 0.0,
-                        "next-nearest-neighbor hopping (square_nnn), or hopping along one diagonal (triangular; 1 "
-                        "gives the isotropic triangular lattice); must be 0 for the other lattices")
+                        "next-nearest-neighbor hopping (square_nnn), or hopping along one diagonal (triangular; "
+                        "tp = t gives the isotropic triangular lattice). Required for these two lattices; the "
+                        "others do not have it")
         .define<int>("kpts", 16, "number of k-points along each axis of the Brillouin zone")
         .define<double>("mu", 0.0, "chemical potential; only shifts the self-energies that are saved")
         .define<std::string>("input", "output.h5",
@@ -267,6 +268,10 @@ int run(alps::params& p)
     const std::string output_file = p["output"];
     if (!p.exists("lattice")) throw std::invalid_argument("Parameter 'lattice' is required: " + lattice_list());
     const lattice lat = lattice::from_name(p["lattice"].as<std::string>(), p["t"], p["tp"]);
+    // The default tp = 0 would silently turn these lattices into the square lattice.
+    if (lat.type() != lattice::kind::hypercubic && lat.tp() == 0 && !p.supplied("tp"))
+        throw std::invalid_argument("lattice=" + p["lattice"].as<std::string>() + " needs the hopping tp, for example "
+                                    "--tp=0.3. Without it, this is the square lattice: lattice=square");
     const std::string format = p["input_format"];
     const std::string one_particle = p["ctaux_one_particle"];
     if (format != "opendf" && format != "ctaux") throw std::invalid_argument("input_format is opendf or ctaux");

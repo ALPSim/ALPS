@@ -247,7 +247,8 @@ TEST(cli, archived_parameters)
     }
 }
 
-// tp is an error where the lattice does not have it, and changes the result where it does.
+// tp is an error where the lattice does not have it, changes the result where it does, and must be
+// given there: with the default of 0 these lattices would be the square lattice.
 TEST(cli, tp_needs_a_lattice_with_tp)
 {
     const std::string file = atomic_file("cli_tp.h5", 4.0, 1.0);
@@ -258,6 +259,7 @@ TEST(cli, tp_needs_a_lattice_with_tp)
 
     const auto sigma = read<std::vector<std::complex<double>>>(file, "/df/sigma_local/data");
     for (std::string name : {"square_nnn", "triangular"}) {
+        expect_refused(common + " --lattice=" + name, file, "needs the hopping tp");
         ASSERT_EQ(run(common + " --tp=0.3 --lattice=" + name + " --output=" + file), 0) << name;
         const auto with_tp = read<std::vector<std::complex<double>>>(file, "/df/sigma_local/data");
         double change = 0;

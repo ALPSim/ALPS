@@ -26,7 +26,8 @@ Parameters are given as `--name=value` or in a parameter file (`opendf params.in
 program does not have, such as a misspelled one, is an error.
 Lattices: `cubic1d`, `cubic2d` (= `square`), `cubic3d`, `cubic4d`, `triangular` (with `tp` on
 one diagonal), `square_nnn` (with next-nearest-neighbor hopping `tp`). The dispersion is
-e(k) = -2t Σ cos(k_i) (+ the `tp` terms). `tp` must be 0 for the other lattices.
+e(k) = -2t Σ cos(k_i) (+ the `tp` terms). `triangular` and `square_nnn` need `tp`; for the other
+lattices it is an error.
 
 `opendf_atomic --U=4 --beta=1 --output=atomic.h5` writes the input for the Hubbard atom
 (group `atomic`), which is handy for trying things out.
