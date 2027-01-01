@@ -204,6 +204,22 @@ void expect_refused(std::string const& command, std::string const& output, std::
 
 } // namespace
 
+// More bosonic frequencies than the vertex has are an error. Fewer are reported if nobody asked for it.
+TEST(cli, nbosonic_and_the_vertex)
+{
+    const std::string file = opendf_test::temp_file("cli_nbosonic.h5"), log = opendf_test::temp_file("cli_nbosonic.log");
+    ASSERT_EQ(run(std::string(OPENDF_ATOMIC_EXECUTABLE) + " --U=4 --nfermionic=8 --nbosonic=3 --output=" + file), 0);
+    const std::string common = opendf_exe + " --lattice=square --kpts=4 --inp_section=atomic --input=" + file;
+    expect_refused(common + " --nbosonic=4", file, "the vertex only has 3");
+    const auto warns = [&](std::string const& options) {
+        EXPECT_EQ(std::system((common + " --output=" + file + options + " > /dev/null 2> " + log).c_str()), 0);
+        return content(log).find("Set nbosonic=3") != std::string::npos;
+    };
+    EXPECT_TRUE(warns(""));
+    EXPECT_FALSE(warns(" --nbosonic=1"));
+    EXPECT_FALSE(warns(" --nbosonic=3"));
+}
+
 // A misspelled parameter would otherwise leave the default in place.
 TEST(cli, unknown_parameter)
 {

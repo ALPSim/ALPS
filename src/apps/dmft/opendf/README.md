@@ -190,7 +190,7 @@ was about 1.4 times smaller, but whether this is significant depends on the stat
 differs from the frozen one by the noise of an iteration, so `opendf` may refuse it (below).
 
 Set `nbosonic` (up to `NOMEGA4_BOSE` + 1): the default of 1 keeps only Ω = 0 (at U = 2, T = 1/3 that changed
-Im Σ at the antinode by 1 %).
+Im Σ at the antinode by 1 %). `opendf` warns if it uses this default although the vertex has more frequencies.
 
 | Quantity | direct | with `ctaux_one_particle` |
 |---|---|---|

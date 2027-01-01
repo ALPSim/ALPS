@@ -84,7 +84,9 @@ void define_parameters(alps::params& p)
         .define<double>("df_sc_cutoff", 1e-7, "convergence threshold for the dual Green's function")
         .define<int>("df_sc_iter", 1000, "maximum number of dual fermion iterations")
         .define<bool>("update_df_mixing", true, "reduce the mixing when the iterations cycle")
-        .define<int>("nbosonic", 1, "number of non-negative bosonic frequencies to use (at most as many as the vertex has)")
+        .define<int>("nbosonic", 1,
+                     "number of non-negative bosonic frequencies that enter the self-energy, at most as many as the "
+                     "vertex has; 1 keeps only W = 0")
         .define<bool>("eval_bs_sc", false, "solve the Bethe-Salpeter equation by iteration instead of inversion")
         .define<int>("n_bs_iter", 100, "maximum number of Bethe-Salpeter iterations (with eval_bs_sc)")
         .define<double>("bs_mix", 1.0, "mixing between Bethe-Salpeter iterations (with eval_bs_sc)")
@@ -331,6 +333,14 @@ int run(alps::params& p)
     dp.eigenvalue_max_iter = p["eigenvalue_max_iter"];
     dp.diff_stream = p["diff_file"].as<std::string>();
 
+    const int measured = in.bgrid.n_max() + 1;
+    if (dp.nbosonic > measured)
+        throw std::invalid_argument("nbosonic = " + std::to_string(dp.nbosonic) + ", but the vertex only has " +
+                                    std::to_string(measured) + " non-negative bosonic frequencies");
+    if (dp.nbosonic < measured && !p.supplied("nbosonic"))
+        std::cerr << "Warning: the vertex has " << measured << " non-negative bosonic frequencies, but by default only "
+                  << "W = 0 enters the self-energy. Set nbosonic=" << measured << " to use all of them." << std::endl;
+
     ladder_df df(std::move(in), lat, p["kpts"]);
 
     if (p["resume"].as<bool>()) {
@@ -364,9 +374,6 @@ int run(alps::params& p)
     p["run_time"] = int(ms);
 
     df_status const& st = df.status();
-    if (st.nbosonic < p["nbosonic"].as<int>())
-        std::cerr << "Warning: nbosonic = " << p["nbosonic"].as<int>() << " was requested, but the vertex only has "
-                  << st.nbosonic << " non-negative bosonic frequencies; using those." << std::endl;
     if (!st.converged)
         std::cerr << "Warning: the dual fermion iterations did NOT converge: after " << st.iterations
                   << " iteration(s) the residual of the dual Green's function is " << st.diff << " (df_sc_cutoff = "
