@@ -77,4 +77,16 @@ if(ALPS_BUILD_TESTING)
     OPENDF_ATOMIC_EXECUTABLE="$<TARGET_FILE:opendf_atomic>")
   add_dependencies(opendf_tests opendf opendf_atomic)
   alps_add_gtest(opendf_tests COMPONENT dmft)
+  # opendf under mpirun: the same results as alone, and one exit code
+  if(ALPS_ENABLE_MPI AND MPIEXEC_EXECUTABLE)
+    string(JOIN "|" launcher "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" ${MPIEXEC_PREFLAGS})
+    add_executable(opendf_mpi_tests tests/mpi_test.cpp)
+    target_link_libraries(opendf_mpi_tests PRIVATE alps_opendf)
+    target_compile_definitions(opendf_mpi_tests PRIVATE
+      OPENDF_EXECUTABLE="$<TARGET_FILE:opendf>"
+      OPENDF_ATOMIC_EXECUTABLE="$<TARGET_FILE:opendf_atomic>"
+      OPENDF_MPIEXEC="${launcher}")
+    add_dependencies(opendf_mpi_tests opendf opendf_atomic)
+    alps_add_gtest(opendf_mpi_tests COMPONENT dmft LABELS mpi TIMEOUT 120 THREADS 3)
+  endif()
 endif()
