@@ -103,6 +103,7 @@ void ladder_df::set_gd(gk_type gd)
     if (gd.rows() != nk() || gd.cols() != nw())
         throw std::invalid_argument("set_gd: the dual Green's function does not fit the k-mesh and frequency grid");
     gd_ = std::move(gd);
+    update_sigma_d();
     eigenvalue_cache_.clear();
     full_diag_vertex_.clear();
 }
@@ -277,7 +278,9 @@ gw_type ladder_df::run(df_parameters const& p)
         std::cerr << "Warning: the local part of the DMFT lattice Green's function differs from the impurity "
                      "Green's function by up to "
                   << status_.dmft_mismatch << ". Is the input a converged DMFT solution for this lattice, and is kpts = " << mesh_.n
-                  << " the k-mesh of the DMFT calculation (dca.L in dca)?" << std::endl;
+                  << " the k-mesh of the DMFT calculation (dca.L in dca)? If not, the susceptibilities can even be "
+                     "negative."
+                  << std::endl;
 
     eigenvalue_cache_.clear();
     full_diag_vertex_.clear();
@@ -286,12 +289,20 @@ gw_type ladder_df::run(df_parameters const& p)
     double mix = p.df_sc_mix;
     double diff = 1.0, diff_min = diff, min_det = 1.0;
     int diff_min_count = 0, unsummed = 0, iter = 0;
+    bool warned = false;
 
     const bool history = !p.diff_file.empty() && procs_.root();
     if (history) std::ofstream(p.diff_file, std::ios::out).close();
 
     for (; iter < p.df_sc_iter && diff > p.df_sc_cutoff; ++iter) {
         sigma_d_ = dual_self_energy(p, nullptr, unsummed, min_det);
+        if (unsummed > 0 && !warned && procs_.root()) {
+            warned = true;
+            std::cerr << "Warning: in DF iteration " << iter << " the ladder series diverges or was not summed at " << unsummed
+                      << " (W, q, channel) point(s). The iterations continue, but the result will be refused unless they "
+                         "return below the instability."
+                      << std::endl;
+        }
 
         // Dyson equation, in a form that is safe where the bare dual Green's function vanishes
         const gk_type gd_dyson = gd0_ / (1.0 - gd0_ * sigma_d_);
@@ -328,17 +339,7 @@ gw_type ladder_df::run(df_parameters const& p)
     status_.converged = diff <= p.df_sc_cutoff;
     status_.bs_unsummed = unsummed;
 
-    // The dual self-energy that belongs to the final dual Green's function. Where the bare
-    // dual Green's function (nearly) vanishes, Dyson's equation does not determine it to any
-    // accuracy, and the value of the last evaluation is kept.
-    {
-        const gk_type last = sigma_d_;
-        const double tiny = 1e-10 * mean_abs(gd0_);
-        sigma_d_ = 1.0 / gd0_ - 1.0 / gd_;
-        for (Eigen::Index i = 0; i < sigma_d_.size(); ++i)
-            if (!(std::abs(gd0_.data()[i]) > tiny) || gd_.data()[i] == 0.0)
-                sigma_d_.data()[i] = iter > 0 ? last.data()[i] : 0.0;
-    }
+    update_sigma_d();
     update_lattice_gf();
 
     // Updated hybridization function
@@ -358,6 +359,15 @@ gw_type ladder_df::run(df_parameters const& p)
     status_.finite = gd_.allFinite() && sigma_d_.allFinite() && glat_.allFinite() && delta_out.allFinite();
     status_.evaluated = true;
     return delta_out;
+}
+
+void ladder_df::update_sigma_d()
+{
+    const gk_type last = sigma_d_;
+    const double tiny = 1e-10 * mean_abs(gd0_);
+    sigma_d_ = 1.0 / gd0_ - 1.0 / gd_;
+    for (Eigen::Index i = 0; i < sigma_d_.size(); ++i)
+        if (!(std::abs(gd0_.data()[i]) > tiny) || gd_.data()[i] == 0.0) sigma_d_.data()[i] = last.data()[i];
 }
 
 void ladder_df::update_lattice_gf()
@@ -448,11 +458,8 @@ std::vector<Eigen::ArrayXcd> ladder_df::vertex_susceptibilities(std::vector<ladd
 {
     compute_eigenvalues(points);
     const gk_type gd_r = real_space(gd_);
-    gk_type gdl_r; // G_dual * L, with L = -G_dmft / G_dual0
-    {
-        const gk_type g_dmft = glat_dmft();
-        gdl_r = real_space(gd_ * (-g_dmft / gd0_));
-    }
+    // G_dual * L, with L = -G_dmft / G_dual0, in a form that is safe where G_dual0 vanishes
+    const gk_type gdl_r = real_space(-glat_dmft() / (1.0 - gd0_ * sigma_d_));
     gk_type dual_bubbles, gdl_bubbles;
     return for_all_classes(
         points,

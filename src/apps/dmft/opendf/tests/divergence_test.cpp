@@ -243,6 +243,21 @@ TEST(input, vanishing_bare_dual_green_function)
     EXPECT_TRUE(df.glat().allFinite());
     EXPECT_TRUE(df.sigma_lat(0.0).allFinite());
     EXPECT_TRUE(delta_update.allFinite());
+
+    // The susceptibilities there are the limit of those for a small Delta. Without hopping, as from
+    // opendf_atomic --t=0, and with e(k) = 0 in double precision, G_dual0 is exactly zero.
+    df_input near = in;
+    near.delta.setConstant(std::complex<double>(0, 1e-7));
+    for (double hopping : {1.0, 0.0}) {
+        ladder_df at(in, lattice::from_name("square", hopping), 4), close(near, lattice::from_name("square", hopping), 4);
+        at.run(p);
+        close.run(p);
+        for (channel c : {channel::magnetic, channel::density}) {
+            const Eigen::ArrayXcd susc = at.susceptibility(c, 0);
+            ASSERT_TRUE(susc.isFinite().all());
+            EXPECT_LT((susc - close.susceptibility(c, 0)).abs().maxCoeff(), 1e-5 * susc.abs().maxCoeff());
+        }
+    }
 }
 
 TEST(status, not_valid_before_run)

@@ -106,7 +106,8 @@ struct ladder_check {
     double max_eigenvalue = std::numeric_limits<double>::quiet_NaN();
     int divergent_points = 0;
     int unchecked_points = 0;
-    bool valid() const { return divergent_points == 0 && unchecked_points == 0; }
+    bool finite = true; ///< of the susceptibilities there, where they have a value; set by the program
+    bool valid() const { return finite && divergent_points == 0 && unchecked_points == 0; }
 };
 
 enum class channel { density, magnetic };
@@ -208,6 +209,10 @@ private:
     /// One evaluation of the dual self-energy from the current dual Green's function.
     gk_type dual_self_energy(df_parameters const& p, std::vector<gk_type>* store_vertex, int& unsummed,
                              double& min_det) const;
+    /// The dual self-energy that belongs to the dual Green's function. Where the bare dual Green's
+    /// function (nearly) vanishes, Dyson's equation does not determine it to any accuracy, and the
+    /// present value is kept.
+    void update_sigma_d();
     void update_lattice_gf();
 
     process_group procs_;
