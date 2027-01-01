@@ -14,6 +14,7 @@
 /* $Id$ */
 
 #include <alps/random.h>
+#include <alps/hdf5/vector.hpp>
 #include <alps/scheduler/scheduler.h>
 #include <alps/expression.h>
 #include <alps/osiris/std/string.h>
@@ -174,6 +175,11 @@ void Worker::load(hdf5::archive & ar)
   if (rngname != rng_name())
     throw std::runtime_error("Created RNG " + rng_name() + " but attenprint to load " + rngname);
   engine_ptr->read(rngstream);
+  if (ar.is_data("/rng_buffer")) {
+    buffered_rng_base::buffer_type words;
+    ar["/rng_buffer"] >> words;
+    engine_ptr->restore_unread_words(words);
+  }
   if(node == 0)
       ar["/log/alps"] >> info;
   Disorder::seed(parms.value_or_default("DISORDERSEED",0));
@@ -186,6 +192,7 @@ void Worker::save(hdf5::archive & ar) const
   ar["/parameters"] << parms;
   ar["/rng"] << rngstream.str();
   ar["/rng/@name"] << rng_name();
+  ar["/rng_buffer"] << engine_ptr->unread_words();
   if(node == 0)
       ar["/log/alps"] << info;
 }

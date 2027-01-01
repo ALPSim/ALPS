@@ -1,0 +1,6 @@
+<LATTICES>
+<!-- Three sites in one n-site group. -->
+<GRAPH name="three sites" vertices="3">
+  <NSITE type="0"><SITE id="1"/><SITE id="2"/><SITE id="3"/></NSITE>
+</GRAPH>
+</LATTICES>
