@@ -4,6 +4,9 @@ All tests are deterministic and take a few seconds together (`ctest -R opendf_te
 no Monte Carlo runs among them: the `ctaux` files are written by the tests, from the exact
 two-particle Green's function of the Hubbard atom.
 
+In builds with MPI, `opendf_mpi_tests` runs `opendf` with 2, 3 and 5 processes. Its results must be those of the
+serial program bit for bit, so there is no tolerance.
+
 ## Why the tolerances are what they are
 
 "Deviation" is the largest one found with GCC 11 on x86-64, Release. It shows how much room a
@@ -12,6 +15,7 @@ tolerance leaves for other compilers, and below what size an error would go unno
 | Compared with | Tolerance | Deviation | What sets it |
 |---|---|---|---|
 | U = 0: exact G(k, iω) on all lattices | 1e-12 | 7e-14 | Rounding. The quantities are of order 1. |
+| U = 0: exact lattice bubble, summed over all frequencies | 1e-9 | 1.3e-10 | The sum is explicit up to 20 times the largest energy; the rest is a high-frequency expansion, whose first missing term is of this size. |
 | First and second order in U: explicit sums | relative 1e-3 | 3e-7 and 1e-6 | The next order of the same parity, U² = 1e-4 relative. A missing factor ½ or a missing frequency is 50 % or several percent. |
 | Hartree term of the lattice, without Matsubara sums | relative 1e-3 | 4e-4 | The finite frequency box. It is the only error here; the weight ½ of the original program gives 0.5. |
 | Ladder of a constant vertex, closed form | relative 1e-10 | 2e-11 | Rounding, enlarged because Σ_d is computed as 1/G_d0 − 1/G_d, the difference of nearly equal numbers. |

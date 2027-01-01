@@ -13,7 +13,8 @@ Please cite A. E. Antipov, J. P. F. LeBlanc and E. Gull, Physics Procedia **68**
 ## Building
 
 `opendf` and `opendf_atomic` are built with the ALPS applications when CMake finds Eigen 3
-and FFTW 3; without one of them they are skipped. They run on one core.
+and FFTW 3; without one of them they are skipped. `opendf` can use [MPI](#running-with-mpi) in
+builds with `ALPS_ENABLE_MPI`; `opendf_atomic` runs on one core.
 
 ## Usage
 
@@ -68,8 +69,9 @@ legs carry (ν, ν+Ω, ν′+Ω, ν′).
 
 ### Input from `dca` and `ctaux`
 
-`opendf` reads the result of a single-site DMFT calculation with `dca` and `ctaux` directly. All
-runs that enter one result start from the same frozen copy of the converged bath G0.
+`opendf` reads the result of a single-site DMFT calculation with `dca` and `ctaux` directly. The recommended order:
+converge DMFT **without** the four-point measurement, which makes every sample 1.7 to 5.5 times slower; then run **one
+iteration** from a frozen copy of the converged bath G0 with the measurement on, and take everything from that run.
 
 **1. Converge DMFT** in its own directory. `common.ini` holds the physics and the solver settings,
 here for U/t = 2, T/t = 1/3 at half filling, and `dmft/job.ini` the rest:
@@ -129,14 +131,7 @@ grep -q "^dca stopped" dmft/log &&                                   # step 1 ra
   (cd bath && sha256sum G0.h5 common.ini > SHA256SUMS) && chmod -R a-w bath
 ```
 
-**3. Run single iterations from the frozen bath**, each in its own directory. Give every run its own `SEED`:
-`opendf` compares the seeds of several vertex runs, but not those of `g` and `vertex`, and without `SEED` all runs use 42.
-
-```ini
-# g/job.ini: one-particle run, the longer one
-SEED = 101
-MAX_TIME = 10800
-```
+**3. Run one iteration from the frozen bath** with the four-point measurement, in its own directory:
 
 ```ini
 # vertex/job.ini
@@ -148,28 +143,24 @@ ctaux.NOMEGA4 = 10
 ctaux.NOMEGA4_BOSE = 4
 ```
 
-Copy [`scripts/frozen_run.sh`](scripts/frozen_run.sh) to your working directory and start every one of them with it. It must run inside
+Copy [`scripts/frozen_run.sh`](scripts/frozen_run.sh) to your working directory and start the run with it. It must run inside
 the job, on the node that computes, because the bath can be missing there although it was visible when the job was
 submitted. Steps 2 and 3 need GNU coreutils (`sha256sum --quiet`):
 
 ```sh
-sh frozen_run.sh bath vertex    # two independent jobs, in any order
-sh frozen_run.sh bath g
+sh frozen_run.sh bath vertex
 ```
 
 `dca` does not stop at a missing `dca.G0_OMEGA_INPUT`. It computes the noninteracting bath, **writes it to
-that path**, and the next job reads it without a warning. `opendf` cannot see this, because the two jobs then
-agree with each other. The script therefore takes the path once, checks the file before and after, and
-looks for the traces of the fallback. It cannot tell whether the frozen file is the right one: a bath that is
+that path**, and the next job reads it without a warning. The script therefore takes the path once, checks the file
+before and after, and looks for the traces of the fallback. It cannot tell whether the frozen file is the right one: a bath that is
 not converged, or that belongs to another U and was frozen by hand with this `common.ini`, passes. The
 single change of G that such a run prints is not a measure of convergence.
 
-**4. Run `opendf`** when both jobs are done:
+**4. Run `opendf`:**
 
 ```sh
-opendf --lattice=square --kpts=32 --nbosonic=5 --input=vertex/sim.h5 \
-  --ctaux_one_particle=g/Greens_0.h5 --output=df.h5 | tee df.log
-grep "same bath" df.log    # both runs used the same bath
+opendf --lattice=square --kpts=32 --nbosonic=5 --input=vertex/sim.h5 --output=df.h5
 ```
 
 `opendf` recognizes the `sim.h5`, takes t and t′ from it, and reads the bath from the last `Greens_<iteration>.h5` in the
@@ -177,24 +168,55 @@ same directory. `ctaux_greens` names another file.
 
 Then look at `/df/status` ([below](#output)), first at `dmft_mismatch`.
 
-*Direct route:* leave out the run `g` and `--ctaux_one_particle`. One run then supplies everything, and
-steps 1–3 are otherwise the same.
-
-Which route is more precise for the same computer time depends on the quantity and on the split. In one test (U = 2,
-T = 1/3, one rank, 32 repetitions, a quarter of the staged time for the vertex) the statistical error of the
-vertex part of the spin susceptibility at (π, π) was 2.4 times larger in the staged route. That of Im Σ(k, iω₀)
-was about 1.4 times smaller, but whether this is significant depends on the statistical test.
-
-*Several vertex runs* with different `SEED` are averaged if given as a list:
-`--input=a/sim.h5,b/sim.h5`.
-
-*Shortcut:* the last `Greens_<iteration>.h5` of step 1 can serve as `ctaux_one_particle`, without the run `g`. Its bath
-differs from the frozen one by the noise of an iteration, so `opendf` may refuse it (below).
+*Several runs* of step 3 with different `SEED` are averaged if given as a list: `--input=a/sim.h5,b/sim.h5`. Without
+`SEED` all runs use 42, and `opendf` refuses them.
 
 Set `nbosonic` (up to `NOMEGA4_BOSE` + 1): the default of 1 keeps only Ω = 0 (at U = 2, T = 1/3 that changed
 Im Σ at the antinode by 1 %). `opendf` warns if it uses this default although the vertex has more frequencies.
 
-| Quantity | direct | with `ctaux_one_particle` |
+#### Second option: G and Σ from another run
+
+`ctaux_one_particle` takes G, G0 and Σ of the impurity from a run without the four-point measurement:
+
+```ini
+# g/job.ini
+SEED = 101
+MAX_TIME = 10800
+```
+
+```sh
+sh frozen_run.sh bath g         # independent of the run `vertex`
+opendf --lattice=square --kpts=32 --nbosonic=5 --input=vertex/sim.h5 \
+  --ctaux_one_particle=g/Greens_0.h5 --output=df.h5 | tee df.log
+grep "same bath" df.log         # both runs used the same bath
+```
+
+Give the two runs different seeds; `opendf` does not compare these.
+
+- **For the susceptibilities one run is better.** Its errors of G and G4 come from the same samples and largely cancel.
+- **For the impurity G and Σ, and for the DF self-energy above ω₀**, G and Σ from a long separate run are as good or better.
+- Both routes converge to the same values. Two runs only need more time for the same error of the susceptibilities.
+
+Statistical error with two runs relative to one run of the same total time, at half filling and T/t = 1/3:
+
+| | U/t = 2, `NOMEGA4` = 10 | U/t = 6, `NOMEGA4` = 32 |
+|---|---|---|
+| `ctaux.N_MEAS` | 4 | 50 (the default) |
+| Share of the time for the run with G4 | ¼ | ¼ and ½ |
+| Spin susceptibility at (π, π), vertex part | 2.4 times larger | 5 to 6 times larger |
+| Im Σ(k, iω₀) of `opendf` | 1.4 times smaller, at the edge of significance | 1.2 to 1.8 times larger |
+| Im Σ(iω₀) of the impurity | 1.4 times smaller, at the edge of significance | the same |
+
+At U/t = 6, even a nearly exact G from a separate run leaves the error of that susceptibility 3.6 times larger, while that of
+Im Σ(k, iω₁) at (π, 0) is 2.4 times smaller. A smaller `N_MEAS` makes the four-point measurement relatively more expensive,
+which favors two runs.
+
+*Shortcut:* the last `Greens_<iteration>.h5` of step 1 can serve as `ctaux_one_particle`, without the run `g`. Its bath
+differs from the frozen one by the noise of an iteration, so `opendf` may refuse it (below).
+
+#### What is read from where, and what is checked
+
+| Quantity | one run | with `ctaux_one_particle` |
 |---|---|---|
 | g and Σ of the impurity | `input` | `ctaux_one_particle` |
 | Δ and μ, from G0 | `ctaux_greens` | `ctaux_one_particle` |
@@ -251,21 +273,21 @@ The independent value is the DMFT response to a small staggered field, from exac
 0.2 %. The archive values are about 1 % below those of `opendf`, and the cause is not known. For DF this is unresolved: do not rely
 on it to better than 1 %.
 
-**The stored `spin_susc` cannot be compared with these numbers directly.** They are 4 `spin_susc`, extrapolated in the number of fermionic
-frequencies, plus the bubble summed over all frequencies. `opendf` does not extrapolate. With the full bubble and 10 positive
-frequencies, but no extrapolation, the DMFT value is 6 % too small. The range comes from linear and quadratic extrapolations; the
-statistical error is 0.001.
+These numbers are 4 times `spin_susc_full` ([below](#output)), extrapolated in the number of fermionic frequencies of the
+vertex, which `opendf` does not do. With 10 positive frequencies and no extrapolation, the DMFT value is 6 % too small. The
+range comes from linear and quadratic extrapolations; the statistical error is 0.001.
 
 ### Output
 
 Group `/df` of the output file (which may be the input file; an existing `/df` is replaced):
 `glat`, `sigma_lat` (lattice Green's function and self-energy on the (ω, k) grid), `gd`, `gd0`,
 `sigma_d` (dual quantities), `gloc`, `sigma_local`, `delta_update` (hybridization function for
-the next DMFT step), `spin_susc_W…_k/_r`, `charge_susc_W…_k/_r`, the leading eigenvalues of the
-ladder `spin_eigenvalue_W…_k`, `charge_eigenvalue_W…_k`, the `parameters`, and `status`.
+the next DMFT step), `spin_susc_full_W…_k`, `charge_susc_full_W…_k` (susceptibilities), `spin_susc_W…_k/_r`,
+`charge_susc_W…_k/_r` (their vertex parts), the leading eigenvalues of the ladder
+`spin_eigenvalue_W…_k`, `charge_eigenvalue_W…_k`, the `parameters`, and `status`.
 
 Each object is stored as in the [input](#input). The dimensions are in the order of the names: `glat/data` is (ω, k₁, k₂, real or
-imaginary part) in two dimensions, `spin_susc_W0.000000_k/data` is (q₁, q₂, real or imaginary part). `grids/<i>/values` are the
+imaginary part) in two dimensions, `spin_susc_full_W0.000000_k/data` is (q₁, q₂, real or imaginary part). `grids/<i>/values` are the
 points: k runs from 0 to 2π without the end point, and ω is negative in the first half of its grid, so ω₀ is at half its length.
 
 **Always look at `/df/status`.**
@@ -285,6 +307,28 @@ writes only `/df/status`. `--save_susc=0` saves the other results if only the su
 affected. `--allow_bs_divergence=1` saves everything, flagged; susceptibilities are NaN where the
 ladder diverges or was not checked.
 
+### Running with MPI
+
+```sh
+mpirun -n 8 opendf params.ini
+```
+
+The results are those of the serial run, bit for bit. MPI needs a build with `ALPS_ENABLE_MPI`; without it, `mpirun` starts
+independent copies that all write the same file.
+
+Wall time in s on an 8-core AMD Ryzen 7 5800X, for a vertex with five bosonic frequencies (`nbosonic` = 5):
+
+| k-mesh, positive fermionic frequencies | serial | 2 processes | 4 | 8 | memory per process |
+|---|---|---|---|---|---|
+| 32×32, 10 | 0.84 | 0.79 | 0.63 | 0.55 | 36 MB |
+| 128×128, 10 | 11 | 6.2 | 3.6 | 2.4 | 87 MB |
+| 64×64, 32 | 62 | 32 | 17 | 9.2 | 71 MB |
+
+- **Worth it** when the serial run takes more than about ten seconds: fine k-meshes, many fermionic frequencies, large `nbosonic`.
+- **Not worth it** for small runs. Starting MPI takes about 0.3 s, and reading and writing the files is not divided.
+- **For many parameter sets** start separate serial runs side by side: that uses the cores fully.
+- Every process holds all data, so the memory grows with the number of processes. Use at most one process per physical core.
+
 ### Things to know
 
 - The frequency sums run over the given grids only, without tail corrections. Converge the
@@ -294,11 +338,15 @@ ladder diverges or was not checked.
 - `df_sc_iter=0` makes no dual fermion iteration: Σ and the susceptibilities are then those of DMFT, for comparison.
   `opendf` reports such a run as not converged.
 - `resume` continues a run that ended without convergence. A run that was killed has saved nothing to continue from.
-- `add_lattice_bubble` adds the bare lattice bubble to the susceptibility; its frequency sum
-  converges slowly. Without it, `spin_susc` and `charge_susc` are the vertex part only.
-- With the bubble, `spin_susc` is ∫dτ ⟨S_z S_z⟩ = ¼ ∫dτ ⟨m m⟩ with m = n↑ − n↓, and `charge_susc`
+- **Susceptibilities:** use `spin_susc_full` and `charge_susc_full`. They are the vertex part plus the bubble of the lattice
+  Green's function, summed over all Matsubara frequencies. Beyond the grid, G is that of DMFT, with the
+  high-frequency form of its self-energy taken from the ends of the grid. Only the vertex part still has to be converged
+  in the number of fermionic frequencies. At U = 0 they are exact.
+- `spin_susc_full` is ∫dτ ⟨S_z S_z⟩ = ¼ ∫dτ ⟨m m⟩ with m = n↑ − n↓, and `charge_susc_full`
   is ½ ∫dτ ⟨δn δn⟩ with n = n↑ + n↓. Schäfer et al. (above) plot the susceptibility of m, that is,
-  4 `spin_susc`.
+  4 `spin_susc_full`.
+- `spin_susc` and `charge_susc` are the vertex parts only, in the same units, and can be negative. `add_lattice_bubble`
+  adds the bubble to them, but summed over the frequencies of the grid only, which converges slowly.
 - Convergence is measured by the mean absolute residual of the dual Dyson equation.
 
 ## Provenance
@@ -318,7 +366,8 @@ libraries, Eigen and FFTW. The following changes were made:
   truncated series; convergence and validity are written to `/df/status`.
 - The atomic-limit vertex (`opendf_atomic`, formerly `generate_atomic`) is corrected at Ω ≠ 0.
 - Susceptibilities are NaN instead of -1 where the ladder diverges. As upstream since 2016,
-  they do not include the lattice bubble unless `add_lattice_bubble` is set.
+  they do not include the lattice bubble unless `add_lattice_bubble` is set; `spin_susc_full` and
+  `charge_susc_full` are new and do.
 - The convergence history file is written only on request (`diff_file`).
 - `opendf` reads the output of `dca` and `ctaux` (`input_format=ctaux`), optionally with the
   one-particle functions of a separate run; upstream needed separate scripts for the vertex.
