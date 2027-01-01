@@ -1012,6 +1012,8 @@ DMRGTask<value_type>::build_site_operator(alps::SiteOperator const& siteop, int 
   typedef std::vector<boost::tuple<alps::expression::Term<value_type>,alps::SiteOperator> > V;
   V  ops = siteop.template templated_split<value_type>();
   int type = site_type(site);
+  if (inhomogeneous_sites())
+    this->throw_if_xyz_defined(parms,site); // check whether x, y, or z is set
   alps::expression::ParameterEvaluator<value_type> coords(coordinate_as_parameter(site));
   for (typename V::iterator it=ops.begin(); it!=ops.end();++it) {
     std::string name = simplify_name(it->template get<1>());
@@ -1067,6 +1069,8 @@ void
 DMRGTask<value_type>::build_bond_operator(alps::BondOperator const& bondop, bond_descriptor const& b, dmtk::Hami<value_type > &this_hami)
 {
   typedef std::vector<boost::tuple<alps::expression::Term<value_type>,alps::SiteOperator,alps::SiteOperator > > V;
+  if (inhomogeneous_bonds())
+    this->throw_if_xyz_defined(parms,b); // check whether x, y, or z is set
   alps::expression::ParameterEvaluator<value_type> coords(coordinate_as_parameter(b));
   alps::SiteBasisDescriptor<short> b1 = basis().site_basis(site_type(source(b)));
   alps::SiteBasisDescriptor<short> b2 = basis().site_basis(site_type(target(b)));
