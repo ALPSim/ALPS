@@ -17,10 +17,31 @@ and FFTW 3; without one of them they are skipped. They run on one core.
 
 ## Usage
 
+To try it out, without a DMFT calculation, for the Hubbard atom:
+
+```sh
+opendf_atomic --U=4 --beta=1 --nbosonic=3 --output=atomic.h5
+opendf --lattice=square --nbosonic=3 --input=atomic.h5 --inp_section=atomic --output=df.h5
 ```
-opendf --lattice=square --kpts=32 --input=dmft.h5 --inp_section=dmft --output=df.h5 --nbosonic=10
-opendf --help        # also --license, --citations and --bibtex, here and in opendf_atomic
+
+With the results of `dca` and `ctaux` ([how to get them](#input-from-dca-and-ctaux)):
+
+```sh
+opendf --lattice=square --kpts=32 --nbosonic=5 --input=vertex/sim.h5 --output=df.h5
 ```
+
+Both end with a summary: convergence, the self-energy at two k-points and the largest static susceptibilities.
+[Output](#output) describes the file, and [`scripts/parse_df.py`](scripts/parse_df.py) is an example of reading it.
+
+| Parameter | Set it to |
+|---|---|
+| `lattice` | the lattice of the DMFT calculation; the only parameter without a default |
+| `input` | the `sim.h5` of `ctaux`, or a file in the [opendf layout](#input) |
+| `output` | the result file |
+| `kpts` | the k-mesh of the DMFT calculation (`dca.L`), default 16 |
+| `nbosonic` | all non-negative bosonic frequencies of the vertex, `NOMEGA4_BOSE` + 1 with `ctaux`. The default of 1 keeps only Ω = 0 |
+
+`opendf --help` lists all parameters. `--help`, `--license`, `--citations` and `--bibtex` also work in `opendf_atomic`.
 
 Parameters are given as `--name=value` or in a parameter file (`opendf params.ini`). A parameter that the
 program does not have, such as a misspelled one, is an error.
@@ -28,9 +49,6 @@ Lattices: `cubic1d`, `cubic2d` (= `square`), `cubic3d`, `cubic4d`, `triangular` 
 one diagonal), `square_nnn` (with next-nearest-neighbor hopping `tp`). The dispersion is
 e(k) = -2t Σ cos(k_i) (+ the `tp` terms). `triangular` and `square_nnn` need `tp`; for the other
 lattices it is an error.
-
-`opendf_atomic --U=4 --beta=1 --output=atomic.h5` writes the input for the Hubbard atom
-(group `atomic`), which is handy for trying things out.
 
 ### Input
 
@@ -129,29 +147,9 @@ ctaux.NOMEGA4 = 10
 ctaux.NOMEGA4_BOSE = 4
 ```
 
-Start every one of them with this script. It must run inside the job, on the node that computes, because the
-bath can be missing there although it was visible when the job was submitted. Steps 2 and 3 need GNU coreutils
-(`sha256sum --quiet`):
-
-```sh
-#!/bin/sh
-# frozen_run.sh BATHDIR RUNDIR: one dca iteration from the frozen bath, with RUNDIR/job.ini
-stop() { echo "frozen_run.sh: $*" >&2; exit 1; }
-[ $# = 2 ] || stop "usage: frozen_run.sh BATHDIR RUNDIR"
-bath=$(cd "$1" && pwd) || stop "no directory $1"
-check() { (cd "$bath" && [ -r G0.h5 ] && grep -q ' G0.h5$' SHA256SUMS && grep -q ' common.ini$' SHA256SUMS &&
-           sha256sum -c --quiet SHA256SUMS) || stop "$bath does not hold the frozen bath"; }
-check
-cd "$2" || stop "no directory $2"
-if ls | grep -qvx job.ini; then stop "$2 may contain only job.ini; use a new directory"; fi
-if grep -Eq '^[[:space:]]*(BETA|MU|U|t|tprime|dca\..*|sc\..*)[[:space:]]*=' job.ini; then stop "$2/job.ini changes the physics or the bath"; fi
-cat "$bath/common.ini" job.ini > p.ini || stop "cannot write $2/p.ini"
-dca p.ini --dca.G0_OMEGA_INPUT="$bath/G0.h5" --dca.G0_OMEGA_OUTPUT=G0_next.h5 --sc.MAX_IT=1 > log 2>&1 ||
-  stop "dca failed, see $2/log"
-if grep -q "Input file could not be found" log || [ -e G0_omega_input.dat ]; then stop "dca did not read the bath"; fi
-grep -q "^dca stopped after sc.MAX_IT=1 " log && [ -s sim.h5 ] && [ -s Greens_0.h5 ] || stop "incomplete run in $2"
-check
-```
+Copy [`scripts/frozen_run.sh`](scripts/frozen_run.sh) to your working directory and start every one of them with it. It must run inside
+the job, on the node that computes, because the bath can be missing there although it was visible when the job was
+submitted. Steps 2 and 3 need GNU coreutils (`sha256sum --quiet`):
 
 ```sh
 sh frozen_run.sh bath vertex    # two independent jobs, in any order
@@ -168,10 +166,13 @@ single change of G that such a run prints is not a measure of convergence.
 **4. Run `opendf`** when both jobs are done:
 
 ```sh
-opendf --lattice=square --kpts=32 --nbosonic=5 --input_format=ctaux --output=df.h5 \
-  --input=vertex/sim.h5 --ctaux_greens=vertex/Greens_0.h5 --ctaux_one_particle=g/Greens_0.h5 > df.log
-grep "by up to 0 times" df.log    # both runs used the same bath
+opendf --lattice=square --kpts=32 --nbosonic=5 --input=vertex/sim.h5 \
+  --ctaux_one_particle=g/Greens_0.h5 --output=df.h5 | tee df.log
+grep "same bath" df.log    # both runs used the same bath
 ```
+
+`opendf` recognizes the `sim.h5`, takes t and t′ from it, and reads the bath from the last `Greens_<iteration>.h5` in the
+same directory. `ctaux_greens` names another file.
 
 Then look at `/df/status` ([below](#output)), first at `dmft_mismatch`.
 
@@ -183,8 +184,8 @@ T = 1/3, one rank, 32 repetitions, a quarter of the staged time for the vertex) 
 vertex part of the spin susceptibility at (π, π) was 2.4 times larger in the staged route. That of Im Σ(k, iω₀)
 was about 1.4 times smaller, but whether this is significant depends on the statistical test.
 
-*Several vertex runs* with different `SEED` are averaged if given as lists in the same order:
-`--input=a/sim.h5,b/sim.h5 --ctaux_greens=a/Greens_0.h5,b/Greens_0.h5`.
+*Several vertex runs* with different `SEED` are averaged if given as a list:
+`--input=a/sim.h5,b/sim.h5`.
 
 *Shortcut:* the last `Greens_<iteration>.h5` of step 1 can serve as `ctaux_one_particle`, without the run `g`. Its bath
 differs from the frozen one by the noise of an iteration, so `opendf` may refuse it (below).
@@ -204,7 +205,7 @@ Im Σ at the antinode by 1 %). `opendf` warns if it uses this default although t
   that `ctaux` measured, also of a run on several MPI ranks, while another iteration or seed differs
   by the statistical error. U must agree with the tail of Σ, and the Dyson equation must hold.
 - *Several runs:* β, U, `MU`, t, t′, the frequencies and G0 must be equal, and the seeds different.
-- *The lattice:* `t` and `tp` (for `square_nnn`; 0 otherwise) must be `t` and `tprime` of the run,
+- *The lattice:* `t` and `tp` (for `square_nnn`; 0 otherwise), if given, must be `t` and `tprime` of the run,
   and the second moment of the dispersion in the tail of G0 that of the lattice. This excludes the
   first iteration from `dca.INITIAL_G0 = ISOLATED`.
 - *The one-particle run:* β, U², μ and the second moment must agree, and the baths within

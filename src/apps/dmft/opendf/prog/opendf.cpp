@@ -173,6 +173,7 @@ void print_summary(ladder_df const& df, gk_type const& sigma_lat, Eigen::ArrayXc
         for (int i : mesh.indices(flat)) s += (s.empty() ? "(" : ", ") + std::to_string(2.0 * i / mesh.n).substr(0, 5) + " pi";
         return s + ")";
     };
+    std::cout << std::endl;
     print_section("summary");
     std::cout << "Dual fermion iterations: " << (st.converged ? "converged" : "NOT CONVERGED") << " after " << st.iterations
               << ", residual " << st.diff << "\nLadder: " << (st.ladder_valid() ? "converges" : "NOT VALID, see /df/status")
@@ -187,8 +188,9 @@ void print_summary(ladder_df const& df, gk_type const& sigma_lat, Eigen::ArrayXc
         std::cout << "  k = " << point(flat) << ": Re " << sigma_lat(flat, w0).real() << ", Im " << sigma_lat(flat, w0).imag()
                   << "\n";
     if (spin.size() > 0 && susc_valid) {
-        std::cout << "Largest static susceptibility, "
-                  << (p["add_lattice_bubble"].as<bool>() ? "with the lattice bubble" : "vertex part without the lattice bubble")
+        std::cout << "Largest static susceptibility as saved, "
+                  << (p["add_lattice_bubble"].as<bool>() ? "with the lattice bubble"
+                                                         : "the vertex part only (add_lattice_bubble=1 adds the bubble)")
                   << ":\n";
         for (auto const& s : {std::make_pair("spin", &spin), std::make_pair("charge", &charge)}) {
             Eigen::Index q;
@@ -390,9 +392,13 @@ int run(alps::params& p)
             in = input_from_ctaux(data, reference, p["ctaux_bath_tolerance"]);
             mu = -reference.g0_tail2;
             sources["impurity_g"] = sources["impurity_g0_mu"] = one_particle;
-            std::cout << "G, G0, Sigma and mu of the impurity from " << one_particle
-                      << "; 1/G0 differs from that of the two-particle run by up to "
-                      << bath_difference(data, reference) << " times the smaller of max |Im Sigma| and max |Delta|" << std::endl;
+            std::cout << "G, G0, Sigma and mu of the impurity from " << one_particle << std::endl;
+            const double difference = bath_difference(data, reference);
+            if (difference == 0)
+                std::cout << "Both runs used the same bath." << std::endl;
+            else
+                std::cout << "1/G0 differs from that of the two-particle run by up to " << difference
+                          << " times the smaller of max |Im Sigma| and max |Delta|." << std::endl;
         }
         std::cout << "Vertex at " << 2 * data.nfermionic << " fermionic and " << 2 * data.nbosonic + 1
                   << " bosonic frequencies, beta = " << data.beta << std::endl;
