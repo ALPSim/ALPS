@@ -71,8 +71,15 @@ public:
     Parameters p(parms);
     alps::HamiltonianDescriptor<short> ham(get_hamiltonian(name));
     ham.create_terms(g);
-    if (!issymbolic)
+    if (!issymbolic) {
+      // The defaults of the model go into its terms here, before the programs
+      // set x, y and z to the coordinates of a site or bond. The programs check
+      // the input's parameters themselves when they build the Hamiltonian, so
+      // that old results with an unused parameter x can still be evaluated.
+      if (g.inhomogeneous())
+        alps::throw_if_xyz_defined(ham.default_parameters(),g.graph());
       p.copy_undefined(ham.default_parameters());
+    }
     ham.set_parameters(p);
     ham.substitute_operators(*this,issymbolic ? Parameters() : p);
     return ham;
