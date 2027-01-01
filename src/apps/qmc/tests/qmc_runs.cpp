@@ -119,6 +119,51 @@ TEST(QwlSupportedModels, RunsAFerromagnetAndALadderWithCouplingsOfBothSigns) {
     }
 }
 
+// x is the coordinate of a bond on a lattice with inhomogeneous bonds. qwl
+// could not evaluate it. The couplings of this open chain of four sites are
+// 0.5, 1.5 and 2.5; the reference is exact diagonalisation at T = 1. The
+// seed-to-seed spread is about 0.007.
+TEST(QwlSupportedModels, CouplingsFollowTheCoordinateOfTheBond) {
+    alps::testing::TemporaryDirectory work;
+    alps::testing::write_file(work.path() / "bonds.xml", R"(<LATTICES>
+<LATTICEGRAPH name="bond chain">
+  <FINITELATTICE>
+    <LATTICE dimension="1"><BASIS><VECTOR>1</VECTOR></BASIS></LATTICE>
+    <EXTENT dimension="1" size="4"/>
+    <BOUNDARY type="open"/>
+  </FINITELATTICE>
+  <UNITCELL dimension="1">
+    <VERTEX/>
+    <EDGE><SOURCE vertex="1" offset="0"/><TARGET vertex="1" offset="1"/></EDGE>
+  </UNITCELL>
+  <INHOMOGENEOUS><EDGE/></INHOMOGENEOUS>
+</LATTICEGRAPH>
+</LATTICES>)");
+    const ProgramResult result = qwl(work.path(), "LATTICE_LIBRARY=\"bonds.xml\"\nLATTICE=\"bond chain\"\n"
+                                                  "MODEL=\"spin\"\nJ=\"x\"\nSEED=1\nCUTOFF=100\n");
+    ASSERT_TRUE(result.ok()) << result.report();
+    const ProgramResult evaluate = run(work.path(), {QWL_EVALUATE_EXECUTABLE, "--T_MIN", "1", "--T_MAX", "1",
+                                                     "--DELTA_T", "1", "parm.task1.out.xml"});
+    ASSERT_TRUE(evaluate.ok()) << evaluate.report();
+    const std::string plot = alps::testing::read_file(work.path() / "parm.task1.plot.energy.xml");
+    const std::size_t energy = plot.find("<y>");
+    ASSERT_NE(energy, std::string::npos) << plot;
+    EXPECT_NEAR(std::stod(plot.substr(energy + 3)), -0.424236, 0.035);
+}
+
+// On a lattice with inhomogeneous sites, qwl looks up the terms by the type of
+// the site, not its number, and still refuses a site term.
+TEST(QwlSupportedModels, InhomogeneousSites) {
+    const std::string chain = replaced(ring, "chain lattice", "inhomogeneous chain lattice") + "CUTOFF=60\n";
+    alps::testing::TemporaryDirectory work;
+    const ProgramResult result = qwl(work.path(), chain);
+    EXPECT_TRUE(result.ok()) << result.report();
+    alps::testing::TemporaryDirectory other;
+    const ProgramResult refused = qwl(other.path(), chain + "h=\"x\"\n");
+    EXPECT_FALSE(refused.ok()) << refused.report();
+    EXPECT_TRUE(refused.says("without site terms")) << refused.report();
+}
+
 // The coefficients stop at the expansion order CUTOFF. With CUTOFF=16 the
 // 4-site Heisenberg ring at T = 0.5 still has weight at the highest order,
 // and qwl_evaluate says so; with CUTOFF=60 it does not.

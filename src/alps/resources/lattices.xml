@@ -575,6 +575,7 @@
     <BOUNDARY type="open"/>
   </FINITELATTICE>
   <UNITCELL ref="anisotropic3d"/>
+  <INHOMOGENEOUS><VERTEX/></INHOMOGENEOUS>
 </LATTICEGRAPH>
 
 
