@@ -591,17 +591,15 @@ void QWL_SSE_Simulation::init_tables() {
   offset=0;
   for (bond_iterator it=bonds().first; it!=bonds().second;++it) {
     Parameters p(parms);
-    if (inhomogeneous()) 
-      throw_if_xyz_defined(parms,*it);
-    if (inhomogeneous_sites()) {
-      p << coordinate_as_parameter(source(*it));
-      p << coordinate_as_parameter(target(*it));
+    if (inhomogeneous_bonds()) {
+      throw_if_xyz_defined(parms,*it); // check whether x, y, or z is set
+      p << coordinate_as_parameter(*it); // set x, y and z
     }
-    if (inhomogeneous_bonds()) 
-      p << coordinate_as_parameter(*it);
+    // the tables have an entry for each inhomogeneous bond, the model has
+    // terms for the types of the lattice
     int this_bond_type=inhomogeneous_bond_type(*it);
-    int source_site_type=inhomogeneous_site_type(source(*it));
-    int target_site_type=inhomogeneous_site_type(target(*it));
+    int source_site_type=site_type(source(*it));
+    int target_site_type=site_type(target(*it));
     int source_num_states = model().basis().site_basis(source_site_type).num_states();
     int target_num_states = model().basis().site_basis(target_site_type).num_states();
     if (source_num_states!=2 || target_num_states!=2) 
@@ -620,10 +618,10 @@ void QWL_SSE_Simulation::init_tables() {
     int target_spin_up_state=(target_Szmatrix_symbolic[0][0]>0.) ? 0 : 1;
     boost::multi_array<double,4> bondhamiltonian =
       alps::get_matrix(double(),
-      model().bond_term(this_bond_type),
+      model().bond_term(bond_type(*it)),
       model().basis().site_basis(source_site_type),
       model().basis().site_basis(target_site_type),
-      parms);
+      p);
     refuse_unless_heisenberg(bondhamiltonian, source_spin_up_state, target_spin_up_state);
     is_ferromagnetic[this_bond_type]=
       bondhamiltonian[source_spin_up_state][target_spin_up_state]
@@ -667,9 +665,14 @@ void QWL_SSE_Simulation::refuse_unless_heisenberg(const boost::multi_array<doubl
 // The code has no site terms: a field h or Gamma was ignored (#387).
 void QWL_SSE_Simulation::refuse_site_terms() {
   for (site_iterator it=sites().first; it!=sites().second; ++it) {
-    const int type=inhomogeneous_site_type(*it);
+    const int type=site_type(*it);
+    Parameters p(parms);
+    if (inhomogeneous_sites()) {
+      throw_if_xyz_defined(parms,*it); // check whether x, y, or z is set
+      p << coordinate_as_parameter(*it); // set x, y and z
+    }
     boost::multi_array<double,2> h =
-      alps::get_matrix(double(), model().site_term(type), model().basis().site_basis(type), parms);
+      alps::get_matrix(double(), model().site_term(type), model().basis().site_basis(type), p);
     for (std::size_t i=0;i<h.shape()[0];++i)
       for (std::size_t j=0;j<h.shape()[1];++j)
         if (h[i][j] != 0.)
