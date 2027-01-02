@@ -1,0 +1,7 @@
+LATTICE_LIBRARY="nsite_lattice.xml"
+GRAPH="three sites"
+MODEL_LIBRARY="spin_orbit_models.xml"
+MODEL="five-body"
+K=1
+Nup_total=3
+Ndown_total=2

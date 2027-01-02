@@ -21,6 +21,8 @@
 #ifndef ALPS_RANDOM_H
 #define ALPS_RANDOM_H
 
+#include <algorithm>
+#include <stdexcept>
 #include <cmath>
 #include <alps/config.h>
 #include <alps/random/pseudo_des.h>
@@ -76,6 +78,18 @@ public:
       ptr_=buf_.begin();
     }
     return *ptr_++;
+  }
+
+  // The engine has already advanced past these words.
+  buffer_type unread_words() const {
+    return buffer_type(buffer_type::const_iterator(ptr_), buf_.end());
+  }
+
+  void restore_unread_words(const buffer_type& words) {
+    if (words.size() > buf_.size())
+      throw std::runtime_error("RNG checkpoint exceeds buffer capacity");
+    ptr_ = buf_.end() - words.size();
+    std::copy(words.begin(), words.end(), ptr_);
   }
 
   template <class OutputIterator>
@@ -163,6 +177,7 @@ void buffered_rng<RNG>::seed()
 template <class RNG>
 void buffered_rng<RNG>::read(std::istream& is)
 {
+  ptr_ = buf_.end(); // Discard any words prefetched before loading.
   is >> rng_;
 }
 
