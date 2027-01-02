@@ -3,6 +3,8 @@
  * All rights reserved. Use is subject to license terms. See LICENSE.TXT
  */
 #include <alps/alea/variance.hpp>
+
+#include <type_traits>
 #include <alps/alea/util.hpp>
 #include <alps/alea/serialize.hpp>
 
@@ -151,6 +153,29 @@ void var_acc<T,Str>::add(const computed<T> &source, uint64_t count,
 }
 
 template <typename T, typename Str>
+void var_acc<T,Str>::add_sample(const T *value)
+{
+    internal::check_valid(*this);
+    if (std::is_same<T, double>::value && std::is_same<Str, circular_var>::value
+            && current_.target() == 1 && current_.count() == 0) {
+        // What add and add_bundle do for one sample, in one pass and without
+        // the batch: for a large observable the batch is a third of the memory.
+        const size_t n = size();
+        const double *x = reinterpret_cast<const double *>(value);
+        double *data = reinterpret_cast<double *>(store_->data().data());
+        double *data2 = reinterpret_cast<double *>(store_->data2().data());
+        for (size_t i = 0; i != n; ++i) {
+            data[i] += x[i];
+            data2[i] += x[i] * x[i];
+        }
+        store_->count() += 1;
+        store_->count2() += 1;
+        return;
+    }
+    add(make_adapter(Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, 1> >(value, size())), 1, nullptr);
+}
+
+template <typename T, typename Str>
 var_acc<T,Str> &var_acc<T,Str>::operator<<(const var_result<T,Str> &other)
 {
     internal::check_valid(*this);
@@ -174,6 +199,13 @@ var_result<T,Str> var_acc<T,Str>::result() const
 {
     internal::check_valid(*this);
     var_result<T,Str> result;
+    if (current_.count() == 0) {
+        // What finalize_to does without a partial bundle, without copying
+        // the bundle: for a large observable it is a third of the memory.
+        result.store_.reset(new var_data<T,Str>(*store_));
+        result.store_->convert_to_mean();
+        return result;
+    }
     var_acc<T,Str>(*this).finalize_to(result, nullptr);
     return result;
 }
@@ -209,6 +241,35 @@ void var_acc<T,Str>::add_bundle(var_acc<T,Str> *cascade)
 {
     typename bind<Str, T>::abs2_op abs2;
 
+    if (std::is_same<T, double>::value && std::is_same<Str, circular_var>::value) {
+        // The common case in one pass over memory instead of five, with the
+        // same arithmetic: a level of a large vector observable does not fit
+        // in cache, so the separate passes below cost a pass each.
+        const size_t n = size();
+        const uint64_t count = current_.count();
+        double *sum = reinterpret_cast<double *>(current_.sum().data());
+        double *data = reinterpret_cast<double *>(store_->data().data());
+        double *data2 = reinterpret_cast<double *>(store_->data2().data());
+        double *up = cascade != nullptr ? reinterpret_cast<double *>(cascade->current_.sum().data()) : nullptr;
+        for (size_t i = 0; i != n; ++i) {
+            const double value = sum[i];
+            data[i] += value;
+            data2[i] += value * value / count;
+            if (up != nullptr)
+                up[i] += value;
+            sum[i] = 0;
+        }
+        store_->count() += count;
+        store_->count2() += count * count;
+        current_.count() = 0;
+        if (cascade != nullptr) {
+            cascade->current_.count() += count;
+            if (cascade->current_.is_full())
+                cascade->add_bundle(cascade + 1);
+        }
+        return;
+    }
+
     // add batch to average and squared
     store_->data().noalias() += current_.sum();
     store_->data2().noalias() += current_.sum().unaryExpr(abs2) / current_.count();
@@ -238,7 +299,10 @@ void var_acc<T,Str>::save_state(serializer &s, const std::string &key) const
     s.enter("current");
     serialize(s, "target", current_.target());
     serialize(s, "count", current_.count());
-    serialize(s, "sum", current_.sum());
+    // An empty batch has a zero sum, which is not written. Earlier states
+    // wrote it; it is then zero and not read.
+    if (current_.count() != 0)
+        serialize(s, "sum", current_.sum());
     s.exit();
 }
 
@@ -257,7 +321,8 @@ void var_acc<T,Str>::load_state(deserializer &s, const std::string &key)
     s.enter("current");
     current_ = bundle<T>(new_size, internal::read_uint(s, "target"));
     deserialize(s, "count", current_.count());
-    deserialize(s, "sum", current_.sum());
+    if (current_.count() != 0)
+        deserialize(s, "sum", current_.sum());
     s.exit();
 }
 

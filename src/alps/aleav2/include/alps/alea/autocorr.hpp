@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include <alps/alea/error_convergence.hpp>
 #include <alps/alea/core.hpp>
 #include <alps/alea/util.hpp>
 #include <alps/alea/variance.hpp>
@@ -150,9 +151,6 @@ extern template class autocorr_acc<double>;
 extern template class autocorr_acc<std::complex<double> >;
 
 
-/** Outcome of the check whether an error estimate has converged */
-enum error_convergence { CONVERGED = 0, MAYBE_CONVERGED = 1, NOT_CONVERGED = 2 };
-
 /**
  * Result for the integrated autocorrelation time.
  *
@@ -286,6 +284,7 @@ private:
     size_t granularity_;
 
     friend class autocorr_acc<T>;
+    friend class result_set;    // reduces a whole set in one commit
 };
 
 /** Check if two results are identical */

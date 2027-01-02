@@ -203,6 +203,11 @@ public:
 
     batch_result &operator=(const batch_result &other);
 
+    /** Takes the data of `other`, which is left without data */
+    batch_result(batch_result &&other) noexcept = default;
+
+    batch_result &operator=(batch_result &&other) noexcept = default;
+
     /** Returns `false` if `finalize()` has been called, `true` otherwise */
     bool valid() const { return (bool)store_; }
 
@@ -227,7 +232,14 @@ public:
     /** Returns sample mean */
     column<T> mean() const;
 
-    /** Returns bias-corrected sample variance for given strategy */
+    /**
+     * Returns bias-corrected sample variance for given strategy
+     *
+     * `var() / observations()` is the squared error of the mean, also for
+     * batches of unequal length. There it is
+     * `sum w_i (x_i - mean)^2 / ((n - 1) sum w_i)` for n batches with counts
+     * `w_i`, as longer batches scatter less.
+     */
     template <typename Strategy=circular_var>
     column<typename bind<Strategy,T>::var_type> var() const;
 
@@ -271,6 +283,7 @@ private:
     std::unique_ptr< batch_data<value_type> > store_;
 
     friend class batch_acc<T>;
+    friend class result_set;    // reduces a whole set in one commit
 };
 
 /** Check if two results are identical */

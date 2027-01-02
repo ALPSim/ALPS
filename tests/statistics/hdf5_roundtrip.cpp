@@ -280,3 +280,45 @@ TEST(Hdf5RoundTrip, AleaV2ResultsOfEarlierVersions)
     EXPECT_EQ(autocorr.count(), 2 * total);
     EXPECT_NEAR(batch.result().mean()[0], batch_loaded.mean()[0], 1e-14);
 }
+
+// Samples added directly, without a batch, give the same sums as samples added
+// through an adapter, and their state (an empty batch is not written) resumes.
+TEST(Hdf5RoundTrip, AleaDirectSamples)
+{
+    using namespace alps::alea;
+    alps::testing::TemporaryDirectory temporary;
+    const std::string filename = (temporary.path() / "alea_direct.h5").string();
+    var_acc<double> direct(2), adapted(2), resumed, batched_direct(2, 3), batched(2, 3);
+    statistics_test::ar1 source(11, 0.5);
+    for (std::size_t t = 0; t < total; ++t) {
+        if (t == first_part) {
+            {
+                alps::hdf5::archive archive(filename, "w");
+                hdf5_serializer serializer(archive, "/checkpoint");
+                direct.save_state(serializer, "var");
+            }
+            alps::hdf5::archive archive(filename, "r");
+            hdf5_serializer serializer(archive, "/checkpoint");
+            resumed.load_state(serializer, "var");
+        }
+        const double x = source();
+        const std::vector<double> pair = {x, -2 * x};
+        direct.add_sample(pair.data());
+        adapted << make_adapter(pair);
+        batched_direct.add_sample(pair.data());
+        batched << make_adapter(pair);
+        if (t >= first_part)
+            resumed.add_sample(pair.data());
+    }
+    EXPECT_TRUE(direct.result() == resumed.result());
+    // The two ways may round differently, depending on the compiler.
+    const auto expect_near = [](const var_result<double> & a, const var_result<double> & b) {
+        for (int i = 0; i != 2; ++i) {
+            EXPECT_NEAR(a.mean()[i], b.mean()[i], 1e-13);
+            EXPECT_NEAR(a.stderror()[i] / b.stderror()[i], 1., 1e-12);
+        }
+    };
+    expect_near(direct.result(), adapted.result());
+    expect_near(batched_direct.result(), batched.result());
+    EXPECT_EQ(direct.count(), total);
+}
