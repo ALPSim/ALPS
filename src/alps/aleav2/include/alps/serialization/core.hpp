@@ -113,6 +113,14 @@ struct deserializer
     /** Ascends from the lowermost group */
     virtual void exit() = 0;
 
+    /**
+     * Is there a primitive named `key`?
+     *
+     * For fields that files of earlier versions lack. Formats that keep no
+     * names, and so hold every field, need not override this.
+     */
+    virtual bool has(const std::string &key) { (void)key; return true; }
+
     /** Retrieves metadata for a primitive */
     virtual std::vector<size_t> get_shape(const std::string &key) = 0;
 

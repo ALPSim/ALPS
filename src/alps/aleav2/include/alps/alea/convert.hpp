@@ -117,6 +117,7 @@ struct joiner<cov_result<T> >
         res.store().data2().bottomRightCorner(second.size(), second.size())
                                                 = second.store().data2();
         res.store().count() = first.store().count();
+        res.store().count2() = first.store().count2();
         return res;
     }
 };
@@ -131,9 +132,11 @@ struct joiner<autocorr_result<T> >
             throw weight_mismatch();
         if (first.nlevel() != second.nlevel())
             throw size_mismatch();
+        if (first.nominal_batch_size() != second.nominal_batch_size()
+                || first.granularity() != second.granularity())
+            throw weight_mismatch();
 
-        // granularities are checked on the individual levels
-        autocorr_result<T> res(first.nlevel());
+        autocorr_result<T> res(first.nlevel(), first.nominal_batch_size(), first.granularity());
         for (size_t l = 0; l != first.nlevel(); ++l)
             res.level(l) = join(first.level(l), second.level(l));
         return res;
@@ -157,6 +160,7 @@ struct joiner<batch_result<T> >
         res.store().batch().topRows(first.size()) = first.store().batch();
         res.store().batch().bottomRows(second.size()) = second.store().batch();
         res.store().count() = first.store().count();
+        res.store().set_batch_size(first.store().batch_size());
         return res;
     }
 };

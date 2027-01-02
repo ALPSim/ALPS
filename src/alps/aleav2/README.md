@@ -46,7 +46,7 @@ The imported copyright and license notices are retained in [COPYRIGHT.TXT](COPYR
 | --- | --- | --- |
 | `alea/include/alps/alea.hpp` | `include/alps/alea.hpp` | Copied |
 | `alea/include/alps/alea/**` | `include/alps/alea/**` | Copied with the local changes listed below; `mpi.hpp` is installed only by MPI builds |
-| `alea/src/*.cpp` (13 files) | `src/` | Copied except for the zero-step correction in `propagation.cpp` and the hypothesis-test fixes in `testing.cpp` |
+| `alea/src/*.cpp` (13 files) | `src/` | Copied with the local changes listed below; the hypothesis-test fixes in `testing.cpp`; `galois.cpp` removed |
 | `utilities/include/alps/common/view.hpp` | `include/alps/common/view.hpp` | Copied |
 | `utilities/include/alps/serialization/{core,eigen,util}.hpp` | `include/alps/serialization/` | Copied, except that `core.hpp` gains an include (see below) |
 | `alea/test/*.cpp` (10 files), `alea/test/dataset.hpp` | `tests/` | Copied with local regression cases in `transform.cpp` and `compare_test.cpp`; `model.cpp` follows the new return type of `internal::pool_var` |
@@ -143,6 +143,50 @@ The shared `near.hpp` helper now enforces an absolute error bound for each matri
 entry instead of a relative matrix norm. `compare_test.cpp` adds regression
 coverage; the [test-support README](../../../tests/support/README.md) records
 the adaptation.
+
+`autocorr_result` takes its error, variance and autocorrelation time from the
+highest level with at least 128 batches instead of 1024, and the minimum is an
+argument (`stderror(min_batches)` and so on). With 1024, the batches were short
+enough to under-report the error of a strongly correlated series by 20% in the
+conformance tests. `tau()` is NaN, not zero, when no level above the lowest
+qualifies, and is measured in batches of the lowest level. `converged()` reports
+whether the error has stopped growing with the batch size, by the rules of the
+ALPS 2 binning analysis. `tests/statistics/ar1_known_answers.cpp` checks all
+three.
+
+`batch_acc` keeps its batches in the order of the series and of equal size:
+samples fill one batch after the other, and when all are full, neighbours are
+added and the batch size doubles. The imported code reused the freed batches in
+an order given by a Galois sequence (`internal/galois.hpp`, removed with
+`src/galois.cpp` and `tests/galois.cpp`), which left batches of two sizes out of
+time order. Merging a result into an accumulator appends the
+batches instead of adding them batch by batch, so the batches grow with the
+pooled statistics; the imported code mixed unrelated stretches of the series and
+kept the batch size of a single run. Reducing results over MPI ranks gives each
+rank its share of the batches, so that ranks that disagree show in the error;
+the memory does not grow with the number of ranks. With more ranks than batches,
+neighbouring ranks add up their whole runs. The imported code added the i-th
+batches of all ranks, which hides a difference between them. `batch_data`
+records the batch size, and the serialized result stores it as `@batch_size`.
+`tests/statistics/same_stream.cpp` and `merge.cpp` check this.
+
+Merging an `autocorr_result` into an `autocorr_acc` works for runs of different
+lengths. The imported code gave added levels the batch size of the lowest level
+and did not update the sample count, which left the accumulator unusable when
+the result had more levels, and left the samples of a shorter result out of the
+higher levels. Added levels now continue the hierarchy. The lowest level holds
+every sample; the levels above it hold only full batches, in a single run as
+well as after merging or `autocorr_result::reduce`. The imported code entered
+the unfinished batch of every run into the variance with the same weight as a
+full one, which made the error of 32 to 127 merged runs up to 40% too large.
+`tests/statistics/merge.cpp` and `mpi_reduce.cpp` check this.
+
+The five accumulators can be saved while running and continued later:
+`save_state` and `load_state` write and read everything, including unfinished
+batches, through the same serializers as results. A state carries a version
+(`@alea_state`) and the accumulator type, is refused by any other version, and
+is not a result format. `tests/statistics/hdf5_roundtrip.cpp` checks that a
+resumed run ends bit for bit where an uninterrupted one does.
 
 Three imported headers relied on their includers for some declarations. Each
 now includes what it needs, so it compiles on its own, and a comment marks the
