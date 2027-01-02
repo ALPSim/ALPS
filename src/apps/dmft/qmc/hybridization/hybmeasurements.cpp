@@ -18,9 +18,8 @@
 
 using namespace alps::numeric;
 
-// NUM_BINS=0, the default, asks for the default number of bins, 128, as it
-// did with ALEA's observables. ALPSCore's accumulators would keep no
-// bins at all.
+// NUM_BINS=0, the default, asks for the default number of bins, 128.
+// alps::accumulators would keep no bins at all.
   #define NUM_BINS_CONSTRUCTOR_ARG (NUM_BINS ? std::size_t(NUM_BINS) : std::size_t(128))
 
 typedef alps::accumulators::FullBinningAccumulator<std::vector<double> > vec_obs_t;

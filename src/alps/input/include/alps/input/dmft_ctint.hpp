@@ -39,7 +39,6 @@ namespace alps { namespace input {
         int seed;                                // SEED, default 0
         bool histogram_measurement;              // HISTOGRAM_MEASUREMENT, default false
         unsigned int tau_discretization_for_exp; // TAU_DISCRETIZATION_FOR_EXP; default 0: exp(i omega tau) on the fly
-        bool compacted_measurements;             // GET_COMPACTED_MEASUREMENTS, default true
         std::optional<std::string> checkpoint;   // CHECKPOINT: write a checkpoint to CHECKPOINT.xml
     };
 

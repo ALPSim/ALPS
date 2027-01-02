@@ -27,12 +27,9 @@
 namespace {
 
 // The covariance matrix of a vector observable's mean, estimated from its
-// jackknife bins. Adapted from ALEA's alps::alea::mcdata<T>::covariance
-// and accurate_covariance (src/alps/alea/include/alps/alea/mcdata.hpp),
-// which cthyb called through the NGS results. ALPSCore's results do not
-// provide a covariance (it is commented out in max_num_binning.hpp), so the
-// same formulas are applied here to the bins of ALPSCore's max-num binning.
-// Like ALEA's, these bins hold bin means.
+// jackknife bins, because alps::accumulators' results do not provide one. The
+// formulas are those of covariance and accurate_covariance in the mcdata class
+// of ALPS 3.1 (src/alps/alea/mcdata.hpp there). The bins hold bin means.
 Eigen::MatrixXd covariance(alps::accumulators::result_wrapper const &result, bool accurate)
 {
   typedef alps::accumulators::FullBinningAccumulator<std::vector<double> >::result_type result_type;

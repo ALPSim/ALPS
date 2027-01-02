@@ -14,7 +14,7 @@
 #include <boost/numeric/ublas/vector.hpp>
 #include <alps/numeric/lapack.hpp>
 #include <alps/config.h>
-#include <alps/alea.h>
+#include <alps/hdf5.hpp>
 
 /* Author: Vito Scarola Nov. 2012 scarola@vt.edu */
 

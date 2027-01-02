@@ -28,7 +28,7 @@ namespace alps { namespace input {
         p.define<double>("ALMOSTZERO", 1.e-16, "roundoff threshold");
         p.define<bool>("HISTOGRAM_MEASUREMENT", false, "measure the self-energy in imaginary time with histograms instead of on Matsubara frequencies");
         p.define<int>("TAU_DISCRETIZATION_FOR_EXP", 0, "number of imaginary-time points at which exp(i omega_n tau) is tabulated; 0 computes it on the fly");
-        p.define<bool>("GET_COMPACTED_MEASUREMENTS", true, "evaluate compacted measurements");
+        p.define<bool>("GET_COMPACTED_MEASUREMENTS", true, "accepted for older input files; has no effect");
         // sizes with derived defaults
         define_if_supplied<int>(p, "NMATSUBARA_MEASUREMENTS", "number of Matsubara frequencies measured; NMATSUBARA by default");
         define_if_supplied<int>(p, "NSELF", "number of imaginary-time points of the self-energy; 10*N by default");
@@ -62,7 +62,6 @@ namespace alps { namespace input {
         result.seed = p["SEED"].as<int>();
         result.histogram_measurement = p["HISTOGRAM_MEASUREMENT"].as<bool>();
         result.tau_discretization_for_exp = static_cast<int>(p["TAU_DISCRETIZATION_FOR_EXP"]);
-        result.compacted_measurements = p["GET_COMPACTED_MEASUREMENTS"].as<bool>();
         if (p.exists("CHECKPOINT"))
             result.checkpoint = p["CHECKPOINT"].as<std::string>();
         return result;
