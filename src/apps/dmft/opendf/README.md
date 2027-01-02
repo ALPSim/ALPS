@@ -31,6 +31,14 @@ It is a script without physics of its own: it runs `dca` with `ctaux` to converg
 measures the two-particle Green's function (`vertex/`), and then the ALPS `opendf` code on that result (`df/`). `opendf_run --help`
 lists the parameters. Each directory keeps its parameter file, log and command (`command.sh`). Not installed on Windows.
 
+The parameters of the dual fermion iterations can stand in the same file, or on the command line, for the whole calculation or with
+`--stage=df` for the last step alone. `opendf_run` passes them on to `opendf`, which has the same names and defaults:
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `df_sc_mix` | 0.5 | mixing at the start: the share of the new dual Green's function in each iteration, above 0 and at most 1 |
+| `update_df_mixing` | true | reduce the mixing automatically when the iterations cycle, and start them again; `false` keeps `df_sc_mix` |
+
 Several `opendf_run` with `processes` above 1 side by side on one computer can slow each other down, because each `mpirun` may
 bind its processes to the same cores; with Open MPI, `launcher = mpirun --bind-to none` avoids that.
 
@@ -52,16 +60,19 @@ For another lattice, give `opendf_atomic` its dimension and hopping (`--dim`, `-
 - `kpts` must be the k-mesh of the DMFT calculation. Its default is 16, not the 32 of `opendf_run`.
 - `df_sc_iter=0` makes no dual fermion iteration: Σ and the susceptibilities are those of DMFT, for comparison. It is reported
   as not converged.
+- `df_sc_iter=1` makes one full step only with `df_sc_mix=1`; with the default 0.5 it is half a step.
 - `resume` continues a run that ended without convergence, not one that was killed. If the ladder diverged on the way, such a run
   is refused (exit code 2, see below); `allow_bs_divergence=1` is needed to save and resume it.
-- At low temperature the iterations may cycle, or pass through a diverging ladder, before they converge. `df_sc_mix=0.5` then
-  usually needs fewer iterations than the default 1; in both cases the mixing is reduced automatically if they cycle. Repeat the
+- At low temperature the iterations may cycle, or pass through a diverging ladder, before they converge. The default
+  `df_sc_mix=0.5` then usually needs fewer iterations than 1. If it still takes long, try 0.2. At high temperature 1 is
+  faster, with the same result: 4 iterations instead of 14 in the tutorial. At low temperature, also repeat the
   calculation with a finer `kpts`: at U/t = 2, BETA = 14 and half filling, Im Σ(iω₀) at (π/2, π/2) is -0.061 with 32 and -0.052 with 80.
 
 `mpirun -n 8 opendf params.ini` gives the results of the serial run bit for bit, and pays when that takes more than about ten
 seconds. The work is divided over pairs of a bosonic frequency and a symmetry class of q (153 classes for 32×32 on the square
 lattice), so the processes can outnumber the bosonic frequencies. Start-up and file access are not divided. 64×64 k-points with 32
-positive fermionic and 5 bosonic frequencies took 63 s on one core and 9.2 s on eight (AMD Ryzen 7 5800X), with 71 MB per process.
+positive fermionic and 5 bosonic frequencies took 63 s on one core and 9.2 s on eight (AMD Ryzen 7 5800X, `df_sc_mix=1`), with 71 MB
+per process.
 Without `ALPS_ENABLE_MPI`, `mpirun` starts independent copies that all write the same file.
 
 ## Input from another solver
@@ -169,6 +180,7 @@ Differences from the original program:
 - Where the determinant shows that the ladder diverges during the iterations, its series cut off after `n_bs_iter` steps is used,
   as in the original. But such points are reported, and a result whose ladder diverges, or that still depends on a cut-off series,
   is refused. Convergence and validity are written to `/df/status`.
+- The mixing `df_sc_mix` starts at 0.5 by default (it was 1). `df_sc_mix=1` gives the old start.
 - After the mixing was reduced, the iterations are judged by their own residuals, not by those before the restart. The original
   sometimes reduced the mixing further than needed.
 - The residual that is compared with `df_sc_cutoff` does not depend on the mixing; the original multiplied it by the mixing.

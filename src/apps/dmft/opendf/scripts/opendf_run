@@ -55,10 +55,15 @@ OPTIONS = {
     "vertex_sweeps": (int, None, "instead of vertex_factor: sweeps of each MPI process in the four-point run"),
     "NOMEGA4": (int, "64", "positive fermionic frequencies of the vertex"),
     "NOMEGA4_BOSE": (int, "8", "positive bosonic frequencies of the vertex"),
+    "df_sc_mix": (float, "0.5", "mixing of the dual fermion iterations of opendf at the start: the share of the new Green's\n"
+                  + " " * 28 + "function in each iteration, above 0 and at most 1"),
+    "update_df_mixing": (bool, "true", "opendf reduces this mixing by itself when the iterations cycle; false keeps it fixed"),
     "SEED": (int, "1", "random seed; the vertex stage uses SEED + 1"),
     "processes": (int, "1", "MPI processes: passed to mpirun -n for ctaux, and for the DF loop of opendf; needs ALPS built with MPI"),
     "launcher": (str, "mpirun", "how to start them: mpirun, srun, ... (followed by -n processes)"),
 }
+# Those of them that go to opendf as they are, and matter for the df stage only.
+OPENDF_OPTIONS = ["df_sc_mix", "update_df_mixing"]
 # With the default of ctaux, N_MEAS = 50, the errors after the same time are about three times larger
 # (U/t = 2, T/t = 1/3, with and without the four-point measurement).
 SOLVER_DEFAULTS = {"ctaux.N_MEAS": "4", "ctaux.THERMALIZATION": "1000"}
@@ -164,7 +169,7 @@ def program_parameters(program):
 
 def check_value(name, kind, value):
     """Stops if value is not of this type, before hours of computing. kind is a Python or C++ type."""
-    kind = {str: "string", float: "double", int: "int"}.get(kind, kind)
+    kind = {str: "string", float: "double", int: "int", bool: "bool"}.get(kind, kind)
     try:
         if kind == "double":
             good = math.isfinite(float(value))
@@ -204,6 +209,8 @@ class Settings:
         for name, value in given.items():
             if name in OPTIONS:
                 check_value(name, OPTIONS[name][0], value)
+                if OPTIONS[name][0] is bool:  # one spelling, to compare with that of finished stages
+                    value = "true" if value.lower() in ("true", "yes", "on", "1") else "false"
                 values[name] = value
             elif name in MANAGED:
                 raise Stop("%s cannot be given to opendf_run: %s" % (name, "use " + MANAGED[name] if MANAGED[name] else
@@ -253,6 +260,8 @@ class Settings:
                 raise Stop("%s = %s is not valid: it must be at least %d" % (name, v[name], least))
         if float(v["BETA"]) <= 0:
             raise Stop("BETA = %s is not valid: it must be positive" % v["BETA"])
+        if not 0 < float(v["df_sc_mix"]) <= 1:
+            raise Stop("df_sc_mix = %s is not valid: it must be larger than 0 and at most 1" % v["df_sc_mix"])
         if int(v["kpts"]) % 2:
             raise Stop("kpts = %s is not valid: it must be even" % v["kpts"])
         if float(v["vertex_factor"]) <= 0:
@@ -283,6 +292,7 @@ class Settings:
         result = {name: self.values[name] for name in names if name in self.values}
         result.update(self.solver)
         if stage == "df":
+            result.update({name: self.values[name] for name in OPENDF_OPTIONS})
             result.update(self.opendf)
         return result
 
@@ -348,7 +358,7 @@ def make_step(settings, programs, library, stage, number=1):
     """The call of a stage, or of one DMFT iteration."""
     if stage == "df":
         parameters = [("lattice", settings["lattice"]), ("kpts", settings["kpts"]),
-                      ("input", "../vertex/sim.h5"), ("ctaux_greens", "../vertex/Greens_0.h5"), ("output", "df.h5")]
+                      ("input", "../vertex/sim.h5"), ("ctaux_greens", "../vertex/Greens_0.h5"), ("output", "df.h5")] + [(name, settings[name]) for name in OPENDF_OPTIONS]
         command = launch(settings, programs["opendf"])
         return Step(command + ["opendf.ini"], "opendf", parameters + sorted(settings.opendf.items()), ["df.h5"],
                     mpi=len(command) > 1)

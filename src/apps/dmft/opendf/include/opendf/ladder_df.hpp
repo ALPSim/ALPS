@@ -52,7 +52,7 @@ struct df_input {
 };
 
 struct df_parameters {
-    double df_sc_mix = 1.0;       ///< mixing of the dual Green's function between iterations
+    double df_sc_mix = 0.5;       ///< mixing of the dual Green's function between iterations
     double df_sc_cutoff = 1e-7;   ///< convergence threshold for the residual of the dual Dyson equation
     int df_sc_iter = 1000;        ///< maximum number of iterations
     bool update_df_mixing = true; ///< reduce the mixing when the iterations cycle

@@ -169,7 +169,7 @@ def test_all_stages_and_where_the_parameters_go(alps):
         "ctaux.FOURPOINT_BINNING": "false"})
     assert alps.ini("df/opendf.ini") == {
         "lattice": "square_nnn", "kpts": "50", "input": "../vertex/sim.h5", "ctaux_greens": "../vertex/Greens_0.h5",
-        "output": "df.h5", "df_sc_iter": "5"}
+        "output": "df.h5", "df_sc_mix": "0.5", "update_df_mixing": "true", "df_sc_iter": "5"}
     assert "-0.50000" in output
     assert "a warning of opendf" in output and "Dual fermion iterations: converged" in output
     assert str(alps.work / "df" / "df.h5") in output
@@ -225,6 +225,11 @@ def test_stage_by_stage_is_the_same_and_nothing_is_repeated(tmp_path):
     ({"kpts": "4"}, "at least 6"),
     ({"BETA": "three"}, "must be a number"),
     ({"df_sc_iter": "1.5"}, "must be an integer"),
+    ({"df_sc_mx": "0.5"}, "Did you mean df_sc_mix?"),
+    ({"df_sc_mix": "0,5"}, "df_sc_mix = 0,5 is not valid: it must be a number"),
+    ({"df_sc_mix": "0"}, "must be larger than 0 and at most 1"),
+    ({"df_sc_mix": "1.1"}, "must be larger than 0 and at most 1"),
+    ({"update_df_mixing": "fals"}, "must be true or false"),
     ({"sc.ADJUST_MU": "maybe"}, "must be true or false"),
     ({"nbosonic": "10"}, "NOMEGA4_BOSE + 1 = 9"),
     ({"nbosonic": "0"}, "must be from 1"),
@@ -285,6 +290,33 @@ def test_binning_of_the_four_point_run_can_be_switched_on(alps):
     alps.ok("--stage=vertex", "--ctaux.FOURPOINT_BINNING=true")  # the DMFT stage does not depend on it
     assert alps.ini("vertex/dca.ini")["ctaux.FOURPOINT_BINNING"] == "true"
     assert "vertex/ was computed with ctaux.FOURPOINT_BINNING = true, now it is false" in alps.fails()
+
+
+def test_mixing_of_the_dual_fermion_iterations(alps):
+    def mixing():
+        ini = alps.ini("df/opendf.ini")
+        return ini["df_sc_mix"], ini["update_df_mixing"]
+
+    def again(*arguments):  # the df stage alone: dmft/ and vertex/ stay as they are
+        shutil.rmtree(str(alps.work / "df"))
+        before = len(alps.calls())
+        alps.ok(*arguments)
+        assert alps.calls()[before:] == ["opendf df.partial"]
+        return mixing()
+
+    alps.ok()
+    assert mixing() == ("0.5", "true")  # without a word about it
+    assert "df/ was computed with df_sc_mix = 0.5, now it is 0.2" in alps.fails("--df_sc_mix=0.2")
+    assert again("--stage=df", "--df_sc_mix=0.2", "--update_df_mixing=0") == ("0.2", "false")
+    alps.write(df_sc_mix="0.3", update_df_mixing="no")
+    assert again("--stage=df") == ("0.3", "false")
+    alps.ok("--update_df_mixing=off")  # the same in another spelling
+    assert again("--df_sc_mix=1", "--update_df_mixing=true") == ("1", "true")  # the command line has priority
+    # and for the whole chain, from the file
+    for stage in ("dmft", "vertex", "df"):
+        shutil.rmtree(str(alps.work / stage))
+    alps.ok()
+    assert mixing() == ("0.3", "false")
 
 
 def test_changed_parameters_never_mix(alps):

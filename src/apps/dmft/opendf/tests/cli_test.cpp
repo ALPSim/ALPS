@@ -187,6 +187,20 @@ TEST(cli, susceptibility_beyond_nbosonic)
     EXPECT_TRUE(alps::hdf5::archive(file, "r").is_group("/df/glat"));
 }
 
+// Without options the mixing starts at 0.5 and is reduced when the iterations cycle, as they do here.
+TEST(cli, default_mixing)
+{
+    const std::string file = atomic_file("cli_mixing.h5", 1.5, 1.5);
+    const std::string command = opendf_exe + " --lattice=square --kpts=4 --inp_section=atomic --input=" + file + " --output=" + file;
+    ASSERT_EQ(run(command), 0);
+    EXPECT_TRUE(read<bool>(file, "/df/status/converged"));
+    EXPECT_LT(read<double>(file, "/df/status/mixing"), 0.5);
+    // At a fixed mixing they go on cycling, through a diverging ladder: exit code 2, with the status.
+    ASSERT_EQ(run(command + " --update_df_mixing=false"), 2);
+    EXPECT_FALSE(read<bool>(file, "/df/status/converged"));
+    EXPECT_EQ(read<double>(file, "/df/status/mixing"), 0.5);
+}
+
 // An unfinished result that still contains a part of a cut-off series is refused. It can be saved and
 // resumed on request, and the resumed run does not forget it.
 TEST(cli, unfinished_after_a_cut_off_series)
@@ -342,7 +356,8 @@ TEST(cli, mistakes_in_the_input)
     const std::string common = opendf_exe + " --lattice=square --kpts=4 --input=" + file;
     expect_refused(common, file, "No group /dmft in " + file + ". The file has input for inp_section=atomic\n");
     const std::string atomic = common + " --inp_section=atomic";
-    expect_refused(atomic + " --df_sc_mix=0", file, "df_sc_mix must be positive\n");
+    for (std::string mix : {"0", "1.5"})
+        expect_refused(atomic + " --df_sc_mix=" + mix, file, "df_sc_mix must be larger than 0 and at most 1\n");
     expect_refused(atomic + " --df_sc_iter=-1", file, "df_sc_iter must be at least 0\n");
     expect_refused(atomic + " --t=nan", file, "t must be a finite number\n");
     expect_refused(atomic + " --df_sc_cutoff=nan", file, "df_sc_cutoff must be a finite number\n");

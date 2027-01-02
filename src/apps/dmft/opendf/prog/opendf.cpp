@@ -87,10 +87,12 @@ void define_parameters(alps::params& p)
                         "from the same bath file, which is the way out if a run is refused")
         .define<std::string>("output", "output.h5", "output file (may be the input file); the group /df is replaced")
         .define<bool>("resume", false, "start from the dual Green's function /df/gd of the output file")
-        .define<double>("df_sc_mix", 1.0, "mixing between dual fermion iterations")
+        .define<double>("df_sc_mix", 0.5, "mixing between dual fermion iterations: the share of the new dual Green's "
+                        "function in each iteration, above 0 and at most 1. See update_df_mixing")
         .define<double>("df_sc_cutoff", 1e-7, "convergence threshold for the dual Green's function")
         .define<int>("df_sc_iter", 1000, "maximum number of dual fermion iterations")
-        .define<bool>("update_df_mixing", true, "reduce the mixing when the iterations cycle")
+        .define<bool>("update_df_mixing", true, "reduce the mixing when the iterations cycle, and start them again; df_sc_mix "
+                      "is then the mixing at the start")
         .define<int>("nbosonic", 0,
                      "number of non-negative bosonic frequencies that enter the self-energy, at most as many as the "
                      "vertex has; 1 keeps only W = 0. By default (shown as 0) all that the vertex has")
@@ -339,8 +341,9 @@ void check_values(alps::params const& p)
     for (std::string name : {"t", "tp", "mu", "df_sc_mix", "df_sc_cutoff", "bs_mix", "ctaux_bath_tolerance"})
         if (!std::isfinite(p[name].as<double>())) throw std::invalid_argument(name + " must be a finite number");
     if (p["ctaux_bath_tolerance"].as<double>() < 0) throw std::invalid_argument("ctaux_bath_tolerance must not be negative");
-    for (std::string name : {"df_sc_mix", "bs_mix"})
-        if (!(p[name].as<double>() > 0)) throw std::invalid_argument(name + " must be positive");
+    if (!(p["df_sc_mix"].as<double>() > 0 && p["df_sc_mix"].as<double>() <= 1))
+        throw std::invalid_argument("df_sc_mix must be larger than 0 and at most 1");
+    if (!(p["bs_mix"].as<double>() > 0)) throw std::invalid_argument("bs_mix must be positive");
 }
 
 /// Parameters that would have no effect with this input format.

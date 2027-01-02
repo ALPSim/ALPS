@@ -28,11 +28,13 @@ inline std::string temp_file(std::string const& name)
     return path.string();
 }
 
-/// Parameters for a quiet run.
+/// Parameters for a quiet run. Mixing 1, not the default 0.5: a single iteration is then a full step,
+/// whose result is known, and the inputs for cycling iterations were found with it.
 inline opendf::df_parameters quiet()
 {
     opendf::df_parameters p;
     p.verbose = false;
+    p.df_sc_mix = 1.0;
     return p;
 }
 
