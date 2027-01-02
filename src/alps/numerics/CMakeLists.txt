@@ -23,7 +23,6 @@ target_sources(alps_numerics INTERFACE
     include/alps/numeric/binomial.hpp
     include/alps/numeric/boost_array_functions.hpp
     include/alps/numeric/check_size.hpp
-    include/alps/numeric/checked_divide.hpp
     include/alps/numeric/conj.hpp
     include/alps/numeric/double2int.hpp
     include/alps/numeric/fourier.hpp
@@ -45,15 +44,11 @@ target_sources(alps_numerics INTERFACE
     include/alps/numeric/polynomial.hpp
     include/alps/numeric/real.hpp
     include/alps/numeric/rectangularize.hpp
-    include/alps/numeric/regression.hpp
     include/alps/numeric/round.hpp
     include/alps/numeric/scalar.hpp
     include/alps/numeric/scalar_product.hpp
-    include/alps/numeric/sequence_comparisons.hpp
     include/alps/numeric/set_negative_0.hpp
     include/alps/numeric/special_functions.hpp
-    include/alps/numeric/update_minmax.hpp
-    include/alps/numeric/valarray_functions.hpp
     include/alps/numeric/vector_functions.hpp
     include/alps/numeric/vector_valarray_conversion.hpp
     include/alps/type_traits/covariance_type.hpp)

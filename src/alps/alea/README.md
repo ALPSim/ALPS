@@ -1,6 +1,6 @@
 # ALEA v2
 
-`ALPS::aleav2`, ALEA v2, is the ALEA library of the
+`ALPS::alea`, ALEA v2, is the ALEA library of the
 [ALPS Core Libraries](https://github.com/ALPSCore/ALPSCore): accumulators for
 mean, variance, covariance, autocorrelation and batch statistics, error
 propagation, and result serialization. It is copied from ALPSCore at commit
@@ -8,24 +8,21 @@ propagation, and result serialization. It is copied from ALPSCore at commit
 are ALPSCore's: `<alps/alea.hpp>` and `<alps/alea/*.hpp>`, in namespace
 `alps::alea`.
 
-ALPS's own ALEA, in [alea/](../alea/) with `<alps/alea.h>` and
-`<alps/alea/*.h>`, remains the default. It is unchanged and not deprecated.
-Nothing in ALPS uses ALEA v2 yet, and the two will be swapped only after a
-conformance suite passes on both. Only the names ALPS owns say v2: this
-directory, the target `ALPS::aleav2`, the SDK component `aleav2` and the test
-names. The two libraries share the include prefix and namespace without
-sharing a file name, and one program can use both; `aleav2_coexistence`
-checks this, including both kinds of result in one archive.
+It replaces ALPS's own ALEA of 3.1 (`<alps/alea.h>`, `alps::ObservableSet`),
+which is removed; the migration section of the CHANGELOG maps its classes to
+the observables below. Result
+files written by the old ALEA are still read.
 
 ## Building and linking
 
 ALEA v2 needs [Eigen](https://eigen.tuxfamily.org) 3.3 or newer; it was tested with
-Eigen 5.0.1. ALPS itself requires Eigen, so `ALPS::aleav2` is always built. An
-installed SDK provides it as a separate component:
+Eigen 5.0.1. `ALPS::alps` links `ALPS::alea`, so ALPS as a whole needs Eigen,
+and an installed SDK finds it for its consumers. Linking `ALPS::alps` is enough;
+the component can also be named on its own:
 
 ```cmake
-find_package(ALPS CONFIG REQUIRED COMPONENTS aleav2)
-target_link_libraries(app PRIVATE ALPS::aleav2)
+find_package(ALPS CONFIG REQUIRED COMPONENTS alea)
+target_link_libraries(app PRIVATE ALPS::alea)
 ```
 
 ALEA v2 stores results through ALPS's `alps::hdf5::archive`
@@ -34,7 +31,7 @@ ALEA v2 stores results through ALPS's `alps::hdf5::archive`
 In an MPI build, `<alps/alea.hpp>` also includes ALPSCore's
 [`mpi_reducer`](include/alps/alea/mpi.hpp), which combines accumulators across
 ranks through `<alps/alea/mpi.hpp>` and ALPSCore's `<alps/utilities/mpi.hpp>`
-from `ALPS::utilities`; `ALPS::aleav2` then links MPI. Serial builds install
+from `ALPS::utilities`; `ALPS::alea` then links MPI. Serial builds install
 neither header.
 
 ## Observables of a simulation
@@ -48,9 +45,12 @@ flag, functions of results by jackknife, merging of runs and reduction over MPI
 ranks. A function of results is always one jackknife over measured bins, also
 when it is built step by step, and is an error when an operand has no bins or
 the bins do not line up. The header does not include Eigen. It is declared in
-`<alps/alea/observables.hpp>` only, not through `<alps/alea.hpp>`. Nothing in
-ALPS uses it yet; `tests/statistics/observables.cpp` holds it to the answers of
-the conformance tests. Observables are real-valued for now.
+`<alps/alea/observables.hpp>` only, not through `<alps/alea.hpp>`. The
+scheduler, parapack, their applications, the Fortran wrapper and `pyalps.alea`
+measure with it. `alps::mcbase` simulations and `pyalps.ngs` still measure with
+[`alps::accumulators`](../accumulators/README.md).
+`tests/statistics/observables.cpp` holds it to the answers of the conformance
+tests. Observables are real-valued.
 
 [`<alps/alea/observables_io.hpp>`](include/alps/alea/observables_io.hpp) stores
 them: `save_results` writes the layout of [SCHEMA.md](SCHEMA.md), `load_results`
@@ -59,18 +59,19 @@ reads it and the result files of ALPS 2 to 3.1, `save_checkpoint` and
 carry results between processes. Results read from a file return the stored
 numbers and can enter functions of results when the file has bins; they cannot
 be merged or continued. `tests/statistics/observables_files.cpp` and
-`frozen_files.cpp` check this, the latter against a file written by ALEA.
+`frozen_files.cpp` check this, the latter against a file written by the ALEA
+of 3.1.
 
 ## Provenance
 
 The imported revision is under the MIT license in [LICENSE.TXT](LICENSE.TXT).
-The imported copyright and license notices are retained in [COPYRIGHT.TXT](COPYRIGHT.TXT) and [LICENSE.TXT](LICENSE.TXT). The SDK installs both under `share/alps/licenses/aleav2/`. Publication pointers in imported comments have been removed; the source relationships below refer to the remaining code.
+The imported copyright and license notices are retained in [COPYRIGHT.TXT](COPYRIGHT.TXT) and [LICENSE.TXT](LICENSE.TXT). The SDK installs both under `share/alps/licenses/alea/`. Publication pointers in imported comments have been removed; the source relationships below refer to the remaining code.
 
 | ALPSCore path | Here | Relationship |
 | --- | --- | --- |
 | `alea/include/alps/alea.hpp` | `include/alps/alea.hpp` | Copied |
 | `alea/include/alps/alea/**` | `include/alps/alea/**` | Copied with the local changes listed below; `mpi.hpp` is installed only by MPI builds |
-| `alea/src/*.cpp` (13 files) | `src/` | Copied with the local changes listed below; the hypothesis-test fixes in `testing.cpp`; `galois.cpp` removed |
+| `alea/src/*.cpp` (13 files) | `src/` | Copied with the local changes listed below, among them the hypothesis-test fixes in `testing.cpp`; `galois.cpp` removed |
 | `utilities/include/alps/common/view.hpp` | `include/alps/common/view.hpp` | Copied |
 | `utilities/include/alps/serialization/{core,eigen,util}.hpp` | `include/alps/serialization/` | Copied, except that `core.hpp` gains an include (see below) |
 | `alea/test/*.cpp` (10 files), `alea/test/dataset.hpp` | `tests/` | Copied with local regression cases in `transform.cpp` and `compare_test.cpp`; `model.cpp` follows the new return type of `internal::pool_var` |
@@ -81,7 +82,7 @@ ALPSCore keeps `view.hpp` and the serialization headers in its utilities
 module. In ALPS only ALEA v2 uses them, so they live here, at ALPSCore's include
 spellings.
 
-The CMake files, `tests/coexistence.cpp`, `tests/testing.cpp` and this README are ALPS's own.
+The CMake files, `tests/testing.cpp` and this README are ALPS's own.
 
 ### Local changes
 

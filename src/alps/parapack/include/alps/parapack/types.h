@@ -39,7 +39,7 @@ struct parapack_dump {
 
     initial_version = 303, // oldest supported version of dump
     current_version = 305
-    // from 304: vector of ObservableSet is stored instead of ObservableSet itself
+    // from 304: a vector of observable sets is stored instead of a single one
     // from 305: added user and version information
   };
 };

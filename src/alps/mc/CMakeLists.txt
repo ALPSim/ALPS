@@ -27,8 +27,7 @@ install(FILES COPYRIGHT.TXT LICENSE.TXT
 # Public Python integration spellings survive the move to Python ownership.
 target_sources(alps_headers INTERFACE FILE_SET python_compatibility_headers TYPE HEADERS
   BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/include"
-  FILES include/alps/ngs/detail/export_sim_to_python.hpp
-        include/alps/python/save_observable_to_hdf5.hpp)
+  FILES include/alps/ngs/detail/export_sim_to_python.hpp)
 
 if(ALPS_BUILD_TESTING)
   add_subdirectory(tests)

@@ -17,8 +17,6 @@
 #include <complex>
 #include <alps/alea/observables.hpp>
 #include <alps/scheduler/montecarlo.h>
-#include <alps/osiris/dump.h>
-#include <alps/osiris/std/vector.h>
 #include "xml.h"
 #include "ctint_max_order.h"
 #include <filesystem>

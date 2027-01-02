@@ -5,7 +5,6 @@
 // not shorten the bins so far that the error is under-reported.
 #include "streams.hpp"
 
-#include <alps/alea.h>
 #include <alps/alea.hpp>
 #include <alps/accumulators.hpp>
 
@@ -58,29 +57,6 @@ class SplitMerge : public ::testing::TestWithParam<std::size_t> {
 
 }
 
-TEST_P(SplitMerge, Alea)
-{
-    alps::ObservableSet first, second;
-    first << alps::RealObservable("x");
-    second << alps::RealObservable("x");
-    for (std::size_t t = 0; t < n; ++t)
-        (t < GetParam() ? first : second)["x"] << values[t];
-    first << second;
-    const alps::RealObsevaluator merged = first["x"];
-    if (GetParam() * 2 == n) {
-        expect_whole({merged.count(), merged.mean(), merged.error()}, "ALEA");
-    } else {
-        // ALEA merges runs from their full bins: the samples of an unfinished
-        // bin (16 of 10000 and 240 of 22768 here) do not enter the merged
-        // mean, so it is the mean of the whole stream only to a fraction of
-        // the error.
-        const double exact = ar1_exact_error(phi, n);
-        EXPECT_NEAR(double(merged.count()), double(n), 0.01 * n);
-        EXPECT_NEAR(merged.mean(), mean, 0.1 * exact);
-        EXPECT_NEAR(1.0, merged.error() / exact, 0.3);
-    }
-}
-
 TEST_P(SplitMerge, Accumulators)
 {
     namespace acc = alps::accumulators;
@@ -94,7 +70,7 @@ TEST_P(SplitMerge, Accumulators)
     expect_whole({results["x"].count(), results["x"].mean<double>(), results["x"].error<double>()}, "accumulators");
 }
 
-TEST_P(SplitMerge, AleaV2Batch)
+TEST_P(SplitMerge, AleaBatch)
 {
     alps::alea::batch_acc<double> first(1), second(1);
     for (std::size_t t = 0; t < n; ++t)
@@ -104,7 +80,7 @@ TEST_P(SplitMerge, AleaV2Batch)
     expect_whole({merged.count(), merged.mean()[0], merged.stderror()[0]}, "ALEA v2 batch");
 }
 
-TEST_P(SplitMerge, AleaV2Autocorr)
+TEST_P(SplitMerge, AleaAutocorr)
 {
     using alps::alea::autocorr_acc;
     using alps::alea::autocorr_result;
@@ -151,24 +127,6 @@ std::uint64_t run_seed(int replica, int run) { return 104729u * replica + 31u * 
 
 }
 
-TEST(ManyRuns, Alea)
-{
-    double error = 0;
-    for (int r = 0; r < replicas; ++r) {
-        alps::ObservableSet pooled;
-        for (int k = 0; k < runs; ++k) {
-            alps::ObservableSet run;
-            run << alps::RealObservable("x");
-            for (double value : ar1_series(run_seed(r, k), slow, run_length))
-                run["x"] << value;
-            pooled << run;
-        }
-        error += alps::RealObsevaluator(pooled["x"]).error() / replicas;
-    }
-    EXPECT_GE(error / pooled_error, floor_);
-    EXPECT_LE(error / pooled_error, 1.05);
-}
-
 TEST(ManyRuns, Accumulators)
 {
     namespace acc = alps::accumulators;
@@ -189,7 +147,7 @@ TEST(ManyRuns, Accumulators)
     EXPECT_LE(error / pooled_error, 1.05);
 }
 
-TEST(ManyRuns, AleaV2)
+TEST(ManyRuns, Alea)
 {
     double autocorr_error = 0, batch_error = 0;
     for (int r = 0; r < replicas; ++r) {
@@ -217,7 +175,7 @@ TEST(ManyRuns, AleaV2)
 }
 
 // A run without samples changes nothing, also not the levels above its own.
-TEST(ManyRuns, AleaV2EmptyRun)
+TEST(ManyRuns, AleaEmptyRun)
 {
     alps::alea::autocorr_acc<double> acc(1);
     for (double value : ar1_series(3, phi, 4097))
@@ -228,7 +186,7 @@ TEST(ManyRuns, AleaV2EmptyRun)
 }
 
 // Neither levels that are added late nor merged runs bring in unfinished batches.
-TEST(ManyRuns, AleaV2FullBatches)
+TEST(ManyRuns, AleaFullBatches)
 {
     alps::alea::autocorr_acc<double> acc(1);
     std::size_t total = 0;
@@ -248,7 +206,7 @@ TEST(ManyRuns, AleaV2FullBatches)
 
 // Many runs of a length that leaves an unfinished batch at every level, so that
 // one batch in two to five would be an unfinished one.
-TEST(ManyRuns, AleaV2UnfinishedBatches)
+TEST(ManyRuns, AleaUnfinishedBatches)
 {
     const struct { double phi; std::size_t runs, length; } cases[] = {{0, 100, 600}, {0, 127, 520}, {0.9, 100, 4800}};
     for (const auto & test : cases) {
@@ -281,7 +239,7 @@ class MergedRuns : public ::testing::Test {};
 using value_types = ::testing::Types<double, std::complex<double>>;
 TYPED_TEST_SUITE(MergedRuns, value_types);
 
-TYPED_TEST(MergedRuns, AleaV2MergeAgain)
+TYPED_TEST(MergedRuns, AleaMergeAgain)
 {
     using T = TypeParam;
     const auto run = [](std::size_t length) {
@@ -309,7 +267,7 @@ TYPED_TEST(MergedRuns, AleaV2MergeAgain)
     EXPECT_NEAR(result.stderror()[1], 2 * result.stderror()[0], 1e-10);
 }
 
-TEST(ManyRuns, AleaV2RefusesOtherBatches)
+TEST(ManyRuns, AleaRefusesOtherBatches)
 {
     alps::alea::autocorr_acc<double> pairs(1), quadruples(1, 1, 4), longer(1, 8);
     for (double value : ar1_series(3, phi, 1000)) {
@@ -325,7 +283,7 @@ TEST(ManyRuns, AleaV2RefusesOtherBatches)
 
 // Batches of unknown batch size, as in files of ALPS 3.1: the longest is a full
 // one, shorter ones are put together.
-TEST(ManyRuns, AleaV2BatchSizeNotRecorded)
+TEST(ManyRuns, AleaBatchSizeNotRecorded)
 {
     alps::alea::batch_data<double> data(1, 6);
     data.count() << 8, 8, 8, 4, 4, 2;
@@ -341,7 +299,7 @@ TEST(ManyRuns, AleaV2BatchSizeNotRecorded)
 
 // Batches of unequal length, as after a reduction over ranks some of which ran
 // longer: 10 with the samples of 30 ranks, 90 with those of one.
-TEST(ManyRuns, AleaV2UnequalBatches)
+TEST(ManyRuns, AleaUnequalBatches)
 {
     const int replicas = 400;
     statistics_test::normal xi(99);
@@ -362,7 +320,7 @@ TEST(ManyRuns, AleaV2UnequalBatches)
 }
 
 // The variance of a constant may round to a negative number.
-TEST(Constants, AleaV2HasNoError)
+TEST(Constants, AleaHasNoError)
 {
     for (int k = 1; k <= 40; ++k) {
         alps::alea::autocorr_acc<double> autocorr(1);
