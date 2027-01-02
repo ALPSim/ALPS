@@ -5,7 +5,8 @@ Reads the output of run.sh in the current directory, prints the real-space
 cluster Green's functions (Fig. 2, upper panel, of Gull, Werner, Parcollet
 and Troyer, EPL 82, 57003 (2008)), the expansion order against beta and K
 with eq. (22) (Fig. 3 and the inset of Fig. 1), and the average sign of the
-frustrated plaquette (Fig. 5), and writes the three panels to ctaux_dca.png.
+frustrated plaquette at half filling (Fig. 5), and writes the three panels
+to ctaux_dca.png.
 """
 import numpy as np
 import h5py
@@ -56,7 +57,7 @@ for K in [1, 5, 10, 20, 40]:
     print(f'  {K:3d}   {o:7.2f} +/- {e:4.2f}   {eq22(p, K, 16, U):7.2f}')
 
 # --- Part 3: average sign of the frustrated plaquette (Fig. 5)
-print("\nPart 3: average sign, t'/t = 0.9, beta t = 10")
+print("\nPart 3: average sign at half filling, t'/t = 0.9, beta t = 10")
 print('  U/t   sign             <n> CT-AUX   density')
 for Uv in [3, 4, 5, 6, 7]:
     p = f'fig5/U{Uv}'
@@ -101,7 +102,7 @@ Us = [3, 4, 5, 6, 7]
 signs = [result(f'fig5/U{u}', 'Sign') for u in Us]
 a.errorbar(Us, [s for s, e in signs], [e for s, e in signs], color=blue, lw=2, marker='o', ms=6)
 a.set_ylim(0, 1.05); a.set_xlabel(r'$U/t$'); a.set_ylabel(r'$\langle$sign$\rangle$')
-a.set_title(r"frustrated plaquette, $t'/t=0.9$, $\beta t=10$", fontsize=10)
+a.set_title(r"frustrated plaquette, $n=1$, $t'/t=0.9$, $\beta t=10$", fontsize=10)
 for a in ax:
     a.grid(color='#e5e5e5', lw=0.8); a.set_axisbelow(True)
     for s in ['top', 'right']: a.spines[s].set_visible(False)

@@ -1,7 +1,8 @@
 t = 1
 tprime = 0.9
 BETA = 10
-MU = 0
+sc.ADJUST_MU = true
+sc.TARGET_DENSITY = 1
 N = 200
 NMATSUBARA = 200
 dca.LATTICE = Betts2D-4A
