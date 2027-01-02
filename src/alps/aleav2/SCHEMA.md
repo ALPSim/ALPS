@@ -57,6 +57,9 @@ One group per observable, in the places results are stored today, for example
 | `timeseries/data`, `@binsize`, `@binningtype` | see below | time-ordered bin means |
 | `timeseries/count` | new | samples in each bin; only if the bins differ in length, as after a reduction of runs of different lengths |
 | `@cannotrebin` | see below | `0`, if there are bins |
+| `jacknife/data`, `@binsize`, `@binningtype` | see below | the jackknife of a function of results |
+| `jacknife/count` | new | as `timeseries/count` |
+| `@nonlinearoperations` | unchanged | `1`, with `jacknife/data` |
 | `@sign`, and the sibling `"<sign> * <name>"` | unchanged | signed observables |
 | `histogram`, `@min`, `@max`, `@stepsize` | unchanged | integer histograms |
 | `binning/binsize`, `binning/error` | new | error of the mean at each bin length |
@@ -70,11 +73,17 @@ does not record the bin length either; it is then `count` over the number of
 bins. ALPS 3.1 takes the bins of a group without `@cannotrebin` for sums, so
 schema 1 writes that attribute too.
 
-In 3.1 files a function of results (`@nonlinearoperations` or `@cannotrebin` is
-1) has the function of each bin in `timeseries/data`. Their mean is not the
-function of the means, so the reader takes its bins from `jacknife/data` (the
-estimate J0 from all k bins, then the estimates Ji without bin i) as
-k J0 - (k - 1) Ji, and has no bins if that is missing.
+A time series observable of pyalps stores every sample, as bins of length 1.
+Functions of results take such a series in at most 128 longer bins, since
+consecutive samples are not independent.
+
+A function of results has `@nonlinearoperations` (or, in 3.1 files,
+`@cannotrebin`) set to 1 and its jackknife in `jacknife/data`: the estimate J0
+from all k bins, then the estimates Ji without bin i. The reader takes the values
+k J0 - (k - 1) Ji for its bins, so that it can enter further functions; without
+`jacknife/data` it has none. Functions in 3.1 files also have the function of
+each bin in `timeseries/data`, which is not used: the mean of these is not the
+function of the means.
 
 No longer written, because they are internals of one implementation: `sum`,
 `sum2`, `timeseries/logbinning`, `timeseries/logbinning2`,

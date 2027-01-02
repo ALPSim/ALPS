@@ -21,23 +21,23 @@ class RealObservable:
     def __init__(self, name, binnum = 0):
         self.name = name
         self.binnum = binnum
-    def addToObservables(self, observables): #rename this with new ALEA
+    def addToObservables(self, observables):
         observables.createRealObservable(self.name, self.binnum)
 
 class RealVectorObservable:
     def __init__(self, name, binnum = 0):
         self.name = name
         self.binnum = binnum
-    def addToObservables(self, observables): #rename this with new ALEA
+    def addToObservables(self, observables):
         observables.createRealVectorObservable(self.name, self.binnum)
 
 from .cxx.pyngsobservables_c import observables
 
-from .cxx.pyngsobservable_c import createRealObservable #remove this with new ALEA!
-from .cxx.pyngsobservable_c import createRealVectorObservable #remove this with new ALEA!
+from .cxx.pyngsobservable_c import createRealObservable
+from .cxx.pyngsobservable_c import createRealVectorObservable
 
 from .cxx.pyngsresult_c import result
-from .cxx.pyngsresult_c import observable2result #remove this with new ALEA!
+from .cxx.pyngsresult_c import observable2result
 
 from .cxx.pyngsresults_c import results
 

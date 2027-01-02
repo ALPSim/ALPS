@@ -494,9 +494,8 @@ namespace alps {
         // An extension type qualifies by declaring the capability at its
         // binding site with pyalps::mark_archive_savable (see
         // ../archive_savable.hpp). Duck-typing cannot work there: nanobind's
-        // bound methods are their own type, and a save() that takes
-        // (filename, observable_name) rather than an archive -- as the
-        // alps::alea observables' does -- must not be called with one.
+        // bound methods are their own type, and a save() that takes a file
+        // name rather than an archive must not be called with one.
         bool has_archive_save_method(nb::handle data) {
             if (!nb::hasattr(data, "save"))
                 return false;
@@ -519,19 +518,16 @@ namespace alps {
                 });
                 return;
             }
-            // A type that has a save() but did not declare it archive-shaped.
-            // In this tree that means alps::alea's MCScalarData / MCVectorData
-            // and the pyalea observables, whose save() opens a file of its own
-            // -- but it also catches a type whose binding simply forgot the
-            // marker, so the message says what it actually knows rather than
-            // asserting the signature.
+            // An extension type that has a save() but did not declare it
+            // archive-shaped, such as one whose binding forgot the marker. The
+            // message says what it actually knows rather than asserting the
+            // signature.
             if (nb::hasattr(data, "save"))
                 throw nb::type_error(
                     "this object has a save() but does not declare an "
                     "archive-shaped one, so it cannot be stored with "
-                    "archive[path] = object. If its save() takes a file name "
-                    "(as the pyalps.alea observables' does), call "
-                    "object.save(filename, path) instead.");
+                    "archive[path] = object. If its save() takes a file name, "
+                    "call object.save(filename, path) instead.");
             hdf5_save_py11_visitor visitor{ar, path};
             extract_from_pyobject_py11(visitor, data);
         }
