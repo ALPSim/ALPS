@@ -44,6 +44,7 @@ python -m pytest tests/cmake -q -rs                            # installed-libra
 ALPS_XML_BUILD="$PWD/_build/default" python -m pytest tests/cli -q   # legacy XML CLI tests; needs xsltproc
 python -m pytest tests/ci tests/packaging -q                   # workflow and release helpers; Python >= 3.11
 python -m pytest tests/tutorials -q                            # standalone numerical tutorials; numpy only
+python -m pytest src/apps/dmft/opendf/tests -q                 # the script opendf_run, with stand-in programs
 ```
 
 `PYALPS_TEST_DOWNSTREAM_EXPORT=1` adds the slower tests that compile Python

@@ -34,6 +34,7 @@ namespace alps { namespace input {
         p.define<int>("ctaux.START_SLICES",0, "number of randomly distributed points to start from");
         p.define<std::string>("ctaux.FOURPOINT_MEAS_TYPE","NONE","two-particle measurement: NONE, or MEAS_SPIN_CHANNEL_VERTEX for G4 in the particle-hole and particle-particle channels");
         p.define<std::string>("ctaux.FOURPOINT_CHANNELS","BOTH","channels of the two-particle measurement: PH (particle-hole), PP (particle-particle) or BOTH");
+        p.define<bool>("ctaux.FOURPOINT_BINNING",true,"binning analysis for the errors of G4; without it G4 is faster to measure, but its errors ignore the autocorrelation");
         p.define<int>("ctaux.NOMEGA4",0,"G4 at the fermionic frequencies -NOMEGA4, ..., NOMEGA4-1");
         p.define<int>("ctaux.NOMEGA4_BOSE",0,"G4 at the bosonic frequencies -NOMEGA4_BOSE, ..., NOMEGA4_BOSE");
 
@@ -48,6 +49,7 @@ namespace alps { namespace input {
         ctaux_parameters result;
         result.fourpoint_meas_type = p["ctaux.FOURPOINT_MEAS_TYPE"].as<std::string>();
         result.fourpoint_channels = p["ctaux.FOURPOINT_CHANNELS"].as<std::string>();
+        result.fourpoint_binning = p["ctaux.FOURPOINT_BINNING"];
         result.cluster = read_dca_cluster_parameters(p);
         result.n_tau = p["N"];
         result.n_meas = p["ctaux.N_MEAS"];

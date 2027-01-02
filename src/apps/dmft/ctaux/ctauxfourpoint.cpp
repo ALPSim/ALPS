@@ -94,8 +94,8 @@ void CTAUX::set_k_vectors_to_sample(){
   }
 }
 
-/// the observables of the two-particle measurement
-void CTAUX::define_fourpoint_observables(){
+/// the observables of the two-particle measurement; binning: binning analysis for the errors of G4
+void CTAUX::define_fourpoint_observables(bool binning){
   for(std::size_t momenta_pair=0;momenta_pair<k_vectors_to_sample.size();++momenta_pair){
     const int k1=k_vectors_to_sample[momenta_pair].first;
     const int k2=k_vectors_to_sample[momenta_pair].second;
@@ -109,8 +109,11 @@ void CTAUX::define_fourpoint_observables(){
         if(vertex_multiplicity_map[K*n_sites*n_sites+Kprime*n_sites+Q]!=0)
           for(int c=0;c<4;++c)
             if(c<2 ? measure_ph : measure_pp)
-              for(const char *part : {"re", "im"})
-                measurements<<vec_obs_t(ctaux_names::G4(ctaux_names::G4_channels[c], part, Q, K, Kprime));
+              for(const char *part : {"re", "im"}){
+                const std::string name=ctaux_names::G4(ctaux_names::G4_channels[c], part, Q, K, Kprime);
+                if(binning) measurements<<vec_obs_t(name);
+                else        measurements<<alps::accumulators::NoBinningAccumulator<std::vector<double> >(name);
+              }
 }
 
 /// the two-frequency Green's functions g(K1 w1, K2 w2) of both spins for the

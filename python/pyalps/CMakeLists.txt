@@ -160,9 +160,10 @@ endif()
 if(PYALPS_BUNDLE_APPLICATIONS)
   # Every bundled program needs an entry point (pyalps_cli.NATIVE_PROGRAMS),
   # and entry points are fixed before CMake runs. ctaux is built only in an SDK
-  # with NFFT, which wheels do not use, so it has no entry point and is left out.
+  # with NFFT, and opendf in one with FFTW. Wheels use neither, so these programs
+  # have no entry point and are left out.
   set(_pyalps_applications ${ALPS_APPLICATION_TARGETS})
-  list(REMOVE_ITEM _pyalps_applications ALPS::ctaux)
+  list(REMOVE_ITEM _pyalps_applications ALPS::ctaux ALPS::opendf ALPS::opendf_atomic)
   install(IMPORTED_RUNTIME_ARTIFACTS ${_pyalps_applications}
     RUNTIME_DEPENDENCY_SET pyalps_runtime RUNTIME DESTINATION pyalps/bin)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

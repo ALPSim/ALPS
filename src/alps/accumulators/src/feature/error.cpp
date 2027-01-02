@@ -15,6 +15,15 @@
 
 namespace alps {
     namespace accumulators {
+        namespace detail {
+            template<typename T> void add_square(T & sum2, T const & val) { sum2 += val * val; }
+            // element by element, without a temporary vector
+            template<typename T> void add_square(std::vector<T> & sum2, std::vector<T> const & val) {
+                for (std::size_t k = 0; k < val.size(); ++k)
+                    sum2[k] += val[k] * val[k];
+            }
+        }
+
         namespace impl {
 
             //
@@ -38,13 +47,11 @@ namespace alps {
 
             template<typename T, typename B>
             void Accumulator<T, error_tag, B>::operator()(T const & val) {
-                using alps::numeric::operator*;
-                using alps::numeric::operator+=;
                 using alps::numeric::check_size;
 
                 B::operator()(val);
                 check_size(m_sum2, val);
-                m_sum2 += val * val;
+                detail::add_square(m_sum2, val);
             }
 
             template<typename T, typename B>

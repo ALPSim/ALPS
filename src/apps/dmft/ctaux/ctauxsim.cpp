@@ -172,7 +172,7 @@ thermalization_sweeps(p.thermalization)
           for(const char *block : ctaux_names::blocks)
             measurements<<vec_obs_t(ctaux_names::G_omega_block(spin, part, block, k));
   }
-  if(measure_fourpoint) define_fourpoint_observables();
+  if(measure_fourpoint) define_fourpoint_observables(p.fourpoint_binning);
 
   start_time=system_clock::now();
   end_time=start_time+ std::chrono::seconds(p.max_time);

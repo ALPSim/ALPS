@@ -837,3 +837,66 @@ references:
   - type: other
     value: dong2019charge
     description: ALPS reference key
+- type: article
+  title: Dual fermion approach to nonlocal correlations in the Hubbard model
+  authors:
+  - family-names: Rubtsov
+    given-names: A. N.
+  - family-names: Katsnelson
+    given-names: M. I.
+  - family-names: Lichtenstein
+    given-names: A. I.
+  year: 2008
+  journal: Physical Review B
+  volume: '77'
+  issue: '3'
+  doi: 10.1103/PhysRevB.77.033101
+  start: '033101'
+  identifiers:
+  - type: other
+    value: rubtsov2008df
+    description: ALPS reference key
+- type: article
+  title: Efficient Perturbation Theory for Quantum Lattice Models
+  authors:
+  - family-names: Hafermann
+    given-names: H.
+  - family-names: Li
+    given-names: G.
+  - family-names: Rubtsov
+    given-names: A. N.
+  - family-names: Katsnelson
+    given-names: M. I.
+  - family-names: Lichtenstein
+    given-names: A. I.
+  - family-names: Monien
+    given-names: H.
+  year: 2009
+  journal: Physical Review Letters
+  volume: '102'
+  issue: '20'
+  doi: 10.1103/PhysRevLett.102.206401
+  start: '206401'
+  identifiers:
+  - type: other
+    value: hafermann2009df
+    description: ALPS reference key
+- type: article
+  title: Opendf - An Implementation of the Dual Fermion Method for Strongly Correlated Systems
+  authors:
+  - family-names: Antipov
+    given-names: A. E.
+  - family-names: LeBlanc
+    given-names: J. P. F.
+  - family-names: Gull
+    given-names: E.
+  year: 2015
+  journal: Physics Procedia
+  volume: '68'
+  doi: 10.1016/j.phpro.2015.07.107
+  start: '43'
+  end: '51'
+  identifiers:
+  - type: other
+    value: antipov2015opendf
+    description: ALPS reference key

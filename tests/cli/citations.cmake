@@ -28,7 +28,8 @@ set(citation_programs)
 set(citation_targets)
 foreach(app dmrg qwl dirloop_sse worm spinmc fulldiag sparsediag hirschfye loop
     dmft hybridization ct-hyb-segment interaction fulldiag_evaluate spinmc_evaluate checksign
-    qwl_evaluate worm_evaluate simplemc pevaluate maxent ctaux)
+    qwl_evaluate worm_evaluate simplemc pevaluate maxent ctaux
+    opendf opendf_atomic)
   if(NOT TARGET ${app})
     continue()
   endif()
@@ -37,6 +38,8 @@ foreach(app dmrg qwl dirloop_sse worm spinmc fulldiag sparsediag hirschfye loop
     set(component looper)
   elseif(app STREQUAL "ct-hyb-segment")
     set(component cthyb_segment)
+  elseif(app STREQUAL "opendf_atomic")
+    set(component opendf)
   elseif(app MATCHES "^(checksign|simplemc|pevaluate)$")
     set(component framework)
   endif()

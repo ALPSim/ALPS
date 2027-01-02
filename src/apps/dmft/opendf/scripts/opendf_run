@@ -1,0 +1,781 @@
+#!/usr/bin/env python3
+# Copyright (C) 2027 by the ALPS collaboration
+# SPDX-License-Identifier: MIT
+"""Dual fermions from one parameter file: DMFT, the four-point measurement, and opendf.
+
+usage: opendf_run params.ini [--stage=dmft|vertex|df] [--dry-run] [--NAME=value ...]
+
+Works in the current directory and runs, one after the other,
+  dmft     the DMFT loop (dca with ctaux), without the four-point measurement  -> dmft/
+  vertex   one iteration from the converged bath, with the measurement         -> vertex/
+  df       runs the ALPS code opendf, with everything from vertex/             -> df/df.h5
+or only one of them with --stage. A finished stage is not repeated, and an interrupted
+DMFT loop continues after its last complete iteration: start the same command again.
+Each directory holds the parameter files, the commands (command.sh) and the logs.
+
+  --stage=NAME     only this stage
+  --dry-run        show the parameter files and commands, run nothing
+  --NAME=value     replaces the value in the parameter file
+
+Example of a parameter file:
+  lattice = square
+  U = 2
+  BETA = 3
+"""
+import difflib
+import errno
+import fcntl
+import hashlib
+import math
+import os
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+STAGES = ["dmft", "vertex", "df"]
+
+# name: (type, default or None, description). Everything else goes to dca, ctaux or opendf.
+OPTIONS = {
+    "lattice": (str, None, "square, square_nnn (with tprime) or cubic1d; required"),
+    "U": (float, None, "interaction; required"),
+    "BETA": (float, None, "inverse temperature; required"),
+    "MU": (float, "0", "chemical potential; 0 is half filling without tprime"),
+    "t": (float, "1", "nearest-neighbor hopping"),
+    "tprime": (float, None, "next-nearest-neighbor hopping, for square_nnn"),
+    "kpts": (int, "32", "k-points along each axis, even, at least 6"),
+    "MAX_IT": (int, "10", "DMFT iterations; a larger number continues a finished loop"),
+    "MAX_TIME": (int, "300", "seconds per DMFT iteration; no limit if only SWEEPS is given, then the results are reproducible"),
+    "SWEEPS": (int, None, "sweeps of each MPI process per DMFT iteration, which ends at MAX_TIME or SWEEPS, whichever is first"),
+    "vertex_factor": (float, "12", "length of the four-point run: this factor times MAX_TIME and SWEEPS"),
+    "vertex_time": (int, None, "instead of vertex_factor: seconds of the four-point run"),
+    "vertex_sweeps": (int, None, "instead of vertex_factor: sweeps of each MPI process in the four-point run"),
+    "NOMEGA4": (int, "64", "positive fermionic frequencies of the vertex"),
+    "NOMEGA4_BOSE": (int, "8", "positive bosonic frequencies of the vertex"),
+    "df_sc_mix": (float, "0.5", "mixing of the dual fermion iterations of opendf at the start: the share of the new Green's\n"
+                  + " " * 28 + "function in each iteration, above 0 and at most 1"),
+    "update_df_mixing": (bool, "true", "opendf reduces this mixing by itself when the iterations cycle; false keeps it fixed"),
+    "SEED": (int, "1", "random seed; the vertex stage uses SEED + 1"),
+    "processes": (int, "1", "MPI processes: passed to mpirun -n for ctaux, and for the DF loop of opendf; needs ALPS built with MPI"),
+    "launcher": (str, "mpirun", "how to start them: mpirun, srun, ... (followed by -n processes)"),
+}
+# Those of them that go to opendf as they are, and matter for the df stage only.
+OPENDF_OPTIONS = ["df_sc_mix", "update_df_mixing"]
+# With the default of ctaux, N_MEAS = 50, the errors after the same time are about three times larger
+# (U/t = 2, T/t = 1/3, with and without the four-point measurement).
+SOLVER_DEFAULTS = {"ctaux.N_MEAS": "4", "ctaux.THERMALIZATION": "1000"}
+BINNING = "ctaux.FOURPOINT_BINNING"
+# Names of dca and ctaux that mean the same.
+ALIASES = {"sc.MAX_IT": "MAX_IT", "ctaux.SWEEPS": "SWEEPS", "ctaux.NOMEGA4": "NOMEGA4",
+           "ctaux.NOMEGA4_BOSE": "NOMEGA4_BOSE", "dca.L": "kpts"}
+# ctaux stops after this time or these sweeps of each process, whichever comes first.
+LIMITS = {"dmft": ("MAX_TIME", "SWEEPS"), "vertex": ("vertex_time", "vertex_sweeps")}
+VERTEX_LENGTH = ["vertex_factor", "vertex_time", "vertex_sweeps"]
+# These say how to run, not what to compute: they may change between the stages.
+MACHINE = ["processes", "launcher", "dca.LATTICE_LIBRARY"]
+
+# lattice of opendf: cluster library and one-site cluster of dca, and the smallest kpts / (BETA t) at
+# which the k-sums of dca (Simpson's rule) and opendf (uniform mesh) agree: for U = 0 the local Green's
+# functions then differ by less than 1e-3, above which opendf warns (dmft_mismatch).
+# dca has no triangular lattice, and ctaux no four-point measurement in three dimensions.
+LATTICES = {
+    "square": ("cluster.xml", "Betts2D-1A", 5),
+    "cubic2d": ("cluster.xml", "Betts2D-1A", 5),
+    "square_nnn": ("cluster.xml", "Betts2D-1A", 5),
+    "cubic1d": ("cluster1d.xml", "Chain1D_1", 8),
+}
+
+# Parameters of the programs that opendf_run sets itself, or that opendf has no use for (it is for one
+# paramagnetic site with a local U), and what to use instead.
+MANAGED = {
+    "tp": "tprime", "mu": "MU", "dca.LATTICE": "lattice", "dca.SITES": "lattice",
+    "sc.SELFCONSISTENCY_CONVERGENCE": "MAX_IT", "solver.SOLVER": "processes and launcher",
+    "stage": "--stage=... on the command line"}
+MANAGED.update(dict.fromkeys(
+    """sc.WRITE_ITERATIONS ctaux.FOURPOINT_MEAS_TYPE ctaux.FOURPOINT_CHANNELS FLAVORS V
+    dca.AFM_SELFCONSISTENCY dca.CO_SELFCONSISTENCY sc.NAMBU sc.SPIN_SYMMETRIZATION dca.H dca.H_INIT
+    dca.MU_STAG dca.MU_STAG_INIT dca.ETA1 dca.ETA2 dca.ETA1_INIT dca.ETA2_INIT
+    solver.INFILE_H5GF solver.OUTFILE_H5GF dca.G0_OMEGA_INPUT dca.G0_OMEGA_OUTPUT input output inp_section
+    input_format ctaux_greens ctaux_one_particle ctaux_bath_tolerance resume""".split()))
+
+THREADS = ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "BLIS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"]
+# DMFT has settled if in each of the last two iterations 1/G0 changed by less than SETTLED t, and
+# Sigma(iw0) by less than SIGMA_SETTLED of its value: near the Mott transition, a small change of the
+# bath is a large one of Sigma. Changes below SIGMA_SMALL t do not count, they are noise if Sigma is small.
+SETTLED, SIGMA_SETTLED, SIGMA_SMALL = 0.02, 0.05, 0.005
+
+
+class Stop(Exception):
+    """An error for the user, in one line, and the exit code."""
+
+    def __init__(self, text, code=1):
+        super().__init__(text)
+        self.code = code
+
+
+def say(text=""):
+    print(text, flush=True)
+
+
+# --- Parameters
+
+
+def read_parameters(path):
+    """The NAME = value lines of a parameter file, as strings."""
+    parameters = {}
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            lines = f.read().splitlines()
+    except (OSError, UnicodeDecodeError) as e:
+        raise Stop("cannot read the parameter file %s: %s" % (path, getattr(e, "strerror", None) or "it is not a text file"))
+    for number, line in enumerate(lines, 1):
+        line = re.split("[#;]", line)[0].strip()
+        if not line:
+            continue
+        name, equals, value = (part.strip() for part in line.partition("="))
+        if not equals or not name:
+            raise Stop("%s, line %d: expected NAME = value, found '%s'" % (path, number, line))
+        if name in parameters:
+            raise Stop("%s, line %d: %s is given twice" % (path, number, name))
+        parameters[name] = value
+    return parameters
+
+
+def with_short_names(given):
+    """The same parameters, with MAX_IT for sc.MAX_IT and so on."""
+    result = {}
+    for name, value in given.items():
+        short = ALIASES.get(name, name)
+        if short in result:
+            raise Stop("%s and %s are the same parameter: give only one of them"
+                       % (short, next(a for a in ALIASES if ALIASES[a] == short)))
+        result[short] = value
+    return result
+
+
+def program_parameters(program):
+    """The names and types of the parameters that a program knows, from its --help."""
+    text = subprocess.run([program, "--help"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, universal_newlines=True).stdout
+    found = dict(re.findall(r"^([\w.]+) \(([\w: ]+)\):", text, re.M))
+    found.pop("help", None)
+    if not found:
+        raise Stop("%s --help does not work. Can the program run on this machine?" % program)
+    return found
+
+
+def check_value(name, kind, value):
+    """Stops if value is not of this type, before hours of computing. kind is a Python or C++ type."""
+    kind = {str: "string", float: "double", int: "int", bool: "bool"}.get(kind, kind)
+    try:
+        if kind == "double":
+            good = math.isfinite(float(value))
+        elif "int" in kind:
+            good = re.match(r"[-+]?\d+$", value)
+        elif kind == "bool":
+            good = value.lower() in ("true", "false", "yes", "no", "on", "off", "1", "0")
+        else:
+            good = '"' not in value
+    except ValueError:
+        good = False
+    if value == "" or not good:
+        raise Stop("%s = %s is not valid: it must be %s" % (name, value, {
+            "double": "a number", "bool": "true or false", "string": "a text without quotes"}.get(kind, "an integer")))
+
+
+def suggestion(name, known):
+    """Did you mean ... for an unknown name."""
+    lower = name.lower()
+    close = [k for k in known if k.lower() == lower or k.lower().split(".")[-1] == lower]
+    close = close or difflib.get_close_matches(name, known, 1, 0.7)
+    if not close:
+        return "See opendf_run --help, and dca, ctaux and opendf --help"
+    return "Did you mean %s?" % ALIASES.get(close[0], close[0]) + (" (use %s)" % MANAGED[close[0]] if MANAGED.get(close[0]) else "")
+
+
+class Settings:
+    """All parameters, checked and with the defaults filled in, and where each of them goes."""
+
+    def __init__(self, given, programs):
+        solver = program_parameters(programs["ctaux"])
+        solver.update(program_parameters(programs["dca"]))
+        opendf = program_parameters(programs["opendf"])
+        known = list(OPTIONS) + [n for n in list(solver) + list(opendf) if n not in OPTIONS]
+        self.solver, self.opendf = {}, {}  # parameters passed on as they are
+        values = {name: default for name, (_, default, _) in OPTIONS.items() if default is not None}
+        for name, value in given.items():
+            if name in OPTIONS:
+                check_value(name, OPTIONS[name][0], value)
+                if OPTIONS[name][0] is bool:  # one spelling, to compare with that of finished stages
+                    value = "true" if value.lower() in ("true", "yes", "on", "1") else "false"
+                values[name] = value
+            elif name in MANAGED:
+                raise Stop("%s cannot be given to opendf_run: %s" % (name, "use " + MANAGED[name] if MANAGED[name] else
+                           "it sets this itself, or opendf has no use for it"))
+            elif name in solver or name in opendf:
+                check_value(name, solver.get(name) or opendf[name], value)
+                (self.solver if name in solver else self.opendf)[name] = value
+            else:
+                raise Stop("unknown parameter %s. %s" % (name, suggestion(name, known)))
+        self.values = values
+        self.origin = {}  # where a value comes from that the user did not give
+        self.check(given)
+
+        # The grids of the impurity problem. ctaux interpolates G0(tau) linearly between N points, and
+        # the Matsubara frequencies must reach beyond the band and U: both grow with BETA.
+        beta_energy = float(values["BETA"]) * max(4 * abs(float(values["t"])), float(values["U"]))
+        needed = int(values["NOMEGA4"]) + int(values["NOMEGA4_BOSE"])
+        self.solver.setdefault("N", str(2 * max(128, math.ceil(10 * beta_energy))))
+        if "NMATSUBARA" not in self.solver:
+            self.solver["NMATSUBARA"] = str(max(128, math.ceil(2.5 * beta_energy), needed))
+            self.origin["NMATSUBARA"] = " (from BETA, U, t and NOMEGA4 + NOMEGA4_BOSE)"
+        if int(self.solver["NMATSUBARA"]) < needed:
+            raise Stop("NMATSUBARA = %s is too small: it must be at least NOMEGA4 + NOMEGA4_BOSE = %d"
+                       % (self.solver["NMATSUBARA"], needed))
+        for name, value in SOLVER_DEFAULTS.items():
+            self.solver.setdefault(name, value)
+        # opendf does not use the errors of G4, and ctaux measures faster without their binning analysis.
+        values[BINNING] = self.solver.pop(BINNING, "false")
+        self.library = self.solver.pop("dca.LATTICE_LIBRARY", None)
+
+    def __getitem__(self, name):
+        return self.values[name]
+
+    def check(self, given):
+        v = self.values
+        for name in ("lattice", "U", "BETA"):
+            if name not in v:
+                raise Stop("%s is missing: add %s = ... to the parameter file" % (name, name))
+        if v["lattice"] not in LATTICES:
+            raise Stop("lattice = %s is not possible with dca and ctaux: use square, square_nnn or cubic1d" % v["lattice"])
+        if (v["lattice"] == "square_nnn") != ("tprime" in v):
+            raise Stop("lattice = square_nnn needs tprime" if "tprime" not in v else
+                       "tprime is only for lattice = square_nnn, not for lattice = %s" % v["lattice"])
+        for name, least in [("kpts", 6), ("MAX_IT", 1), ("MAX_TIME", 1), ("SWEEPS", 1), ("vertex_time", 1),
+                            ("vertex_sweeps", 1), ("NOMEGA4", 1), ("NOMEGA4_BOSE", 0), ("processes", 1), ("U", 0)]:
+            if name in v and float(v[name]) < least:
+                raise Stop("%s = %s is not valid: it must be at least %d" % (name, v[name], least))
+        if float(v["BETA"]) <= 0:
+            raise Stop("BETA = %s is not valid: it must be positive" % v["BETA"])
+        if not 0 < float(v["df_sc_mix"]) <= 1:
+            raise Stop("df_sc_mix = %s is not valid: it must be larger than 0 and at most 1" % v["df_sc_mix"])
+        if int(v["kpts"]) % 2:
+            raise Stop("kpts = %s is not valid: it must be even" % v["kpts"])
+        if float(v["vertex_factor"]) <= 0:
+            raise Stop("vertex_factor = %s is not valid: it must be positive" % v["vertex_factor"])
+        if "SWEEPS" in given and "MAX_TIME" not in given:
+            del v["MAX_TIME"]
+        # From here on, and in parameters.ini, the length of the four-point run is a time, a number of sweeps, or both.
+        factor = v.pop("vertex_factor")
+        if "vertex_time" in v or "vertex_sweeps" in v:
+            if "vertex_factor" in given:
+                raise Stop("give either vertex_factor, or vertex_time and vertex_sweeps, not both")
+        else:
+            for name, unit in zip(LIMITS["dmft"], LIMITS["vertex"]):
+                if name in v:
+                    v[unit] = str(math.ceil(round(float(factor) * int(v[name]), 6)))
+                    self.origin[unit] = " (%s x %s)" % (factor, name)
+        if "sc.TARGET_DENSITY" in self.solver and "sc.ADJUST_MU" not in self.solver:
+            raise Stop("sc.TARGET_DENSITY needs sc.ADJUST_MU = true")
+        if not 1 <= int(self.opendf.get("nbosonic", 1)) <= int(v["NOMEGA4_BOSE"]) + 1:
+            raise Stop("nbosonic = %s is not valid: it must be from 1 to NOMEGA4_BOSE + 1 = %d, what the vertex has"
+                       % (self.opendf["nbosonic"], int(v["NOMEGA4_BOSE"]) + 1))
+
+    def of_stage(self, stage):
+        """The parameters that the results in the directory of this stage depend on."""
+        names = ["lattice", "U", "BETA", "MU", "t", "tprime", "kpts", "SEED", "MAX_TIME", "SWEEPS"]
+        if stage != "dmft":  # a DMFT loop may be continued: the later stages depend on where it ended
+            names += ["MAX_IT", "vertex_time", "vertex_sweeps", "NOMEGA4", "NOMEGA4_BOSE", BINNING]
+        result = {name: self.values[name] for name in names if name in self.values}
+        result.update(self.solver)
+        if stage == "df":
+            result.update({name: self.values[name] for name in OPENDF_OPTIONS})
+            result.update(self.opendf)
+        return result
+
+    def machine(self):
+        result = {name: self.values[name] for name in MACHINE if name in self.values}
+        if self.library:
+            result["dca.LATTICE_LIBRARY"] = self.library
+        return result
+
+
+# --- The programs
+
+
+def find_programs():
+    """dca, ctaux and opendf, next to this script or on the PATH."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    programs = {}
+    for name in ("dca", "ctaux", "opendf"):
+        path = shutil.which(name, path=here) or shutil.which(name)
+        if not path:
+            raise Stop("the program %s is neither in %s nor on the PATH%s" % (name, here, {
+                "ctaux": ". ALPS has it only if it was built with -DALPS_ENABLE_NFFT=ON",
+                "opendf": ". ALPS has it only if it was built with Eigen and FFTW"}.get(name, "")))
+        programs[name] = os.path.abspath(path)
+    return programs
+
+
+def find_library(settings, programs):
+    """The file with the one-site cluster, installed in share/alps/dca."""
+    if settings.library:
+        candidates = [os.path.abspath(settings.library)]
+    else:
+        candidates = [os.path.normpath(os.path.join(os.path.dirname(path), "..", "share", "alps", "dca",
+                                                    LATTICES[settings["lattice"]][0]))
+                      for path in (programs["dca"], os.path.realpath(programs["dca"]))]
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    raise Stop("the cluster library %s does not exist. Is ALPS installed there? Otherwise set dca.LATTICE_LIBRARY" % candidates[0])
+
+
+def has_mpi(program):
+    """Whether a program was built with MPI: then it contains the name of the function MPI_Init."""
+    with open(program, "rb") as f:
+        return b"MPI_Init" in f.read()
+
+
+def launch(settings, program):
+    """The command that starts ctaux or opendf on all processes, or on one."""
+    if int(settings["processes"]) > 1 and has_mpi(program):
+        return shlex.split(settings["launcher"]) + ["-n", settings["processes"], program]
+    return [program]
+
+
+def quote(command):
+    return " ".join(shlex.quote(word) for word in command)
+
+
+# --- The stages: their parameter files
+
+
+def make_step(settings, programs, library, stage, number=1):
+    """The call of a stage, or of one DMFT iteration."""
+    if stage == "df":
+        parameters = [("lattice", settings["lattice"]), ("kpts", settings["kpts"]),
+                      ("input", "../vertex/sim.h5"), ("ctaux_greens", "../vertex/Greens_0.h5"), ("output", "df.h5")] + [(name, settings[name]) for name in OPENDF_OPTIONS]
+        command = launch(settings, programs["opendf"])
+        return Step(command + ["opendf.ini"], "opendf", parameters + sorted(settings.opendf.items()), ["df.h5"],
+                    mpi=len(command) > 1)
+    # Without a bath, in the first iteration, dca starts from the noninteracting one.
+    bath = (inputs(stage, settings)[0] if stage == "vertex" else
+            "../iteration_%d/G0_next.h5" % (number - 1) if number > 1 else None)
+    solver = quote(launch(settings, programs["ctaux"]))
+    dca = [("BETA", settings["BETA"]), ("MU", settings["MU"]), ("U", settings["U"]), ("t", settings["t"]),
+           ("tprime", settings.values.get("tprime", "0")),
+           ("dca.LATTICE", LATTICES[settings["lattice"]][1]), ("dca.LATTICE_LIBRARY", library), ("dca.SITES", "1"),
+           ("dca.L", settings["kpts"]),
+           ("dca.G0_OMEGA_INPUT", bath or "G0_start.h5"), ("dca.G0_OMEGA_OUTPUT", "G0_next.h5"),
+           ("sc.MAX_IT", "1"),
+           ("solver.SOLVER", '"%s"' % solver if "'" in solver else solver),
+           ("solver.INFILE_H5GF", "solver_in.h5"), ("solver.OUTFILE_H5GF", "solver_out.h5"),
+           ("SEED", str(int(settings["SEED"]) + (stage == "vertex")))]
+    seconds, sweeps = (settings.values.get(name) for name in LIMITS[stage])
+    dca += [("MAX_TIME", seconds or "1000000000")] + ([("ctaux.SWEEPS", sweeps)] if sweeps else [])
+    if stage == "vertex":
+        dca += [("ctaux.FOURPOINT_MEAS_TYPE", "MEAS_SPIN_CHANNEL_VERTEX"), ("ctaux.FOURPOINT_CHANNELS", "PH"),
+                ("ctaux.NOMEGA4", settings["NOMEGA4"]), ("ctaux.NOMEGA4_BOSE", settings["NOMEGA4_BOSE"]),
+                (BINNING, settings[BINNING])]
+    return Step([programs["dca"], "dca.ini"], "dca", dca + sorted(settings.solver.items()),
+                ["sim.h5", "Greens_0.h5", "G0_next.h5", "G0_omega_0", "selfenergy_0"],
+                mpi=int(settings["processes"]) > 1, bath=bath)
+
+
+def ini(parameters):
+    return "".join("%s = %s\n" % item for item in parameters)
+
+
+class Step:
+    """One call of dca or opendf in a directory of its own."""
+
+    def __init__(self, command, program, parameters, results, mpi, bath=None):
+        self.log, self.results, self.mpi, self.bath = program + ".log", results, mpi, bath
+        self.files = {
+            program + ".ini": ini(parameters),
+            "command.sh": "#!/bin/sh\n# The command that opendf_run started in this directory.\nexport %s\nexec %s > %s 2>&1\n"
+                          % (" ".join(name + "=1" for name in THREADS), quote(command), self.log)}
+
+    def show(self, directory):
+        for name, text in self.files.items():
+            say("--- %s/%s\n%s" % (directory, name, text))
+
+    def run(self, directory, settings, lock):
+        """Runs in DIRECTORY.partial, which gets its name only when the results are complete."""
+        partial = directory + ".partial"
+        if os.path.exists(partial):  # from an interrupted run: keep it, its log may be of use
+            number = 1
+            while os.path.exists("%s.interrupted-%d" % (directory, number)):
+                number += 1
+            os.rename(partial, "%s.interrupted-%d" % (directory, number))
+        os.makedirs(partial)
+        for name, text in self.files.items():
+            with open(os.path.join(partial, name), "w") as f:
+                f.write(text)
+        # A process group of its own, so that all programs are stopped with opendf_run. They inherit
+        # the lock, which therefore holds as long as one of them runs.
+        process = subprocess.Popen(["sh", "command.sh"], cwd=partial, stdin=subprocess.DEVNULL,
+                                   start_new_session=True, pass_fds=[lock])
+        try:
+            code = process.wait()
+        except BaseException:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass  # it has just ended
+            process.wait()
+            raise
+        path = os.path.join(partial, self.log)
+        with open(path, errors="replace") as f:
+            log = f.read()
+        problem = "exit code %d" % code if code else problem_of(partial, log, self, settings)
+        if problem:
+            # without the list of parameters; before the last lines the first ones that report an error
+            lines = ["  | " + line[:300] for line in log.splitlines() if line.strip() and "(type: " not in line]
+            errors = [line for line in lines[:-12] if re.search(r"\berror\b", line, re.I)]
+            say("\nThe end of %s:\n%s\n" % (path, "\n".join(errors[:3] + lines[-12:])))
+            if code == 2 and self.log == "opendf.log" and os.path.isfile(partial + "/df.h5"):
+                raise Stop("opendf refused its result, usually because the ladder diverges. /df/status in %s/df.h5"
+                           " says what is not valid; the whole log is in %s" % (partial, path), code)
+            raise Stop("%s did not succeed (%s). The whole log is in %s"
+                       % (self.log[:-4], problem, path))
+        os.rename(partial, directory)
+        return log
+
+
+def problem_of(directory, log, step, settings):
+    """What is wrong with the results of a program that reported success, or None."""
+    if "(signal received)" in log:  # ctaux then stops early, as if it had finished
+        return "ctaux was interrupted"
+    if step.mpi and not re.search("running on %s MPI (ranks|processes)" % settings["processes"], log, re.I):
+        return "%s did not run on %s MPI processes: is %s the launcher of the MPI library that ALPS was built with?" % (
+            "opendf" if step.log == "opendf.log" else "ctaux", settings["processes"], settings["launcher"])
+    if step.bath and "Input file could not be found" in log:
+        return "dca did not find the bath"
+    if step.log == "dca.log" and "dca stopped" not in log:
+        return "dca did not finish"
+    for path in (os.path.join(directory, name) for name in step.results):
+        if not os.path.isfile(path) or not os.path.getsize(path):
+            return path + " is missing or empty"
+    return None
+
+
+# --- What is there already
+
+
+def iteration(number):
+    return "dmft/iteration_%d" % number
+
+
+def complete_iterations():
+    number = 0
+    while os.path.isdir(iteration(number + 1)):
+        number += 1
+    return number
+
+
+def is_finished(stage, settings):
+    if stage == "dmft":
+        return complete_iterations() >= int(settings["MAX_IT"])
+    return os.path.isdir(stage)
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def inputs(stage, settings):
+    """The files that a stage takes from the one before it, relative to its directory."""
+    if stage == "vertex":
+        return ["../%s/G0_next.h5" % iteration(int(settings["MAX_IT"]))]
+    return ["../vertex/sim.h5", "../vertex/Greens_0.h5"] if stage == "df" else []
+
+
+def input_line(stage, path):
+    """The line of parameters.ini that says from which file a stage was computed."""
+    return "# input %s, sha256 %s\n" % (path, sha256(os.path.normpath(os.path.join(stage, path))))
+
+
+def same(a, b):
+    try:
+        return a == b or float(a) == float(b)
+    except (TypeError, ValueError):
+        return False
+
+
+def check_existing(stage, settings):
+    """Stops if the directory of a stage has results for other parameters or from other input."""
+    if stage == "dmft" and os.path.isdir(stage):
+        numbers = [int(name[10:]) for name in os.listdir(stage) if re.match(r"iteration_\d+$", name)]
+        if max(numbers, default=0) > complete_iterations():
+            raise Stop("there is a directory %s, but no %s. Rename the later ones to compute them again"
+                       % (iteration(max(numbers)), iteration(complete_iterations() + 1)))
+    if not os.path.isdir(stage):
+        if os.path.lexists(stage):
+            raise Stop("there is a file %s where opendf_run needs a directory. Start in an empty directory" % stage)
+        return
+    if not os.path.isfile(stage + "/parameters.ini"):
+        raise Stop("there is a directory %s/ that opendf_run did not make. Start in an empty directory" % stage)
+    if stage == "dmft" and not complete_iterations():
+        return
+    later = ", ".join(s + "/" for s in STAGES[STAGES.index(stage):] if os.path.isdir(s))
+    advice = "Use another directory for the new calculation, or rename %s to compute them again here" % later
+    saved = read_parameters(os.path.join(stage, "parameters.ini"))
+    now = settings.of_stage(stage)
+    for name in list(now) + list(saved):
+        if name not in MACHINE and not same(saved.get(name), now.get(name)):
+            raise Stop("%s/ was computed with %s, now it is %s. %s" % (
+                stage, "%s = %s" % (name, saved[name]) if name in saved else "no " + name,
+                now.get(name, "not given") + settings.origin.get(name, ""), advice))
+    with open(stage + "/parameters.ini") as f:
+        text = f.read()
+    for path in inputs(stage, settings):
+        file = os.path.normpath(os.path.join(stage, path))
+        if os.path.isfile(file) and input_line(stage, path) not in text:
+            raise Stop("%s/ was not computed from the present %s. %s" % (stage, file, advice))
+
+
+def check_plan(stages, settings):
+    """Before anything runs: do the existing results fit, and is the stage before complete?"""
+    first = STAGES.index(stages[0])
+    for stage in STAGES[max(0, first - 1):first] + stages:
+        check_existing(stage, settings)
+    if first > 0 and not is_finished(STAGES[first - 1], settings):
+        before = STAGES[first - 1]
+        raise Stop("the stage before is not complete (%s). Run --stage=%s first" % (
+            "%d of %s iterations in dmft/" % (complete_iterations(), settings["MAX_IT"])
+            if before == "dmft" else "no %s/" % before, before))
+    for stage, following in zip(stages, stages[1:]):
+        if not is_finished(stage, settings) and is_finished(following, settings):
+            raise Stop("%s/ has results, but %s/ before it is not complete. Rename %s/ to compute it again"
+                       % (following, stage, following))
+
+
+# --- Running the stages
+
+
+def record(stage, settings):
+    """The text of parameters.ini, which opendf_run can read again."""
+    return ("# The parameters of this stage, with the defaults. Written by opendf_run.\n"
+            + "".join(input_line(stage, path) for path in inputs(stage, settings))
+            + ini(list(settings.of_stage(stage).items()) + list(settings.machine().items())))
+
+
+def title(stage, settings):
+    """What a stage does, for the user."""
+    if stage == "df":
+        return "OpenDF: runs the ALPS code opendf"
+    length = " or ".join(settings[name] + unit + settings.origin.get(name, "")
+                         for name, unit in zip(LIMITS[stage], (" s", " sweeps")) if name in settings.values)
+    if int(settings["processes"]) > 1:
+        length += " on each of %s processes" % settings["processes"]
+    if stage == "dmft":
+        return "DMFT: %s iterations of %s" % (settings["MAX_IT"], length)
+    return "Four-point measurement: one iteration of %s from the last bath" % length
+
+
+def sweeps_done(directory, settings):
+    """The measurement sweeps of all processes, from the log: ctaux reports those of rank 0, with the
+    thermalization. ~ if the other ranks stopped by the time and have done somewhat more or fewer."""
+    with open(directory + "/dca.log", errors="replace") as f:
+        log = f.read()
+    found = re.search(r"^rank 0 stopped after (\d+) sweeps(.*)", log, re.M)
+    if not found:
+        return "?"
+    ranks = int((re.search(r"^running on (\d+) MPI ranks", log, re.M) or [0, 1])[1])
+    done = max(0, int(found[1]) - int(settings.solver["ctaux.THERMALIZATION"])) * ranks
+    return ("~" if ranks > 1 and found[2] else "") + str(done)
+
+
+def read_function(path):
+    """The ten lowest frequencies of a function that dca wrote as text, averaged over the spins."""
+    with open(path) as f:
+        lines = [line.split() for line in f if line.strip() and not line.startswith("#")][:10]
+    if not lines or any(len(line) != 5 for line in lines):
+        raise Stop("%s is empty or incomplete. Rename this iteration and the later ones to compute them again" % path)
+    return [complex(float(up) + float(down), float(im_up) + float(im_down)) / 2 for _, up, im_up, down, im_down in lines]
+
+
+def run_dmft(settings, step, lock):
+    total, done = int(settings["MAX_IT"]), complete_iterations()
+    if done >= total:
+        say("DMFT: finished already, in dmft/")
+    else:
+        say("%s, in dmft/%s" % (title("dmft", settings), " (%d already complete)" % done if done else ""))
+        os.makedirs("dmft", exist_ok=True)
+        if not done:
+            with open("dmft/parameters.ini", "w") as f:
+                f.write(record("dmft", settings))
+    say("  iteration   Im Sigma(iw0)   change of the bath        sweeps")
+    last, settled = None, []
+    t = abs(float(settings["t"])) or 1
+    for number in range(1, total + 1):
+        if number > done:
+            step("dmft", number).run(iteration(number), settings, lock)
+        bath = [1 / g for g in read_function(iteration(number) + "/G0_omega_0")]
+        sigma = read_function(iteration(number) + "/selfenergy_0")[0]
+        change = ""
+        if last:
+            bath_change = max(abs(a - b) for a, b in zip(bath, last[0])) / t
+            settled.append(bath_change < SETTLED
+                           and abs(sigma - last[1]) < max(SIGMA_SETTLED * abs(sigma), SIGMA_SMALL * t))
+            change = "%.5f" % bath_change
+        say("  %9d   %13.5f   %18s  %12s" % (number, sigma.imag, change, sweeps_done(iteration(number), settings)))
+        last = bath, sigma
+    test = ("in each of the last two iterations the bath (1/G0 at the ten lowest frequencies)\n"
+            "  changed by less than %g t, and Sigma(iw0) by less than %g %% or %g t" % (SETTLED, 100 * SIGMA_SETTLED, SIGMA_SMALL))
+    if len(settled) >= 2 and all(settled[-2:]):
+        say("  Settled: %s." % test)
+    else:
+        say("  WARNING: DMFT HAS NOT SETTLED. It would have if\n  %s." % test)
+        say("  The next stages use its last bath all the same, but their results are not reliable. Look at the table:\n"
+            "  if it drifts, a larger MAX_IT is needed; if it scatters, a longer MAX_TIME.")
+
+
+def run_single(stage, settings, step, lock):
+    """The stages vertex and df, which are one call each."""
+    step = step(stage)
+    if is_finished(stage, settings):
+        say("%s: finished already, in %s/" % (title(stage, settings).split(":")[0], stage))
+        with open(os.path.join(stage, step.log), errors="replace") as f:
+            log = f.read()
+    else:
+        say("%s, in %s/" % (title(stage, settings), stage))
+        step.files["parameters.ini"] = record(stage, settings)
+        start = time.time()
+        log = step.run(stage, settings, lock)
+        say("  done in %d s" % (time.time() - start)
+            + (", %s sweeps" % sweeps_done(stage, settings) if stage == "vertex" else ""))
+    if stage == "df":
+        summary = log.rpartition("summary\n")[2].splitlines()
+        warnings = [line for line in log.splitlines() if line.startswith("Warning")]
+        say("\n" + "\n".join("  " + line for line in warnings + summary
+                             if line.strip("=") and not line.startswith(("Saved in", "Time in s"))))
+        say("\nResults: %s (what is valid: /df/status). Log: df/opendf.log" % os.path.abspath("df/df.h5"))
+        say("Papers to cite: listed at the start of vertex/dca.log and df/opendf.log")
+
+
+def take_lock():
+    """Two runs in one directory would spoil each other's files."""
+    lock = os.open(".opendf_run.lock", os.O_RDWR | os.O_CREAT, 0o666)
+    for attempt in range(50):  # the programs of a run that was just stopped need about two seconds to end
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return lock
+        except OSError as e:
+            if e.errno not in (errno.EWOULDBLOCK, errno.EACCES):
+                return lock  # some file systems of clusters have no locks: go on without
+        time.sleep(0.1)
+    raise Stop("another opendf_run, or a program it started, is still running in this directory")
+
+
+def show_help():
+    say(__doc__ + "\nParameters, with their defaults:")
+    for name, (_, default, text) in OPTIONS.items():
+        say("  %-16s %-8s %s" % (name, default or "", text))
+    say("\nEvery other parameter of dca, ctaux and opendf can be given too, with the name it has in\n"
+        "dca --help, ctaux --help or opendf --help, for example df_sc_iter. For the parameters above,\n"
+        "%s are accepted too. opendf_run sets\n"
+        "%s, N and NMATSUBARA according to BETA, U and t,\n"
+        "and ctaux.FOURPOINT_BINNING = false: faster, but the errors of G4 in sim.h5,\n"
+        "which opendf does not use, are then not reliable. The output shows the measurement sweeps\n"
+        "of all processes together."
+        % (", ".join(ALIASES), ", ".join("%s = %s" % item for item in SOLVER_DEFAULTS.items())))
+
+
+def main(arguments):
+    if not arguments or "--help" in arguments or "-h" in arguments:
+        show_help()
+        return
+    files, overrides, stage, dry_run = [], {}, None, False
+    for argument in arguments:
+        name, equals, value = argument[2:].partition("=")
+        if argument == "--dry-run":
+            dry_run = True
+        elif not argument.startswith("-"):
+            files.append(argument)
+        elif not (argument.startswith("--") and equals):
+            raise Stop("%s is not valid: options are written --NAME=value" % argument)
+        elif name == "stage":
+            if value not in STAGES:
+                raise Stop("--stage=%s is not valid: it is dmft, vertex or df" % value)
+            stage = value
+        else:
+            overrides[name] = value
+    if len(files) > 1:
+        raise Stop("give one parameter file, not %s. Options are written --NAME=value" % " and ".join(files))
+    given, overrides = with_short_names(read_parameters(files[0]) if files else {}), with_short_names(overrides)
+    if any(name in overrides for name in VERTEX_LENGTH):  # on the command line it replaces all of the file
+        given = {name: value for name, value in given.items() if name not in VERTEX_LENGTH}
+    given.update(overrides)
+
+    programs = find_programs()
+    settings = Settings(given, programs)
+    library = find_library(settings, programs)
+    if int(settings["processes"]) > 1:
+        if not has_mpi(programs["ctaux"]):
+            raise Stop("ctaux was built without MPI: use processes = 1, or build ALPS with -DALPS_ENABLE_MPI=ON")
+        if not shutil.which(shlex.split(settings["launcher"])[0]):
+            raise Stop("launcher = %s: there is no such program on the PATH. It is mpirun or srun, for example" % settings["launcher"])
+
+    def step(stage, number=1):
+        return make_step(settings, programs, library, stage, number)
+
+    stages = [stage] if stage else STAGES
+    say("%s lattice, %s\n" % (settings["lattice"], ", ".join(
+        "%s = %s" % (name, settings[name]) for name in ("U", "t", "tprime", "BETA", "MU") if name in settings.values)))
+    if not dry_run:
+        lock = take_lock()
+    check_plan(stages, settings)
+    beta_t, good = float(settings["BETA"]) * abs(float(settings["t"])), int(settings["kpts"])
+    while good < LATTICES[settings["lattice"]][2] * beta_t:
+        good *= 2
+    if good > int(settings["kpts"]):
+        say("Note: at this temperature kpts = %s is coarse: dca and opendf sum over k in different ways, and opendf may\n"
+            "warn that their Green's functions differ (dmft_mismatch). kpts = %d avoids this.\n" % (settings["kpts"], good))
+    if dry_run:
+        for stage in stages:
+            if is_finished(stage, settings):
+                say("--- %s/ is finished already\n" % stage)
+                continue
+            say("--- " + title(stage, settings))
+            number = complete_iterations() + 1  # the others differ only in the bath they start from
+            step(stage, number).show(iteration(number) if stage == "dmft" else stage)
+        return
+    for stage in stages:
+        if stage == "dmft":
+            run_dmft(settings, step, lock)
+        else:
+            run_single(stage, settings, step, lock)
+        if stage != stages[-1]:
+            say()
+
+
+def stop_on_signal(number, frame):
+    raise KeyboardInterrupt
+
+
+if __name__ == "__main__":
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(number) != signal.SIG_IGN:  # nohup ignores SIGHUP
+            signal.signal(number, stop_on_signal)
+    try:
+        main(sys.argv[1:])
+    except Stop as e:
+        text = str(e).rstrip(".")
+        print("opendf_run: " + text + ("" if text.endswith("?") else "."), file=sys.stderr)
+        sys.exit(e.code)
+    except BrokenPipeError:  # the output goes to a program that has ended, such as head
+        os._exit(1)
+    except OSError as e:
+        sys.exit("opendf_run: %s" % e)
+    except KeyboardInterrupt:
+        sys.exit("opendf_run: interrupted. Start the same command again to continue.")

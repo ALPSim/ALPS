@@ -3,6 +3,7 @@
  * All rights reserved. Use is subject to license terms. See LICENSE.TXT
  */
 
+#include <random>
 #include <stdexcept>
 
 #include "alps/config.hpp"
@@ -280,4 +281,42 @@ TYPED_TEST(AccumulatorTest,SaveLoadAdd)
     this->add_samples(new_measurements, 500, 0.5);
 
     this->test_samples(new_measurements, 0.5, 1E-7);
+}
+
+// ALPS: a checkpoint in the middle of the bins of the binning analysis. The samples are correlated, so that
+// the error depends on them; the samples after the checkpoint complete the bins that it cut.
+TEST(BinningResume, UnfinishedBins)
+{
+    namespace aa=alps::accumulators;
+    const int nsamples=4096;
+    for (int checkpoint: {64, 100, 777}) {
+        alps::testing::unique_file file("resume.h5.", alps::testing::unique_file::REMOVE_AFTER);
+        aa::accumulator_set whole, resumed;
+        whole << aa::LogBinningAccumulator<double>("x") << aa::FullBinningAccumulator<double>("y");
+        resumed << aa::LogBinningAccumulator<double>("x") << aa::FullBinningAccumulator<double>("y");
+        std::mt19937 generator(1);
+        double x=0;
+        for (int i=1; i<=nsamples; ++i) {
+            x=0.8*x+generator()/4294967296.0-0.5;
+            for (aa::accumulator_set* m: {&whole, &resumed}) {
+                (*m)["x"] << x;
+                (*m)["y"] << x;
+            }
+            if (i!=checkpoint) continue;
+            {
+                alps::hdf5::archive ar(file.name(), "w");
+                ar["m"] << resumed;
+            }
+            resumed=aa::accumulator_set();
+            alps::hdf5::archive ar(file.name(), "r");
+            ar["m"] >> resumed;
+        }
+        const aa::result_set expected(whole), actual(resumed);
+        for (const char* name: {"x", "y"}) {
+            const double error=expected[name].error<double>(), tau=expected[name].autocorrelation<double>();
+            EXPECT_GT(tau, 1.);
+            EXPECT_NEAR(actual[name].error<double>(), error, 1e-10*error) << name << " after " << checkpoint;
+            EXPECT_NEAR(actual[name].autocorrelation<double>(), tau, 1e-10*tau) << name << " after " << checkpoint;
+        }
+    }
 }
